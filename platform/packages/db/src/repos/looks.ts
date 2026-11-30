@@ -154,7 +154,7 @@ async function fileProposals(
 }
 // A rack saved from the app keeps what only the server sets on a proposal: its still
 // (stillAssetId), always the one the look already had under that key and never one the request
-// names; and its shop link, when the request has none. A phone build from before seeded looks
+// names; and its shop link and its Shop picture, when the request has none. A phone build from before seeded looks
 // drops both fields from every row it sends back (plan "Seeded Christmas looks"). Its anchor
 // (the wish a draft was started from) is the server's too: kept from the stored row, never taken
 // from a request.
@@ -181,6 +181,7 @@ export function keepServerFields(
       ...rest,
       ...(was?.stillAssetId ? { stillAssetId: was.stillAssetId } : {}),
       ...(rest.url === undefined && was?.url ? { url: was.url } : {}),
+      ...(rest.picture === undefined && was?.picture ? { picture: was.picture } : {}),
       ...(filed ? { wishlisted: true, wishlistItemId: was.wishlistItemId } : {}),
       ...(was?.anchor === true ? { anchor: true } : {}),
     };

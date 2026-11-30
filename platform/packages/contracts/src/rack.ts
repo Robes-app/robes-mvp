@@ -46,6 +46,7 @@ export function shopRow(item: ShopItem, key: string = newProposalKey()): RackRow
     wishlistItemId: null,
     capture: null,
     url: item.url,
+    picture: item.image,
   });
 }
 

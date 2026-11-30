@@ -1,4 +1,5 @@
 import { queryKeys, useApi, useApiMutation } from '@robes/api-client/react';
+import { shopPictureImage } from '@robes/contracts';
 import { wardrobe as copy, lookbook } from '@robes/copy';
 import { shopName } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/native';
@@ -49,7 +50,7 @@ export function ProposalDetail({ lookId, pieceKey }: { lookId: string; pieceKey:
       </View>
     );
   }
-  const image = look.proposalImages?.[pieceKey] ?? null;
+  const image = look.proposalImages?.[pieceKey] ?? shopPictureImage(proposal.picture);
   const cutout = cutoutUri(image);
   const uri = cutout ?? renditionUri(image, 400);
   const rows = [

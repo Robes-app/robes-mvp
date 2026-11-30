@@ -129,6 +129,8 @@ export interface Proposal {
   anchor?: boolean;
   // The shop's own page for the piece (a seeded look's pieces; a piece picked in the Shop).
   url?: string | null;
+  // The catalogue's picture of a piece from the Shop, shown from its CDN and never copied.
+  picture?: string | null;
 }
 
 // Where a piece found in her photograph lives: its read, its crop, and her piece it looks like.

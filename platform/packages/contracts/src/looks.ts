@@ -12,6 +12,7 @@ import {
   PROPOSAL_KEY_PATTERN,
 } from '@robes/core/looks';
 import { z } from 'zod';
+import { ShopPicture } from './shop';
 import { LEGACY_CATEGORY, Piece, PieceImage, SeasonBand, Seasons } from './wardrobe';
 
 // Style a piece: one of her pieces, or a piece described in words.
@@ -154,6 +155,10 @@ export const Proposal = z.object({
   // Her asset row for the piece's still (a seeded look's pieces): shown on the rack, and the
   // wish's picture once Save files it.
   stillAssetId: z.uuid().nullable().optional(),
+  // The catalogue's picture of a piece from the Shop (found by Robes, or ticked in the picker):
+  // shown on its row from the catalogue's CDN. Robes keeps no copy, so a wish filed from it has
+  // no picture yet.
+  picture: ShopPicture,
   // The wish the draft was started from (Style a piece on a wish): the look's anchor, held through
   // every change the prompt makes. Set by the server only; a rack saved from the app keeps it.
   anchor: z.boolean().optional(),
@@ -536,12 +541,14 @@ export const AskTarget = z.union([
       // A swap to a piece on her wishlist keeps its row's identity.
       wishlisted: z.boolean().optional(),
       wishlistItemId: z.uuid().nullable().optional(),
-      // The shop's page for it, when Robes found the piece in the catalogue (Shop on).
+      // The shop's page for it, and the catalogue's picture, when Robes found the piece in the
+      // catalogue (Shop on).
       url: z
         .url({ protocol: /^https$/ })
         .max(2048)
         .nullable()
         .optional(),
+      picture: ShopPicture,
     }),
   }),
 ]);
