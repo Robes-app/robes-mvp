@@ -109,6 +109,7 @@ describe.each(['staging', 'production'] as const)('%s operations', (stageName) =
       'auth/apple',
       'auth/better-auth-secret',
       'auth/google',
+      'channel3/api-key',
       'cloudfront/signing-key',
       'database/url',
       'expo/access-token',

@@ -5,7 +5,8 @@ import { z } from 'zod';
 // Channel3's product catalogue (docs.trychannel3.com), read over plain HTTPS: POST /v1/search for
 // her words, GET /v1/brands/search to turn a brand she named into the catalogue's id. Robes sends
 // her words, the wearer the pieces are for, a price ceiling and her market; never who she is (no
-// x-user-id). Every offer link it returns is the shop's page through Channel3's own redirect.
+// x-user-id). Used by the Shop's search in the web tier and by the styling jobs, which find a real
+// piece for each one Robes proposes (./find). Every offer link it returns is the shop's page through Channel3's own redirect.
 
 const BASE = 'https://api.trychannel3.com';
 const TIMEOUT_MS = 8000;

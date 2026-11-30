@@ -162,3 +162,11 @@ export function arrangeShop<T extends Shoppable>(
   const isHers = (it: T) => it.brand !== null && hers.has(brandKey(it.brand));
   return [...kept.filter(isHers), ...kept.filter((it) => !isHers(it))].slice(0, SHOP_RESULTS_MAX);
 }
+
+// A price as a piece to find carries it ("€89", "A$120").
+export function pricePoint(price: number | null, currency: string | null): string {
+  if (price === null || !(price > 0)) return '';
+  const sign =
+    currency === 'GBP' ? '£' : currency === 'USD' ? '$' : currency === 'AUD' ? 'A$' : '€';
+  return `${sign}${price}`.slice(0, 20);
+}

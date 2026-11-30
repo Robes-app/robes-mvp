@@ -44,6 +44,8 @@ export function stylingRepo(db: Db) {
           'styleArchetypes',
           'styleBrands',
           'investmentLevel',
+          'currency',
+          'timezone',
           'heightCm',
           'sizeUk',
           sql<number | null>`shoe_uk::float8`.as('shoeUk'),
@@ -178,6 +180,12 @@ export function stylingRepo(db: Db) {
         wardrobeCount: Number(count?.n ?? 0),
         firstName: profile?.firstName ?? null,
         gender: presenceOf(profile?.genderIdentity),
+        // Where and how dear she shops, for the pieces Robes finds in the Shop's catalogue.
+        shop: {
+          currency: profile?.currency ?? null,
+          timezone: profile?.timezone ?? null,
+          investmentLevel: profile?.investmentLevel ?? null,
+        },
         styleIcons: profile?.styleIcons ?? [],
         closet: closet.map((c) => ({
           id: c.id,

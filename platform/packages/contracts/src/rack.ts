@@ -5,6 +5,7 @@ import {
   type RackRow,
   type RackState,
 } from '@robes/core/looks';
+import { pricePoint } from '@robes/core/shop';
 import type { Look, LookAskInput, LookAskResult, Proposal, UpdateLookInput } from './looks';
 import type { ShopItem } from './shop';
 import type { Piece, Wish } from './wardrobe';
@@ -28,14 +29,6 @@ export function pieceRow(
   };
 }
 
-// A price as a proposal carries it ("€89").
-function pricePointOf(price: number | null, currency: string | null): string {
-  if (price === null || !(price > 0)) return '';
-  const sign =
-    currency === 'GBP' ? '£' : currency === 'USD' ? '$' : currency === 'AUD' ? 'A$' : '€';
-  return `${sign}${price}`.slice(0, 20);
-}
-
 // A piece from the Add Pieces picker's SHOP tab (look prompt PRD H7): on the rack as a piece to
 // find, with its brand, shop, price and the shop's page. Nothing is written until the look is
 // saved, which files it to her wishlist as any proposal (H12).
@@ -47,7 +40,7 @@ export function shopRow(item: ShopItem, key: string = newProposalKey()): RackRow
     color: '',
     brand: (item.brand ?? '').slice(0, 60),
     retailerHint: item.retailer.slice(0, 60),
-    pricePoint: pricePointOf(item.price, item.currency),
+    pricePoint: pricePoint(item.price, item.currency),
     role: null,
     wishlisted: false,
     wishlistItemId: null,
@@ -72,7 +65,7 @@ export function wishRow(
     color: wish.color ?? '',
     brand: wish.brand ?? '',
     retailerHint: wish.sourceLabel ?? '',
-    pricePoint: pricePointOf(wish.price, wish.currency),
+    pricePoint: pricePoint(wish.price, wish.currency),
     role: null,
     wishlisted: true,
     wishlistItemId: wish.id,

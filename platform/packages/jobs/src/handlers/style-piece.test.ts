@@ -857,3 +857,70 @@ describe('key_piece handler (suggested looks)', () => {
     });
   });
 });
+
+describe('shopPieces (real pieces for the ones Robes proposes)', () => {
+  const her = {
+    currency: 'EUR',
+    timezone: 'Europe/Dublin',
+    investmentLevel: 'under_500',
+    gender: 'woman',
+    brands: [],
+  };
+  const piece = (over: Record<string, unknown>) =>
+    ({
+      name: 'Flare jeans',
+      category: 'Bottoms',
+      color: 'White',
+      colorHex: null,
+      role: null,
+      brand: 'Sézane',
+      retailerHint: 'sezane.com',
+      pricePoint: '€120',
+      pieceId: null,
+      ...over,
+    }) as never;
+  const real = {
+    name: 'Wide-leg flare jeans',
+    brand: 'Mango',
+    retailerHint: 'mango.com',
+    pricePoint: '€60',
+    url: 'https://buy.trychannel3.com/a',
+  };
+
+  it('looks only for new pieces, and keeps one with no match as Robes wrote it', async () => {
+    const { shopPieces, specFromWay } = await import('./style-piece');
+    const find = vi.fn(async (_her: unknown, wanted: readonly unknown[]) =>
+      wanted.map((_w, i) => (i === 0 ? real : null)),
+    );
+    const ways = [
+      [
+        piece({}),
+        piece({ name: 'Her coat', pieceId: '22222222-2222-4222-8222-222222222222' }),
+        piece({ name: 'Silk cami', wishlistItemId: '55555555-5555-4555-8555-555555555555' }),
+      ],
+      [piece({ name: 'Gold hoops', category: 'Accessories' })],
+    ];
+    const out = await shopPieces(ways, her, 'mix', find as never);
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(find).toHaveBeenCalledWith(her, [
+      expect.objectContaining({ name: 'Flare jeans' }),
+      expect.objectContaining({ name: 'Gold hoops' }),
+    ]);
+    expect(out[0]?.[0]).toMatchObject({ ...real, category: 'Bottoms', color: 'White' });
+    expect(out[0]?.[1]).toMatchObject({ name: 'Her coat' });
+    expect(out[1]?.[0]).toMatchObject({ name: 'Gold hoops', retailerHint: 'sezane.com' });
+    // The real piece's page rides onto the look's proposal.
+    const spec = specFromWay({ title: 'One', scene: '', pieces: out[0] ?? [] }, 0, {
+      anchorPieceId: null,
+      dateHint: null,
+    });
+    expect(spec.proposals[0]).toMatchObject({ name: real.name, url: real.url });
+  });
+
+  it('asks nothing with Shop off', async () => {
+    const { shopPieces } = await import('./style-piece');
+    const find = vi.fn();
+    await shopPieces([[piece({})]], her, 'owned', find as never);
+    expect(find).not.toHaveBeenCalled();
+  });
+});

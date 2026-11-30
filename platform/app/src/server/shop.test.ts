@@ -10,7 +10,7 @@ vi.mock('./wishlist', () => ({ toWish: vi.fn(async (_u: unknown, row: unknown) =
 vi.mock('./env', () => ({ env: {} }));
 
 const { searchShop, wishFromShop } = await import('./shop');
-const { CatalogueError } = await import('./shop/channel3');
+const { CatalogueError } = await import('@robes/jobs');
 
 const userId = 'u1' as never;
 const item = (id: string, brand: string, price: number, category = 'Tops') => ({
