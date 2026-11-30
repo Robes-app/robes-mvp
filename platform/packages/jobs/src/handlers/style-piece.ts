@@ -233,7 +233,7 @@ export function holdWish(proposals: Record<string, unknown>[], wish: AnchorWish)
 
 // A new piece once the Shop's catalogue has answered: found, it carries the real piece's name,
 // brand, shop, price and page.
-export type ShopPiece = StoredPiece & { url?: string };
+export type ShopPiece = StoredPiece & { url?: string; picture?: string };
 
 // With Shop on (`mix`, `new`), every new piece Robes proposed is looked for in the catalogue
 // (look prompt PRD S5), all the ways at once. A piece she owns or one from her wishlist is left
@@ -296,6 +296,7 @@ export function specFromWay(
       retailerHint: p.retailerHint,
       pricePoint: p.pricePoint,
       ...(p.url ? { url: p.url } : {}),
+      ...(p.picture ? { picture: p.picture } : {}),
       role: role ?? 'canvas',
       // A piece from her wishlist (Shop on, v7) is already hers to find.
       wishlisted: Boolean(p.wishlistItemId),

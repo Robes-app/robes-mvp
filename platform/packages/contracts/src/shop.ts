@@ -1,6 +1,6 @@
-import { SHOP_RESULTS_MAX } from '@robes/core/shop';
+import { SHOP_IMAGE_ORIGIN, SHOP_RESULTS_MAX } from '@robes/core/shop';
 import { z } from 'zod';
-import { LEGACY_CATEGORY } from './wardrobe';
+import { LEGACY_CATEGORY, type PieceImage } from './wardrobe';
 
 // The Shop (look prompt PRD H): she types what she is looking for, and the answer is pieces she
 // can buy, held to her investment level, the brands she named first.
@@ -12,6 +12,38 @@ export const ShopSearchInput = z.object({
 export type ShopSearchInput = z.infer<typeof ShopSearchInput>;
 
 const https = z.url({ protocol: /^https$/ }).max(2048);
+
+// The catalogue's picture of a piece from the Shop, as a look's proposal carries it: an https
+// address on the catalogue's own CDN, the one origin the web's img-src allows. Anything else reads
+// as no picture, never as a failure, so a stored row is never lost over its picture.
+export const ShopPicture = https
+  .refine((url) => {
+    try {
+      return new URL(url).origin === SHOP_IMAGE_ORIGIN;
+    } catch {
+      return false;
+    }
+  })
+  .nullable()
+  .optional()
+  .catch(null);
+
+// That picture in the shape every piece thumbnail draws (`pieceSources` / `pieceSource`): shown
+// whole on white, as a cutout is. It is no asset of hers: the id is the nil one and nothing reads
+// it, there are no renditions, and Robes holds no copy.
+export function shopPictureImage(picture: string | null | undefined): PieceImage | null {
+  return picture
+    ? {
+        assetId: '00000000-0000-0000-0000-000000000000',
+        status: 'ready',
+        width: null,
+        height: null,
+        blurhash: null,
+        renditions: [],
+        cutout: picture,
+      }
+    : null;
+}
 
 // One piece to buy. Nothing here is stored: only a piece she hearts or adds to a look is written
 // (H11), as a wish or a piece to find. `url` is the shop's page for it and is good for a while,

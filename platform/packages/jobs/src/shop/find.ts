@@ -35,6 +35,8 @@ export interface Found {
   retailerHint: string;
   pricePoint: string;
   url: string;
+  // The catalogue's picture of it, where it has one.
+  picture?: string;
 }
 
 const PER_PIECE = 12;
@@ -149,6 +151,7 @@ export function createShopFinder(
                 retailerHint: item.retailer.slice(0, 60),
                 pricePoint: pricePoint(item.price, item.currency),
                 url: item.url,
+                ...(item.image ? { picture: item.image } : {}),
               }
             : null;
         } catch (err) {

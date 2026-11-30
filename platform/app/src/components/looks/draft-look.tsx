@@ -8,6 +8,7 @@ import {
   lookStack,
   type Model,
   type Piece,
+  shopPictureImage,
   type Wish,
   wishRow,
 } from '@robes/contracts';
@@ -1140,7 +1141,10 @@ function DraftBody({
   const imageOf = (row: RackRow) =>
     row.pieceId
       ? pieceOf(row.pieceId)?.image
-      : (wishFor(row)?.image ?? look.proposalImages?.[row.key] ?? null);
+      : (wishFor(row)?.image ??
+        look.proposalImages?.[row.key] ??
+        // A piece from the Shop shows the catalogue's own picture.
+        shopPictureImage(row.proposal?.picture));
   // Robes' look opens on the tiles and hers on the list; either opens on the list once more than
   // two in five of its pieces have no photograph to tile (Annie, 18 Nov). Read on every render, so
   // wishes that load after the look still count. Native twin: DraftLook.tsx.

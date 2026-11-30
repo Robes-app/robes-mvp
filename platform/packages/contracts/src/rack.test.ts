@@ -214,7 +214,7 @@ describe('shopRow', () => {
         currency: 'GBP',
         retailer: 'cos.com',
         url: 'https://buy.trychannel3.com/a',
-        image: null,
+        image: 'https://cdn.trychannel3.com/a',
       },
       'p-shop0001',
     );
@@ -230,6 +230,26 @@ describe('shopRow', () => {
       wishlisted: false,
       wishlistItemId: null,
       url: 'https://buy.trychannel3.com/a',
+      picture: 'https://cdn.trychannel3.com/a',
     });
+  });
+});
+
+describe('a Shop piece’s picture on a proposal', () => {
+  it('is kept only from the catalogue CDN, and a bad one never fails the row', async () => {
+    const { Proposal, shopPictureImage } = await import('./index');
+    const row = { key: 'p-shop0001', name: 'Flare jeans', category: 'Bottoms' };
+    const read = (picture: unknown) => Proposal.parse({ ...row, picture }).picture;
+    expect(read('https://cdn.trychannel3.com/a')).toBe('https://cdn.trychannel3.com/a');
+    expect(read('https://evil.example/a.jpg')).toBeNull();
+    expect(read('http://cdn.trychannel3.com/a')).toBeNull();
+    expect(read(42)).toBeNull();
+    expect(Proposal.parse(row).picture).toBeUndefined();
+    // Drawn as a cutout is: whole, on white, with nothing of hers behind it.
+    expect(shopPictureImage('https://cdn.trychannel3.com/a')).toMatchObject({
+      cutout: 'https://cdn.trychannel3.com/a',
+      renditions: [],
+    });
+    expect(shopPictureImage(null)).toBeNull();
   });
 });

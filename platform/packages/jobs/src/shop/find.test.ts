@@ -85,7 +85,7 @@ describe('createShopFinder', () => {
     expect((await find(her, [jeans]))[0]).toMatchObject({ brand: 'Mango' });
   });
   it('finds a real piece within her ceiling for its category, in her market', async () => {
-    const search = vi.fn(async () => [item()]);
+    const search = vi.fn(async () => [item({ image: 'https://cdn.trychannel3.com/a' })]);
     const find = createShopFinder(
       { search, brandIdsFor: async () => [] } as never,
       async () => true,
@@ -97,6 +97,7 @@ describe('createShopFinder', () => {
         retailerHint: 'mango.com',
         pricePoint: '€60',
         url: 'https://buy.trychannel3.com/a',
+        picture: 'https://cdn.trychannel3.com/a',
       },
     ]);
     expect(search).toHaveBeenCalledWith({

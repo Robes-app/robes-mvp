@@ -19,4 +19,20 @@ describe('keepServerFields', () => {
     expect(out?.map((p) => p.anchor)).toEqual([true, undefined, undefined]);
     expect(out?.[0]).toMatchObject({ wishlisted: true, wishlistItemId: 'w1' });
   });
+  it('keeps a Shop piece’s picture when an older phone sends the row back without it', () => {
+    const picture = 'https://cdn.trychannel3.com/a';
+    const out = keepServerFields(
+      [
+        { key: 'p-aaaa1111', name: 'Flare jeans' },
+        { key: 'p-bbbb2222', name: 'Black mules', picture: null },
+      ],
+      [
+        { key: 'p-aaaa1111', name: 'Flare jeans', picture },
+        { key: 'p-bbbb2222', name: 'Black mules', picture },
+      ],
+    );
+    // Absent is an old build; null is the row saying it has none.
+    expect(out?.[0]?.picture).toBe(picture);
+    expect(out?.[1]?.picture).toBeNull();
+  });
 });
