@@ -65,6 +65,13 @@ test('an emptied caption is refused: the look keeps its name and nothing is sent
   expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
 });
 
+// The diary opens on this month: on its last day, tomorrow is a month on (30 Nov: these tests
+// looked for 1 December in November).
+async function toMonthOf(date: string) {
+  if (monthOf(date) === monthOf(localDate())) return;
+  await fireEvent.press(await screen.findByRole('button', { name: lookbook.diary.nextMonth }));
+}
+
 test('the diary on the picture opens the one diary drawer and pins the chosen local date', async () => {
   mockFetch({
     [`GET /looks/${LOOK_ID}`]: look(),
@@ -75,6 +82,7 @@ test('the diary on the picture opens the one diary drawer and pins the chosen lo
   await renderWithApi(<LookScreen id={LOOK_ID} />);
   await fireEvent.press(await screen.findByRole('button', { name: lookbook.savedLook.schedule }));
   const [, tomorrow] = nextDays(2);
+  await toMonthOf(tomorrow ?? '');
   await fireEvent.press(await screen.findByLabelText(longDate(tomorrow ?? '')));
   await fireEvent.press(screen.getByRole('button', { name: lookbook.diary.put }));
   const pin = (globalThis.fetch as jest.Mock).mock.calls.find(([url]) =>
@@ -111,6 +119,7 @@ test('a day already carrying the look opens that day from the drawer (L7)', asyn
   });
   await renderWithApi(<LookScreen id={LOOK_ID} />);
   await fireEvent.press(await screen.findByRole('button', { name: lookbook.savedLook.schedule }));
+  await toMonthOf(tomorrow);
   await fireEvent.press(await screen.findByLabelText(longDate(tomorrow)));
   await act(async () => {
     await fireEvent.press(await screen.findByRole('button', { name: lookbook.diary.already }));

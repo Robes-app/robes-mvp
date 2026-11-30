@@ -127,6 +127,8 @@ export interface Proposal {
   capture?: CaptureRead | null;
   // The wish the draft was started from: the look's anchor (Style a piece on a wish).
   anchor?: boolean;
+  // The shop's own page for the piece (a seeded look's pieces; a piece picked in the Shop).
+  url?: string | null;
 }
 
 // Where a piece found in her photograph lives: its read, its crop, and her piece it looks like.

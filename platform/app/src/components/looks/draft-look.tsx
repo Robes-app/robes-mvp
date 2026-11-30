@@ -1790,7 +1790,7 @@ function DraftBody({
         mode={picker}
         onRack={onRackIds(rows)}
         onClose={() => setPicker(null)}
-        onPick={(pieces, wishes) => {
+        onPick={(pieces, wishes, shop) => {
           if (!picker) return;
           if ('swap' in picker) {
             const [piece] = pieces;
@@ -1806,8 +1806,9 @@ function DraftBody({
             else if (wish) capture.matchWish(picker.match.key, wish);
             return;
           }
-          editor.addAll(pieces, wishes);
+          editor.addAll(pieces, wishes, shop);
         }}
+        shop
         onSnap={(file) => {
           snapFor.current = picker ?? { add: true };
           void photo.file(file);

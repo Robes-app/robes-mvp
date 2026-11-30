@@ -20,7 +20,7 @@ export const wardrobe = {
   },
   deleted: 'Piece removed.',
   undo: 'Undo',
-  // The header's tabs (Front Door PRD rev 3 §7.1): Owned · Wishlist · Shop (not open yet). The
+  // The header's tabs (Front Door PRD rev 3 §7.1): Owned · Wishlist · Shop (shut until its flag is on). The
   // list under Owned is still "Pieces"; Inbox names the receipts.
   segments: {
     pieces: 'Pieces',
@@ -208,6 +208,23 @@ export const wardrobe = {
     remove: (label: string): string => `Remove ${label}`,
     // The filled heart on a wish's photograph (PRD rev 3 §7.2) lets it go.
     unwish: (label: string): string => `Remove ${label} from your wishlist`,
+  },
+  // The Shop (look prompt PRD H): one line to search with, then pieces to buy.
+  shop: {
+    placeholder: 'What are you searching for?',
+    search: 'Search',
+    clear: 'Clear the search',
+    results: 'Shop results',
+    nothing: 'Nothing found. Try other words.',
+    // How the results are ordered, and that a purchase may pay Robes (said wherever they show).
+    note: 'Your brands first, within your investment level. Robes may earn when you buy.',
+    // "€89 · cos.com"
+    meta: (price: string, retailer: string): string => `${price} · ${retailer}`,
+    open: (name: string, retailer: string): string => `Open ${name} at ${retailer}`,
+    wish: (name: string): string => `Add ${name} to your wishlist`,
+    wished: (name: string): string => `${name} added to your wishlist`,
+    wishedAlready: (name: string): string => `${name} is on your wishlist`,
+    pick: (name: string): string => `Include ${name} from the shop`,
   },
   // The one header (legacy a268ef0/809b13e): track + circle, category tabs, the 32pt count row.
   header: {

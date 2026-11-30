@@ -114,7 +114,11 @@ export function wishlistRepo(db: Db) {
         .executeTakeFirst();
     },
 
-    create(userId: UserId, wish: WishFields & { label: string; imageAssetId?: string | null }) {
+    // `category` is Robes' own (a piece from the Shop); her request never names one.
+    create(
+      userId: UserId,
+      wish: WishFields & { label: string; category?: string; imageAssetId?: string | null },
+    ) {
       return insertWish(db, userId, wish);
     },
 

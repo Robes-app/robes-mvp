@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { arrangeShop, brandKey, marketFor, onTopic, priceCeiling, topCeiling } from './index';
+
+describe('marketFor', () => {
+  it('follows her currency', () => {
+    expect(marketFor('GBP', 'Europe/London')).toEqual({ country: 'GB', currency: 'GBP' });
+    expect(marketFor('AUD', 'Australia/Sydney')).toEqual({ country: 'AU', currency: 'AUD' });
+  });
+  it('names a euro country from her timezone, else all of Europe', () => {
+    expect(marketFor('EUR', 'Europe/Dublin')).toEqual({ country: 'IE', currency: 'EUR' });
+    expect(marketFor('EUR', 'Europe/Lisbon')).toEqual({ country: 'EU', currency: 'EUR' });
+  });
+  it('reads an unknown currency as the euro', () => {
+    expect(marketFor('JPY', 'Asia/Tokyo')).toEqual({ country: 'EU', currency: 'EUR' });
+    expect(marketFor(null, null)).toEqual({ country: 'EU', currency: 'EUR' });
+  });
+});
+
+describe('priceCeiling', () => {
+  it('keeps a bag within what her year buys', () => {
+    expect(priceCeiling('under_500', 'Bags', 'EUR')).toBe(125);
+    expect(priceCeiling('500_1500', 'Bags', 'EUR')).toBe(375);
+    expect(priceCeiling('1500_5000', 'Bags', 'EUR')).toBe(1250);
+    expect(priceCeiling('5000_plus', 'Bags', 'EUR')).toBe(3000);
+  });
+  it('never lets a €5,000 bag through at any level', () => {
+    for (const level of ['under_500', '500_1500', '1500_5000', '5000_plus']) {
+      expect(topCeiling(level, 'EUR')).toBeLessThan(5000);
+    }
+  });
+  it('falls back to the second band without a level', () => {
+    expect(priceCeiling(null, 'Tops', 'EUR')).toBe(priceCeiling('500_1500', 'Tops', 'EUR'));
+    expect(priceCeiling('nonsense', 'Tops', 'EUR')).toBe(120);
+  });
+  it('scales to her currency', () => {
+    expect(priceCeiling('under_500', 'Bags', 'GBP')).toBe(105);
+    expect(priceCeiling('under_500', 'Bags', 'AUD')).toBe(205);
+  });
+  it('asks the catalogue for the highest ceiling', () => {
+    expect(topCeiling('under_500', 'EUR')).toBe(125);
+  });
+});
+
+describe('brandKey', () => {
+  it('matches two spellings of a brand', () => {
+    expect(brandKey('Sézane')).toBe(brandKey('sezane'));
+    expect(brandKey('Me+Em')).toBe(brandKey('Me + Em'));
+    expect(brandKey('& Other Stories')).toBe(brandKey('And Other Stories'));
+  });
+});
+
+describe('arrangeShop', () => {
+  const item = (id: string, brand: string | null, price: number, category = 'Tops' as const) => ({
+    id,
+    brand,
+    category,
+    price,
+  });
+  const opts = { level: 'under_500', currency: 'EUR' as const, brands: ['Sézane', 'COS'] };
+
+  it('leads with the brands she named, in the catalogue order', () => {
+    const out = arrangeShop(
+      [
+        item('a', 'Zara', 20),
+        item('b', 'COS', 35),
+        item('c', 'Mango', 30),
+        item('d', 'Sezane', 40),
+      ],
+      opts,
+    );
+    expect(out.map((x) => x.id)).toEqual(['b', 'd', 'a', 'c']);
+  });
+  it('drops what is above its own category ceiling', () => {
+    const out = arrangeShop(
+      [item('top', 'COS', 41), item('bag', 'COS', 120, 'Bags' as never), item('free', 'COS', 0)],
+      opts,
+    );
+    expect(out.map((x) => x.id)).toEqual(['bag']);
+  });
+  it('shows a piece once', () => {
+    expect(arrangeShop([item('a', 'COS', 20), item('a', 'COS', 20)], opts)).toHaveLength(1);
+  });
+  it('shows thirty at most', () => {
+    const many = Array.from({ length: 50 }, (_, i) => item(`p${i}`, null, 10));
+    expect(arrangeShop(many, opts)).toHaveLength(30);
+  });
+});
+
+describe('onTopic', () => {
+  const item = (id: string, category: 'Bags' | 'Accessories' | 'Shoes') => ({
+    id,
+    brand: 'Me+Em',
+    category,
+    price: 50,
+  });
+  it('keeps her brands to the category the search is about', () => {
+    const hers = [item('bag', 'Bags'), item('belt', 'Accessories')];
+    const all = [item('a', 'Bags'), item('b', 'Bags'), item('c', 'Shoes')];
+    expect(onTopic(hers, all).map((x) => x.id)).toEqual(['bag']);
+  });
+  it('keeps them all when the open search found nothing', () => {
+    expect(onTopic([item('belt', 'Accessories')], [])).toHaveLength(1);
+  });
+});

@@ -1,4 +1,5 @@
 import type { MediaConfig, ObservabilityConfig } from '@robes/config';
+import { SHOP_IMAGE_ORIGIN } from '@robes/core/shop';
 
 // Extra origins beyond 'self': imgOrigins serve media, connectOrigins take fetches (e.g. upload PUTs).
 export function buildCsp(opts: {
@@ -45,7 +46,8 @@ export function cspSources(
 ): { imgOrigins: string[]; connectOrigins: string[]; frameOrigins: string[] } {
   const delivery = media.deliveryOrigin ? [media.deliveryOrigin] : [];
   return {
-    imgOrigins: delivery,
+    // The Shop's pictures come straight from the catalogue's CDN (never stored by Robes).
+    imgOrigins: [...delivery, SHOP_IMAGE_ORIGIN],
     connectOrigins: [...delivery, media.uploadOrigin, ...observability.connectOrigins],
     frameOrigins: turnstile ? [TURNSTILE_ORIGIN] : [],
   };

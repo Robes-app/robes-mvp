@@ -34,7 +34,8 @@
     "./weather": "./src/weather/index.ts",
     "./fence": "./src/fence/index.ts",
     "./app-links": "./src/app-links/index.ts",
-    "./auth": "./src/auth/index.ts"
+    "./auth": "./src/auth/index.ts",
+    "./shop": "./src/shop/index.ts"
   },
   "scripts": {
     "test": "vitest run",
