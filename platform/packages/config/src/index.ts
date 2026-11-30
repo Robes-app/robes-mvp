@@ -213,6 +213,8 @@ export const appServerEnv = z
     REVERSE_GEOCODE_URL: z.url().optional(),
     // Only the dev inline worker calls Gemini from the web process; without it the fake is used.
     GEMINI_API_KEY: optionalSecret,
+    // The Shop's product catalogue (Channel3). Without it the Shop stays shut, whatever its flag.
+    CHANNEL3_API_KEY: optionalSecret,
     // SQS jobs-interactive queue; without it jobs run in-process after the response (dev only).
     JOBS_INTERACTIVE_QUEUE_URL: z.url().optional(),
     // The isolated link fetcher's queue (SEC-40); link imports are refused when deployed without it.

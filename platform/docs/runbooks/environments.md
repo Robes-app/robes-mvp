@@ -138,6 +138,7 @@ Sessions live in Postgres; sign-in is email OTP (passwordless) plus Apple and Go
 | `MEDIA_CLOUDFRONT_KEY_PAIR_ID`, `MEDIA_CLOUDFRONT_PRIVATE_KEY` | required outside dev. The private key is sensitive: copy the PEM from `cloudfront/signing-key` (single line with `\n` escapes is fine) |
 | `MEDIA_COOKIE_DOMAIN` | parent domain shared by the app and media host (`staging.byrobes.com` / `byrobes.com`) so web signed cookies reach CloudFront. Set it together with `MEDIA_PUBLIC_ORIGIN` = the `media.` domain; on the bare `*.cloudfront.net` origin the cookies never arrive |
 | `GEMINI_API_KEY` | only if the API makes sub-3 s model calls; otherwise workers only |
+| `CHANNEL3_API_KEY` | optional (30 Nov 2026): the Shop's product catalogue (Channel3). Sensitive; web tier only. Without it the Shop stays shut whatever the `shop` flag says; with it, an admin opens the Shop in `/admin/flags` |
 | `MAIL_FROM`, `SES_CONFIGURATION_SET` | `Robes <hello@staging.mail.byrobes.com>` / `robes-staging-email` (production: `mail.byrobes.com`, `robes-prod-email`) |
 | `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | optional pair (2026-11-03): the waitlist's human check; without it, its per-IP limit |
 | `NEXT_PUBLIC_POSTHOG_KEY` | required outside dev; publishable ingest key, read at runtime and passed to the browser |

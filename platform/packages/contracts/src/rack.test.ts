@@ -200,3 +200,36 @@ describe('a swap for a wish', () => {
     expect(swapForWish(rack, 'p-missing0', wish)).toBe(rack);
   });
 });
+
+describe('shopRow', () => {
+  it('puts a Shop piece on the rack as a piece to find with its shop page', async () => {
+    const { shopRow } = await import('./rack');
+    const row = shopRow(
+      {
+        id: '4PwlxxG',
+        name: 'Flare jeans',
+        brand: 'COS',
+        category: 'Bottoms',
+        price: 89,
+        currency: 'GBP',
+        retailer: 'cos.com',
+        url: 'https://buy.trychannel3.com/a',
+        image: null,
+      },
+      'p-shop0001',
+    );
+    expect(row).toMatchObject({
+      key: 'p-shop0001',
+      pieceId: null,
+      name: 'Flare jeans',
+      brand: 'COS',
+    });
+    expect(row.proposal).toMatchObject({
+      retailerHint: 'cos.com',
+      pricePoint: '£89',
+      wishlisted: false,
+      wishlistItemId: null,
+      url: 'https://buy.trychannel3.com/a',
+    });
+  });
+});

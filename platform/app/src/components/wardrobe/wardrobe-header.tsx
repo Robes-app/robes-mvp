@@ -5,15 +5,17 @@ import type { WardrobeLayout } from '@robes/core/wardrobe';
 import { SegmentedControl, Tabs } from '@robes/ui';
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { useFeatures } from '@/components/features';
 
 export { AddCircle } from '../add-circle';
 
-// Owned · Wishlist · Shop: Shop stands disabled until the Shop PRD lands (plan R10). Waiting
-// receipts are announced by the bell, not on the page. The native twin is
+// Owned · Wishlist · Shop: Shop stands disabled while its flag is off (look prompt PRD H1).
+// Waiting receipts are announced by the bell, not on the page. The native twin is
 // mobile/src/features/wardrobe/WardrobeHeader.tsx.
 const VIEWS = [
   { value: '/wardrobe', label: wardrobe.segments.owned },
   { value: '/wardrobe/wishlist', label: wardrobe.segments.wishlist },
+  { value: '/wardrobe/shop', label: wardrobe.segments.shop },
 ] as const;
 export type WardrobeView = (typeof VIEWS)[number]['value'];
 const TABS = [wardrobe.segments.owned, wardrobe.segments.wishlist, wardrobe.segments.shop] as const;
@@ -31,6 +33,7 @@ export function WardrobeHeader({
   children?: ReactNode;
 }) {
   const router = useRouter();
+  const { shop } = useFeatures();
   return (
     <header className="flex flex-col gap-3">
       <h1 className="sr-only">{wardrobe.title}</h1>
@@ -47,7 +50,7 @@ export function WardrobeHeader({
             [wardrobe.segments.wishlist]: 'heart',
             [wardrobe.segments.shop]: 'shop',
           }}
-          disabled={[wardrobe.segments.shop]}
+          disabled={shop ? [] : [wardrobe.segments.shop]}
           trailing={add}
         />
         {children}

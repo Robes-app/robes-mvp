@@ -1,17 +1,26 @@
-import type { Piece, Wish } from '@robes/contracts';
+import type { Piece, ShopItem, Wish } from '@robes/contracts';
 import { lookbook, wardrobe } from '@robes/copy';
 import { theName } from '@robes/core/looks';
 import { formatPrice } from '@robes/core/wardrobe';
-import { Button, IconButton, PrimaryScope, Tabs, Text } from '@robes/ui-native';
+import { Icon } from '@robes/icons/native';
+import { Button, IconButton, PrimaryScope, Tabs, Text, useColor } from '@robes/ui-native';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { FlatList, Platform, Pressable, View } from 'react-native';
 import { DetentSheet } from '@/components/DetentSheet';
+import {
+  ShopField,
+  ShopPicture,
+  ShopStatus,
+  shopMeta,
+  useShopSearch,
+} from '@/features/shop/ShopParts';
 import { addPiecesHref } from '@/features/wardrobe/add/flow';
 import { useAllPieces } from '@/features/wardrobe/pieces';
 import { WardrobeGrid } from '@/features/wardrobe/WardrobeGrid';
 import { useAllWishes } from '@/features/wardrobe/wishlist';
 import { nativeAnalytics } from '@/lib/analytics';
+import { useFeatures } from '@/lib/features';
 
 const copy = lookbook.draftLook.picker;
 const match = lookbook.draftLook.capture.match;
@@ -29,14 +38,15 @@ export type PickerMode =
 type WishItem = Wish & { meta: string | null };
 
 // The Add Pieces picker (Front Door PRD rev 3 §4.6; Felix's WardrobePicker): a full-height
-// subview with OWNED · WISHLIST · SHOP as underline tabs (Shop stands disabled until its PRD,
-// plan R10) and the framed + for a new piece at the rail's end; under them the WardrobeGrid —
+// subview with OWNED · WISHLIST · SHOP as underline tabs (Shop opens for an add, where the look
+// takes Shop pieces and its flag is on: look prompt PRD H7) and the framed + for a new piece at the rail's end; under them the WardrobeGrid —
 // category chips with counts, the 3-up grid with a tick on every piece — and the ink ADD PIECES
 // at the foot. A wish joins the rack as a piece to find. A swap picks one of her pieces or a wish and
 // confirms with "Swap it in"; a match (a piece found in her photograph, Capture PRD 1c.7) picks
 // the piece of hers it is, or a wish from her wishlist, under "Match to your wardrobe" and MATCH
 // PIECE. Its + opens Add your pieces as elsewhere, and a piece she photographs there takes the
-// found row; on WISHLIST the + saves the found piece as a new wish (TestFlight 20 Nov). Closing
+// found row; on WISHLIST the + saves the found piece as a new wish (TestFlight 20 Nov). On SHOP she
+// searches and ticks pieces to buy, which join the rack as pieces to find. Closing
 // changes nothing. Web twin:
 // app/src/components/looks/piece-picker.tsx.
 export function PiecePicker({
@@ -48,12 +58,13 @@ export function PiecePicker({
   onSaveWish,
   onAddPieces,
   onGone,
+  shop: takesShop = false,
 }: {
   mode: PickerMode | null;
   // The pieces and wishes already on the rack, by id.
   onRack: readonly string[];
   onClose: () => void;
-  onPick: (pieces: Piece[], wishes: Wish[]) => void;
+  onPick: (pieces: Piece[], wishes: Wish[], shop: ShopItem[]) => void;
   // "Photograph one": the camera, and the photograph files straight in and onto the look.
   onSnap?: () => void;
   // A match's + on WISHLIST: the found piece is saved to her wishlist as a new wish.
@@ -63,6 +74,8 @@ export function PiecePicker({
   onAddPieces?: () => void;
   // The sheet has fully gone (on iOS, its dismissal finished).
   onGone?: () => void;
+  // The look takes pieces from the Shop (an add on its editor): the SHOP tab opens.
+  shop?: boolean;
 }) {
   const router = useRouter();
   // What the + opens once the sheet has gone: iOS presents nothing over a sheet still leaving,
@@ -84,6 +97,10 @@ export function PiecePicker({
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<Piece[]>([]);
   const [pickedWishes, setPickedWishes] = useState<WishItem[]>([]);
+  const [pickedShop, setPickedShop] = useState<ShopItem[]>([]);
+  const shop = useShopSearch('picker');
+  const { features } = useFeatures();
+  const ink = useColor('ink');
   // The row's category leads a swap; everything is reset as the picker opens.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per opening, not per prop.
   useEffect(() => {
@@ -93,6 +110,8 @@ export function PiecePicker({
     });
     setPicked([]);
     setPickedWishes([]);
+    setPickedShop([]);
+    shop.clear();
     setQuery('');
     setTab(TABS[0]);
     setCategory(swapping?.category ?? null);
@@ -131,13 +150,19 @@ export function PiecePicker({
           : [...p, wish],
     );
   };
-  const count = picked.length + pickedWishes.length;
+  const toggleShop = (item: ShopItem) =>
+    setPickedShop((p) =>
+      p.some((x) => x.id === item.id) ? p.filter((x) => x.id !== item.id) : [...p, item],
+    );
+  const count = picked.length + pickedWishes.length + pickedShop.length;
   const confirm = () => {
     if (!count) return;
     onPick(
       picked,
       pickedWishes.map(({ meta: _meta, ...wish }) => wish),
+      pickedShop,
     );
+    if (pickedShop.length) nativeAnalytics.track('shop_pieces_added', { count: pickedShop.length });
     onClose();
   };
   const choose = (next: string | null) => {
@@ -146,7 +171,9 @@ export function PiecePicker({
   };
   // The wishlist is always in reach, for a swap, an add or a match (Annie, 16 and 20 Nov): a wish
   // comes in as a piece to find.
-  const off: Tab[] = [TABS[2]];
+  // The Shop adds pieces to find; a swap or a match takes one of hers or a wish.
+  const shopOpen = takesShop && features.shop && !swapping;
+  const off: Tab[] = shopOpen ? [] : [TABS[2]];
   const savingWish = matching !== null && tab === TABS[1] && onSaveWish !== undefined;
   return (
     <DetentSheet
@@ -206,7 +233,59 @@ export function PiecePicker({
           }
           testID="picker-tabs"
         />
-        {tab === TABS[1] ? (
+        {tab === TABS[2] ? (
+          <View className="flex-1 gap-3">
+            <ShopField shop={shop} />
+            <FlatList
+              data={shop.asked === null ? [] : (shop.results.data?.items ?? [])}
+              keyExtractor={(item) => item.id}
+              numColumns={3}
+              keyboardShouldPersistTaps="handled"
+              ListHeaderComponent={<ShopStatus shop={shop} />}
+              style={{ flex: 1 }}
+              className="-mx-1.5"
+              renderItem={({ item }) => {
+                const ticked = pickedShop.some((x) => x.id === item.id);
+                return (
+                  <View style={{ width: '33.333%' }} className="mb-3 gap-1.5 px-1.5">
+                    <Pressable
+                      accessibilityRole="checkbox"
+                      accessibilityLabel={wardrobe.shop.pick(item.name)}
+                      accessibilityState={{ checked: ticked }}
+                      onPress={() => toggleShop(item)}
+                      className={`overflow-hidden rounded-input border ${
+                        ticked ? 'border-selected-line' : 'border-hairline'
+                      }`}
+                      testID={`shop-pick-${item.id}`}
+                    >
+                      <ShopPicture item={item} />
+                      <View
+                        className={`absolute top-1.5 right-1.5 size-5 items-center justify-center rounded-pill border ${
+                          ticked
+                            ? 'border-selected-line bg-selected'
+                            : 'border-surface-raised bg-surface-raised/70'
+                        }`}
+                      >
+                        {ticked ? <Icon name="check" size={11} color={ink} /> : null}
+                      </View>
+                    </Pressable>
+                    <Text
+                      size="small"
+                      numberOfLines={1}
+                      className="font-display"
+                      style={{ lineHeight: 16 }}
+                    >
+                      {item.name}
+                    </Text>
+                    <Text size="caption" tone="muted" numberOfLines={1}>
+                      {shopMeta(item)}
+                    </Text>
+                  </View>
+                );
+              }}
+            />
+          </View>
+        ) : tab === TABS[1] ? (
           <WardrobeGrid
             pieces={wishlist.isPending ? undefined : wishes}
             picked={pickedWishes}

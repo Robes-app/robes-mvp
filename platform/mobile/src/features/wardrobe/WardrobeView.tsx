@@ -13,7 +13,9 @@ import { FilterRow } from '@/features/filters/FilterRow';
 import { FilterSheet } from '@/features/filters/FilterSheet';
 import { SwatchGrid } from '@/features/filters/SwatchGrid';
 import { useWardrobeFilters, type WardrobeFilters } from '@/features/filters/use-wardrobe-filters';
+import { ShopView } from '@/features/shop/ShopView';
 import { errorMessage } from '@/lib/errors';
+import { useFeatures } from '@/lib/features';
 import { usePullRefresh } from '@/lib/pull-refresh';
 import { AddPiecesSheet } from './add/AddPiecesSheet';
 import { DeletePieceDialog } from './DeletePieceDialog';
@@ -24,7 +26,7 @@ import { useReread } from './reread';
 import { HeaderRow, SearchRow, type Segment } from './WardrobeHeader';
 import { WishlistView } from './WishlistView';
 
-const SEGMENTS: readonly Segment[] = ['pieces', 'wishlist'];
+const SEGMENTS: readonly Segment[] = ['pieces', 'wishlist', 'shop'];
 
 // A piece's row says its wears behind the calendar, or "New" before the first (PRD rev 3 §7.2).
 function pieceMeta(piece: Piece): RowMeta | null {
@@ -338,6 +340,7 @@ export function WardrobeView() {
   // The + and the empty states open the Add pieces sheet (PRD rev 3 §7.4): the three tiles over
   // the Wardrobe, filing to the segment she is on.
   const [adding, setAdding] = useState(false);
+  const { features } = useFeatures();
   // `?add=wardrobe|wishlist` (addPiecesHref: "add another", the old /wardrobe/add address): the
   // sheet up over the segment the pieces go to.
   useEffect(() => {
@@ -346,25 +349,29 @@ export function WardrobeView() {
     setAdding(true);
     router.setParams({ add: undefined });
   }, [params.add, router]);
+  // A link to the Shop while it is shut lands on her pieces.
+  const shown: Segment = segment === 'shop' && !features.shop ? 'pieces' : segment;
   return (
     <TabScreen
       glass
       title={copy.title}
       toolbar={
         <HeaderRow
-          segment={segment}
+          segment={shown}
           onSegment={setSegment}
-          addLabel={segment === 'wishlist' ? copy.header.savePiece : copy.header.addPiece}
+          shop={features.shop}
+          addLabel={shown === 'wishlist' ? copy.header.savePiece : copy.header.addPiece}
           onAdd={() => setAdding(true)}
         />
       }
     >
-      {segment === 'pieces' ? <Pieces onAdd={() => setAdding(true)} /> : null}
-      {segment === 'wishlist' ? <WishlistView /> : null}
+      {shown === 'pieces' ? <Pieces onAdd={() => setAdding(true)} /> : null}
+      {shown === 'wishlist' ? <WishlistView /> : null}
+      {shown === 'shop' ? <ShopView /> : null}
       <AddPiecesSheet
         open={adding}
         onClose={() => setAdding(false)}
-        to={segment === 'wishlist' ? 'wishlist' : 'wardrobe'}
+        to={shown === 'wishlist' ? 'wishlist' : 'wardrobe'}
       />
     </TabScreen>
   );

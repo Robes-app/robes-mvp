@@ -109,7 +109,7 @@ const ROUTES = {
   'GET /today': todayWith(ENTRIES),
   'GET /me/model': ON_ROBES,
   'GET /today/weather': { city: 'Dublin', tempRange: '9–14°C', condition: 'light rain' },
-  'GET /me/features': { trips: false },
+  'GET /me/features': { trips: false, shop: false },
 };
 
 test('the drawer’s words are the web’s (lib/diary.ts)', () => {

@@ -366,11 +366,16 @@ export function CardTile({
   onOpen,
   compact = false,
   onImage,
+  photo,
+  openLabel,
 }: {
   piece: CardPiece;
   status: CardStatus;
   action?: ReactNode;
   onOpen?: () => void;
+  // The Shop's tile: a picture that is not hers (the catalogue's own), and what its tap opens.
+  photo?: ReactNode;
+  openLabel?: string;
   // The Front Door's 3-up tile (PRD rev 3 §2.4): the photograph, the serif name on one line, the
   // meta; no eyebrow.
   compact?: boolean;
@@ -381,13 +386,15 @@ export function CardTile({
     <View className="flex-1 overflow-hidden rounded-soft border border-hairline bg-surface-raised">
       <Pressable
         accessibilityRole={onOpen ? 'button' : undefined}
-        accessibilityLabel={piece.label}
+        accessibilityLabel={openLabel ?? piece.label}
         onPress={onOpen}
         disabled={!onOpen}
       >
         <View className={compact ? 'bg-surface-raised p-1.5' : 'bg-surface-raised p-3.5'}>
           <View className="overflow-hidden rounded-crisp">
-            <Photo piece={piece} width={compact ? 120 : 180} aspect="3:4" fit="contain" />
+            {photo ?? (
+              <Photo piece={piece} width={compact ? 120 : 180} aspect="3:4" fit="contain" />
+            )}
           </View>
           {onImage ? <View className="absolute right-2 bottom-2">{onImage}</View> : null}
         </View>
