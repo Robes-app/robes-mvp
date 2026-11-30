@@ -136,6 +136,8 @@ test('compose a look, wear it today with undo, plan it, then unpin and undo', as
     timeZone: 'UTC',
   }).format(new Date(`${tomorrow}T00:00:00Z`));
   await page.getByRole('button', { name: 'Schedule look' }).click();
+  // The diary opens on this month: on its last day, tomorrow is a month on.
+  if (tomorrow.endsWith('-01')) await diary.getByRole('button', { name: 'Next month' }).click();
   await diary.getByRole('button', { name: longTomorrow }).click();
   await diary.getByRole('button', { name: 'Put it in the diary' }).click();
   await expect(page.getByRole('listitem').getByText(/is in your diary for/)).toBeVisible();
