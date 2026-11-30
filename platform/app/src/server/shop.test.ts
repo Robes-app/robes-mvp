@@ -105,6 +105,7 @@ describe('wishFromShop', () => {
       currency: 'EUR',
       sourceUrl: 'https://buy.trychannel3.com/cos-tee',
       sourceLabel: 'cos.com',
+      pictureUrl: null,
     });
   });
   it('files nothing above her level, or that the catalogue no longer holds', async () => {

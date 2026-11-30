@@ -1,4 +1,4 @@
-import { SHOP_IMAGE_ORIGIN, SHOP_RESULTS_MAX } from '@robes/core/shop';
+import { SHOP_RESULTS_MAX, shopPicture } from '@robes/core/shop';
 import { z } from 'zod';
 import { LEGACY_CATEGORY, type PieceImage } from './wardrobe';
 
@@ -17,13 +17,7 @@ const https = z.url({ protocol: /^https$/ }).max(2048);
 // address on the catalogue's own CDN, the one origin the web's img-src allows. Anything else reads
 // as no picture, never as a failure, so a stored row is never lost over its picture.
 export const ShopPicture = https
-  .refine((url) => {
-    try {
-      return new URL(url).origin === SHOP_IMAGE_ORIGIN;
-    } catch {
-      return false;
-    }
-  })
+  .refine((url) => shopPicture(url) !== null)
   .nullable()
   .optional()
   .catch(null);

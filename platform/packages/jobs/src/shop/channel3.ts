@@ -1,4 +1,4 @@
-import { brandKey, SHOP_IMAGE_ORIGIN, type ShopCategory, type ShopMarket } from '@robes/core/shop';
+import { brandKey, type ShopCategory, type ShopMarket, shopPicture } from '@robes/core/shop';
 import { categoryFromWords } from '@robes/core/taxonomy';
 import { z } from 'zod';
 
@@ -24,7 +24,17 @@ const Product = z.object({
   id: z.string(),
   title: z.string(),
   brands: z.array(z.object({ name: z.string() })).nullish(),
-  images: z.array(z.object({ url: z.string(), is_main_image: z.boolean().nullish() })).nullish(),
+  images: z
+    .array(
+      z.object({
+        url: z.string(),
+        cleaned_url: z.string().nullish(),
+        is_main_image: z.boolean().nullish(),
+        shot_type: z.string().nullish(),
+      }),
+    )
+    .nullish(),
+  sticker_url: z.string().nullish(),
   category: z
     .object({ title: z.string(), path: z.array(z.object({ title: z.string() })).nullish() })
     .nullish(),
@@ -63,11 +73,27 @@ const httpsOnly = (url: string | null | undefined): string | null => {
     return null;
   }
 };
-// A picture is shown only from the catalogue's own CDN.
-const pictureOf = (url: string | null | undefined): string | null => {
-  const ok = httpsOnly(url);
-  return ok && new URL(ok).origin === SHOP_IMAGE_ORIGIN ? ok : null;
-};
+// The picture of a piece is the piece alone wherever the catalogue has one, never a model
+// wearing it (testing 30 Nov: rack thumbnails were catalogue models). In order: its sticker (the
+// product cut out, on four in five pieces), a background-removed shot, a flat lay or hero shot,
+// and only then the catalogue's main image, which is on a model about half the time.
+const ALONE = ['flat_lay', 'hero', 'angle_view', 'packaging'];
+function pictureFor(p: z.infer<typeof Product>): string | null {
+  const images = p.images ?? [];
+  const main = images.find((i) => i.is_main_image) ?? images[0];
+  const candidates = [
+    p.sticker_url,
+    main?.cleaned_url,
+    images.find((i) => i.cleaned_url)?.cleaned_url,
+    ...ALONE.map((shot) => images.find((i) => i.shot_type === shot)?.url),
+    main?.url,
+  ];
+  for (const url of candidates) {
+    const picture = shopPicture(url);
+    if (picture) return picture;
+  }
+  return null;
+}
 
 // The shop as she reads it: its address without the storefront's prefix ("shop.mango.com" is
 // "mango.com").
@@ -126,8 +152,6 @@ export function toItem(raw: unknown, currency: string): CatalogueItem | null {
     )
     .sort((a, b) => a.price.price - b.price.price)[0];
   if (!offer || !p.title.trim()) return null;
-  const images = p.images ?? [];
-  const main = images.find((i) => i.is_main_image) ?? images[0];
   return {
     id: p.id.slice(0, 64),
     name: p.title.trim().slice(0, 200),
@@ -137,7 +161,7 @@ export function toItem(raw: unknown, currency: string): CatalogueItem | null {
     currency,
     retailer: retailerOf(offer.domain).slice(0, 120) || offer.domain.slice(0, 120),
     url: offer.url,
-    image: pictureOf(main?.url),
+    image: pictureFor(p),
   };
 }
 

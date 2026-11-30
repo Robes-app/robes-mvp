@@ -763,6 +763,7 @@ export interface WishlistItems {
   label: string;
   material: string | null;
   note: string | null;
+  pictureUrl: string | null;
   price: Numeric | null;
   print: string | null;
   promotedItemId: string | null;

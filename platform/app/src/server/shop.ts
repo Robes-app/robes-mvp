@@ -61,8 +61,8 @@ export async function searchShop(
 }
 
 // The heart on a Shop piece (PRD H6): the piece is read again from the catalogue by its id, so the
-// wish carries today's price and link and nothing the request said about it, and it is filed only
-// while it is still within her level. The wish has no picture yet.
+// wish carries today's price, link and picture and nothing the request said about it, and it is
+// filed only while it is still within her level.
 // shortcut: a wish keeps the link read now; the catalogue's links are good for a while, not for
 // ever, and nothing refreshes a saved one yet.
 export async function wishFromShop(
@@ -94,6 +94,7 @@ export async function wishFromShop(
       currency: item.currency,
       sourceUrl: item.url,
       sourceLabel: item.retailer,
+      pictureUrl: item.image,
     }),
   );
 }
