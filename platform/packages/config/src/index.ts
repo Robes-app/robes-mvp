@@ -408,6 +408,10 @@ export const workerEnv = z
     // Gemini: a Secrets Manager ARN in AWS; a plain key (or none → offline fake) in dev.
     GEMINI_API_KEY: z.string().min(1).optional(),
     GEMINI_API_KEY_SECRET_ARN: z.string().startsWith('arn:').optional(),
+    // The Shop's catalogue (Channel3), for the real pieces a styling job finds: an ARN in AWS, a
+    // plain key in dev, or neither (a new piece then stays as Robes wrote it).
+    CHANNEL3_API_KEY: z.string().min(1).optional(),
+    CHANNEL3_API_KEY_SECRET_ARN: z.string().startsWith('arn:').optional(),
     MEDIA_BUCKET: z.string().min(3).optional(),
     AWS_REGION: z.string().optional(),
     // notifyFn: links, sender, and the unsubscribe signing key (ARN in AWS, plain in dev).

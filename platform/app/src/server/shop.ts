@@ -4,10 +4,10 @@ import type { ShopResults, Wish } from '@robes/contracts';
 import { presenceOf } from '@robes/core/avatar';
 import { arrangeShop, marketFor, onTopic, priceCeiling, topCeiling } from '@robes/core/shop';
 import type { UserId } from '@robes/db';
+import { type Catalogue, CatalogueError, createChannel3 } from '@robes/jobs';
 import { repos } from './db';
 import { env } from './env';
 import { logger } from './logger';
-import { type Catalogue, CatalogueError, createChannel3 } from './shop/channel3';
 import { toWish } from './wishlist';
 
 const HERS_LIMIT = 12;

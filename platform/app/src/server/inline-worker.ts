@@ -1,10 +1,12 @@
 import 'server-only';
 import { createSystemRepositories } from '@robes/db';
 import {
+  createChannel3,
   createDayForecast,
   createDestinationWeather,
   createHandlers,
   createJobAi,
+  createShopFinder,
   createTripWeather,
   createWeather,
   fetchLink,
@@ -13,12 +15,17 @@ import {
 } from '@robes/jobs';
 import { db } from './db';
 import { env } from './env';
+import { isFlagEnabled } from './flags';
 import { logger } from './logger';
 import { mediaStorage } from './media';
 
 // Dev-only worker pipeline inside the web process (see jobs.ts); never reachable from a route.
 const system = createSystemRepositories(db);
 const ai = createJobAi({ appEnv: env.APP_ENV, geminiApiKey: env.GEMINI_API_KEY });
+// Real pieces for the ones a styling job proposes (Shop on), as the workers find them in AWS.
+const shop = env.CHANNEL3_API_KEY
+  ? createShopFinder(createChannel3(env.CHANNEL3_API_KEY), () => isFlagEnabled('shop'), logger)
+  : undefined;
 const renderLocally = async (key: string) => (await import('./local-rendition')).renderLocally(key);
 const handlers = createHandlers({
   // Same SSRF guard as the isolated fetcher; ALLOW_PRIVATE_FETCH (dev only) lets e2e use a local page.
@@ -56,6 +63,7 @@ const handlers = createHandlers({
     forecast: createDayForecast(),
     destination: createDestinationWeather(),
     ledger: system.ledger,
+    ...(shop ? { shop } : {}),
     // Stand-in for the S3 event → RenditionFn, as for uploads.
     onGenerated: renderLocally,
   },
@@ -75,6 +83,7 @@ const handlers = createHandlers({
     suggested: system.suggested,
     lookPrompt: system.lookPrompt,
     ledger: system.ledger,
+    ...(shop ? { shop } : {}),
   },
   avatarCell: {
     ai,

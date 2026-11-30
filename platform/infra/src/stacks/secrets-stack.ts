@@ -23,6 +23,8 @@ export const SECRET_SPECS = {
   falApiKey: { name: 'fal/api-key' },
   expoAccessToken: { name: 'expo/access-token' },
   unsubHmacKey: { name: 'unsub/hmac-key' },
+  // The Shop's product catalogue, for the styling jobs' real pieces (the web tier holds its own).
+  channel3ApiKey: { name: 'channel3/api-key' },
 } satisfies Record<string, SecretSpec>;
 
 export type SecretKey = keyof typeof SECRET_SPECS;

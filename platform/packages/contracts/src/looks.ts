@@ -536,6 +536,12 @@ export const AskTarget = z.union([
       // A swap to a piece on her wishlist keeps its row's identity.
       wishlisted: z.boolean().optional(),
       wishlistItemId: z.uuid().nullable().optional(),
+      // The shop's page for it, when Robes found the piece in the catalogue (Shop on).
+      url: z
+        .url({ protocol: /^https$/ })
+        .max(2048)
+        .nullable()
+        .optional(),
     }),
   }),
 ]);

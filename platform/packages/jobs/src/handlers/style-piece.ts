@@ -39,6 +39,7 @@ import type { MediaStorage } from '@robes/media/storage';
 import { z } from 'zod';
 import { pieceReference } from '../piece-photo';
 import { JobError, type JobHandler } from '../runtime';
+import type { Found, ShopFinder, ShopFor } from '../shop/find';
 import type { DayForecastFor, DestinationWeatherFor } from '../weather';
 import { drawSuggestedFrame, type FrameRackPiece, modelReference } from './look-frame';
 
@@ -59,6 +60,8 @@ export interface StylePieceDeps {
   destination?: DestinationWeatherFor;
   // Generated frames are stored as uploads; AWS renders them from the S3 event, dev renders here.
   onGenerated?(key: string): Promise<void>;
+  // The Shop's catalogue (absent, or its flag off: a new piece stays as Robes wrote it).
+  shop?: ShopFinder;
   now?: () => Date;
 }
 
@@ -228,10 +231,44 @@ export function holdWish(proposals: Record<string, unknown>[], wish: AnchorWish)
   proposals.unshift({ ...row, key: found?.key ?? row.key, role: found?.role ?? 'anchor' });
 }
 
+// A new piece once the Shop's catalogue has answered: found, it carries the real piece's name,
+// brand, shop, price and page.
+export type ShopPiece = StoredPiece & { url?: string };
+
+// With Shop on (`mix`, `new`), every new piece Robes proposed is looked for in the catalogue
+// (look prompt PRD S5), all the ways at once. A piece she owns or one from her wishlist is left
+// alone, and so is one the catalogue has no match for: it stays a piece to find.
+export async function shopPieces(
+  ways: readonly StoredPiece[][],
+  her: ShopFor,
+  balance: string | null | undefined,
+  find: ShopFinder,
+): Promise<ShopPiece[][]> {
+  if (balance !== 'mix' && balance !== 'new') return ways.map((w) => [...w]);
+  const wanted = ways.flatMap((pieces, w) =>
+    pieces.flatMap((p, i) => (p.pieceId || p.wishlistItemId ? [] : [{ w, i, piece: p }])),
+  );
+  const found = await find(
+    her,
+    wanted.map(({ piece }) => piece),
+  );
+  const byPlace = new Map<string, Found>();
+  wanted.forEach(({ w, i }, n) => {
+    const hit = found[n];
+    if (hit) byPlace.set(`${w}:${i}`, hit);
+  });
+  return ways.map((pieces, w) =>
+    pieces.map((p, i): ShopPiece => {
+      const hit = byPlace.get(`${w}:${i}`);
+      return hit ? { ...p, ...hit } : p;
+    }),
+  );
+}
+
 // A suggested look from one way (legacy _lkSuggSpec): her pieces with their roles, the anchor
 // always on the rack, the rest proposals; the scene line is the note under the frame.
 export function specFromWay(
-  way: { title: string; scene: string; pieces: StoredPiece[] },
+  way: { title: string; scene: string; pieces: ShopPiece[] },
   setIndex: number,
   o: {
     anchorPieceId: string | null;
@@ -258,6 +295,7 @@ export function specFromWay(
       brand: p.brand,
       retailerHint: p.retailerHint,
       pricePoint: p.pricePoint,
+      ...(p.url ? { url: p.url } : {}),
       role: role ?? 'canvas',
       // A piece from her wishlist (Shop on, v7) is already hers to find.
       wishlisted: Boolean(p.wishlistItemId),
@@ -841,11 +879,22 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
         styleCtx.gender === 'man' || styleCtx.gender === 'woman'
           ? styleCtx.gender
           : (out.wearer ?? 'woman');
-      const ways = out.ways.slice(0, count).map((w) => ({
+      const written = out.ways.slice(0, count).map((w) => ({
         ...w,
         scene: sceneOf(w),
         pieces: markWants(normalisePieces(w.pieces, styleCtx.closet), styleCtx, steer),
       }));
+      // Real pieces for the new ones, before anything is stored or drawn: the set, the rack and
+      // the picture all carry the piece she can buy.
+      const real: ShopPiece[][] = deps.shop
+        ? await shopPieces(
+            written.map((w) => w.pieces),
+            { ...styleCtx.shop, gender: styleCtx.gender, brands: styleCtx.styleDna.brands },
+            steer.balance,
+            deps.shop,
+          )
+        : written.map((w) => w.pieces);
+      const ways = written.map((w, i) => ({ ...w, pieces: real[i] ?? w.pieces }));
       const label = fallback ? FALLBACK_PIECE : anchor.label;
       const setId = await deps.styling.createSet(ctx.userId, {
         jobId: ctx.jobId,

@@ -14,6 +14,7 @@ import {
 import { LookAskJobInput, type LookAskResult } from '@robes/contracts';
 import type { SystemRepositories } from '@robes/db';
 import { JobError, type JobHandler } from '../runtime';
+import type { Found, ShopFinder } from '../shop/find';
 
 // A wish's price as a proposal's price point ("€120"); none when it has no price.
 function priceOf(price: number | null, currency: string | null): string {
@@ -29,6 +30,8 @@ export interface LookAskDeps {
   // Her brief and memory belong to the style memory; the prompt only notices and remembers.
   lookPrompt: Pick<SystemRepositories['lookPrompt'], 'notice' | 'remember'>;
   ledger: Pick<SystemRepositories['ledger'], 'record'>;
+  // The Shop's catalogue (absent, or its flag off: a new piece stays as Robes wrote it).
+  shop?: ShopFinder;
 }
 
 // The look prompt (legacy /api/look/ask): her words read against the rack she sent, an edit back,
@@ -197,12 +200,29 @@ export function createLookAskHandler(deps: LookAskDeps): JobHandler {
       }
       const answer = normaliseAnswer(out, askCtx);
       const keyAt = (i: number) => rows[i]?.key;
+      // With Shop on, each new piece Robes proposes is looked for in the Shop's catalogue (look
+      // prompt PRD S5): found, the row carries the real piece and its shop page; else it stays a
+      // piece to find. A piece of hers or a wish is never looked for.
+      type NewPiece = Extract<Answer['adds'][number], { proposal: unknown }>['proposal'];
+      const fresh: NewPiece[] = [...answer.swaps.map((s) => s.to), ...answer.adds].flatMap((to) =>
+        'poolIndex' in to ? [] : [to.proposal],
+      );
+      const hits =
+        shopOn && deps.shop && fresh.length
+          ? await deps.shop({ ...her.shop, gender: her.gender, brands: her.styleDna.brands }, fresh)
+          : [];
+      const real = new Map<NewPiece, Found>();
+      fresh.forEach((p, n) => {
+        const hit = hits[n];
+        if (hit) real.set(p, hit);
+      });
       // What a swap or an add lands as: a piece she owns, a wish (which keeps its identity), or a
       // new piece Robes proposes.
       const target = (
         to: Answer['swaps'][number]['to'],
       ): LookAskResult['swaps'][number]['to'] | null => {
-        if (!('poolIndex' in to)) return { proposal: { ...to.proposal, color: '' } };
+        if (!('poolIndex' in to))
+          return { proposal: { ...to.proposal, color: '', ...real.get(to.proposal) } };
         const entry = pool[to.poolIndex];
         if (!entry) return null;
         if (entry.kind === 'wish') {

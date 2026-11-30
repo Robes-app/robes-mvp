@@ -168,7 +168,7 @@ describe.each(['staging', 'production'] as const)('%s IAM', (stageName) => {
 
   it('workers get exactly the secrets they need', () => {
     const expected: Record<string, string[]> = {
-      generate: ['database/url', 'fal/api-key', 'gemini/api-key'],
+      generate: ['channel3/api-key', 'database/url', 'fal/api-key', 'gemini/api-key'],
       batch: ['database/url', 'gemini/api-key'],
       notify: ['database/url', 'expo/access-token', 'unsub/hmac-key'],
       maintenance: ['database/url'],
