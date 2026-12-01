@@ -39,7 +39,7 @@ export const FoundPiece = z.object({
   wardrobe_index: z.number().int(),
   match_confidence: z.number(),
   // Her next likeliest pieces after `wardrobe_index`, for Looks like your… once she says the first
-  // is not it (Annie, 27 Nov; from #281).
+  // is not it (Annie, 27 Nov; from PR 281).
   also_indexes: z.array(z.number().int()).max(2),
 });
 export type FoundPiece = z.infer<typeof FoundPiece>;

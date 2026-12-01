@@ -91,7 +91,7 @@ describe('wardrobe-pieces v5: the read in two steps', () => {
   });
 });
 
-describe('her next likeliest pieces (Looks like your…, from #281)', () => {
+describe('her next likeliest pieces (Looks like your…, from PR 281)', () => {
   const closet = [
     { id: 'a', label: 'White running shoes', category: 'Shoes', color: 'White', brand: null },
     { id: 'b', label: 'White trail runners', category: 'Shoes', color: 'White', brand: null },
