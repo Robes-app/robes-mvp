@@ -153,21 +153,34 @@ export function ImageManager({
         className="flex-1"
       >
         {cards.map((card) => {
-          const label = card.kind === 'robes' ? copy.robes : copy.photo(++photoNo);
+          const label =
+            card.kind === 'robes'
+              ? look.shot
+                ? copy.yourModel
+                : copy.robes
+              : card.kind === 'shot'
+                ? copy.shot
+                : copy.photo(++photoNo);
           return (
             <Card
-              key={card.kind === 'robes' ? 'robes' : card.kind === 'photo' ? card.id : card.assetId}
+              key={
+                card.kind === 'robes' || card.kind === 'shot'
+                  ? card.kind
+                  : card.kind === 'photo'
+                    ? card.id
+                    : card.assetId
+              }
               label={label}
               kind={card.kind}
             >
               <CardPicture look={look} card={card} alt={label} width={cardWidth} />
-              {card.kind === 'robes' ? (
+              {card.kind === 'robes' || card.kind === 'shot' ? (
                 // Robes drew this one: its sparkle, bottom-right (PRD 3.1).
                 <View pointerEvents="none" style={{ position: 'absolute', right: 10, bottom: 10 }}>
                   <Icon name="describe" size={16} color={SPARKLE} />
                 </View>
               ) : null}
-              {removable ? (
+              {removable && card.kind !== 'shot' ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`${copy.remove} · ${label}`}
@@ -324,6 +337,15 @@ export function CardPicture({
         blurhash={look.model?.blurhash ?? null}
         contentPosition={PERSON_CROP}
       />
+    ) : (
+      <View style={{ aspectRatio: 4 / 5 }} />
+    );
+  }
+  if (card.kind === 'shot') {
+    // Robes' own shot, kept beside her model on a look she dressed (Annie, 1 Dec).
+    const uri = renditionUri(look.shot, width);
+    return uri ? (
+      <Image source={uri} alt={alt} blurhash={look.shot?.blurhash ?? null} />
     ) : (
       <View style={{ aspectRatio: 4 / 5 }} />
     );

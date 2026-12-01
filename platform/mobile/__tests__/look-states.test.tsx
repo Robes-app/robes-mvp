@@ -218,6 +218,45 @@ test('a suggested look is the saved look’s page, signed by Robes; Save look fi
   });
 });
 
+// Annie, 1 Dec (Q16–Q18): a look Robes framed carries Dress your model; tapped, it is drawn on
+// her, never as a new frame. Once dressed, her model leads and the pill is gone.
+test('a suggestion offers Dress your model, drawn on her model; dressed, the pill is gone', async () => {
+  const shown = suggestion({ pieces: [{ piece: piece(), slot: null, role: 'anchor' }] });
+  const calls = mockFetch({
+    'GET /me': ME,
+    [`GET /looks/${LOOK_ID}`]: shown,
+    [`POST /looks/${LOOK_ID}/render`]: { jobId: JOB_ID, status: 'queued' },
+    'GET /wardrobe/items': { items: [piece()], nextCursor: null },
+    'GET /looks': byStatus({}),
+    'GET /plan': { from: localDate(), to: localDate(), days: [] },
+  });
+  await renderWithApi(<LookScreen id={LOOK_ID} />);
+  await fireEvent.press(await screen.findByTestId('model-pill-dress'));
+  await waitFor(() =>
+    expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/render'))).toBe(true),
+  );
+  expect(calls.some((c) => c.path.endsWith('/frame'))).toBe(false);
+});
+
+test('a look dressed on her model carries no pill', async () => {
+  mockFetch({
+    'GET /me': ME,
+    [`GET /looks/${LOOK_ID}`]: suggestion({
+      pieces: [{ piece: piece(), slot: null, role: 'anchor' }],
+      frame: false,
+      shot: frame,
+      model: frame,
+      onModel: 'ready',
+    }),
+    'GET /wardrobe/items': { items: [piece()], nextCursor: null },
+    'GET /looks': byStatus({}),
+    'GET /plan': { from: localDate(), to: localDate(), days: [] },
+  });
+  await renderWithApi(<LookScreen id={LOOK_ID} />);
+  await screen.findByTestId('draft-tabs');
+  expect(screen.queryByTestId('model-pill-dress')).toBeNull();
+});
+
 test('a swap on a suggestion waits for Save look, which keeps it suggested until it saves', async () => {
   const COAT = '99999999-9999-4999-8999-999999999999';
   const coat = piece({ id: COAT, label: 'Navy wool coat' });

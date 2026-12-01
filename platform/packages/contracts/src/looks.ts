@@ -247,9 +247,12 @@ export const Look = z.object({
   // Her note on how Robes' picture is drawn ("sleeves rolled up", D21): every redraw reads it, and
   // it never changes the pieces. Her own words, verbatim. Defaulted across skew.
   pictureNote: z.string().nullable().default(null),
-  // True when the picture is Robes' frame: it holds through every state; edits re-draw it and
-  // her model never replaces it.
+  // True when the picture is Robes' frame: it holds through every state and edits re-draw it,
+  // until she dresses the look on her model (Annie, 1 Dec), when her model leads (`shot`).
   frame: z.boolean(),
+  // Robes' own shot of a look she has dressed on her model: kept beside her model, which leads
+  // (Dress your model on a look Robes framed, Annie 1 Dec). Null otherwise. Defaulted across skew.
+  shot: PieceImage.nullable().default(null),
   // A frame re-drawing for the rack as it stands now.
   framePending: z.boolean(),
   composedByRobes: z.boolean(),

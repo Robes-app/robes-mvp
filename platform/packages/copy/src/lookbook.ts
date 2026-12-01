@@ -145,6 +145,10 @@ export const lookbook = {
     manager: {
       title: 'Images of this look',
       robes: 'Robes’ picture',
+      // A look Robes framed, dressed on her model (Annie, 1 Dec): her model leads, Robes' shot
+      // stays beside it.
+      yourModel: 'Your model',
+      shot: 'Robes’ shot',
       photo: (n: number): string => `Photograph ${n}`,
       add: 'Add a photo',
       remove: 'Remove this image',

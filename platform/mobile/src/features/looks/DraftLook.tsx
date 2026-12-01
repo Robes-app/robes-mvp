@@ -1478,6 +1478,9 @@ function DraftBody({
   // only one. A saved look's changes still wait for Update look (D17).
   const handBuilt = mode === 'draft' && !captureDraft && !look.frame && rows.length > 0;
   const undressed = look.model === null && (look.onModel ?? null) === null;
+  // A look Robes framed — a suggestion, saved or not, or a draft Robes made — that she hasn't
+  // dressed on her model yet carries Dress your model too (Annie, 1 Dec; Q18).
+  const robesShot = !captureDraft && look.frame && !look.shot && rows.length > 0;
   const pill = captureDraft
     ? capturePill({
         rows: rows.length,
@@ -1485,7 +1488,9 @@ function DraftBody({
         drawing: adjust.busy || look.onModel === 'pending',
         stale: adjust.stale,
       })
-    : null;
+    : robesShot && !adjust.busy && look.onModel !== 'pending' && !look.framePending
+      ? ('dress' as const)
+      : null;
   const toDress =
     handBuilt && !adjust.busy && look.onModel !== 'pending' && (adjust.stale || undressed);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another pick restarts the wait
@@ -1844,7 +1849,7 @@ function DraftBody({
           modelPending={model.isPending}
           stale={adjust.stale}
           redressing={adjust.busy && !adjust.state.asking}
-          {...(captureDraft
+          {...(captureDraft || look.frame
             ? { dressingTitle: d.dressingModel, dressingLine: dressingLine(rows) }
             : {})}
           finding={capture.on && capture.stage === 'finding'}
@@ -1853,6 +1858,13 @@ function DraftBody({
                 pill: {
                   kind: pill,
                   onPress: () => {
+                    if (!captureDraft) {
+                      // Robes' shot: drawn on her; her model leads once it lands (Q16).
+                      void editor
+                        .dressOnHer()
+                        .catch((err) => toast.show({ message: errorMessage(err) }));
+                      return;
+                    }
                     // Her model goes into the frame as it lands (Annie, 1 Dec): it becomes the
                     // record, and her photo stays a card in the stack. Until it lands the server
                     // shows her photo.
@@ -1861,6 +1873,8 @@ function DraftBody({
                     }
                     adjustRef.current?.dress();
                   },
+                  // Above "Suggested by Robes" on a suggestion's photograph.
+                  raised: !!suggested,
                 },
               }
             : {})}
@@ -2098,7 +2112,7 @@ function DraftPhoto({
   // Find the pieces is reading her photo (design 02): the photo softened under the veil.
   finding?: boolean;
   // A photo draft's one pill at the image's foot (Edit look redesign 1 Dec).
-  pill?: { kind: 'dress' | 'update'; onPress: () => void };
+  pill?: { kind: 'dress' | 'update'; onPress: () => void; raised?: boolean };
   chip: string | null;
   pronoun: string;
   // The image stack's door to the ImageManager; a suggestion has none.
@@ -2185,7 +2199,9 @@ function DraftPhoto({
       ) : drawing ? (
         <Scanning line={line || d.dressing} corner />
       ) : null}
-      {pill && !drawing && !finding ? <ModelPill kind={pill.kind} onPress={pill.onPress} /> : null}
+      {pill && !drawing && !finding ? (
+        <ModelPill kind={pill.kind} onPress={pill.onPress} raised={!!pill.raised} />
+      ) : null}
       {chip ? (
         <View
           pointerEvents="none"
@@ -2303,12 +2319,20 @@ function ProgressLine() {
 // The photo draft's pill, centred at the image's foot (Edit look redesign 1 Dec; Annie's redline,
 // 1 Dec): words alone, small caps on glass, no icon. Dress your model before the first picture,
 // Update model after a change. Web twin: the pill in draft-look.tsx's DraftPhoto.
-function ModelPill({ kind, onPress }: { kind: 'dress' | 'update'; onPress: () => void }) {
+function ModelPill({
+  kind,
+  onPress,
+  raised = false,
+}: {
+  kind: 'dress' | 'update';
+  onPress: () => void;
+  raised?: boolean;
+}) {
   const label = kind === 'dress' ? d.pillDress : d.pillUpdate;
   return (
     <View
       className="absolute inset-x-0 items-center"
-      style={{ bottom: 16 }}
+      style={{ bottom: raised ? 60 : 16 }}
       pointerEvents="box-none"
     >
       <Pressable
