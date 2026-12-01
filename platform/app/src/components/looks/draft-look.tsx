@@ -2157,7 +2157,7 @@ function DressingVeil({ title, line }: { title: string; line: string }) {
       className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-bg/60 px-12 text-center text-ink"
     >
       <span className="flex size-11 items-center justify-center rounded-pill bg-surface-raised shadow-sm">
-        <Icon name="ask" size={19} className="text-accent-inspire" />
+        <Icon name="looks" size={19} className="text-accent-inspire" />
       </span>
       <span className="font-display text-[22px] italic leading-tight">{title}</span>
       {line ? <span className="font-sans text-[11px] text-ink-muted">{line}</span> : null}

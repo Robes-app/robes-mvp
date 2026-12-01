@@ -2256,7 +2256,7 @@ function DressingVeil({ title, line }: { title: string; line: string }) {
           className="items-center justify-center rounded-pill bg-surface-raised"
           style={{ width: 44, height: 44 }}
         >
-          <Icon name="ask" size={19} color={rose} />
+          <Icon name="looks" size={19} color={rose} />
         </View>
         <Text style={{ fontFamily: fonts.displayRegularItalic, fontSize: 22, lineHeight: 25 }}>
           {title}
