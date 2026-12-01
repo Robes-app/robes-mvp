@@ -18,12 +18,14 @@ import {
   captureRows,
   captureStage,
   cropReads,
+  dismissSuggestion,
   fileRow,
   isCaptureRow,
   type RackRow,
   type RemovedRow,
   removeRow,
   restoreRows,
+  suggestedIds,
 } from '@robes/core/looks';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -50,6 +52,8 @@ export interface CaptureRack {
   touched: boolean;
   // Her piece a found row looks like, when it is still in her wardrobe.
   suggested: (row: RackRow) => Piece | null;
+  // × on Looks like your… (not mine): the next likeliest of her pieces takes its place, if any.
+  dismiss: (key: string, shown: string) => void;
   // A filed piece, before the look comes back from the server with it.
   pieceOf: (id: string) => Piece | undefined;
   // What the read saw of a found row (its box, for the crop drawn from the photo).
@@ -168,10 +172,18 @@ export function useCaptureRack(
     nothing,
     removed: removed.length,
     touched,
+    // The likeliest of her pieces the row may be that is still in her wardrobe and not on the
+    // look already (the read keeps up to five, likeliest first).
     suggested: (row) => {
-      const id = row.proposal?.capture?.suggestedPieceId;
-      const piece = id ? byId.get(id) : undefined;
-      return piece && !rows.some((r) => r.pieceId === piece.id) ? piece : null;
+      for (const id of suggestedIds(row)) {
+        const piece = byId.get(id);
+        if (piece && !rows.some((r) => r.pieceId === piece.id)) return piece;
+      }
+      return null;
+    },
+    dismiss: (key, shown) => {
+      setTouched(true);
+      editor.setRows(dismissSuggestion(rows, key, shown));
     },
     pieceOf: (id) => filed[id],
     found: (row) => reads[row.key],

@@ -127,6 +127,9 @@ export const CaptureRead = z.object({
   material: z.string().max(60).nullable().default(null),
   // Her piece it very likely is ("Looks like your …"), when the read saw one.
   suggestedPieceId: z.uuid().nullable().default(null),
+  // Her next likeliest pieces, offered one at a time once she says the one above is not it
+  // (Annie, 27 Nov). Defaulted: an older app sends none and reads none.
+  alsoSuggestedIds: z.array(z.uuid()).max(4).default([]),
 });
 export type CaptureRead = z.infer<typeof CaptureRead>;
 

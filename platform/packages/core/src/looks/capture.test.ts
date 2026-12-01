@@ -7,6 +7,7 @@ import {
   captureStage,
   cropReads,
   cropsLanding,
+  dismissSuggestion,
   dressingLine,
   type FoundPiece,
   filedCount,
@@ -16,6 +17,7 @@ import {
   isCaptureRow,
   removeRow,
   restoreRows,
+  suggestedIds,
 } from './capture';
 import type { RackRow } from './index';
 
@@ -279,5 +281,43 @@ describe('foundKeys', () => {
       'Shoes:Black boot:0',
       'Accessories:Gold hoop:1',
     ]);
+  });
+});
+
+describe('her next likeliest pieces (Looks like your…, Annie 27 Nov)', () => {
+  const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const close = { pieceId: A, confidence: 0.9 };
+
+  it('carries the read’s other matches behind the likeliest, once each, and none without a match', () => {
+    const [row] = captureRows(
+      READ,
+      [found(0, { match: close, alsoMatches: [B, A, B, C] })],
+      keys(),
+    );
+    expect(row?.proposal?.capture?.alsoSuggestedIds).toEqual([B, C]);
+    expect(suggestedIds(row as RackRow)).toEqual([A, B, C]);
+    const [none] = captureRows(
+      READ,
+      [found(0, { match: { pieceId: A, confidence: 0.2 }, alsoMatches: [B] })],
+      keys(),
+    );
+    expect(suggestedIds(none as RackRow)).toEqual([]);
+  });
+
+  it('× moves to the next likeliest, then to none', () => {
+    const rows = captureRows(READ, [found(0, { match: close, alsoMatches: [B] })], keys());
+    const key = rows[0]?.key as string;
+    const once = dismissSuggestion(rows, key);
+    expect(suggestedIds(once[0] as RackRow)).toEqual([B]);
+    const twice = dismissSuggestion(once, key);
+    expect(suggestedIds(twice[0] as RackRow)).toEqual([]);
+  });
+
+  it('× on a piece shown past the likeliest drops it and every one before it', () => {
+    const rows = captureRows(READ, [found(0, { match: close, alsoMatches: [B, C] })], keys());
+    const key = rows[0]?.key as string;
+    expect(suggestedIds(dismissSuggestion(rows, key, B)[0] as RackRow)).toEqual([C]);
   });
 });

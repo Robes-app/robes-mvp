@@ -338,6 +338,43 @@ test('while the pieces are found, the photo says Finding the pieces and the rows
   expect(screen.getAllByTestId('capture-finding-named')).toHaveLength(1);
 });
 
+// Annie, 27 Nov (ported from #281): × says it isn't that one, and her next likeliest piece, when
+// the read kept one, takes its place.
+test('× on Looks like your… offers her next likeliest piece', async () => {
+  const BOOTS = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const boots = piece({ id: BOOTS, label: 'Grey trail runners', category: 'Shoes', image: null });
+  const routes = draftRoutes();
+  const job = routes[`GET /jobs/${JOB_ID}`] as { output: { readPieces: unknown[] } };
+  mockFetch({
+    ...routes,
+    'GET /wardrobe/items': { items: [shoes, boots], nextCursor: null },
+    [`GET /jobs/${JOB_ID}`]: {
+      ...job,
+      output: {
+        ...job.output,
+        readPieces: [
+          READ[0],
+          READ[1],
+          readPiece(2, 'Running trainers', 'Shoes', {
+            match: { pieceId: SHOES, confidence: 0.8 },
+            alsoMatches: [BOOTS],
+          }),
+        ],
+      },
+    },
+  });
+  await renderWithApi(
+    <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
+  );
+  await fireEvent.press(await screen.findByTestId('capture-find'));
+  await screen.findByTestId('capture-rack-rack');
+  await fireEvent.press(
+    await screen.findByRole('button', { name: copy.row.notMine('White running shoes') }),
+  );
+  expect(await screen.findByText('Grey trail runners')).toBeTruthy();
+  expect(screen.getByRole('button', { name: copy.row.isMine('Grey trail runners') })).toBeTruthy();
+});
+
 test('× on Looks like your… hides the suggestion and files nothing', async () => {
   const calls = mockFetch(draftRoutes());
   await renderWithApi(

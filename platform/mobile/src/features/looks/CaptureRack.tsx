@@ -13,7 +13,7 @@ import {
   Text,
   useColor,
 } from '@robes/ui-native';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { ActivityIndicator, Animated, Pressable, Text as RNText, View } from 'react-native';
 import { CardRow } from '@/features/wardrobe/PieceCard';
 import { pieceSource, renditionUri } from '@/lib/images';
@@ -105,9 +105,7 @@ export function CaptureRow({
   // happened): its line says so and the hanger + turns to a spinner.
   adding?: string | null;
 }) {
-  const [dismissed, setDismissed] = useState(false);
-  const suggested = capture.suggested(row);
-  const hers = dismissed ? null : suggested;
+  const hers = capture.suggested(row);
   const { uri: hersUri, fit: hersFit } = pieceSource(hers?.image, 28);
   return (
     <CardRow
@@ -167,7 +165,7 @@ export function CaptureRow({
             <RowDisc
               icon="close"
               label={copy.row.notMine(hers.label)}
-              onPress={() => setDismissed(true)}
+              onPress={() => capture.dismiss(row.key, hers.id)}
               testID={`capture-not-mine-${row.key}`}
             />
             <RowDisc

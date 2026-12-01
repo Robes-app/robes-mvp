@@ -19,7 +19,14 @@ export interface FoundPiece {
   material: string | null;
   cropAssetId: string;
   match: { pieceId: string; confidence: number } | null;
+  // Her other pieces it may be, likeliest first (absent on a read from before they were kept).
+  alsoMatches?: readonly string[];
 }
+
+// Her piece a found piece very likely is: a match at or above the threshold, else none (and then
+// her other pieces are none either).
+const suggestedOf = (p: FoundPiece): string | null =>
+  p.match && p.match.confidence >= MATCH_THRESHOLD ? p.match.pieceId : null;
 
 // The read's pieces as rack rows, in the read's order. A match below the threshold is no
 // suggestion: the row reads "No close match in your wardrobe" instead.
@@ -58,8 +65,10 @@ export function captureRows(
             index: p.index,
             cropAssetId: p.cropAssetId,
             material: p.material,
-            suggestedPieceId:
-              p.match && p.match.confidence >= MATCH_THRESHOLD ? p.match.pieceId : null,
+            suggestedPieceId: suggestedOf(p),
+            alsoSuggestedIds: suggestedOf(p)
+              ? [...new Set(p.alsoMatches ?? [])].filter((id) => id !== suggestedOf(p)).slice(0, 4)
+              : [],
           },
         },
       };
@@ -264,5 +273,38 @@ export function foundKeys<P extends { label: string; category: string }>(
     const n = seen.get(id) ?? 0;
     seen.set(id, n + 1);
     return { key: `${id}:${n}`, piece };
+  });
+}
+
+// Her pieces a found row may be, likeliest first (Looks like your…).
+export function suggestedIds(row: RackRow): string[] {
+  const capture = row.proposal?.capture;
+  return capture?.suggestedPieceId
+    ? [capture.suggestedPieceId, ...(capture.alsoSuggestedIds ?? [])]
+    : [];
+}
+
+// × on Looks like your… (not mine): the piece the strip named goes, and the next likeliest, when
+// the read kept one, stands in its place (Annie, 27 Nov). `shown`: the piece the strip named, when
+// it was not the likeliest (that one is on the rack already, or gone from her wardrobe); it goes
+// with every piece before it.
+export function dismissSuggestion(
+  rows: readonly RackRow[],
+  key: string,
+  shown?: string,
+): RackRow[] {
+  return rows.map((r) => {
+    const capture = r.proposal?.capture;
+    if (r.key !== key || !r.proposal || !capture) return r;
+    const ids = suggestedIds(r);
+    const from = shown ? Math.max(ids.indexOf(shown), 0) : 0;
+    const [next = null, ...rest] = ids.slice(from + 1);
+    return {
+      ...r,
+      proposal: {
+        ...r.proposal,
+        capture: { ...capture, suggestedPieceId: next, alsoSuggestedIds: rest },
+      },
+    };
   });
 }

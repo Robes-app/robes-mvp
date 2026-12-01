@@ -6,7 +6,7 @@ import { sheetL1For } from '@robes/core';
 import { foundKeys, type RackRow } from '@robes/core/looks';
 import { Icon, type IconName } from '@robes/icons/web';
 import { Button, ErrorText, Image, Sheet, Skeleton, Text } from '@robes/ui';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { CropThumb } from '@/components/photo-pieces/photo-frame';
 import { CardRow } from '@/components/wardrobe/piece-card';
 import type { CaptureRack } from '@/lib/capture-rack';
@@ -105,13 +105,11 @@ export function CaptureRow({
   // the hanger + steps aside.
   adding?: string | null;
 }) {
-  const [dismissed, setDismissed] = useState(false);
   const crop = capture.image(row);
   const sources = crop ? imageSources(crop.renditions) : null;
   const read = capture.found(row);
   const photo = photoSrc(look);
-  const suggested = capture.suggested(row);
-  const hers = dismissed ? null : suggested;
+  const hers = capture.suggested(row);
   const hersImage = pieceSources(hers?.image);
   return (
     <li data-testid={`capture-row-${row.key}`}>
@@ -176,7 +174,7 @@ export function CaptureRow({
               <RowDisc
                 icon="close"
                 label={copy.row.notMine(hers.label)}
-                onClick={() => setDismissed(true)}
+                onClick={() => capture.dismiss(row.key, hers.id)}
                 testId={`capture-not-mine-${row.key}`}
               />
               <RowDisc
