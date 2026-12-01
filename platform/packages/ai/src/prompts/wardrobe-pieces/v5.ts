@@ -154,5 +154,12 @@ export function fakeFindOutput(closetCategories: readonly string[] = []): FindOu
 
 export function fakeDetailOutput(user: string): AnalyseOutput {
   const label = /named "([^"]+)"/.exec(user)?.[1] ?? '';
+  // The piece's own fields from v4's fixture, as the single call wrote them; else the single
+  // read's fixture under its name.
+  const own = fakeOutputV4().pieces.find((p) => p.label === label);
+  if (own) {
+    const { box: _b, wardrobe_index: _w, match_confidence: _m, ...fields } = own;
+    return { ...fields, no_item_detected: false };
+  }
   return { ...fakeAnalyseOutput(), label };
 }
