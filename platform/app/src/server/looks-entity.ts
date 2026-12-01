@@ -83,8 +83,18 @@ export async function toLooks(userId: UserId, rows: LookRow[], now = Date.now())
       const img = id ? images.get(id) : undefined;
       return img && img.status !== 'failed' ? img : null;
     };
+    // A look Robes framed that she has since dressed on her model (Dress your model, Annie 1 Dec):
+    // her model's render is the newer claim on the picture, so it leads, and Robes' shot is kept
+    // beside it (`shot`). A frame redrawn after it takes the lead back (its key is the claim).
+    const frameKeyed = row.renderKey?.startsWith('frame:') ?? false;
+    const onHer =
+      row.frameAssetId !== null && !frameKeyed && row.renderKey !== null
+        ? usable(row.renderAssetId)
+        : null;
     // Hidden (D19), Robes' picture is kept on the row but leaves the stack until a redraw lands.
-    const model = row.robesHidden ? null : (usable(row.frameAssetId) ?? usable(row.renderAssetId));
+    const model = row.robesHidden
+      ? null
+      : (onHer ?? usable(row.frameAssetId) ?? usable(row.renderAssetId));
     // Her photographs, the one in front first (D13); a photograph whose renditions failed drops
     // out of the stack. `photo` is the first of them, else the single photograph of older rows.
     const stack = imageRows.flatMap((r) => {
@@ -118,7 +128,7 @@ export async function toLooks(userId: UserId, rows: LookRow[], now = Date.now())
     // key, or the render's rack hash, no longer matches the pieces and how they are worn. Both
     // count the proposals (found in her photograph, or added by the prompt): they are drawn too.
     const pictureStale =
-      row.frameAssetId && row.frameKey
+      row.frameAssetId && row.frameKey && !onHer
         ? row.frameKey !==
           frameKey(
             lookPieces.map((p) => p.piece.id),
@@ -156,7 +166,8 @@ export async function toLooks(userId: UserId, rows: LookRow[], now = Date.now())
       images: stack,
       robesHidden: row.robesHidden,
       pictureNote: row.pictureNote,
-      frame: row.frameAssetId !== null,
+      frame: row.frameAssetId !== null && !onHer,
+      shot: onHer ? usable(row.frameAssetId) : null,
       framePending,
       // A piece found in her own photograph is hers to file, never Robes' composition.
       composedByRobes: ROBES_SOURCES.has(row.source) || proposals.some((p) => !p.capture),

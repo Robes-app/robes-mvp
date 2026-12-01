@@ -4,6 +4,9 @@
 
 export type StageCard =
   | { kind: 'robes' }
+  // Robes' own shot of a look she has dressed on her model (Annie, 1 Dec): beside her model, to
+  // look at only — never removed, never the cover (her model leads).
+  | { kind: 'shot' }
   | { kind: 'photo'; id: string }
   | { kind: 'added'; assetId: string };
 
@@ -24,6 +27,8 @@ export const EMPTY_STAGE: ImageStage = { added: [], removed: [], robesHidden: nu
 // photographs in order, and which card is the cover.
 export interface StackBase {
   robes: boolean;
+  // Robes' shot is kept beside her model (`Look.shot`).
+  shot?: boolean;
   robesHidden: boolean;
   photos: string[];
   cover: StageCard;
@@ -40,6 +45,7 @@ export function stageCards(base: StackBase, stage: ImageStage): StageCard[] {
   const hidden = stage.robesHidden ?? base.robesHidden;
   return [
     ...(base.robes && !hidden ? [{ kind: 'robes' } as const] : []),
+    ...(base.shot ? [{ kind: 'shot' } as const] : []),
     ...base.photos
       .filter((id) => !stage.removed.includes(id))
       .map((id) => ({ kind: 'photo', id }) as const),
@@ -72,7 +78,7 @@ export function stageAdd(stage: ImageStage, assetId: string): ImageStage {
 }
 
 export function stageRemove(base: StackBase, stage: ImageStage, card: StageCard): ImageStage {
-  if (!canRemoveCard(base, stage)) return stage;
+  if (card.kind === 'shot' || !canRemoveCard(base, stage)) return stage;
   const next: ImageStage =
     card.kind === 'robes'
       ? { ...stage, robesHidden: true }
@@ -91,5 +97,6 @@ export function stageChanged(base: StackBase, stage: ImageStage): boolean {
   if (stage.added.length > 0 || stage.removed.length > 0) return true;
   if (stage.robesHidden !== null && stage.robesHidden !== base.robesHidden) return true;
   const front = stageFront(base, stage);
-  return front !== null && !sameCard(front, base.cover);
+  // Robes' shot is only looked at: in front it changes nothing she keeps.
+  return front !== null && front.kind !== 'shot' && !sameCard(front, base.cover);
 }

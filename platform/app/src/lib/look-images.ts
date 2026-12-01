@@ -52,7 +52,8 @@ export function useImageStage(look: Look) {
         latest = await api.call('looks.images.robes', { params, input: { hidden: false } });
       }
       const front = stageFront(base, next);
-      if (front && !sameCard(front, base.cover)) {
+      // Robes' shot is only looked at: it never becomes the cover.
+      if (front && front.kind !== 'shot' && !sameCard(front, base.cover)) {
         const imageId =
           front.kind === 'robes'
             ? null

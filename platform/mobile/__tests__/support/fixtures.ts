@@ -106,6 +106,7 @@ export function look(overrides: Partial<Look> = {}): Look {
     robesHidden: false,
     pictureNote: null,
     frame: false,
+    shot: null,
     framePending: false,
     composedByRobes: false,
     pictureStale: false,

@@ -70,3 +70,19 @@ describe('the image stage (D19, D20)', () => {
     expect(canRemoveCard(hiddenBase, EMPTY_STAGE)).toBe(false);
   });
 });
+
+// Annie, 1 Dec: a look Robes framed, dressed on her model — Robes' shot stays beside it, to look at.
+describe('Robes’ shot beside her model', () => {
+  const dressed: StackBase = { ...base, shot: true };
+  it('follows her model in the stack', () => {
+    expect(stageCards(dressed, EMPTY_STAGE)).toEqual([
+      { kind: 'robes' },
+      { kind: 'shot' },
+      { kind: 'photo', id: 'p1' },
+    ]);
+  });
+  it('is never removed, and in front it changes nothing she keeps', () => {
+    expect(stageRemove(dressed, EMPTY_STAGE, { kind: 'shot' })).toBe(EMPTY_STAGE);
+    expect(stageChanged(dressed, stageInFront(EMPTY_STAGE, { kind: 'shot' }))).toBe(false);
+  });
+});

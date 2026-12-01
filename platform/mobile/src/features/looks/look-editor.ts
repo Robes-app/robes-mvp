@@ -167,14 +167,24 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     redraw: async (note?: string): Promise<boolean> => {
       await inFlight.current;
       const input = note === undefined ? {} : { note };
+      // A look Robes framed redraws its frame, until she dresses it on her model (`shot`): from
+      // then on the picture in front is hers, and only it is redrawn (Annie, 1 Dec).
       const { status } =
-        look.frame || look.setId
+        look.frame || (look.setId && !look.shot)
           ? await api.call('looks.frame', { params: { id: look.id }, input })
           : await api.call('looks.renderOnModel', { params: { id: look.id }, input });
       await queryClient.invalidateQueries({
         queryKey: queryKeys.call('looks.get', { params: { id: look.id } }),
       });
       return status === 'queued' || status === 'running';
+    },
+    // Dress your model on a look Robes framed (Annie, 1 Dec): drawn on her, Robes' shot kept.
+    dressOnHer: async (): Promise<void> => {
+      await inFlight.current;
+      await api.call('looks.renderOnModel', { params: { id: look.id }, input: {} });
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.call('looks.get', { params: { id: look.id } }),
+      });
     },
     answer: (result: LookAskResult) => {
       if (askChanges(result)) change(applyAsk(rack, result));
