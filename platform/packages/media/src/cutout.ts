@@ -134,12 +134,22 @@ export async function cutOut(
   if (Math.min(region.width, region.height) < CUTOUT_LIMITS.minEdge) {
     return { ok: false, reason: 'too_small' };
   }
+  // sharp hands a resized one-channel image back as three channels; read as one, every row of
+  // the mask came from the wrong place (1 Dec: a boot cut out as stripes and a ghost of itself).
   const scaled = await sharp(alpha, { raw: { width: b.width, height: b.height, channels: 1 } })
     .resize(region.width, region.height, { fit: 'fill' })
+    .extractChannel(0)
     .raw()
     .toBuffer();
-  const cut = await sharp(photo)
+  // A photograph with its own alpha (a PNG screenshot) would keep it, and the mask would be a
+  // fifth channel nobody reads. sharp drops alpha at the end of a pipeline, after any join, so
+  // the photograph's own goes in a pass of its own.
+  const pixels = await sharp(photo)
     .extract(region)
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const cut = await sharp(pixels.data, { raw: pixels.info })
     .joinChannel(scaled, { raw: { width: region.width, height: region.height, channels: 1 } })
     .png()
     .toBuffer();
