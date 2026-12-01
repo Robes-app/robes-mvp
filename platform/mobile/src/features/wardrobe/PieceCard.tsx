@@ -357,8 +357,7 @@ export function CardRow({
           <View
             className="border-hairline"
             style={{
-              marginLeft: 64,
-              marginRight: 12,
+              paddingHorizontal: 12,
               paddingTop: 9,
               paddingBottom: 10,
               borderTopWidth: FINE_EDGE,

@@ -180,7 +180,11 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       const piece = 'piece' in into ? into.piece : into.wish;
       const before = rack;
       const wasDirty = dirty;
-      const next = swapped(key, into);
+      // A swap by her hand leaves no trace on the card (Annie, 1 Dec: "if it's swapped, it's
+      // swapped"); only Robes' swaps from the prompt carry Swapped in for · Undo.
+      const swappedIn = swapped(key, into);
+      const { [key]: _hand, ...kept } = swappedIn.edits;
+      const next = { ...swappedIn, edits: kept };
       nativeAnalytics.track('piece_swapped', { surface: look.status, cat: piece.category });
       change(next);
       toast.show({
@@ -254,6 +258,12 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
         rows.push(shopRow(item));
       }
       if (rows.length !== rack.rows.length) change({ ...rack, rows });
+    },
+    // Undo on a row Robes swapped (Annie, 1 Dec, the swapped card): the piece it replaced goes
+    // back in its place, at once and with no toast.
+    undoSwap: (key: string) => {
+      if (!rack.edits[key]?.was) return;
+      change(applyAsk(rack, { swaps: [], back: [key], styled: [] }));
     },
     // A swipe takes the piece off this look only, behind Undo in the toast (Edit look redesign,
     // D5): Undo puts the rack back as it stood, unless she has changed it again since.

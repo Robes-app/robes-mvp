@@ -544,9 +544,13 @@ test('the look prompt lands a swap on a draft and remembers what it replaced', a
   expect(patch.edits).toEqual({
     [JEAN]: { was: expect.objectContaining({ name: 'Black pointed mules' }) },
   });
-  // The swapped row carries no trace of what it replaced (Annie, 1 Dec: "if it's swapped, it's
-  // swapped").
-  expect(screen.queryByTestId('swapped-pill')).toBeNull();
+  // A row Robes swapped carries the swapped card's second line (Annie, 1 Dec): Swapped in for and
+  // the piece it replaced, with Undo.
+  expect(await screen.findByTestId('swapped-for')).toBeTruthy();
+  expect(screen.getByText(lookbook.rack.swappedIn)).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: lookbook.rack.putBack('Black pointed mules') }),
+  ).toBeTruthy();
   // Sent from the drawer, the picture is drawn once the rack is answered and written (D14).
   await waitFor(() =>
     expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/render'))).toBe(true),

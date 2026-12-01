@@ -605,6 +605,10 @@ export const lookbook = {
     // Over the rack's grid, which has no actions: the list is where pieces are swapped and removed
     // (Annie, 1 Dec, design 05b).
     gridHint: 'Toggle on list view to edit',
+    // A row Robes swapped from the prompt (Annie, 1 Dec, the swapped card): what it replaced, and
+    // Undo, which puts that piece back with no toast.
+    swappedIn: 'Swapped in for',
+    putBack: (name: string): string => `Undo: put ${name} back`,
     wished: (name: string): string => `${name} is on your wishlist`,
     empty: 'Nothing hangs here yet.',
     addWorn: 'Add the pieces you wore',

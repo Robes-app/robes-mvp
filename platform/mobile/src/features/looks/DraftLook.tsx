@@ -1499,6 +1499,15 @@ function DraftBody({
           : {})}
         onRemove={() => editor.remove(row.key)}
         {...(opens(row) ? { onOpen: () => openPiece(row) } : {})}
+        {...(editor.rack.edits[row.key]?.was
+          ? {
+              swappedFor: {
+                name: (editor.rack.edits[row.key]?.was as RackRow).name,
+                image: imageOf(editor.rack.edits[row.key]?.was as RackRow) ?? null,
+                onUndo: () => editor.undoSwap(row.key),
+              },
+            }
+          : {})}
       />
     ),
   );

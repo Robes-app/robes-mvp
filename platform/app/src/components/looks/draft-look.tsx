@@ -1433,6 +1433,15 @@ function DraftBody({
             ? { href: hrefOf(row) as string }
             : {})}
         onRemove={() => editor.remove(row.key)}
+        {...(editor.rack.edits[row.key]?.was
+          ? {
+              swappedFor: {
+                name: (editor.rack.edits[row.key]?.was as RackRow).name,
+                image: imageOf(editor.rack.edits[row.key]?.was as RackRow) ?? null,
+                onUndo: () => editor.undoSwap(row.key),
+              },
+            }
+          : {})}
       />
     ),
   );

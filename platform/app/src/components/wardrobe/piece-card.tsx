@@ -348,7 +348,7 @@ export function CardRow({
           face
         )}
         {below ? (
-          <div className="mr-3 ml-16 border-hairline border-t-[0.5px] pt-[9px] pb-2.5">{below}</div>
+          <div className="border-hairline border-t-[0.5px] px-3 pt-[9px] pb-2.5">{below}</div>
         ) : null}
       </div>
     </div>

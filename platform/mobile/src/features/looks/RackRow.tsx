@@ -1,10 +1,10 @@
 import type { PieceImage } from '@robes/contracts';
-import { lookbook as copy } from '@robes/copy';
+import { lookbook as copy, ui } from '@robes/copy';
 import { nameNoBrand, type RackRow } from '@robes/core/looks';
 import { Icon } from '@robes/icons/native';
-import { FINE_EDGE, Text, useColor } from '@robes/ui-native';
+import { FINE_EDGE, fonts, Text, useColor } from '@robes/ui-native';
 import { Pressable, View } from 'react-native';
-import { CardRow } from '@/features/wardrobe/PieceCard';
+import { CardRow, Photo } from '@/features/wardrobe/PieceCard';
 
 // A row's one action (Edit look redesign, Piece row states, 1 Dec): a 30pt white disc on a fine
 // edge, in a 40 × 44 target. Web twin: rack-row.tsx RowDisc.
@@ -53,8 +53,9 @@ function shopMaker(row: RackRow, brand: string): string {
 // edge with the sage tick, the swap hanger and ›; a wish on a solid edge with its filled rose
 // heart and ›; a piece to find (a Shop piece) on a dashed edge with its heart, price and ›. A
 // swipe left takes it off this look (`onRemove`; Undo lives in the toast). A tap opens the piece.
-// A swapped or added row carries no trace of the change (Annie, 1 Dec: "if it's swapped, it's
-// swapped"). Web twin: rack-row.tsx.
+// A swap by her hand carries no trace (Annie, 1 Dec: "if it's swapped, it's swapped"); a row
+// Robes swapped from the prompt carries a second line, Swapped in for and the piece it replaced,
+// with Undo, which puts that piece back with no toast (`swappedFor`). Web twin: rack-row.tsx.
 export function RackRowCard({
   row,
   image,
@@ -63,10 +64,12 @@ export function RackRowCard({
   onSwap,
   onWish,
   onRemove,
+  swappedFor,
 }: {
   row: RackRow;
   image?: PieceImage | null;
   styled?: string | null;
+  swappedFor?: { name: string; image: PieceImage | null; onUndo: () => void };
   onOpen?: () => void;
   onSwap?: () => void;
   onWish?: () => void;
@@ -138,8 +141,52 @@ export function RackRowCard({
       {...(onOpen ? { onOpen } : {})}
       openLabel={copy.rack.open(name)}
       {...(onRemove ? { swipe: { label: copy.rack.remove(name), onRemove } } : {})}
+      {...(swappedFor ? { below: <SwappedFor {...swappedFor} /> } : {})}
       testID={`rack-row-${row.key}`}
     />
+  );
+}
+
+// The swapped card's second line (Annie, 1 Dec): the replaced piece's photo, "Swapped in for" over
+// its name, and Undo in small caps at the right.
+function SwappedFor({
+  name,
+  image,
+  onUndo,
+}: {
+  name: string;
+  image: PieceImage | null;
+  onUndo: () => void;
+}) {
+  const label = nameNoBrand(name, '');
+  return (
+    <View className="flex-row items-center gap-2.5" testID="swapped-for">
+      <View className="overflow-hidden rounded-sm" style={{ width: 28, height: 34 }}>
+        <Photo piece={{ id: `was-${name}`, image }} width={28} />
+      </View>
+      <View className="flex-1">
+        <Text tone="faint" style={{ fontSize: 11 }}>
+          {copy.rack.swappedIn}
+        </Text>
+        <Text numberOfLines={1} style={{ fontFamily: fonts.displayRegular, fontSize: 15 }}>
+          {label}
+        </Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={copy.rack.putBack(label)}
+        onPress={onUndo}
+        className="min-h-11 justify-center"
+        testID="swapped-undo"
+      >
+        <Text
+          className="uppercase underline"
+          style={{ fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 2 }}
+        >
+          {ui.undo}
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 

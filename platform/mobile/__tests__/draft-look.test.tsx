@@ -265,6 +265,8 @@ test('a swap from the picker dresses the model at once', async () => {
   );
   await fireEvent.press(screen.getByTestId('picker-confirm'));
   expect(await screen.findByText(lookbook.swap.swapped('Navy silk top'))).toBeTruthy();
+  // A swap by her hand carries no trace on the card (Annie, 1 Dec).
+  expect(screen.queryByTestId('swapped-for')).toBeNull();
   // Dressed again for the new rack, with no button and no line in the conversation.
   await waitFor(() => expect(renders()).toHaveLength(1), { timeout: 3000 });
   expect(screen.queryByTestId('update-model')).toBeNull();
