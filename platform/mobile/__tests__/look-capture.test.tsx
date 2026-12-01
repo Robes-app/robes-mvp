@@ -330,7 +330,9 @@ test('the pieces found on a captured draft wait for Dress your model, then dress
   // Her model takes the frame as it lands: it becomes the record (Annie, 1 Dec).
   await waitFor(() =>
     expect(
-      calls.some((c) => c.method === 'PATCH' && (c.body as { record?: string }).record === 'model'),
+      calls.some(
+        (c) => c.method === 'PATCH' && (c.body as { record?: string }).record === 'model',
+      ),
     ).toBe(true),
   );
   // The rack holding every found piece was written before the picture was asked for.

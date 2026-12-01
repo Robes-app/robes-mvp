@@ -433,7 +433,7 @@ test('closing asks: Discard lets the draft go, Keep for later only closes', asyn
 
 // Home's Edit opens a saved look as the Edit look sheet (3k, D18): Update look at its foot is the
 // one accept; the tick only closes, once nothing waits.
-test('the Edit look sheet: a change saves at once, Update look only redraws, × never asks', async () => {
+test('the Edit look sheet: Update look and the tick wait for a change, × asks first', async () => {
   const jeans = piece({ id: SCARF, label: 'Straight jeans', category: 'Bottoms' });
   const saved = look({
     pieces: [
@@ -469,24 +469,24 @@ test('the Edit look sheet: a change saves at once, Update look only redraws, × 
   expect(update().props.accessibilityLabel).toBe(copy.update);
   expect(update().props.accessibilityState.disabled).toBe(true);
   expect(screen.queryByTestId('update-model')).toBeNull();
-  // A change is written at once, with the Saved tick (Annie, 1 Dec); Update look wakes to
-  // redraw her model, and draws when tapped.
+  // A change: Update look and the tick wake, × asks Discard your changes?
   await fireEvent.press(screen.getByTestId('rack-pencil'));
   await fireEvent.press(
     screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') }),
   );
-  await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
-  expect(await screen.findByText(lookbook.draft.saved)).toBeTruthy();
   expect(update().props.accessibilityState.disabled).toBe(false);
+  await fireEvent.press(screen.getByTestId('draft-close'));
+  expect(await screen.findByText(copy.discardEdit.title)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: copy.discard.keep }));
+  // Update look applies the change and she stays in the sheet, dimmed again; × then leaves
+  // without a question.
   await fireEvent.press(update());
-  await waitFor(() =>
-    expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/render'))).toBe(true),
-  );
+  await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+  expect(await screen.findByText(lookbook.updated)).toBeTruthy();
   expect(onClose).not.toHaveBeenCalled();
-  // × leaves without a question: nothing waits to be kept.
+  await waitFor(() => expect(update().props.accessibilityState.disabled).toBe(true));
   await fireEvent.press(screen.getByTestId('draft-close'));
   expect(onClose).toHaveBeenCalledTimes(1);
-  expect(screen.queryByText(copy.discardEdit.title)).toBeNull();
 });
 
 test('a saved look keeps Delete at the foot of Details, and × closes untouched without a question', async () => {

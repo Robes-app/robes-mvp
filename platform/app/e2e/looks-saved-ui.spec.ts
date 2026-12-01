@@ -357,7 +357,7 @@ test('Details: the caption keeps on blur, Seasons picks the four seasons, Tags p
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-test('a saved look edits in place (3e): a swap behind Undo, saved at once; Update look redraws; back never asks', async ({
+test('a saved look edits in place (3e): a swap behind Undo, Discard asks, Update look applies', async ({
   page,
 }) => {
   await signIn(page);
@@ -400,8 +400,17 @@ test('a saved look edits in place (3e): a swap behind Undo, saved at once; Updat
   await look3e.getByRole('button', { name: /^Swap / }).click();
   await picker.getByRole('button', { name: 'Include Navy coat' }).click();
   await picker.getByRole('button', { name: 'Swap it in' }).click();
-  // Written at once, with the quiet Saved tick (Edit look redesign, Annie 1 Dec).
-  await expect(look3e.getByTestId('saved-tick')).toContainText('Saved');
+  // Leaving with the change unapplied asks first; Keep editing stays.
+  await page.getByTestId('saved-look-back').click();
+  const ask = page.getByRole('alertdialog', { name: 'Discard your changes?' });
+  await ask.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(look3e.getByTestId(`rack-row-${navy}`)).toBeVisible();
+  // Update look holds the foot in Schedule look's place while the change waits (PRD §6.1); it
+  // applies the change, she stays on the look, and Schedule look comes back.
+  await expect(look3e.getByRole('button', { name: 'Schedule look' })).toHaveCount(0);
+  await look3e.getByTestId('update-look').click();
+  await expect(page.getByText('Look updated', { exact: true })).toBeVisible();
+  await expect(look3e.getByRole('button', { name: 'Schedule look' })).toBeVisible();
   await expect
     .poll(async () =>
       (await (await page.request.get(`/api/v1/looks/${look.id}`)).json()).pieces.map(
@@ -409,15 +418,6 @@ test('a saved look edits in place (3e): a swap behind Undo, saved at once; Updat
       ),
     )
     .toEqual([navy]);
-  // Update look holds the foot in Schedule look's place while the picture is behind (PRD §6.1);
-  // it only redraws, and she stays on the look.
-  await expect(look3e.getByRole('button', { name: 'Schedule look' })).toHaveCount(0);
-  await look3e.getByTestId('update-look').click();
-  await expect(page.getByText('Look updated', { exact: true })).toHaveCount(0);
-  // Back leaves without a question: nothing waits to be kept.
-  await page.getByTestId('saved-look-back').click();
-  await expect(page.getByRole('alertdialog', { name: 'Discard your changes?' })).toHaveCount(0);
-  await expect(page).not.toHaveURL(new RegExp(`/look/${look.id}$`));
 });
 
 test('a saved look is renamed in Details › Caption: the name is the caption (D16)', async ({

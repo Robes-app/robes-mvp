@@ -33,11 +33,10 @@ import { useAnalytics } from '@/components/analytics-provider';
 import type { RowMark } from '@/components/looks/rack-row';
 import { isDraftsFull, useRefreshLooks as useInvalidateLooks } from './look-states';
 
-// One look's rack while she works on it. Every look writes through on every change (Edit look
-// redesign, Annie 1 Dec): a draft as before; a saved look in place, with a quiet Saved tick
-// (`saves` counts its writes); a suggestion staying suggested until Save look (design "Suggested
-// looks", 23 Nov). Nothing waits for Update look and nothing is discarded. The picture is drawn
-// again only when she asks — Update look, Save (plan 2026-11-03 D3) — through `redraw`: Robes' frame for a look it framed, else her
+// One look's rack while she works on it. A draft writes through on every change; a saved look
+// edits in place until Update, and a suggestion until Save look, staying suggested as it is kept
+// (design "Suggested looks", 23 Nov). The picture is drawn again only when she asks — Update the
+// model, Save (plan 2026-11-03 D3) — through `redraw`: Robes' frame for a look it framed, else her
 // model. `onChange` fires on every change to the rack, so the thread can count what the picture
 // is behind.
 // The pieces and wishes already on the rack, so the picker never offers one twice.
@@ -61,8 +60,7 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
   const live = look.status === 'draft';
   const [editing, setEditing] = useState(live);
   const [rack, setRack] = useState<RackState>(() => rackFromLook(look));
-  // A saved look's writes that landed, for its Saved tick.
-  const [saves, setSaves] = useState(0);
+  const [dirty, setDirty] = useState(false);
   // The rack write in flight for a live look, so a picture asked for right after a change is
   // drawn on the rack as written (the drawer sends, then draws).
   const inFlight = useRef<Promise<unknown> | null>(null);
@@ -72,7 +70,7 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
   const original = useMemo(() => new Set(rackFromLook(look).rows.map((r) => r.key)), [look]);
   // A fresh look from the server replaces the local rack unless she has unsaved edits.
   const [seen, setSeen] = useState(look.updatedAt);
-  if (seen !== look.updatedAt) {
+  if (seen !== look.updatedAt && !dirty) {
     setSeen(look.updatedAt);
     setRack(rackFromLook(look));
   }
@@ -106,19 +104,10 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       inFlight.current = write
         .mutateAsync({ params: { id: look.id }, input: rackUpdate(next, { keepEdits: true }) })
         .catch(() => undefined);
-      return;
+    } else {
+      setEditing(true);
+      setDirty(true);
     }
-    setEditing(true);
-    inFlight.current = write
-      .mutateAsync({
-        params: { id: look.id },
-        input: {
-          ...rackUpdate(next, { keepEdits: false }),
-          ...(look.status === 'suggested' ? { keepSuggested: true } : {}),
-        },
-      })
-      .then(() => setSaves((n) => n + 1))
-      .catch(() => undefined);
   };
 
   // A swap is something she told Robes: it lands in her memory (style memory slice B). What comes
@@ -179,6 +168,7 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     },
     rack,
     editing,
+    dirty,
     saving: write.isPending,
     changed: changedKeys(rack).length > 0,
     mark,
@@ -204,11 +194,14 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     answer: (result: LookAskResult) => {
       if (askChanges(result)) change(applyAsk(rack, result));
     },
-    // A swap lands at once behind a 6 s Undo that writes the rack back as it stood, unless she
-    // has changed it again since (L5, L10).
+    // A swap lands at once behind a 6 s Undo that puts the rack back (beta's swap pill). A draft
+    // writes the rack back (its rack is re-read from the server after each write); a saved look
+    // being edited goes back to how it stood, unsaved changes and all, unless she has changed it
+    // again since (L5, L10).
     swap: (key: string, into: SwapIn) => {
       const piece = 'piece' in into ? into.piece : into.wish;
       const before = rack;
+      const wasDirty = dirty;
       const next = swapped(key, into);
       track('piece_swapped', { surface: look.status, cat: piece.category });
       change(next);
@@ -217,8 +210,13 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
         action: {
           label: wardrobe.undo,
           onAction: () => {
-            if (!live && current.current !== next) return;
-            change(before);
+            if (live) {
+              change(before);
+              return;
+            }
+            if (current.current !== next) return;
+            setRack(before);
+            setDirty(wasDirty);
           },
         },
       });
@@ -231,9 +229,25 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       change({ ...rack, rows, edits }, filesOnly(current.current.rows, rows));
     },
     // The pieces Find the pieces read from her photograph (D1, Annie 26 Nov): they join the rack
-    // and are written at once, like any change.
-    addFound: (found: RackRow[]) =>
-      change({ ...current.current, rows: [...current.current.rows, ...found] }),
+    // and are written at once, on a saved look too, so her model can be drawn wearing them. A
+    // saved look's own waiting changes are not written with them: they still wait for Update look.
+    addFound: (found: RackRow[]) => {
+      if (live) {
+        change({ ...current.current, rows: [...current.current.rows, ...found] });
+        return;
+      }
+      const kept = rackFromLook(look);
+      setRack((r) => ({ ...r, rows: [...r.rows, ...found] }));
+      inFlight.current = write
+        .mutateAsync({
+          params: { id: look.id },
+          input: {
+            ...rackUpdate({ ...kept, rows: [...kept.rows, ...found] }, { keepEdits: false }),
+            ...(look.status === 'suggested' ? { keepSuggested: true } : {}),
+          },
+        })
+        .catch(() => undefined);
+    },
     // Everything she picked at once lands as ONE change: one write, one picture. Added one by
     // one, each add rebuilt the rack she opened the picker on and the last pick replaced the
     // others (21 Nov: three pieces picked, one on the look). A wish from the WISHLIST tab (PRD
@@ -282,7 +296,7 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       });
       // A piece the look already holds is filed on the server as Save files it — its photo,
       // price and shop link — and marked there at once, so the rack waits on nothing and Save
-      // never files it twice. Only a row the look does not hold yet (its write still on the way)
+      // never files it twice. Only a row she has not kept yet (a change waiting for Update look)
       // is filed from what the rack knows.
       if (look.proposals.some((p) => p.key === key)) {
         void api
@@ -308,10 +322,29 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
         .then((wish) => change(mark(rack, wish.id)))
         .catch(() => toast({ message: errors.internal }));
     },
-    // The rack's last write, for a picture drawn right after a change (Update look, Save).
-    settled: async (): Promise<void> => {
-      await inFlight.current;
+    // Saved look: Update commits the rack (working notes drop); Done/Discard leaves it as it was.
+    // `quiet`: kept on Robes' own account after a prompt change, so no toast says so.
+    update: (quiet = false): Promise<boolean> =>
+      write
+        .mutateAsync({
+          params: { id: look.id },
+          input: {
+            ...rackUpdate(rack, { keepEdits: false }),
+            ...(look.status === 'suggested' ? { keepSuggested: true } : {}),
+          },
+        })
+        .then((updated) => {
+          track('look_updated', { pieces: updated.pieces.length });
+          setDirty(false);
+          setEditing(false);
+          if (!quiet) toast({ message: lookbook.updated, duration: 2600 });
+          return true;
+        })
+        .catch(() => false),
+    discard: () => {
+      setRack(rackFromLook(look));
+      setDirty(false);
+      setEditing(false);
     },
-    saves,
   };
 }

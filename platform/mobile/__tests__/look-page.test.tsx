@@ -338,35 +338,43 @@ test('3e edits in place: no Edit chip, the pencil reveals swap and ×, and no st
   expect(mockRouter.push).not.toHaveBeenCalled();
 });
 
-// Edit look redesign (Annie, 1 Dec): a saved look's change is written as she makes it, with a
-// quiet Saved tick; Update look takes Schedule look's place only to redraw her model, and back
-// never asks.
-test('a change is saved at once; the foot turns to Update look, which only redraws', async () => {
+test('a change turns the foot to Update look: back asks Discard your changes?, Update applies it in place', async () => {
   const calls = mockFetch(editRoutes(twoPieces()));
   await renderWithApi(<LookScreen id={LOOK_ID} />);
   await fireEvent.press(await screen.findByTestId('rack-pencil'));
   await fireEvent.press(
     screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') }),
   );
-  await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
-  const patch = calls.find((c) => c.method === 'PATCH')?.body as { pieces: unknown[] };
-  expect(patch.pieces).toEqual([{ pieceId: PIECE_ID, role: null }]);
-  expect(await screen.findByText(lookbook.draft.saved)).toBeTruthy();
-  // One button at the foot (PRD §6.1): Update look takes Schedule look's place while the
-  // picture is behind.
+  // One button at the foot (PRD §6.1): Update look takes Schedule look's place while it waits.
   expect(screen.getByTestId('update-look')).toBeTruthy();
   expect(screen.getAllByRole('button', { name: lookbook.draftLook.update })).toHaveLength(1);
   expect(screen.queryByTestId('schedule-look')).toBeNull();
-  // Update look draws the picture for the pieces as written; she stays on the look.
+  expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+  // Leaving with the change unapplied asks first; Keep editing stays.
+  await fireEvent.press(screen.getByTestId('saved-look-back'));
+  expect(await screen.findByText(lookbook.draftLook.discardEdit.title)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: lookbook.draftLook.discard.keep }));
+  expect(mockRouter.back).not.toHaveBeenCalled();
+  // Update writes the rack, then draws the picture for it; she stays on the look.
   await fireEvent.press(screen.getByTestId('update-look'));
   await waitFor(() =>
     expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/render'))).toBe(true),
   );
-  expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1);
+  const patch = calls.find((c) => c.method === 'PATCH')?.body as { pieces: unknown[] };
+  expect(patch.pieces).toEqual([{ pieceId: PIECE_ID, role: null }]);
+  expect(calls.findIndex((c) => c.method === 'PATCH')).toBeLessThan(
+    calls.findIndex((c) => c.method === 'POST' && c.path.endsWith('/render')),
+  );
+  expect(await screen.findByText(lookbook.updated)).toBeTruthy();
+  await waitFor(() => expect(screen.queryByTestId('update-look')).toBeNull());
+  expect(screen.getByTestId('schedule-look')).toBeTruthy();
   expect(mockRouter.back).not.toHaveBeenCalled();
+  // Nothing waits now: back leaves without a question.
+  await fireEvent.press(screen.getByTestId('saved-look-back'));
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
 });
 
-test('back after a change leaves at once; the change is already written', async () => {
+test('Discard drops the unapplied change and leaves; nothing is written', async () => {
   const calls = mockFetch(editRoutes(twoPieces()));
   await renderWithApi(<LookScreen id={LOOK_ID} />);
   await fireEvent.press(await screen.findByTestId('rack-pencil'));
@@ -374,9 +382,13 @@ test('back after a change leaves at once; the change is already written', async 
     screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') }),
   );
   await fireEvent.press(screen.getByTestId('saved-look-back'));
+  await fireEvent.press(
+    await screen.findByRole('button', { name: lookbook.draftLook.discard.discard }),
+  );
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
-  expect(screen.queryByText(lookbook.draftLook.discardEdit.title)).toBeNull();
-  await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+  // The rack stands as it was saved.
+  expect(screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') })).toBeTruthy();
+  expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
 });
 
 test('words sent from a saved look’s prompt are answered on the rack and kept, with no Update look', async () => {

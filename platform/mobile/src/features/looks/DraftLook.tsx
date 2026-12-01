@@ -130,6 +130,7 @@ const PICKS_FALLBACK_MS = 1200;
 // The pencil beside the grid | list toggle, on its 32pt line.
 const RACK_DISC = 32;
 // How long "Look updated" stands (Capture PRD 3.5).
+const UPDATED_MS = 2600;
 const TABS = [lookbook.savedLook.tabs.pieces, lookbook.savedLook.tabs.details] as const;
 type Tab = (typeof TABS)[number];
 
@@ -1274,10 +1275,10 @@ function DraftBody({
   const busy =
     adjust.busy || save.isPending || keepSuggestion.isPending || editor.saving || stack.committing;
   const words = prompt.trim();
-  // A saved look whose picture is behind its pieces (Edit look redesign, Annie 1 Dec): every change
-  // is already written, so Update look only redraws her model. Words in the prompt are not among
-  // them: the prompt sends and keeps its own changes.
-  const pending = mode === 'edit' && adjust.stale;
+  // A saved look's edit: anything not yet applied with Update look (D17, D18). Her photographs
+  // and the cover are not among them: the strip's ✓ keeps them (keepStrip).
+  // Words in the prompt are not among them: the prompt sends and keeps its own changes.
+  const pending = mode === 'edit' && (editor.dirty || adjust.stale);
   // A look from her photograph saves at any point but while its pieces are being found (1c.10).
   const finding = capture.on && capture.stage === 'finding';
   const canDone =
@@ -1286,12 +1287,14 @@ function DraftBody({
       : // A saved look's ✓ is Update look by another name: both wait until something changes
         // (Capture PRD 3.1, 3.5); × leaves.
         pending && !busy;
-  // Update look redraws her model for the pieces as they stand (each change already saved):
-  // her photographs and the cover first, then the picture. The cover she chose stays in front; a
-  // hidden Robes' picture comes back as the cover (D19).
+  // Update look keeps what she changed by hand: her photographs and the cover first, then the
+  // rack and a redraw for changed pieces. The cover she chose stays in front; a hidden Robes'
+  // picture comes back as the cover (D19).
   const commit = async () => {
     if (!(await stack.commit())) return;
-    await editor.settled();
+    if (editor.dirty) {
+      if (!(await editor.update())) return;
+    } else toast.show({ message: lookbook.updated, duration: UPDATED_MS });
     src.settle();
     adjust.drawForSave();
   };
@@ -1301,7 +1304,7 @@ function DraftBody({
   };
   const saveSuggestion = async () => {
     if (!suggested || busy) return;
-    await editor.settled();
+    if (editor.dirty && !(await editor.update(true))) return;
     adjust.drawForSave();
     keepSuggestion.mutate({ params: { id: look.id }, input: {} });
   };
@@ -1312,14 +1315,14 @@ function DraftBody({
   // twice on one send).
   const [applying, setApplying] = useState<'asked' | 'reading' | 'keeping' | null>(null);
   const keep = async () => {
-    await editor.settled();
+    if (!(await editor.update(true))) return;
     src.settle();
     adjust.drawNow();
   };
   useEffect(() => {
     if (applying === 'asked' && adjust.busy) setApplying('reading');
     if (applying === 'reading' && !adjust.busy) {
-      if (!adjust.stale) {
+      if (!editor.dirty) {
         setApplying(null);
         return;
       }
@@ -1357,10 +1360,8 @@ function DraftBody({
     });
   };
   const close = () => {
-    // Every change is already saved, so a saved look leaves without a question (Annie, 1 Dec); a
-    // picture left behind is drawn when she next opens it (useDressOnOpen). A strip left open
-    // without its ✓ still asks, so a photo she added is never lost unasked.
-    if (mode === 'edit' && !stack.changed) {
+    // A strip left open without its ✓ still asks, so a photo she added is never lost unasked.
+    if (mode === 'edit' && !pending && !stack.changed) {
       onClose();
       return;
     }
@@ -1369,17 +1370,13 @@ function DraftBody({
       discard();
       return;
     }
-    // A draft from her photograph stays a draft: back never asks (Edit look redesign 1 Dec).
-    if (captureDraft && !stack.changed) {
-      onClose();
-      return;
-    }
     setConfirm('discard');
   };
   const discard = () => {
     setConfirm(null);
     if (mode === 'edit') {
       setPrompt('');
+      editor.discard();
       stack.reset();
       onClose();
       return;
@@ -1760,19 +1757,7 @@ function DraftBody({
           ? null
           : { label: copy.done, onPress: () => dockYield.putAwayThen(done), disabled: !canDone }
       }
-      {...(footButton
-        ? {
-            footer:
-              mode === 'edit' && !suggested ? (
-                <View>
-                  <SavedTick saves={editor.saves} />
-                  {footButton}
-                </View>
-              ) : (
-                footButton
-              ),
-          }
-        : {})}
+      {...(footButton ? { footer: footButton } : {})}
       dock={dock}
     >
       {managing ? (
@@ -2265,41 +2250,6 @@ function ProgressLine() {
         }}
       />
     </View>
-  );
-}
-
-// A saved look's quiet Saved tick (Edit look redesign, Annie 1 Dec): each change is written as she
-// makes it, and for a moment after each write a tick and "Saved" sit just above the look's button,
-// then fade. Nothing before the first write. Web twin: SavedTick in draft-look.tsx.
-const SAVED_TICK_MS = 1500;
-function SavedTick({ saves }: { saves: number }) {
-  const muted = useColor('ink-muted');
-  const opacity = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (saves === 0) return;
-    opacity.setValue(1);
-    const fade = Animated.timing(opacity, {
-      toValue: 0,
-      duration: 400,
-      delay: SAVED_TICK_MS,
-      useNativeDriver: true,
-    });
-    fade.start();
-    return () => fade.stop();
-  }, [saves, opacity]);
-  return (
-    <Animated.View
-      pointerEvents="none"
-      accessibilityLiveRegion="polite"
-      className="absolute right-1 flex-row items-center gap-1"
-      style={{ top: -22, opacity }}
-      testID="saved-tick"
-    >
-      <Icon name="check" size={12} color={muted} />
-      <Text size="caption" tone="muted">
-        {saves > 0 ? d.saved : ''}
-      </Text>
-    </Animated.View>
   );
 }
 
