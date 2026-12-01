@@ -338,7 +338,7 @@ test('3e edits in place: no Edit chip, the pencil reveals swap and ×, and no st
   expect(mockRouter.push).not.toHaveBeenCalled();
 });
 
-test('a change turns the foot to Update look: back asks Discard your changes?, Update applies it in place', async () => {
+test('a change turns the foot to Update look: back asks Update this look?, Update applies it in place', async () => {
   const calls = mockFetch(editRoutes(twoPieces()));
   await renderWithApi(<LookScreen id={LOOK_ID} />);
   await fireEvent.press(await screen.findByTestId('rack-pencil'));
@@ -352,8 +352,8 @@ test('a change turns the foot to Update look: back asks Discard your changes?, U
   expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
   // Leaving with the change unapplied asks first; Keep editing stays.
   await fireEvent.press(screen.getByTestId('saved-look-back'));
-  expect(await screen.findByText(lookbook.draftLook.discardEdit.title)).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: lookbook.draftLook.discard.keep }));
+  expect(await screen.findByText(lookbook.draftLook.leaveEdit.title)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: lookbook.draftLook.leaveEdit.keep }));
   expect(mockRouter.back).not.toHaveBeenCalled();
   // Update writes the rack, then draws the picture for it; she stays on the look.
   await fireEvent.press(screen.getByTestId('update-look'));
@@ -383,12 +383,32 @@ test('Discard drops the unapplied change and leaves; nothing is written', async 
   );
   await fireEvent.press(screen.getByTestId('saved-look-back'));
   await fireEvent.press(
-    await screen.findByRole('button', { name: lookbook.draftLook.discard.discard }),
+    await screen.findByRole('button', { name: lookbook.draftLook.leaveEdit.discard }),
   );
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
   // The rack stands as it was saved.
   expect(screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') })).toBeTruthy();
   expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+});
+
+test('Update look in the leave question keeps the change, draws it, then leaves', async () => {
+  const calls = mockFetch(editRoutes(twoPieces()));
+  await renderWithApi(<LookScreen id={LOOK_ID} />);
+  await fireEvent.press(await screen.findByTestId('rack-pencil'));
+  await fireEvent.press(
+    screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') }),
+  );
+  await fireEvent.press(screen.getByTestId('saved-look-back'));
+  expect(await screen.findByText(lookbook.draftLook.leaveEdit.title)).toBeTruthy();
+  // The question's own Update look: the first of the two (the foot's comes after it).
+  const [ask] = screen.getAllByRole('button', { name: lookbook.draftLook.leaveEdit.update });
+  await fireEvent.press(ask as never);
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+  const patch = calls.find((c) => c.method === 'PATCH')?.body as { pieces: unknown[] };
+  expect(patch.pieces).toEqual([{ pieceId: PIECE_ID, role: null }]);
+  await waitFor(() =>
+    expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/render'))).toBe(true),
+  );
 });
 
 test('words sent from a saved look’s prompt are answered on the rack and kept, with no Update look', async () => {

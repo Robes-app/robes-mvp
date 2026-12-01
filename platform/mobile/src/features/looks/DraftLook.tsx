@@ -1370,7 +1370,24 @@ function DraftBody({
       discard();
       return;
     }
+    // A draft from her photograph writes every change as she makes it and stays a draft: back
+    // never asks (Edit look redesign 1 Dec).
+    if (captureDraft && !stack.changed) {
+      onClose();
+      return;
+    }
     setConfirm('discard');
+  };
+  // Leaving a saved look or a suggestion with changes waiting (Annie, 1 Dec): Update look (Save
+  // look on a suggestion) keeps them and draws her model in one tap, then leaves.
+  const keepAndLeave = async () => {
+    setConfirm(null);
+    if (suggested) {
+      await saveSuggestion();
+      return;
+    }
+    await commit();
+    onClose();
   };
   const discard = () => {
     setConfirm(null);
@@ -1441,29 +1458,33 @@ function DraftBody({
             { label: lookbook.savedLook.cancel, variant: 'quiet', onPress: () => setConfirm(null) },
           ],
         }
-      : confirm === 'discard'
+      : confirm === 'discard' && mode === 'edit'
         ? {
-            title:
-              mode === 'edit'
-                ? copy.discardEdit.title
-                : captureDraft
-                  ? copy.capture.discard.title
-                  : copy.discard.title,
-            message:
-              mode === 'edit'
-                ? copy.discardEdit.body
-                : captureDraft
-                  ? copy.capture.discard.body
-                  : copy.discard.body,
+            title: suggested ? copy.leaveSuggested.title : copy.leaveEdit.title,
+            message: copy.leaveEdit.body,
             actions: [
-              { label: copy.discard.discard, variant: 'primary', onPress: discard },
-              { label: copy.discard.keep, variant: 'outline', onPress: () => setConfirm(null) },
-              ...(mode === 'draft'
-                ? [{ label: copy.discard.later, variant: 'quiet' as const, onPress: onClose }]
-                : []),
+              {
+                label: suggested ? copy.leaveSuggested.save : copy.leaveEdit.update,
+                variant: 'primary',
+                onPress: () => void keepAndLeave(),
+              },
+              { label: copy.leaveEdit.discard, variant: 'outline', onPress: discard },
+              { label: copy.leaveEdit.keep, variant: 'quiet', onPress: () => setConfirm(null) },
             ],
           }
-        : null;
+        : confirm === 'discard'
+          ? {
+              title: captureDraft ? copy.capture.discard.title : copy.discard.title,
+              message: captureDraft ? copy.capture.discard.body : copy.discard.body,
+              actions: [
+                { label: copy.discard.discard, variant: 'primary', onPress: discard },
+                { label: copy.discard.keep, variant: 'outline', onPress: () => setConfirm(null) },
+                ...(mode === 'draft'
+                  ? [{ label: copy.discard.later, variant: 'quiet' as const, onPress: onClose }]
+                  : []),
+              ],
+            }
+          : null;
   // The rows: a piece found in her photograph and not filed yet is a CaptureRow; every other is
   // the look's own row (a filed piece of a captured draft opens its piece and shows its wears).
   const rackRows = rows.map((row) =>
@@ -1735,7 +1756,9 @@ function DraftBody({
       >
         {lookbook.suggestedLook.save}
       </Button>
-    ) : presentation === 'saved' && !pending ? (
+    ) : mode === 'edit' && !pending ? (
+      // At rest a saved look's foot is Schedule look, on its page and in the Edit look drawer
+      // alike: Update look shows only once something has changed (Annie, 1 Dec; no greyed button).
       <Button onPress={() => setDiary(true)} testID="schedule-look">
         {lookbook.savedLook.schedule}
       </Button>

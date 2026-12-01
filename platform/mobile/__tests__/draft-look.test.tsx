@@ -433,7 +433,7 @@ test('closing asks: Discard lets the draft go, Keep for later only closes', asyn
 
 // Home's Edit opens a saved look as the Edit look sheet (3k, D18): Update look at its foot is the
 // one accept; the tick only closes, once nothing waits.
-test('the Edit look sheet: Update look and the tick wait for a change, × asks first', async () => {
+test('the Edit look sheet: Schedule look at rest, Update look after a change, × asks to update', async () => {
   const jeans = piece({ id: SCARF, label: 'Straight jeans', category: 'Bottoms' });
   const saved = look({
     pieces: [
@@ -465,26 +465,26 @@ test('the Edit look sheet: Update look and the tick wait for a change, × asks f
   expect(screen.queryByTestId('draft-done')).toBeNull();
   // Its picture is the photo strip, on the Add a photo card (Capture PRD 3.1).
   expect(screen.getByTestId('image-manager')).toBeTruthy();
-  // Nothing waits: Update look sits dimmed (PRD 3.1); × leaves.
-  expect(update().props.accessibilityLabel).toBe(copy.update);
-  expect(update().props.accessibilityState.disabled).toBe(true);
+  // Nothing waits: Schedule look holds the foot, no greyed Update look (Annie, 1 Dec).
+  expect(screen.queryByTestId('update-look')).toBeNull();
+  expect(screen.getByTestId('schedule-look')).toBeTruthy();
   expect(screen.queryByTestId('update-model')).toBeNull();
-  // A change: Update look and the tick wake, × asks Discard your changes?
+  // A change: Update look takes the foot, × asks Update this look?
   await fireEvent.press(screen.getByTestId('rack-pencil'));
   await fireEvent.press(
     screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') }),
   );
   expect(update().props.accessibilityState.disabled).toBe(false);
   await fireEvent.press(screen.getByTestId('draft-close'));
-  expect(await screen.findByText(copy.discardEdit.title)).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: copy.discard.keep }));
+  expect(await screen.findByText(copy.leaveEdit.title)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: copy.leaveEdit.keep }));
   // Update look applies the change and she stays in the sheet, dimmed again; × then leaves
   // without a question.
   await fireEvent.press(update());
   await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
   expect(await screen.findByText(lookbook.updated)).toBeTruthy();
   expect(onClose).not.toHaveBeenCalled();
-  await waitFor(() => expect(update().props.accessibilityState.disabled).toBe(true));
+  await waitFor(() => expect(screen.queryByTestId('update-look')).toBeNull());
   await fireEvent.press(screen.getByTestId('draft-close'));
   expect(onClose).toHaveBeenCalledTimes(1);
 });
@@ -1253,8 +1253,9 @@ test('add a photo to a look: camera, Retake or Another, Add to look, then the st
   });
   await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
   expect(await screen.findByTestId('image-manager')).toBeTruthy();
-  const update = () => screen.getByTestId('update-look');
-  expect(update().props.accessibilityState.disabled).toBe(true);
+  // At rest the drawer's foot is Schedule look: Update look shows only after a change (Annie, 1 Dec).
+  const atRest = () => expect(screen.queryByTestId('update-look')).toBeNull();
+  atRest();
   expect(screen.queryByTestId('draft-done')).toBeNull();
   await fireEvent.press(screen.getByText(lookbook.savedLook.tabs.details));
   // The strip is the way to her photos: Details carries no Photos row (Annie, 19 Nov).
@@ -1280,7 +1281,7 @@ test('add a photo to a look: camera, Retake or Another, Add to look, then the st
   await fireEvent.press(screen.getByRole('button', { name: cam.use }));
   expect(await screen.findByTestId('image-card-added')).toBeTruthy();
   expect(screen.queryByTestId('capture-review')).toBeNull();
-  expect(update().props.accessibilityState.disabled).toBe(true);
+  atRest();
   // Nothing is written before the strip's ✓; the ✓ keeps the photograph and makes it the cover.
   expect(calls.some((c) => c.path.endsWith(`/looks/${LOOK_ID}/images`))).toBe(false);
   await fireEvent.press(screen.getByTestId('image-manager-done'));
@@ -1293,7 +1294,7 @@ test('add a photo to a look: camera, Retake or Another, Add to look, then the st
     expect(calls.find((c) => c.path.endsWith('/images/cover'))?.body).toEqual({ imageId: SCARF }),
   );
   await waitFor(() => expect(screen.queryByTestId('image-manager')).toBeNull());
-  expect(update().props.accessibilityState.disabled).toBe(true);
+  atRest();
   // Adding a photograph never reads its pieces.
   expect(calls.some((c) => /photo-reads|pieces\/find/.test(c.path))).toBe(false);
 });

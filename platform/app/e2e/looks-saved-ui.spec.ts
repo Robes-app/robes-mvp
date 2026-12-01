@@ -357,7 +357,7 @@ test('Details: the caption keeps on blur, Seasons picks the four seasons, Tags p
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-test('a saved look edits in place (3e): a swap behind Undo, Discard asks, Update look applies', async ({
+test('a saved look edits in place (3e): a swap behind Undo, back asks to update, Update look applies', async ({
   page,
 }) => {
   await signIn(page);
@@ -400,9 +400,10 @@ test('a saved look edits in place (3e): a swap behind Undo, Discard asks, Update
   await look3e.getByRole('button', { name: /^Swap / }).click();
   await picker.getByRole('button', { name: 'Include Navy coat' }).click();
   await picker.getByRole('button', { name: 'Swap it in' }).click();
-  // Leaving with the change unapplied asks first; Keep editing stays.
+  // Leaving with the change unapplied asks first (Update look · Discard changes · Keep
+  // editing, Annie 1 Dec); Keep editing stays.
   await page.getByTestId('saved-look-back').click();
-  const ask = page.getByRole('alertdialog', { name: 'Discard your changes?' });
+  const ask = page.getByRole('alertdialog', { name: 'Update this look?' });
   await ask.getByRole('button', { name: 'Keep editing' }).click();
   await expect(look3e.getByTestId(`rack-row-${navy}`)).toBeVisible();
   // Update look holds the foot in Schedule look's place while the change waits (PRD §6.1); it

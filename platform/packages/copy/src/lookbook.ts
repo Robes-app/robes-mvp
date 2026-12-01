@@ -460,6 +460,19 @@ export const lookbook = {
       discard: 'Discard',
       keep: 'Keep editing',
     },
+    // Leaving a saved look or a suggestion with changes not kept yet (Edit look redesign, Annie
+    // 1 Dec): keep them in one tap, let them go, or stay.
+    leaveEdit: {
+      title: 'Update this look?',
+      body: 'Your changes aren’t saved yet.',
+      update: 'Update look',
+      discard: 'Discard changes',
+      keep: 'Keep editing',
+    },
+    leaveSuggested: {
+      title: 'Save this look?',
+      save: 'Save look',
+    },
   },
   // Beta's save toast: a look she worked on, by name (a suggestion's is savedSuggestion).
   savedAs: (name: string): string => `${name} saved to your Lookbook ✓`,
