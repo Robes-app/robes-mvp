@@ -202,7 +202,9 @@ export function StylingCard({
       testID="draft-prompt"
     />
   );
-  // The send is the sparkle on ink (pin 8); at rest the same, at 35%.
+  // The send is the sparkle on ink (pin 8), at 35% when it can't send; once she has typed, an arrow
+  // up, as a message app sends (testers, 1 Dec: the sparkle didn't read as send). Web twin:
+  // components/looks/styling-card.tsx.
   const sendButton = (
     <Pressable
       accessibilityRole="button"
@@ -223,7 +225,7 @@ export function StylingCard({
         className="items-center justify-center rounded-pill bg-ink"
         style={{ width: SEND, height: SEND }}
       >
-        <Icon name="looks" size={16} color={onInk} />
+        <Icon name={words ? 'send' : 'looks'} size={16} color={onInk} />
       </View>
     </Pressable>
   );
