@@ -135,6 +135,21 @@ export const SHOP_RESULTS_MAX = 30;
 // (the web's img-src names it, and a picture anywhere else is left out).
 export const SHOP_IMAGE_ORIGIN = 'https://cdn.trychannel3.com';
 
+// A shop picture's address as Robes keeps and shows it: https on the catalogue's CDN, without
+// the query the catalogue adds to each answer (it names the request, not the picture, and the
+// picture loads without it). Anything else is no picture.
+export function shopPicture(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    return u.origin === SHOP_IMAGE_ORIGIN && u.pathname.length > 1
+      ? `${u.origin}${u.pathname}`.slice(0, 2048)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 // Her brands' pieces that are what she asked for. Asked of her brands alone, the catalogue
 // answers with their nearest piece even when it is far off (a belt for "tote bag"), so only those
 // in the category most of the open search came back in may lead. With nothing to compare, all do.

@@ -73,11 +73,31 @@ describe('toItem', () => {
     expect(toItem(product(), 'GBP')).toBeNull();
     expect(toItem({ nonsense: true }, 'EUR')).toBeNull();
   });
-  it('shows a picture only from the catalogue CDN, over https', () => {
+  it('shows a picture only from the catalogue CDN, over https, without its query', () => {
     const image = (url: string) => toItem(product({ images: [{ url }] }), 'EUR')?.image;
     expect(image('http://cdn.trychannel3.com/a')).toBeNull();
     expect(image('https://cdn.example/a.jpg')).toBeNull();
-    expect(image('https://cdn.trychannel3.com/a')).toBe('https://cdn.trychannel3.com/a');
+    expect(image('https://cdn.trychannel3.com/a?aid=01M8&mid=NLmP')).toBe(
+      'https://cdn.trychannel3.com/a',
+    );
+  });
+  it('shows the piece alone before a model wearing it', () => {
+    const cdn = (name: string) => `https://cdn.trychannel3.com/${name}`;
+    const onModel = { url: cdn('model'), is_main_image: true, shot_type: 'on_model' };
+    const hero = { url: cdn('hero'), shot_type: 'hero' };
+    const picture = (over: Record<string, unknown>) => toItem(product(over), 'EUR')?.image;
+    // Its sticker (the product cut out) leads.
+    expect(picture({ images: [onModel, hero], sticker_url: cdn('stickers/s-v2') })).toBe(
+      cdn('stickers/s-v2'),
+    );
+    // Then a background-removed shot, the main image's first.
+    expect(
+      picture({ images: [{ ...onModel, cleaned_url: cdn('clean') }, hero], sticker_url: null }),
+    ).toBe(cdn('clean'));
+    // Then a shot of the piece alone; the model only when there is nothing else.
+    expect(picture({ images: [onModel, hero] })).toBe(cdn('hero'));
+    expect(picture({ images: [onModel] })).toBe(cdn('model'));
+    expect(picture({ images: [] })).toBeNull();
   });
   it('files a piece by the catalogue category, else by its name', () => {
     expect(toItem(product({ category: { title: 'Handbags', path: [] } }), 'EUR')?.category).toBe(

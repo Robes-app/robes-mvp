@@ -129,6 +129,8 @@ async function fileProposal(
     sourceLabel: str('retailerHint') ?? shopName(str('url')),
     sourceUrl: str('url'),
     imageAssetId: str('stillAssetId'),
+    // A piece from the Shop keeps the catalogue's picture as her wish's.
+    pictureUrl: str('picture'),
     price: price?.price ?? null,
     currency: price?.currency ?? null,
   });

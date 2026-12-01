@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { arrangeShop, brandKey, marketFor, onTopic, priceCeiling, topCeiling } from './index';
+import {
+  arrangeShop,
+  brandKey,
+  marketFor,
+  onTopic,
+  priceCeiling,
+  shopPicture,
+  topCeiling,
+} from './index';
 
 describe('marketFor', () => {
   it('follows her currency', () => {
@@ -100,5 +108,21 @@ describe('onTopic', () => {
   });
   it('keeps them all when the open search found nothing', () => {
     expect(onTopic([item('belt', 'Accessories')], [])).toHaveLength(1);
+  });
+});
+
+describe('shopPicture', () => {
+  it('keeps an address on the catalogue CDN, without its query', () => {
+    expect(shopPicture('https://cdn.trychannel3.com/abc?aid=1&mid=2')).toBe(
+      'https://cdn.trychannel3.com/abc',
+    );
+    expect(shopPicture('https://cdn.trychannel3.com/stickers/x-v2')).toBe(
+      'https://cdn.trychannel3.com/stickers/x-v2',
+    );
+  });
+  it('reads anything else as no picture', () => {
+    for (const bad of ['http://cdn.trychannel3.com/a', 'https://evil.example/a', 'nope', '', null])
+      expect(shopPicture(bad)).toBeNull();
+    expect(shopPicture('https://cdn.trychannel3.com/')).toBeNull();
   });
 });

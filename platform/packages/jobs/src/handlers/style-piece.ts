@@ -736,11 +736,17 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
         );
         const raw = out.ways[0];
         if (!raw) throw new JobError('ai_invalid_output');
-        const way = {
-          ...raw,
-          scene: sceneOf(raw),
-          pieces: markWants(normalisePieces(raw.pieces, styleCtx.closet), styleCtx, steer),
-        };
+        const written = markWants(normalisePieces(raw.pieces, styleCtx.closet), styleCtx, steer);
+        // Restyle it all finds real pieces as a first look does (testing 30 Nov: it did not).
+        const [real] = deps.shop
+          ? await shopPieces(
+              [written],
+              { ...styleCtx.shop, gender: styleCtx.gender, brands: styleCtx.styleDna.brands },
+              steer.balance,
+              deps.shop,
+            )
+          : [written];
+        const way = { ...raw, scene: sceneOf(raw), pieces: real ?? written };
         const spec = specFromWay(way, found.look.setIndex ?? 0, {
           anchorPieceId: held?.id ?? null,
           anchorWish: keyWish ?? null,

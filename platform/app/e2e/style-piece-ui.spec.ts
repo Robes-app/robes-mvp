@@ -94,7 +94,11 @@ test('her words style the piece too, and × lets the draft go back to the piece'
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
   await expect(page).toHaveURL(new RegExp(`/piece/${id}$`));
-  expect((await (await page.request.get('/api/v1/looks?status=draft')).json()).items).toEqual([]);
+  // Discard lets the draft go as she leaves (useLetGo does not hold the page for it), so the
+  // list is asked until the delete has landed.
+  await expect
+    .poll(async () => (await (await page.request.get('/api/v1/looks?status=draft')).json()).items)
+    .toEqual([]);
 });
 
 test('a wish is styled with her wardrobe, held on the draft, and × goes back to the wish', async ({
