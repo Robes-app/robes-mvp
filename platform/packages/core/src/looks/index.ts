@@ -232,6 +232,16 @@ export interface AskEdit {
   backAll?: boolean;
 }
 
+// A swap by her own hand leaves no trace on the card (Annie, 1 Dec: "if it's swapped, it's
+// swapped"): the rack after it keeps only the change records it had before, less the swapped
+// row's, whatever key the swap filed its own under (the piece swapped in names the row).
+export function withoutTrace(before: RackState, after: RackState, key: string): RackState {
+  const edits = Object.fromEntries(
+    Object.entries(after.edits).filter(([k]) => k !== key && k in before.edits),
+  );
+  return { ...after, edits };
+}
+
 // Lands one answer on the rack (legacy _lkLpApplyComposer): a swap replaces the row in place and
 // remembers what it was; a put-back restores it; a styling note is kept per row.
 export function applyAsk(

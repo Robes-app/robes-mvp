@@ -17,7 +17,14 @@ import {
   wishRow,
 } from '@robes/contracts';
 import { errors, lookbook, wardrobe } from '@robes/copy';
-import { applyAsk, changedKeys, filesOnly, type RackRow, type RackState } from '@robes/core/looks';
+import {
+  applyAsk,
+  changedKeys,
+  filesOnly,
+  type RackRow,
+  type RackState,
+  withoutTrace,
+} from '@robes/core/looks';
 import { useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -188,9 +195,7 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       const wasDirty = dirty;
       // A swap by her hand leaves no trace on the card (Annie, 1 Dec: "if it's swapped, it's
       // swapped"); only Robes' swaps from the prompt carry Swapped in for · Undo.
-      const swappedIn = swapped(key, into);
-      const { [key]: _hand, ...kept } = swappedIn.edits;
-      const next = { ...swappedIn, edits: kept };
+      const next = withoutTrace(rack, swapped(key, into), key);
       track('piece_swapped', { surface: look.status, cat: piece.category });
       change(next);
       toast({

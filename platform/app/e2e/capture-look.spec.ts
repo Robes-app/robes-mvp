@@ -162,7 +162,9 @@ test('the rack: find the pieces, match in one tap, add one, remove one, save wit
   expect((await (await page.request.get('/api/v1/wishlist/items')).json()).items).toHaveLength(0);
 });
 
-test('a draft from a photograph she never touched closes without a question', async ({ page }) => {
+test('a draft from a photograph she never touched closes without a question and keeps her photo', async ({
+  page,
+}) => {
   await signIn(page);
   await declineConsent(page);
   await page
@@ -183,10 +185,14 @@ test('a draft from a photograph she never touched closes without a question', as
   await expect(page).toHaveURL(/\/looks\/draft\/[0-9a-f-]{36}\?day=/, { timeout: 20_000 });
   await page.getByTestId('draft-look').getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
-  await expect(page).toHaveURL(/\/\?day=/);
+  await expect(page.getByTestId('draft-look')).toHaveCount(0);
+  // She can leave at any time and the look keeps her photo (Edit look redesign 01, 1 Dec).
   await expect
-    .poll(async () => (await (await page.request.get('/api/v1/looks?status=draft')).json()).items)
-    .toEqual([]);
+    .poll(
+      async () =>
+        (await (await page.request.get('/api/v1/looks?status=draft')).json()).items.length,
+    )
+    .toBe(1);
 });
 
 test('a draft from her photograph, its read and its pieces are hers alone', async ({
