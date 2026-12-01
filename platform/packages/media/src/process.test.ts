@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { detectImageFormat } from './detect';
 import { mediaKeys } from './keys';
-import { type AssetStore, processUpload } from './process';
+import { type AssetStore, processUpload, recutAsset } from './process';
 
 type Sharp = ReturnType<typeof sharp>;
 
@@ -274,6 +274,78 @@ describe('processUpload', () => {
       expect(await processUpload(h.deps, theirs)).toEqual({
         status: 'skipped',
         reason: 'owner_mismatch',
+      });
+    });
+
+    describe('recutAsset', () => {
+      const recutDeps = (h: ReturnType<typeof harness>, events: unknown[] = []) => {
+        const cleared = new Set<string>();
+        return {
+          cleared,
+          deps: {
+            ...h.deps,
+            assets: {
+              ...h.deps.assets,
+              clearCutout: async (id: string) => {
+                cleared.add(id);
+                return true;
+              },
+            },
+            onCutout: async (e: unknown) => void events.push(e),
+          },
+        };
+      };
+
+      it('cuts a crop again from its original and plan, over the cutout it had', async () => {
+        // A crop already rendered and cut out, as every piece cut before the fix is.
+        const h = harness('ready');
+        h.objects.set(mediaKeys.lift(USER, SOURCE), await lift());
+        const photo = await solid(1000, 800).jpeg().toBuffer();
+        const { assetId } = await h.upload(photo, USER, plan, SOURCE);
+        const striped = new Uint8Array([1, 2, 3]);
+        h.objects.set(mediaKeys.cutout(USER, assetId), striped);
+        const events: unknown[] = [];
+        const { deps, cleared } = recutDeps(h, events);
+        expect(await recutAsset(deps, assetId)).toMatchObject({ status: 'recut', assetId });
+        const cutout = await sharp(h.objects.get(mediaKeys.cutout(USER, assetId))).metadata();
+        expect([cutout.format, cutout.hasAlpha, cutout.width]).toEqual(['webp', true, 400]);
+        expect(cleared.size).toBe(0);
+        expect(events).toHaveLength(1);
+      });
+
+      it('shows the rectangle again when the lift has gone, deleting nothing', async () => {
+        const h = harness('ready');
+        const photo = await solid(1000, 800).jpeg().toBuffer();
+        const { assetId } = await h.upload(photo, USER, plan, SOURCE);
+        h.objects.set(mediaKeys.cutout(USER, assetId), new Uint8Array([1, 2, 3]));
+        h.objects.delete(mediaKeys.lift(USER, SOURCE));
+        const { deps, cleared } = recutDeps(h);
+        expect(await recutAsset(deps, assetId)).toMatchObject({
+          status: 'cleared',
+          outcome: { status: 'fallback', reason: 'no_lift' },
+        });
+        expect([...cleared]).toEqual([assetId]);
+        expect(h.objects.has(mediaKeys.cutout(USER, assetId))).toBe(true);
+        // The original gone with it (uploads/ expired) is the same.
+        h.objects.delete(mediaKeys.original(USER, assetId));
+        expect(await recutAsset(deps, assetId)).toMatchObject({ status: 'cleared' });
+      });
+
+      it('cuts a photograph that is one piece from its master, and leaves a render alone', async () => {
+        const h = harness('ready');
+        const { assetId } = await h.upload(await solid(1000, 800).jpeg().toBuffer());
+        h.objects.set(mediaKeys.master(USER, assetId), await solid(1000, 800).jpeg().toBuffer());
+        h.objects.set(mediaKeys.lift(USER, assetId), await lift());
+        const { deps } = recutDeps(h);
+        expect(await recutAsset(deps, assetId)).toMatchObject({ status: 'recut' });
+        expect(h.objects.has(mediaKeys.cutoutReference(USER, assetId))).toBe(true);
+        const pending = harness('pending');
+        const other = await pending.upload(await solid(100, 80).jpeg().toBuffer());
+        expect(await recutAsset(recutDeps(pending).deps, other.assetId)).toEqual({
+          status: 'skipped',
+          assetId: other.assetId,
+          reason: 'not_ready',
+        });
       });
     });
 

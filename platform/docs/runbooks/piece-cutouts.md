@@ -118,6 +118,28 @@ pnpm --filter @robes/workers detail:reread --run --ceiling-usd=25
 It stops before crossing the ceiling, when the day's photo-read budget (`gemini-flash`) is spent,
 or after five failures in a row, and can be run again: it picks up where it stopped.
 
+## Cutting stored pieces out again (1 Dec 2026)
+
+Every cutout stored from 23 Nov until the mask fix came out as stripes and a ghost of the piece:
+sharp hands a resized one-channel mask back as three channels, and `cutOut` read it as one. The
+drawing step was shown the same striped picture (`pieceReference`). After the fix reaches the
+production workers, cut them again:
+
+```bash
+pnpm --filter @robes/workers cutout:recut              # counts only
+pnpm --filter @robes/workers cutout:recut --run --limit=20   # a first batch, then look at them
+pnpm --filter @robes/workers cutout:recut --run
+```
+
+It reads each piece's lift and original from `uploads/`, which expire after 30 days, so it must run
+before about 22 Dec. A piece it cannot cut again (lift gone, or the rules now turn it down) has
+`has_cutout` cleared and shows its rectangle; no file is deleted. Safe to run again.
+
+The CDN caches media by path for up to a year, so the corrected files are only seen once
+CloudFront is told: after the run, create an invalidation for `/media/*/cutout.webp` on the
+production media distribution (one wildcard path). The drawing step reads `cutout.jpg` from S3
+directly and needs nothing.
+
 ## Not built, on purpose
 
 - Worn pieces (needs iOS 27's prompted segmentation or a server route).
