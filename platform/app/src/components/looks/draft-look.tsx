@@ -106,7 +106,6 @@ const focus =
   'focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
 const TABS = [lookbook.savedLook.tabs.pieces, lookbook.savedLook.tabs.details] as const;
 // How long "Look updated" stands (Capture PRD 3.5).
-const UPDATED_MS = 2600;
 type Tab = (typeof TABS)[number];
 
 // `drawer` over the screen that opened it; `page` on a deep link; `saved` is a saved look's own
@@ -1189,10 +1188,10 @@ function DraftBody({
   const busy =
     adjust.busy || save.isPending || keepSuggestion.isPending || editor.saving || stack.committing;
   const words = prompt.trim();
-  // A saved look's edit: anything not yet applied with Update look (D17, D18). Her photographs
-  // and the cover are not among them: the strip's ✓ keeps them (keepStrip).
-  // Words in the prompt are not among them: the prompt sends and keeps its own changes.
-  const pending = mode === 'edit' && (editor.dirty || adjust.stale);
+  // A saved look whose picture is behind its pieces (Edit look redesign, Annie 1 Dec): every change
+  // is already written, so Update look only redraws her model. Words in the prompt are not among
+  // them: the prompt sends and keeps its own changes.
+  const pending = mode === 'edit' && adjust.stale;
   // A look from her photograph saves at any point but while its pieces are being found (1c.10).
   const finding = capture.on && capture.stage === 'finding';
   // A saved look's ✓ is Update look by another name: both wait, greyed, until something changes
@@ -1201,14 +1200,12 @@ function DraftBody({
     mode === 'draft'
       ? (rows.length > 0 || look.image !== null) && !busy && !finding
       : pending && !busy;
-  // Update look keeps what she changed by hand: her photographs and the cover first, then the
-  // rack and a redraw for changed pieces. The cover she chose stays in front; a hidden Robes'
-  // picture comes back as the cover (D19).
+  // Update look redraws her model for the pieces as they stand (each change already saved):
+  // her photographs and the cover first, then the picture. The cover she chose stays in front; a
+  // hidden Robes' picture comes back as the cover (D19).
   const commit = async () => {
     if (!(await stack.commit())) return;
-    if (editor.dirty) {
-      if (!(await editor.update())) return;
-    } else toast({ message: lookbook.updated, duration: UPDATED_MS });
+    await editor.settled();
     src.settle();
     adjust.drawForSave();
   };
@@ -1218,7 +1215,7 @@ function DraftBody({
   };
   const saveSuggestion = async () => {
     if (!suggested || busy) return;
-    if (editor.dirty && !(await editor.update(true))) return;
+    await editor.settled();
     adjust.drawForSave();
     keepSuggestion.mutate({ params: { id: look.id }, input: {} });
   };
@@ -1229,14 +1226,14 @@ function DraftBody({
   // twice on one send). Native twin: DraftLook.tsx.
   const [applying, setApplying] = useState<'asked' | 'reading' | 'keeping' | null>(null);
   const keep = async () => {
-    if (!(await editor.update(true))) return;
+    await editor.settled();
     src.settle();
     adjust.drawNow();
   };
   useEffect(() => {
     if (applying === 'asked' && adjust.busy) setApplying('reading');
     if (applying === 'reading' && !adjust.busy) {
-      if (!editor.dirty) {
+      if (!adjust.stale) {
         setApplying(null);
         return;
       }
@@ -1274,8 +1271,10 @@ function DraftBody({
     });
   };
   const close = () => {
-    // A strip left open without its ✓ still asks, so a photo she added is never lost unasked.
-    if (mode === 'edit' && !pending && !stack.changed) {
+    // Every change is already saved, so a saved look leaves without a question (Annie, 1 Dec); a
+    // picture left behind is drawn when she next opens it (useDressOnOpen). A strip left open
+    // without its ✓ still asks, so a photo she added is never lost unasked.
+    if (mode === 'edit' && !stack.changed) {
       onClose();
       return;
     }
@@ -1284,13 +1283,17 @@ function DraftBody({
       discard();
       return;
     }
+    // A draft from her photograph stays a draft: back never asks (Edit look redesign 1 Dec).
+    if (captureDraft && !stack.changed) {
+      onClose();
+      return;
+    }
     setConfirm('discard');
   };
   const discard = () => {
     setConfirm(null);
     if (mode === 'edit') {
       setPrompt('');
-      editor.discard();
       stack.reset();
       onClose();
       return;
@@ -1670,7 +1673,19 @@ function DraftBody({
               testId: 'draft-done',
             }
       }
-      {...(footButton ? { footer: footButton } : {})}
+      {...(footButton
+        ? {
+            footer:
+              mode === 'edit' && !suggested ? (
+                <div className="relative">
+                  <SavedTick saves={editor.saves} />
+                  {footButton}
+                </div>
+              ) : (
+                footButton
+              ),
+          }
+        : {})}
       dock={shellDock}
     >
       {managing ? (
@@ -2106,5 +2121,33 @@ function DressingVeil({ title, line }: { title: string; line: string }) {
         <span className="absolute inset-y-0 left-0 w-[46%] animate-[robes-progress_1.4s_ease-in-out_infinite] rounded-pill bg-ink motion-reduce:animate-none" />
       </span>
     </div>
+  );
+}
+
+// A saved look's quiet Saved tick (Edit look redesign, Annie 1 Dec): each change is written as she
+// makes it, and for a moment after each write a tick and "Saved" sit just above the look's button,
+// then fade. Nothing before the first write. Native twin: SavedTick in DraftLook.tsx.
+const SAVED_TICK_MS = 1500;
+function SavedTick({ saves }: { saves: number }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (saves === 0) return;
+    setShown(true);
+    const t = setTimeout(() => setShown(false), SAVED_TICK_MS);
+    return () => clearTimeout(t);
+  }, [saves]);
+  return (
+    <span
+      role="status"
+      data-testid="saved-tick"
+      className={`pointer-events-none absolute -top-6 right-1 inline-flex items-center gap-1 font-sans text-ink-muted text-xs transition-opacity duration-400 ${shown ? 'opacity-100' : 'opacity-0'}`}
+    >
+      {saves > 0 ? (
+        <>
+          <Icon name="check" size={12} />
+          {d.saved}
+        </>
+      ) : null}
+    </span>
   );
 }

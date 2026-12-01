@@ -218,7 +218,7 @@ test('a suggested look is the saved look’s page, signed by Robes; Save look fi
   });
 });
 
-test('a swap on a suggestion waits for Save look, which keeps it suggested until it saves', async () => {
+test('a swap on a suggestion is written at once, kept suggested until Save look', async () => {
   const COAT = '99999999-9999-4999-8999-999999999999';
   const coat = piece({ id: COAT, label: 'Navy wool coat' });
   const shown = suggestion({ pieces: [{ piece: piece(), slot: null, role: 'anchor' }] });
@@ -259,9 +259,9 @@ test('a swap on a suggestion waits for Save look, which keeps it suggested until
     await screen.findByRole('checkbox', { name: diary.flyout.pick('Navy wool coat') }),
   );
   await fireEvent.press(screen.getByTestId('picker-confirm'));
-  // Nothing is written until Save look, which stays the one button.
+  // Written at once, still suggested (Annie, 1 Dec); Save look stays the one button.
   expect(await screen.findByText('Navy wool coat')).toBeTruthy();
-  expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+  await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
   expect(screen.queryByTestId('update-look')).toBeNull();
   await fireEvent.press(screen.getByTestId('save-suggestion'));
   await waitFor(() => expect(calls.some((c) => c.path.endsWith('/save'))).toBe(true));
