@@ -144,8 +144,11 @@ test('a new look is a draft; the look prompt swaps a piece and names what it rep
   // about the change it made (kept over the fixed list, Annie 18 Nov).
   await expect(page.getByText(/^How does (it|the change) look/)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Done.', { exact: false })).toHaveCount(0);
-  // The swapped row carries no trace of what it replaced (Annie, 1 Dec).
-  await expect(page.getByRole('img', { name: /^Swapped in for / })).toHaveCount(0);
+  // A row Robes swapped carries the swapped card's second line, with Undo (Annie, 1 Dec).
+  await expect(page.getByTestId('swapped-for')).toContainText('White wide-leg trouser');
+  await expect(
+    page.getByRole('button', { name: 'Undo: put White wide-leg trouser back' }),
+  ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open Dark straight jean' })).toBeVisible();
 
   // The send leaves the bar where it was, the look live above it: Robes' question and the field
