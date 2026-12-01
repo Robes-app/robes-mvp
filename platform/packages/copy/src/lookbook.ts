@@ -381,10 +381,8 @@ export const lookbook = {
       card: {
         eyebrow: 'From your photo',
         title: 'Find the pieces',
-        sub: 'Match or add each piece',
-        // Once she has skipped, or the look is saved with only its photo (1c.4).
+        // Edit look redesign 01: the card is optional from the start.
         later: 'Optional · you can do this later',
-        skip: 'Skip, keep just the photo',
       },
       finding: 'Finding the pieces…',
       failed: 'Couldn’t find the pieces',
@@ -392,12 +390,7 @@ export const lookbook = {
       retry: 'Retry',
       clear: 'The rack is clear. The look keeps its photo.',
       row: {
-        match: 'Match to piece',
-        add: 'Add piece',
-        remove: 'Remove',
         looksLike: 'Looks like your',
-        quick: 'Match',
-        noMatch: 'No close match in your wardrobe',
         // Edit look redesign (1 Dec): a found piece's one action opens the found-piece sheet.
         fromPhoto: 'From your photo',
         file: (name: string): string => `${name}: add or swap`,
@@ -412,22 +405,6 @@ export const lookbook = {
         added: 'Added to your wardrobe',
         wished: '1 piece added to your wishlist',
         removed: 'Removed from this look',
-      },
-      removed: (n: number): string => (n === 1 ? '1 piece removed' : `${n} pieces removed`),
-      undo: 'Undo',
-      match: {
-        title: 'Match to your wardrobe',
-        cta: 'Match piece',
-        from: (category: string): string => `From the photo · ${category}`,
-      },
-      // The new-piece review (1c.8): the found piece's details, hers to change before it files.
-      review: {
-        back: 'Back',
-        cta: 'Add to wardrobe',
-        adding: 'Adding…',
-        failed: 'That piece didn’t file. Try again.',
-        // The read is gone (a look saved long ago): the piece is added from the wardrobe instead.
-        gone: 'This photo’s read has expired. Add the piece from your wardrobe.',
       },
       discard: {
         title: 'Discard this look?',
@@ -456,8 +433,6 @@ export const lookbook = {
       // The ink + at the rail's end: a new piece, filed as she adds it.
       addNew: 'Add a new piece',
       // The + on WISHLIST while matching a piece from her photograph: it becomes a new wish.
-      addWish: 'Save it to your wishlist',
-      wishFailed: 'That didn’t save to your wishlist. Try again.',
     },
     discard: {
       title: 'Discard this draft?',

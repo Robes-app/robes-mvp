@@ -60,13 +60,9 @@ export interface CaptureRack {
   // A found row's crop: pending (the row's loading state) until its renditions land.
   image: (row: RackRow) => PieceImage | null;
   find: () => void;
-  skip: () => void;
-  match: (key: string, piece: Piece, how: 'match' | 'suggested' | 'add') => void;
-  // A wish takes a found row as a piece to find: one from her wishlist, or the found piece saved
-  // to it as a new wish, its crop for its picture (TestFlight 20 Nov). Resolves the wish, or null
-  // on failure.
+  match: (key: string, piece: Piece, how: 'suggested' | 'add') => void;
+  // A wish takes a found row as a piece to find: the wish Review piece made of it (03b).
   matchWish: (key: string, wish: Wish) => void;
-  saveWish: (key: string) => Promise<Wish | null>;
   remove: (key: string) => void;
   undo: () => void;
 }
@@ -93,7 +89,6 @@ export function useCaptureRack(
   const [starting, setStarting] = useState(false);
   const [failed, setFailed] = useState(false);
   const [nothing, setNothing] = useState(false);
-  const [skipped, setSkipped] = useState(false);
   const [touched, setTouched] = useState(false);
   const [everFound, setEverFound] = useState(false);
   const [removed, setRemoved] = useState<RemovedRow[]>([]);
@@ -167,7 +162,7 @@ export function useCaptureRack(
       rows: rows.length,
       finding: starting || jobId !== null,
       failed,
-      settled: skipped || look.status === 'saved',
+      settled: look.status === 'saved',
       cleared: everFound && rows.length === 0,
     }),
     nothing,
@@ -190,7 +185,6 @@ export function useCaptureRack(
       return captureImage(row, look.captureImages[row.key], fromRead);
     },
     find,
-    skip: () => setSkipped(true),
     match: (key, piece, how) => {
       track('look_piece_filed', { how });
       setTouched(true);
@@ -203,23 +197,6 @@ export function useCaptureRack(
       track('look_piece_filed', { how: 'wish' });
       setTouched(true);
       editor.setRows(fileRow(rows, key, wishRow(wish, key)));
-    },
-    saveWish: async (key) => {
-      const capture = rows.find((r) => r.key === key)?.proposal?.capture;
-      if (!capture) return null;
-      try {
-        const wish = await api.call('photoReads.wish', {
-          params: { id: capture.readId },
-          input: { index: capture.index },
-        });
-        track('look_piece_filed', { how: 'new_wish' });
-        setTouched(true);
-        editor.setRows(fileRow(current.current, key, wishRow(wish, key)));
-        void queryClient.invalidateQueries({ queryKey: queryKeys.route('wishlist.list') });
-        return wish;
-      } catch {
-        return null;
-      }
     },
     remove: (key) => {
       track('look_piece_filed', { how: 'remove' });

@@ -1313,14 +1313,13 @@ function DraftBody({
     balance: src.balance,
     ...(askContext ? { context: askContext } : {}),
   };
-  // A photograph filed from the picker lands where the picker was opened: a match's takes the
-  // found row (TestFlight 20 Nov). `addingFor` carries the picker through Add your pieces.
+  // A photograph filed from the picker lands where the picker was opened: a swap's takes the row.
+  // `addingFor` carries the picker through Add your pieces.
   const snapFor = useRef<PickerMode>({ add: true });
   const addingFor = useRef<PickerMode>({ add: true });
   const snap = useSnap((piece) => {
     const at = snapFor.current;
     if ('swap' in at) editor.swap(at.swap.key, { piece });
-    else if ('match' in at) capture.match(at.match.key, piece, 'add');
     else editor.addAll([piece]);
   });
   const busy =
@@ -1975,13 +1974,6 @@ function DraftBody({
             else if (wish) editor.swap(picker.swap.key, { wish });
             return;
           }
-          if ('match' in picker) {
-            const [piece] = pieces;
-            const [wish] = wishes;
-            if (piece) capture.match(picker.match.key, piece, 'match');
-            else if (wish) capture.matchWish(picker.match.key, wish);
-            return;
-          }
           editor.addAll(pieces, wishes, shop);
         }}
         shop
@@ -1989,16 +1981,6 @@ function DraftBody({
           snapFor.current = picker ?? { add: true };
           void snap.snap();
         }}
-        {...(picker && 'match' in picker
-          ? {
-              onSaveWish: () => {
-                const key = picker.match.key;
-                void capture.saveWish(key).then((ok) => {
-                  if (!ok) toast.show({ message: lookbook.draftLook.picker.wishFailed });
-                });
-              },
-            }
-          : {})}
         onAddPieces={() => {
           addingFor.current = picker ?? { add: true };
           setAdding(true);

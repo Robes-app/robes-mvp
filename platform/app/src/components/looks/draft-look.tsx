@@ -1224,8 +1224,8 @@ function DraftBody({
   };
   // A photograph filed from the picker lands where the picker was opened.
   const photo = usePhotoFiling();
-  // A photograph filed from the picker lands where it was opened: a match's takes the found row
-  // (TestFlight 20 Nov). `addingFor` carries the picker through Add your pieces.
+  // A photograph filed from the picker lands where it was opened: a swap's takes the row.
+  // `addingFor` carries the picker through Add your pieces.
   const snapFor = useRef<PickerMode>({ add: true });
   const addingFor = useRef<PickerMode>({ add: true });
   const filed = photo.filing.phase === 'filed' ? photo.filing.piece : null;
@@ -1234,7 +1234,6 @@ function DraftBody({
     photo.reset();
     const at = snapFor.current;
     if ('swap' in at) editor.swap(at.swap.key, { piece: filed });
-    else if ('match' in at) capture.match(at.match.key, filed, 'add');
     else editor.addAll([filed]);
   });
   const reading = photo.filing.phase === 'uploading' || photo.filing.phase === 'reading';
@@ -1889,13 +1888,6 @@ function DraftBody({
             else if (wish) editor.swap(picker.swap.key, { wish });
             return;
           }
-          if ('match' in picker) {
-            const [piece] = pieces;
-            const [wish] = wishes;
-            if (piece) capture.match(picker.match.key, piece, 'match');
-            else if (wish) capture.matchWish(picker.match.key, wish);
-            return;
-          }
           editor.addAll(pieces, wishes, shop);
         }}
         shop
@@ -1903,20 +1895,6 @@ function DraftBody({
           snapFor.current = picker ?? { add: true };
           void photo.file(file);
         }}
-        {...(picker && 'match' in picker
-          ? {
-              onAddPieces: () => {
-                addingFor.current = picker;
-                setAdding(true);
-              },
-              onSaveWish: () => {
-                const key = picker.match.key;
-                void capture.saveWish(key).then((ok) => {
-                  if (!ok) toast({ message: lookbook.draftLook.picker.wishFailed });
-                });
-              },
-            }
-          : {})}
       />
       <FoundSheet
         row={rows.find((r) => r.key === newPiece) ?? null}
