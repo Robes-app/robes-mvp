@@ -20,15 +20,14 @@ import {
   filesOnly,
   type RackRow,
   type RackState,
-  rowNote,
+  withoutTrace,
 } from '@robes/core/looks';
 import { useToast } from '@robes/ui-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { nativeAnalytics } from '@/lib/analytics';
 import { isDraftsFull, useInvalidateLooks } from './look-states';
-import type { RowMark } from './RackRow';
 
 // One look's rack while she works on it. A draft writes through on every change; a saved look
 // edits in place until Update, and a suggestion until Save look, staying suggested as it is kept
@@ -61,7 +60,6 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
   // The rack as it stands now, for an Undo that fires after later renders.
   const current = useRef(rack);
   current.current = rack;
-  const original = useMemo(() => new Set(rackFromLook(look).rows.map((r) => r.key)), [look]);
   // A fresh look from the server replaces the local rack unless she has unsaved edits.
   const [seen, setSeen] = useState(look.updatedAt);
   if (seen !== look.updatedAt && !dirty) {
@@ -154,19 +152,12 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     });
   };
 
-  const mark = (key: string): RowMark | null => {
-    const note = rowNote(rack, key);
-    if (note) return note;
-    return !live && editing && !original.has(key) ? { kind: 'added' } : null;
-  };
-
   return {
     rack,
     editing,
     dirty,
     saving: write.isPending,
     changed: changedKeys(rack).length > 0,
-    mark,
     startEditing: () => setEditing(true),
     rename: (name: string) => write.mutate({ params: { id: look.id }, input: { name } }),
     // The picture drawn again for the rack as it stands: Robes' frame, else her model.
@@ -196,7 +187,9 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       const piece = 'piece' in into ? into.piece : into.wish;
       const before = rack;
       const wasDirty = dirty;
-      const next = swapped(key, into);
+      // A swap by her hand leaves no trace on the card (Annie, 1 Dec: "if it's swapped, it's
+      // swapped"); only Robes' swaps from the prompt carry Swapped in for · Undo.
+      const next = withoutTrace(rack, swapped(key, into), key);
       nativeAnalytics.track('piece_swapped', { surface: look.status, cat: piece.category });
       change(next);
       toast.show({
@@ -271,10 +264,36 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       }
       if (rows.length !== rack.rows.length) change({ ...rack, rows });
     },
+    // Undo on a row Robes swapped (Annie, 1 Dec, the swapped card): the piece it replaced goes
+    // back in its place, at once and with no toast.
+    undoSwap: (key: string) => {
+      if (!rack.edits[key]?.was) return;
+      change(applyAsk(rack, { swaps: [], back: [key], styled: [] }));
+    },
+    // A swipe takes the piece off this look only, behind Undo in the toast (Edit look redesign,
+    // D5): Undo puts the rack back as it stood, unless she has changed it again since.
     remove: (key: string) => {
       nativeAnalytics.track('look_piece_removed', { surface: look.status });
+      const before = rack;
+      const wasDirty = dirty;
       const { [key]: _gone, ...edits } = rack.edits;
-      change({ ...rack, rows: rack.rows.filter((r) => r.key !== key), edits });
+      const next = { ...rack, rows: rack.rows.filter((r) => r.key !== key), edits };
+      change(next);
+      toast.show({
+        message: lookbook.rack.removed,
+        action: {
+          label: ui.undo,
+          onPress: () => {
+            if (current.current !== next) return;
+            if (live) {
+              change(before);
+              return;
+            }
+            setRack(before);
+            setDirty(wasDirty);
+          },
+        },
+      });
     },
     // ♡ a proposal: it joins her wishlist and the row reads Wishlist.
     wish: (key: string) => {

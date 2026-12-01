@@ -10,10 +10,11 @@ import {
   type Wish,
   wishRow,
 } from '@robes/contracts';
-import { lookbook, looks as looksCopy } from '@robes/copy';
+import { lookbook, looks as looksCopy, ui } from '@robes/copy';
 import { readsAsThey } from '@robes/core/avatar';
 import {
   type Balance,
+  capturePill,
   changeableRows,
   cropsLanding,
   type DockMove,
@@ -22,6 +23,7 @@ import {
   dockDot,
   dockNext,
   dockStart,
+  dressingLine,
   type ImageStage,
   isCaptureRow,
   nameNoBrand,
@@ -55,13 +57,16 @@ import {
   Tabs,
   Text,
   useColor,
+  useReducedMotion,
   useToast,
   useToastLift,
 } from '@robes/ui-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   Dimensions,
+  Easing,
   type HostInstance,
   Pressable,
   ScrollView,
@@ -74,6 +79,8 @@ import { useBareScreen } from '@/components/StackScreen';
 import { dayOrigin } from '@/features/home/day-origin';
 import { pickOne, usePhotoFiling } from '@/features/home/file-photo';
 import { AddPiecesSheet } from '@/features/wardrobe/add/AddPiecesSheet';
+import { foundHref } from '@/features/wardrobe/add/flow';
+import { useAllPieces } from '@/features/wardrobe/pieces';
 import { LayoutToggle } from '@/features/wardrobe/WardrobeHeader';
 import { useWishOf } from '@/features/wardrobe/wishlist';
 import { nativeAnalytics } from '@/lib/analytics';
@@ -81,14 +88,16 @@ import { useArrived, useLeaveSheetFor } from '@/lib/arrival';
 import { errorMessage } from '@/lib/errors';
 import { renditionUri } from '@/lib/images';
 import { useKeyboardOverlap } from '@/lib/keyboard';
+import { localPhoto } from '@/lib/local-photos';
 import { pieceStart } from '@/lib/piece-start';
 import { Answers, Feedback, FeedbackTokens, ThreadLines, Thumbs } from './AdjustDock';
 import { type Adjust, useAdjust } from './adjust';
-import { CapturePieces, CaptureRow, NewPieceSheet, RemovedLine } from './CaptureRack';
+import { CapturePieces, CaptureRow, FoundSheet } from './CaptureRack';
 import { useCaptureRack } from './capture-rack';
 import { DayContext, DayMeta } from './DayContext';
 import { DiarySheet } from './DiarySheet';
 import { useDockYield } from './dock-yield';
+import { takeFoundWish } from './found-wish';
 import { CardPicture, ImageManager } from './ImageManager';
 import { LookDetails } from './LookDetails';
 import { LookPicture } from './LookPicture';
@@ -122,8 +131,6 @@ const d = lookbook.draft;
 const DRESS_SETTLE_MS = 800;
 // Longest wait for the picker to say it has gone before her first picks make the draft anyway.
 const PICKS_FALLBACK_MS = 1200;
-// The pencil beside the grid | list toggle, on its 32pt line.
-const RACK_DISC = 32;
 // How long "Look updated" stands (Capture PRD 3.5).
 const UPDATED_MS = 2600;
 const TABS = [lookbook.savedLook.tabs.pieces, lookbook.savedLook.tabs.details] as const;
@@ -255,39 +262,24 @@ function useAskContext(date: string | null, weatherOff: boolean): LookAskInput['
   return { weather: `${shortRange(wx.tempRange)}${city ? ` in ${city}` : ''}`.slice(0, 60) };
 }
 
-// The Rack's controls, at the end of the Pieces · Details line (Annie, 16 Nov): the grid | list
-// toggle and the pencil that turns on Edit pieces (PRD §6.2, plan R2), ink-filled while it is on.
-function RackControls({
-  layout,
-  onLayout,
-  editing,
-  onEditing,
-}: {
-  layout: WardrobeLayout;
-  onLayout: (next: WardrobeLayout) => void;
-  editing: boolean;
-  onEditing: (next: boolean) => void;
-}) {
-  const ink = useColor('ink');
-  const onInk = useColor('bg');
+// Over the rack's grid, which carries no actions (Annie, 1 Dec, design 05b): a quiet line at the
+// right, the list glyph and "Toggle on list view to edit"; a tap turns the rack to the list. Web
+// twin: GridHint in draft-look.tsx.
+function GridHint({ onList }: { onList: () => void }) {
+  const muted = useColor('ink-muted');
   return (
-    <View className="flex-row items-center gap-2">
-      <LayoutToggle layout={layout} onLayout={onLayout} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={copy.editPieces}
-        accessibilityState={{ selected: editing }}
-        onPress={() => onEditing(!editing)}
-        hitSlop={6}
-        testID="rack-pencil"
-        className={`items-center justify-center rounded-pill border ${
-          editing ? 'border-ink bg-ink' : 'border-rule-mid bg-surface-raised'
-        }`}
-        style={{ width: RACK_DISC, height: RACK_DISC }}
-      >
-        <Icon name="pencil" size={14} color={editing ? onInk : ink} />
-      </Pressable>
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={lookbook.rack.gridHint}
+      onPress={onList}
+      testID="rack-grid-hint"
+      className="min-h-11 flex-row items-center gap-1.5 self-end"
+    >
+      <Icon name="list" size={13} color={muted} />
+      <Text tone="muted" style={{ fontSize: 12 }}>
+        {lookbook.rack.gridHint}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -297,25 +289,20 @@ function Rack({
   rows,
   imageOf,
   layout,
-  editing,
   hasWardrobe,
   onAdd,
   onOpen,
-  onSwap,
-  onRemove,
+  onList,
   children,
 }: {
   rows: readonly RackRow[];
   imageOf: Parameters<typeof RackGrid>[0]['imageOf'];
   layout: WardrobeLayout;
-  // Edit-pieces mode (PRD §6.2, plan R2): the rows' swap and × out.
-  editing: boolean;
   hasWardrobe: boolean;
   onAdd: () => void;
   onOpen?: (row: RackRow) => void;
-  // Edit mode on the grid side: each tile's swap and ×.
-  onSwap?: (row: RackRow) => void;
-  onRemove?: (row: RackRow) => void;
+  // The grid's hint turns the rack to the list, where its pieces are edited.
+  onList: () => void;
   // The rows, as RackRowCards.
   children: ReactNode;
 }) {
@@ -326,12 +313,8 @@ function Rack({
           on a saved look; the big card is only for an empty rack (Annie, 15 Nov). */}
       {layout === 'grid' ? (
         <>
-          <RackGrid
-            rows={rows}
-            imageOf={imageOf}
-            {...(onOpen && !editing ? { onOpen } : {})}
-            {...(editing && onSwap && onRemove ? { editing: { onSwap, onRemove } } : {})}
-          />
+          <GridHint onList={onList} />
+          <RackGrid rows={rows} imageOf={imageOf} {...(onOpen ? { onOpen } : {})} />
           <PieceList onAdd={onAdd}>{null}</PieceList>
         </>
       ) : (
@@ -1115,7 +1098,6 @@ function DraftBody({
   const backToPrompt = useRef(false);
   // Her pick on the toggle; until she makes one the Rack opens as `rackLayoutFor` says.
   const [pickedLayout, setRackLayout] = useState<WardrobeLayout | null>(null);
-  const [editingPieces, setEditingPieces] = useState(false);
   const [adding, setAdding] = useState(false);
   // Left out on New look, the weather stays out of the draft it made (look prompt improvements B4).
   const [weatherOff, setWeatherOff] = useState(brief?.weatherOff === true);
@@ -1167,14 +1149,88 @@ function DraftBody({
           ? fb.placeholder
           : null;
   // A look from her photograph (Capture PRD 1c): The Rack finds, matches and adds its pieces.
-  // Her pieces found in the photograph dress her model at once, all of them in one picture and
-  // nothing filed (D1, Annie 26 Nov); a photograph whose pieces she never finds is never drawn.
-  const capture = useCaptureRack(look, editor, { onFound: () => adjustRef.current?.dress() });
+  // Her model is drawn only when she taps the pill on the image (Edit look redesign, 1 Dec), in
+  // one picture wearing every piece, filed or not (D1); finding the pieces draws nothing.
+  const capture = useCaptureRack(look, editor);
   // A draft from her photograph is the photograph and its rack: no prompt card, no Generate.
   const captureDraft = capture.on && mode === 'draft';
   // The capture rack lists its pieces as they are found: the Rack's controls wait for the rack.
   const capturePieces = capture.on && (captureDraft || capture.stage !== 'rack');
+  const api = useApiClient();
+  // The found piece whose sheet (03a) is open.
   const [newPiece, setNewPiece] = useState<string | null>(null);
+  // The found-piece sheet's choices (Edit look redesign, 1 Dec). Each lands at once behind a toast
+  // whose Undo puts the found row back and lets go of what was just filed. Web twin: draft-look.tsx.
+  // Found rows on their way to her wardrobe or wishlist, by key, with what their line says.
+  const [filing, setFiling] = useState<Record<string, string>>({});
+  const markFiling = (key: string, text: string | null) =>
+    setFiling(({ [key]: _was, ...rest }) => (text ? { ...rest, [key]: text } : rest));
+  const foundToWardrobe = async (row: RackRow) => {
+    const capture0 = row.proposal?.capture;
+    if (!capture0) return;
+    const before = editor.rack.rows;
+    markFiling(row.key, d.addingWardrobe);
+    try {
+      const piece = await api.call('photoReads.piece', {
+        params: { id: capture0.readId },
+        input: { index: capture0.index },
+      });
+      capture.match(row.key, piece, 'add');
+      toast.show({
+        message: copy.capture.sheet.added,
+        action: {
+          label: ui.undo,
+          onPress: () => {
+            editor.setRows(before);
+            void api.call('wardrobe.delete', { params: { id: piece.id } }).catch(() => undefined);
+          },
+        },
+      });
+    } catch (err) {
+      toast.show({ message: errorMessage(err) });
+    } finally {
+      markFiling(row.key, null);
+    }
+  };
+  // Add to wishlist runs Review piece on the found piece (03b), as a photo added on the Wishlist
+  // does, with its crop already cut; the wish comes back here as the look comes into view (03c).
+  const foundToWishlist = (row: RackRow) => {
+    const read = row.proposal?.capture;
+    if (!read) return;
+    router.push(
+      foundHref({ readId: read.readId, index: read.index, key: row.key, lookId: look.id }),
+    );
+  };
+  // A wish handed back from Review piece: the found row becomes it (the filled rose heart), behind
+  // a toast whose Undo puts the found row back and lets the wish go.
+  useFocusEffect(
+    useCallback(() => {
+      for (const row of editor.rack.rows) {
+        const wish = takeFoundWish(row.key);
+        if (!wish) continue;
+        const before = editor.rack.rows;
+        capture.matchWish(row.key, wish);
+        toast.show({
+          message: copy.capture.sheet.wished,
+          action: {
+            label: ui.undo,
+            onPress: () => {
+              editor.setRows(before);
+              void api.call('wishlist.delete', { params: { id: wish.id } }).catch(() => undefined);
+            },
+          },
+        });
+      }
+    }, [editor, capture, toast, api]),
+  );
+  // A swipe takes a found piece off the look; Undo in the toast puts it back (D5).
+  const removeFound = (key: string) => {
+    capture.remove(key);
+    toast.show({
+      message: copy.capture.sheet.removed,
+      action: { label: ui.undo, onPress: capture.undo },
+    });
+  };
   useDressOnOpen(look);
   const leaveSheetFor = useLeaveSheetFor();
   const save = useSaveLook(
@@ -1218,7 +1274,12 @@ function DraftBody({
   const [prompt, setPrompt] = useState('');
   const rows = editor.rack.rows;
   const piecesById = new Map(look.pieces.map((p) => [p.piece.id, p.piece]));
-  const pieceOf = (id: string) => piecesById.get(id) ?? capture.pieceOf(id);
+  // A piece swapped or added on a saved look is on her phone only until Update look, so the look
+  // doesn't hold it yet: its photograph comes from her wardrobe (Annie, 1 Dec: swapped rows showed
+  // an initial). Web twin: draft-look.tsx.
+  const wardrobe = useAllPieces();
+  const wardrobeById = new Map(wardrobe.pieces.map((p) => [p.id, p]));
+  const pieceOf = (id: string) => piecesById.get(id) ?? capture.pieceOf(id) ?? wardrobeById.get(id);
   const wishOf = useWishOf();
   const wishFor = (row: RackRow) => wishOf(row.proposal?.wishlistItemId);
   const imageOf = (row: RackRow) =>
@@ -1232,11 +1293,6 @@ function DraftBody({
   // two in five of its pieces have no photograph to tile (Annie, 18 Nov). Read on every render, so
   // wishes that load after the look still count. Web twin: draft-look.tsx.
   const rackLayout = pickedLayout ?? rackLayoutFor(look.composedByRobes, rows.map(imageOf));
-  // The photograph of the piece a change swapped out of a row, for its Swapped pill (T3).
-  const wasImageOf = (key: string) => {
-    const was = editor.rack.edits[key]?.was;
-    return was ? (imageOf(was) ?? null) : null;
-  };
   // At rest a row opens its piece (PRD §6.1), a wish its wish; a proposal Robes made has no page.
   const heldProposal = (row: RackRow) =>
     !!row.proposal && look.proposals.some((p) => p.key === row.key);
@@ -1257,14 +1313,13 @@ function DraftBody({
     balance: src.balance,
     ...(askContext ? { context: askContext } : {}),
   };
-  // A photograph filed from the picker lands where the picker was opened: a match's takes the
-  // found row (TestFlight 20 Nov). `addingFor` carries the picker through Add your pieces.
+  // A photograph filed from the picker lands where the picker was opened: a swap's takes the row.
+  // `addingFor` carries the picker through Add your pieces.
   const snapFor = useRef<PickerMode>({ add: true });
   const addingFor = useRef<PickerMode>({ add: true });
   const snap = useSnap((piece) => {
     const at = snapFor.current;
     if ('swap' in at) editor.swap(at.swap.key, { piece });
-    else if ('match' in at) capture.match(at.match.key, piece, 'add');
     else editor.addAll([piece]);
   });
   const busy =
@@ -1360,12 +1415,25 @@ function DraftBody({
       onClose();
       return;
     }
-    // A photograph she has done nothing with yet is let go without a question (PRD 1c.10).
-    if (captureDraft && !capture.touched && !stack.changed && rows.length === 0) {
-      discard();
+    // A draft from her photograph writes every change as she makes it and stays a draft, her
+    // photo kept whether or not she found its pieces: back never asks (Edit look redesign 01,
+    // 1 Dec; supersedes PRD 1c.10's letting an untouched photo go).
+    if (captureDraft && !stack.changed) {
+      onClose();
       return;
     }
     setConfirm('discard');
+  };
+  // Leaving a saved look or a suggestion with changes waiting (Annie, 1 Dec): Update look (Save
+  // look on a suggestion) keeps them and draws her model in one tap, then leaves.
+  const keepAndLeave = async () => {
+    setConfirm(null);
+    if (suggested) {
+      await saveSuggestion();
+      return;
+    }
+    await commit();
+    onClose();
   };
   const discard = () => {
     setConfirm(null);
@@ -1404,18 +1472,22 @@ function DraftBody({
   // taken off by hand dress it at once, the picks of one moment in one picture, and a draft that
   // has pieces but no picture yet is dressed as it opens. Not while a picture is being drawn, nor
   // again after one failed; Robes' own photograph is the picture of a look it made. A captured
-  // draft is first dressed when its pieces are found (`onFound`, D1); from then on it is dressed
-  // exactly as a hand-built one, each piece matched, added or taken off drawn as it lands (Annie,
-  // 26 Nov). Filing a found piece changes nothing it wears, so it draws nothing. Before its first
-  // picture her photograph is its only one. A saved look's changes still wait for Update look (D17).
+  // draft is drawn only when she taps its pill (`capturePill`, Edit look redesign 1 Dec): Dress
+  // your model, then Update model after a piece is removed, swapped or added. Filing a found piece
+  // changes nothing it wears, so it raises nothing. Before its first picture her photograph is its
+  // only one. A saved look's changes still wait for Update look (D17).
   const handBuilt = mode === 'draft' && !captureDraft && !look.frame && rows.length > 0;
   const undressed = look.model === null && (look.onModel ?? null) === null;
-  const drawnCapture = captureDraft && rows.length > 0 && (look.onModel ?? null) !== null;
+  const pill = captureDraft
+    ? capturePill({
+        rows: rows.length,
+        drawn: !undressed,
+        drawing: adjust.busy || look.onModel === 'pending',
+        stale: adjust.stale,
+      })
+    : null;
   const toDress =
-    (handBuilt || drawnCapture) &&
-    !adjust.busy &&
-    look.onModel !== 'pending' &&
-    (adjust.stale || undressed);
+    handBuilt && !adjust.busy && look.onModel !== 'pending' && (adjust.stale || undressed);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another pick restarts the wait
   useEffect(() => {
     if (!toDress) return;
@@ -1432,77 +1504,79 @@ function DraftBody({
             { label: lookbook.savedLook.cancel, variant: 'quiet', onPress: () => setConfirm(null) },
           ],
         }
-      : confirm === 'discard'
+      : confirm === 'discard' && mode === 'edit'
         ? {
-            title:
-              mode === 'edit'
-                ? copy.discardEdit.title
-                : captureDraft
-                  ? copy.capture.discard.title
-                  : copy.discard.title,
-            message:
-              mode === 'edit'
-                ? copy.discardEdit.body
-                : captureDraft
-                  ? copy.capture.discard.body
-                  : copy.discard.body,
+            title: suggested ? copy.leaveSuggested.title : copy.leaveEdit.title,
+            message: copy.leaveEdit.body,
             actions: [
-              { label: copy.discard.discard, variant: 'primary', onPress: discard },
-              { label: copy.discard.keep, variant: 'outline', onPress: () => setConfirm(null) },
-              ...(mode === 'draft'
-                ? [{ label: copy.discard.later, variant: 'quiet' as const, onPress: onClose }]
-                : []),
+              {
+                label: suggested ? copy.leaveSuggested.save : copy.leaveEdit.update,
+                variant: 'primary',
+                onPress: () => void keepAndLeave(),
+              },
+              { label: copy.leaveEdit.discard, variant: 'outline', onPress: discard },
+              { label: copy.leaveEdit.keep, variant: 'quiet', onPress: () => setConfirm(null) },
             ],
           }
-        : null;
+        : confirm === 'discard'
+          ? {
+              title: captureDraft ? copy.capture.discard.title : copy.discard.title,
+              message: captureDraft ? copy.capture.discard.body : copy.discard.body,
+              actions: [
+                { label: copy.discard.discard, variant: 'primary', onPress: discard },
+                { label: copy.discard.keep, variant: 'outline', onPress: () => setConfirm(null) },
+                ...(mode === 'draft'
+                  ? [{ label: copy.discard.later, variant: 'quiet' as const, onPress: onClose }]
+                  : []),
+              ],
+            }
+          : null;
   // The rows: a piece found in her photograph and not filed yet is a CaptureRow; every other is
   // the look's own row (a filed piece of a captured draft opens its piece and shows its wears).
+  // A row Robes swapped from the prompt: what it replaced, and its Undo (the swapped card).
+  const swappedOf = (row: RackRow) => {
+    const was = editor.rack.edits[row.key]?.was;
+    return was
+      ? {
+          swappedFor: {
+            name: was.name,
+            image: imageOf(was) ?? null,
+            onUndo: () => editor.undoSwap(row.key),
+          },
+        }
+      : {};
+  };
   const rackRows = rows.map((row) =>
     isCaptureRow(row) ? (
       <CaptureRow
         key={row.key}
         row={row}
         capture={capture}
-        onMatch={() =>
-          setPicker({
-            match: {
-              key: row.key,
-              name: row.name,
-              category: row.category,
-              suggestedId: capture.suggested(row)?.id ?? null,
-            },
-          })
-        }
-        onAdd={() => setNewPiece(row.key)}
+        onFile={() => setNewPiece(row.key)}
+        onRemove={() => removeFound(row.key)}
+        adding={filing[row.key] ?? null}
       />
     ) : (
       <RackRowCard
         key={row.key}
         row={row}
         image={imageOf(row)}
-        mark={captureDraft ? null : editor.mark(row.key)}
-        wasImage={wasImageOf(row.key)}
         styled={editor.rack.styling[row.key]}
-        {...((mode === 'edit' || captureDraft) && row.pieceId
-          ? { wears: pieceOf(row.pieceId)?.wearCount ?? 0 }
-          : {})}
-        // A suggestion's heart is at rest and its edit is a saved look's, swap and × alone; a
-        // saved or draft look hearts a piece to find in edit (design "Suggested looks" 03, 03b).
-        {...(row.proposal && (suggested ? !editingPieces : editingPieces)
-          ? { onWish: () => editor.wish(row.key) }
-          : {})}
-        editing={editingPieces}
-        {...(editingPieces
+        // No pencil (Edit look redesign, 1 Dec): every row carries its one action at rest — the
+        // swap hanger on her piece, the heart on a piece to find — swipes off the look, and opens
+        // its piece.
+        {...(row.proposal ? { onWish: () => editor.wish(row.key) } : {})}
+        {...(row.pieceId
           ? {
               onSwap: () =>
                 setPicker({
                   swap: { key: row.key, name: row.name, category: row.category },
                 }),
-              onRemove: () => editor.remove(row.key),
             }
-          : opens(row)
-            ? { onOpen: () => openPiece(row) }
-            : {})}
+          : {})}
+        onRemove={() => editor.remove(row.key)}
+        {...(opens(row) ? { onOpen: () => openPiece(row) } : {})}
+        {...swappedOf(row)}
       />
     ),
   );
@@ -1726,7 +1800,9 @@ function DraftBody({
       >
         {lookbook.suggestedLook.save}
       </Button>
-    ) : presentation === 'saved' && !pending ? (
+    ) : mode === 'edit' && !pending ? (
+      // At rest a saved look's foot is Schedule look, on its page and in the Edit look drawer
+      // alike: Update look shows only once something has changed (Annie, 1 Dec; no greyed button).
       <Button onPress={() => setDiary(true)} testID="schedule-look">
         {lookbook.savedLook.schedule}
       </Button>
@@ -1768,6 +1844,26 @@ function DraftBody({
           modelPending={model.isPending}
           stale={adjust.stale}
           redressing={adjust.busy && !adjust.state.asking}
+          {...(captureDraft
+            ? { dressingTitle: d.dressingModel, dressingLine: dressingLine(rows) }
+            : {})}
+          finding={capture.on && capture.stage === 'finding'}
+          {...(pill
+            ? {
+                pill: {
+                  kind: pill,
+                  onPress: () => {
+                    // Her model goes into the frame as it lands (Annie, 1 Dec): it becomes the
+                    // record, and her photo stays a card in the stack. Until it lands the server
+                    // shows her photo.
+                    if (look.record === 'photo') {
+                      update.mutate({ params: { id: look.id }, input: { record: 'model' } });
+                    }
+                    adjustRef.current?.dress();
+                  },
+                },
+              }
+            : {})}
           chip={snap.reading ? lookbook.figure.reading : null}
           pronoun={pronoun(model.data)}
           // A suggestion's picture is Robes' alone until she saves it: no image stack, and its
@@ -1784,19 +1880,10 @@ function DraftBody({
         <Tabs
           items={TABS}
           value={tab}
-          onChange={(next) => {
-            setTab(next);
-            // Edit lives on the Pieces tab only: switching to Details ends it (docked prompt E1).
-            if (next !== TABS[0]) setEditingPieces(false);
-          }}
+          onChange={setTab}
           trailing={
             tab === TABS[0] && rows.length > 0 && !capturePieces ? (
-              <RackControls
-                layout={rackLayout}
-                onLayout={setRackLayout}
-                editing={editingPieces}
-                onEditing={setEditingPieces}
-              />
+              <LayoutToggle layout={rackLayout} onLayout={setRackLayout} />
             ) : undefined
           }
           testID="draft-tabs"
@@ -1808,28 +1895,21 @@ function DraftBody({
                 {rackRows}
               </CapturePieces>
             ) : (
-              <>
-                <Rack
-                  rows={rows}
-                  imageOf={imageOf}
-                  layout={rackLayout}
-                  editing={editingPieces}
-                  hasWardrobe={hasWardrobe}
-                  onAdd={() => {
-                    addingFor.current = { add: true };
-                    if (hasWardrobe) setPicker({ add: true });
-                    else setAdding(true);
-                  }}
-                  onOpen={openPiece}
-                  onSwap={(row) =>
-                    setPicker({ swap: { key: row.key, name: row.name, category: row.category } })
-                  }
-                  onRemove={(row) => editor.remove(row.key)}
-                >
-                  {rackRows}
-                </Rack>
-                <RemovedLine capture={capture} />
-              </>
+              <Rack
+                rows={rows}
+                imageOf={imageOf}
+                layout={rackLayout}
+                hasWardrobe={hasWardrobe}
+                onAdd={() => {
+                  addingFor.current = { add: true };
+                  if (hasWardrobe) setPicker({ add: true });
+                  else setAdding(true);
+                }}
+                onOpen={openPiece}
+                onList={() => setRackLayout('list')}
+              >
+                {rackRows}
+              </Rack>
             )}
             {/* How was this look? (Annie, 24 Nov): her verdict on what Robes suggested is kept in
                 her style memory; Not quite asks why, then lets the look go. */}
@@ -1894,13 +1974,6 @@ function DraftBody({
             else if (wish) editor.swap(picker.swap.key, { wish });
             return;
           }
-          if ('match' in picker) {
-            const [piece] = pieces;
-            const [wish] = wishes;
-            if (piece) capture.match(picker.match.key, piece, 'match');
-            else if (wish) capture.matchWish(picker.match.key, wish);
-            return;
-          }
           editor.addAll(pieces, wishes, shop);
         }}
         shop
@@ -1908,30 +1981,22 @@ function DraftBody({
           snapFor.current = picker ?? { add: true };
           void snap.snap();
         }}
-        {...(picker && 'match' in picker
-          ? {
-              onSaveWish: () => {
-                const key = picker.match.key;
-                void capture.saveWish(key).then((ok) => {
-                  if (!ok) toast.show({ message: lookbook.draftLook.picker.wishFailed });
-                });
-              },
-            }
-          : {})}
         onAddPieces={() => {
           addingFor.current = picker ?? { add: true };
           setAdding(true);
         }}
       />
-      <NewPieceSheet
+      <FoundSheet
         row={
           dockYield.gate(newPiece !== null) ? (rows.find((r) => r.key === newPiece) ?? null) : null
         }
         capture={capture}
         onClose={() => setNewPiece(null)}
-        onAdded={(piece) => {
-          if (newPiece) capture.match(newPiece, piece, 'add');
-        }}
+        onWardrobe={(row) => void foundToWardrobe(row)}
+        onWishlist={foundToWishlist}
+        onSwap={(row) =>
+          setPicker({ swap: { key: row.key, name: row.name, category: row.category } })
+        }
       />
       <AddPiecesSheet
         open={dockYield.gate(adding)}
@@ -2009,6 +2074,10 @@ function DraftPhoto({
   modelPending,
   stale,
   redressing,
+  dressingTitle,
+  dressingLine: piecesLine,
+  finding = false,
+  pill,
   chip,
   pronoun,
   onImages,
@@ -2022,6 +2091,14 @@ function DraftPhoto({
   modelPending: boolean;
   stale: boolean;
   redressing: boolean;
+  // A photo draft while her model is drawn: "Dressing your model" over the pieces it wears
+  // (design 04), in place of the turning lines.
+  dressingTitle?: string;
+  dressingLine?: string;
+  // Find the pieces is reading her photo (design 02): the photo softened under the veil.
+  finding?: boolean;
+  // A photo draft's one pill at the image's foot (Edit look redesign 1 Dec).
+  pill?: { kind: 'dress' | 'update'; onPress: () => void };
   chip: string | null;
   pronoun: string;
   // The image stack's door to the ImageManager; a suggestion has none.
@@ -2055,7 +2132,9 @@ function DraftPhoto({
   if (drawn) last.current = { id: look.id, image: drawn };
   const held = !drawn && !own && last.current?.id === look.id ? last.current.image : null;
   const shown = drawn ?? held;
-  const uri = renditionUri(shown, 720);
+  // Her own photograph, just taken: shown from the file on her phone until its renditions are made
+  // (Annie, 1 Dec: a new capture opened on the bare model for seconds), never the model's stand.
+  const uri = renditionUri(shown, 720) ?? (own && image ? localPhoto(image.assetId) : null);
   const stand = model?.stand?.imageUrl ?? (model?.filed ? model.cell.imageUrl : null);
   const drawing = look.framePending || look.onModel === 'pending' || redressing;
   const line = useDressingLine(
@@ -2066,7 +2145,7 @@ function DraftPhoto({
   return (
     <View className="overflow-hidden bg-surface-sunk" testID="draft-photo">
       <View
-        style={{ opacity: drawing ? 0.6 : stale || held ? 0.8 : 1 }}
+        style={{ opacity: drawing && !dressingTitle ? 0.6 : stale || held ? 0.8 : 1 }}
         testID={stale && !drawing ? 'draft-picture-stale' : 'draft-picture'}
       >
         {staged ? (
@@ -2084,7 +2163,11 @@ function DraftPhoto({
             alt={looksCopy.page.imageAlt(look.name)}
             blurhash={shown?.blurhash}
             contentPosition={PERSON_CROP}
+            {...(drawing && dressingTitle ? { blurRadius: 5 } : finding ? { blurRadius: 2 } : {})}
           />
+        ) : own ? (
+          // Her photograph is on its way and her phone no longer holds it: its loading state.
+          <Skeleton width="100%" aspectRatio={4 / 5} />
         ) : stand ? (
           <Image source={stand} alt={lookbook.figure.alt} contentPosition={PERSON_CROP} />
         ) : modelPending ? (
@@ -2095,7 +2178,14 @@ function DraftPhoto({
           </View>
         )}
       </View>
-      {drawing ? <Scanning line={line || d.dressing} corner /> : null}
+      {drawing && dressingTitle ? (
+        <DressingVeil title={dressingTitle} line={piecesLine ?? ''} />
+      ) : finding ? (
+        <DressingVeil title={d.findingPieces} line="" />
+      ) : drawing ? (
+        <Scanning line={line || d.dressing} corner />
+      ) : null}
+      {pill && !drawing && !finding ? <ModelPill kind={pill.kind} onPress={pill.onPress} /> : null}
       {chip ? (
         <View
           pointerEvents="none"
@@ -2137,6 +2227,106 @@ function DraftPhoto({
       ) : null}
       {signed ? <SignedPill label={signed} /> : null}
       {onImages ? <ImageStack look={look} onOpen={onImages} /> : null}
+    </View>
+  );
+}
+
+// "Dressing your model" over the photo draft's image while it is drawn (design 04): the picture
+// blurred under a cream veil, the sparkle disc, the title in serif italic, the pieces it is
+// wearing and a progress line. Web twin: DressingVeil in draft-look.tsx.
+function DressingVeil({ title, line }: { title: string; line: string }) {
+  const rose = useColor('accent-inspire');
+  return (
+    <View pointerEvents="none" className="absolute inset-0">
+      <View className="absolute inset-0 bg-bg" style={{ opacity: 0.62 }} />
+      <View
+        accessibilityLiveRegion="polite"
+        className="flex-1 items-center justify-center gap-2.5 px-12"
+      >
+        <View
+          className="items-center justify-center rounded-pill bg-surface-raised"
+          style={{ width: 44, height: 44 }}
+        >
+          <Icon name="looks" size={19} color={rose} />
+        </View>
+        <Text style={{ fontFamily: fonts.displayRegularItalic, fontSize: 22, lineHeight: 25 }}>
+          {title}
+        </Text>
+        {line ? (
+          <Text size="caption" tone="muted" numberOfLines={2} className="text-center">
+            {line}
+          </Text>
+        ) : null}
+        <ProgressLine />
+      </View>
+    </View>
+  );
+}
+
+// An indeterminate progress line, 120pt: a short ink bar sliding along a faint track. Still under
+// reduced motion.
+function ProgressLine() {
+  const reduced = useReducedMotion();
+  const x = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduced) return;
+    const loop = Animated.loop(
+      Animated.timing(x, {
+        toValue: 1,
+        duration: 1400,
+        easing: Easing.inOut(Easing.ease),
+        useNativeDriver: true,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [reduced, x]);
+  return (
+    <View
+      className="mt-1.5 overflow-hidden rounded-pill bg-hairline"
+      style={{ width: 120, height: 2 }}
+    >
+      <Animated.View
+        className="rounded-pill bg-ink"
+        style={{
+          width: 55,
+          height: 2,
+          transform: [
+            { translateX: x.interpolate({ inputRange: [0, 1], outputRange: [-55, 120] }) },
+          ],
+        }}
+      />
+    </View>
+  );
+}
+
+// The photo draft's pill, centred at the image's foot (Edit look redesign 1 Dec; Annie's redline,
+// 1 Dec): words alone, small caps on glass, no icon. Dress your model before the first picture,
+// Update model after a change. Web twin: the pill in draft-look.tsx's DraftPhoto.
+function ModelPill({ kind, onPress }: { kind: 'dress' | 'update'; onPress: () => void }) {
+  const label = kind === 'dress' ? d.pillDress : d.pillUpdate;
+  return (
+    <View
+      className="absolute inset-x-0 items-center"
+      style={{ bottom: 16 }}
+      pointerEvents="box-none"
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        testID={`model-pill-${kind}`}
+        className="min-h-11 items-center justify-center overflow-hidden rounded-pill px-6"
+      >
+        <Glass tone="veil-soft" className="absolute inset-0 rounded-pill" />
+        <Text
+          size="caption"
+          className="uppercase"
+          style={{ fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 2.4 }}
+        >
+          {label}
+        </Text>
+      </Pressable>
     </View>
   );
 }

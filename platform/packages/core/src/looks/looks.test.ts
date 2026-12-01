@@ -35,6 +35,7 @@ import {
   styleSources,
   theName,
   toggleSource,
+  withoutTrace,
 } from './index';
 
 const row = (key: string, name: string, role: RackRow['role'] = null): RackRow => ({
@@ -114,6 +115,31 @@ describe('the rack', () => {
     edits: {},
     styling: {},
   };
+
+  // Annie, 1 Dec: a swap by her own hand leaves no trace; one Robes made keeps its record.
+  it('a hand swap keeps no record of what it replaced, whatever key it was filed under', () => {
+    const robes = applyAsk(base, {
+      swaps: [
+        { key: 'tee', to: { pieceId: 'knit', name: 'Grey knit', category: 'Tops', brand: null } },
+      ],
+      back: [],
+      styled: [],
+    });
+    expect(Object.keys(robes.edits)).toEqual(['knit']);
+    const hand = applyAsk(robes, {
+      swaps: [
+        {
+          key: 'jeans',
+          to: { pieceId: 'skirt', name: 'Midi skirt', category: 'Bottoms', brand: null },
+        },
+      ],
+      back: [],
+      styled: [],
+    });
+    expect(Object.keys(hand.edits).sort()).toEqual(['knit', 'skirt']);
+    // Robes' own swap keeps its record; hers leaves none.
+    expect(Object.keys(withoutTrace(robes, hand, 'jeans').edits)).toEqual(['knit']);
+  });
 
   it('an add is a new row at the foot of the rack, and nothing is taken off for it', () => {
     const next = applyAsk(

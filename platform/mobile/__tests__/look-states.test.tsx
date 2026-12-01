@@ -247,10 +247,6 @@ test('a swap on a suggestion waits for Save look, which keeps it suggested until
     pathname: '/look-piece/[id]/[key]',
     params: { id: LOOK_ID, key: mules.key },
   });
-  await fireEvent.press(screen.getByTestId('rack-pencil'));
-  expect(
-    screen.queryByRole('button', { name: lookbook.rack.save('Black pointed mules') }),
-  ).toBeNull();
   await fireEvent.press(
     screen.getByRole('button', { name: lookbook.rack.swap('Camel wool coat') }),
   );
@@ -307,7 +303,7 @@ test('a swap can take a wish: the WISHLIST tab stays open, and the wish lands as
     'GET /plan': { from: localDate(), to: localDate(), days: [] },
   });
   await renderWithApi(<LookScreen id={LOOK_ID} />);
-  await fireEvent.press(await screen.findByTestId('rack-pencil'));
+  await screen.findByTestId('draft-tabs');
   await fireEvent.press(
     screen.getByRole('button', { name: lookbook.rack.swap('Camel wool coat') }),
   );
@@ -548,9 +544,13 @@ test('the look prompt lands a swap on a draft and remembers what it replaced', a
   expect(patch.edits).toEqual({
     [JEAN]: { was: expect.objectContaining({ name: 'Black pointed mules' }) },
   });
-  // The swapped row carries the Swapped pill, its full line the label (docked prompt T3).
-  expect(screen.getByLabelText(lookbook.rack.swappedFor('the black pointed mules'))).toBeTruthy();
-  expect(screen.getByTestId('swapped-pill')).toHaveTextContent(lookbook.rack.swapped);
+  // A row Robes swapped carries the swapped card's second line (Annie, 1 Dec): Swapped in for and
+  // the piece it replaced, with Undo.
+  expect(await screen.findByTestId('swapped-for', {}, { timeout: 8000 })).toBeTruthy();
+  expect(screen.getByText(lookbook.rack.swappedIn)).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: lookbook.rack.putBack('Black pointed mules') }),
+  ).toBeTruthy();
   // Sent from the drawer, the picture is drawn once the rack is answered and written (D14).
   await waitFor(() =>
     expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/render'))).toBe(true),

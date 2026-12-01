@@ -1,5 +1,6 @@
 import { wardrobe } from '@robes/copy';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { takeFoundWish } from '../src/features/looks/found-wish';
 import { Filed } from '../src/features/wardrobe/add/Filed';
 import { addPiecesHref, sitting } from '../src/features/wardrobe/add/flow';
 import { ManualAdd } from '../src/features/wardrobe/add/ManualAdd';
@@ -240,4 +241,61 @@ test('without a photo, the piece waits for a category; nothing files before it',
   expect(calls.some((c) => c.method === 'POST')).toBe(false);
   // The photo comes last, and later.
   expect(screen.getByRole('button', { name: add.manual.addPhoto })).toBeTruthy();
+});
+
+// Edit look redesign 03b (1 Dec): a piece found in a look's photo opens Review piece on that one
+// piece, no camera step; Add to wishlist files it alone with her edits and hands the wish back.
+test('a found piece: Review piece on that one piece, filed to the wishlist with her edits', async () => {
+  const WISH = '88888888-8888-4888-8888-888888888888';
+  const calls = mockFetch({
+    ...READ,
+    [`POST /wardrobe/photo-reads/${JOB_ID}/wishes`]: {
+      id: WISH,
+      label: 'Black leggings',
+      category: 'Bottoms',
+      categoryL2: null,
+      categoryL3: null,
+      color: 'black',
+      brand: 'Toteme',
+      note: null,
+      price: null,
+      currency: null,
+      size: null,
+      sourceUrl: null,
+      sourceLabel: null,
+      image: null,
+      createdAt: '2026-11-01T10:00:00.000Z',
+      updatedAt: '2026-11-01T10:00:00.000Z',
+    },
+  });
+  await renderWithApi(
+    <Review
+      to="wishlist"
+      from={null}
+      shots={[SHOT]}
+      link={null}
+      found={{ readId: JOB_ID, index: 1, key: 'p-found1' }}
+    />,
+  );
+  // The one piece, never the list: the read's other piece is not offered.
+  expect(await screen.findByTestId('review-piece')).toBeTruthy();
+  expect(screen.queryByTestId('review-list')).toBeNull();
+  await fireEvent.press(
+    await screen.findByRole('button', { name: `${wardrobe.piece.brand}: ${wardrobe.piece.add}` }),
+  );
+  await fireEvent.changeText(screen.getByLabelText(wardrobe.piece.brand), 'Toteme');
+  await act(async () => {
+    await fireEvent.press(screen.getByRole('button', { name: wardrobe.piece.saveField }));
+  });
+  await act(async () => {
+    await fireEvent.press(screen.getByTestId('review-add'));
+  });
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  const filed = calls.find((c) => c.path.endsWith('/wishes'));
+  expect(filed?.body).toMatchObject({
+    index: 1,
+    edits: { label: 'Black leggings', brand: 'Toteme' },
+  });
+  expect(calls.some((c) => c.path.endsWith('/file'))).toBe(false);
+  expect(takeFoundWish('p-found1')?.id).toBe(WISH);
 });

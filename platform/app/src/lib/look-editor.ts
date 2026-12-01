@@ -23,14 +23,13 @@ import {
   filesOnly,
   type RackRow,
   type RackState,
-  rowNote,
+  withoutTrace,
 } from '@robes/core/looks';
 import { useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { z } from 'zod';
 import { useAnalytics } from '@/components/analytics-provider';
-import type { RowMark } from '@/components/looks/rack-row';
 import { isDraftsFull, useRefreshLooks as useInvalidateLooks } from './look-states';
 
 // One look's rack while she works on it. A draft writes through on every change; a saved look
@@ -67,7 +66,6 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
   // The rack as it stands now, for an Undo that fires after later renders.
   const current = useRef(rack);
   current.current = rack;
-  const original = useMemo(() => new Set(rackFromLook(look).rows.map((r) => r.key)), [look]);
   // A fresh look from the server replaces the local rack unless she has unsaved edits.
   const [seen, setSeen] = useState(look.updatedAt);
   if (seen !== look.updatedAt && !dirty) {
@@ -148,12 +146,6 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     });
   };
 
-  const mark = (key: string): RowMark | null => {
-    const note = rowNote(rack, key);
-    if (note) return note;
-    return !live && editing && !original.has(key) ? { kind: 'added' } : null;
-  };
-
   return {
     // Five drafts wait: the page asks; letGo retries with the oldest let go, keep undoes the edit.
     full,
@@ -171,7 +163,6 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     dirty,
     saving: write.isPending,
     changed: changedKeys(rack).length > 0,
-    mark,
     startEditing: () => setEditing(true),
     rename: (name: string) => write.mutate({ params: { id: look.id }, input: { name } }),
     // The picture drawn again for the rack as it stands: Robes' frame, else her model. Resolves
@@ -202,7 +193,9 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       const piece = 'piece' in into ? into.piece : into.wish;
       const before = rack;
       const wasDirty = dirty;
-      const next = swapped(key, into);
+      // A swap by her hand leaves no trace on the card (Annie, 1 Dec: "if it's swapped, it's
+      // swapped"); only Robes' swaps from the prompt carry Swapped in for · Undo.
+      const next = withoutTrace(rack, swapped(key, into), key);
       track('piece_swapped', { surface: look.status, cat: piece.category });
       change(next);
       toast({
@@ -277,10 +270,37 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       }
       if (rows.length !== rack.rows.length) change({ ...rack, rows });
     },
+    // Undo on a row Robes swapped (Annie, 1 Dec, the swapped card): the piece it replaced goes
+    // back in its place, at once and with no toast.
+    undoSwap: (key: string) => {
+      if (!rack.edits[key]?.was) return;
+      change(applyAsk(rack, { swaps: [], back: [key], styled: [] }));
+    },
+    // A × (a swipe on the phone) takes the piece off this look only, behind Undo in the toast
+    // (Edit look redesign, D5): Undo puts the rack back as it stood, unless she has changed it
+    // again since. Native twin: look-editor.ts.
     remove: (key: string) => {
       track('look_piece_removed', { surface: look.status });
+      const before = rack;
+      const wasDirty = dirty;
       const { [key]: _gone, ...edits } = rack.edits;
-      change({ ...rack, rows: rack.rows.filter((r) => r.key !== key), edits });
+      const next = { ...rack, rows: rack.rows.filter((r) => r.key !== key), edits };
+      change(next);
+      toast({
+        message: lookbook.rack.removed,
+        action: {
+          label: wardrobe.undo,
+          onAction: () => {
+            if (current.current !== next) return;
+            if (live) {
+              change(before);
+              return;
+            }
+            setRack(before);
+            setDirty(wasDirty);
+          },
+        },
+      });
     },
     // ♡ a proposal: it joins her wishlist and the row reads Wishlist.
     wish: (key: string) => {

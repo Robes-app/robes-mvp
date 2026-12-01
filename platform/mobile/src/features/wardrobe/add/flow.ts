@@ -134,3 +134,36 @@ export function wardrobeHref(to: AddDestination): Href {
 export function addPiecesHref(to: AddDestination): Href {
   return { pathname: '/wardrobe', params: { add: to } };
 }
+
+// A piece found in a look's photo, sent to Review piece to file to her wishlist (Edit look
+// redesign 03b): the read and its piece, the found row's key on the look, and the look itself.
+// Ids only: the photo is read from the look, never carried in the address.
+export interface FoundPiece {
+  readId: string;
+  index: number;
+  key: string;
+  lookId: string;
+}
+
+export function foundHref(found: FoundPiece): Href {
+  return { pathname: '/wardrobe/review', params: { to: 'wishlist', found: JSON.stringify(found) } };
+}
+
+export function parseFound(raw: unknown): FoundPiece | null {
+  if (typeof raw !== 'string') return null;
+  try {
+    const f: unknown = JSON.parse(raw);
+    if (
+      f &&
+      typeof f === 'object' &&
+      typeof (f as FoundPiece).readId === 'string' &&
+      typeof (f as FoundPiece).index === 'number' &&
+      typeof (f as FoundPiece).key === 'string' &&
+      typeof (f as FoundPiece).lookId === 'string'
+    ) {
+      const { readId, index, key, lookId } = f as FoundPiece;
+      return { readId, index, key, lookId };
+    }
+  } catch {}
+  return null;
+}

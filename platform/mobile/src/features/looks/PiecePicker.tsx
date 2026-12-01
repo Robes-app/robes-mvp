@@ -23,17 +23,12 @@ import { nativeAnalytics } from '@/lib/analytics';
 import { useFeatures } from '@/lib/features';
 
 const copy = lookbook.draftLook.picker;
-const match = lookbook.draftLook.capture.match;
 const TABS = [wardrobe.segments.owned, wardrobe.segments.wishlist, wardrobe.segments.shop] as const;
 type Tab = (typeof TABS)[number];
 
-// What the picker is open for: pieces to add (any number), or the one to swap a row for.
-// `match` (Capture PRD 1c.7) names her piece a found row is: one piece, its category leading and
-// the piece Robes suggested already ticked.
-export type PickerMode =
-  | { add: true }
-  | { swap: { key: string; name: string; category: string } }
-  | { match: { key: string; name: string; category: string; suggestedId: string | null } };
+// What the picker is open for: pieces to add (any number), or the one to swap a row for (a found
+// piece's too, from the found-piece sheet's Swap for one of mine).
+export type PickerMode = { add: true } | { swap: { key: string; name: string; category: string } };
 
 type WishItem = Wish & { meta: string | null };
 
@@ -42,10 +37,7 @@ type WishItem = Wish & { meta: string | null };
 // takes Shop pieces and its flag is on: look prompt PRD H7) and the framed + for a new piece at the rail's end; under them the WardrobeGrid —
 // category chips with counts, the 3-up grid with a tick on every piece — and the ink ADD PIECES
 // at the foot. A wish joins the rack as a piece to find. A swap picks one of her pieces or a wish and
-// confirms with "Swap it in"; a match (a piece found in her photograph, Capture PRD 1c.7) picks
-// the piece of hers it is, or a wish from her wishlist, under "Match to your wardrobe" and MATCH
-// PIECE. Its + opens Add your pieces as elsewhere, and a piece she photographs there takes the
-// found row; on WISHLIST the + saves the found piece as a new wish (TestFlight 20 Nov). On SHOP she
+// confirms with "Swap it in". Its + opens Add your pieces. On SHOP she
 // searches and ticks pieces to buy, which join the rack as pieces to find. Closing
 // changes nothing. Web twin:
 // app/src/components/looks/piece-picker.tsx.
@@ -55,7 +47,6 @@ export function PiecePicker({
   onClose,
   onPick,
   onSnap,
-  onSaveWish,
   onAddPieces,
   onGone,
   shop: takesShop = false,
@@ -67,8 +58,6 @@ export function PiecePicker({
   onPick: (pieces: Piece[], wishes: Wish[], shop: ShopItem[]) => void;
   // "Photograph one": the camera, and the photograph files straight in and onto the look.
   onSnap?: () => void;
-  // A match's + on WISHLIST: the found piece is saved to her wishlist as a new wish.
-  onSaveWish?: () => void;
   // Every other +: the Add pieces sheet over the look, once the picker has gone. Without it the
   // + opens the sheet over the Wardrobe.
   onAddPieces?: () => void;
@@ -82,9 +71,8 @@ export function PiecePicker({
   // and a screen opened in that moment never showed and left the app stuck (TestFlight 20 Nov).
   const afterClose = useRef<(() => void) | null>(null);
   const open = mode !== null;
-  const matching = mode && 'match' in mode ? mode.match : null;
-  // One piece of hers, led by the row's category: a swap, or a match.
-  const swapping = mode && 'swap' in mode ? mode.swap : matching;
+  // One piece of hers, led by the row's category: a swap.
+  const swapping = mode && 'swap' in mode ? mode.swap : null;
   // Everything she has, never a first page (TestFlight, 16 Nov).
   const { pieces, isPending } = useAllPieces({ enabled: open });
   const wishlist = useAllWishes({ enabled: open });
@@ -106,7 +94,7 @@ export function PiecePicker({
   useEffect(() => {
     if (!open) return;
     nativeAnalytics.track('swap_drawer_opened', {
-      mode: matching ? 'match' : swapping ? 'swap' : 'add',
+      mode: swapping ? 'swap' : 'add',
     });
     setPicked([]);
     setPickedWishes([]);
@@ -116,19 +104,6 @@ export function PiecePicker({
     setTab(TABS[0]);
     setCategory(swapping?.category ?? null);
   }, [open]);
-  // A match opens with the piece Robes suggested ticked (Annie, 10 Nov), once her wardrobe is in.
-  const suggestedId = matching?.suggestedId ?? null;
-  const preselected = useRef<string | null>(null);
-  const suggested = suggestedId ? ready.find((p) => p.id === suggestedId) : undefined;
-  useEffect(() => {
-    if (!open) {
-      preselected.current = null;
-      return;
-    }
-    if (!suggested || preselected.current === suggested.id) return;
-    preselected.current = suggested.id;
-    setPicked([suggested]);
-  }, [open, suggested]);
   const toggle = (piece: Piece) => {
     if (swapping && !picked.some((x) => x.id === piece.id)) setPickedWishes([]);
     setPicked((p) =>
@@ -169,22 +144,15 @@ export function PiecePicker({
     setQuery('');
     setCategory(next);
   };
-  // The wishlist is always in reach, for a swap, an add or a match (Annie, 16 and 20 Nov): a wish
+  // The wishlist is always in reach, for a swap or an add (Annie, 16 and 20 Nov): a wish
   // comes in as a piece to find.
-  // The Shop adds pieces to find; a swap or a match takes one of hers or a wish.
+  // The Shop adds pieces to find; a swap takes one of hers or a wish.
   const shopOpen = takesShop && features.shop && !swapping;
   const off: Tab[] = shopOpen ? [] : [TABS[2]];
-  const savingWish = matching !== null && tab === TABS[1] && onSaveWish !== undefined;
   return (
     <DetentSheet
       open={open}
-      title={
-        matching
-          ? match.title
-          : swapping
-            ? copy.swapTitle(theName(swapping.name).replace(/^the /, ''))
-            : copy.title
-      }
+      title={swapping ? copy.swapTitle(theName(swapping.name).replace(/^the /, '')) : copy.title}
       onClose={onClose}
       onClosed={() => {
         onGone?.();
@@ -196,7 +164,7 @@ export function PiecePicker({
       footer={
         <PrimaryScope>
           <Button disabled={count === 0} onPress={confirm} testID="picker-confirm">
-            {matching ? match.cta : swapping ? copy.swapCta : copy.cta(count)}
+            {swapping ? copy.swapCta : copy.cta(count)}
           </Button>
         </PrimaryScope>
       }
@@ -218,13 +186,12 @@ export function PiecePicker({
           trailing={
             <IconButton
               icon="plus"
-              label={savingWish ? copy.addWish : copy.addNew}
+              label={copy.addNew}
               framed
               onPress={() => {
                 onClose();
-                // Saving a wish presents nothing, and the Wardrobe's add flow is a route.
-                if (savingWish) onSaveWish?.();
-                else if (!onAddPieces) router.push(addPiecesHref('wardrobe'));
+                // The Wardrobe's add flow is a route.
+                if (!onAddPieces) router.push(addPiecesHref('wardrobe'));
                 else if (Platform.OS === 'ios') afterClose.current = onAddPieces;
                 else onAddPieces();
               }}
