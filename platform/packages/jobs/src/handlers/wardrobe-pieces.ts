@@ -4,6 +4,7 @@ import {
   Output as AnalyseOutput,
 } from '@robes/ai/prompts/wardrobe-analyse';
 import {
+  alsoMatchesOf,
   buildDetailUser,
   buildFindUser,
   DETAIL_FEATURE,
@@ -38,7 +39,7 @@ const Input = z.object({ assetId: z.uuid(), lifted: z.boolean().optional() });
 
 // What the job writes on its row: the read, each piece with the crop asset cut for it. The
 // filing routes read it back server-side (itemDna and printed values included).
-export type StoredReadPiece = PhotoPiece & { cropAssetId: string };
+export type StoredReadPiece = PhotoPiece & { cropAssetId: string; alsoMatches: string[] };
 
 // Several pieces from one photograph (legacy /api/wardrobe/pieces, now a job): every piece with
 // its box, a crop of its own and a match against her wardrobe.
@@ -148,7 +149,10 @@ export function createWardrobePiecesHandler(deps: WardrobePiecesDeps): JobHandle
       );
       const result = { data: stitch(found, details) };
 
-      const pieces = toPieces(result.data, closet);
+      const read = toPieces(result.data, closet);
+      // Her next likeliest pieces after the match (Looks like your…), from the first step.
+      const also = alsoMatchesOf(found, read, closet);
+      const pieces = read.map((p, i) => ({ ...p, alsoMatches: also[i] ?? [] }));
       // Her phone lifted the photo's pieces before it sent it (cutout brief): every piece not
       // worn on a person is cut out as its crop renders, the boxes deciding which lifted item
       // is which. No lift (the web, an older phone) or a worn piece: the rectangle, as before.

@@ -38,6 +38,9 @@ export const FoundPiece = z.object({
   worn: z.boolean(),
   wardrobe_index: z.number().int(),
   match_confidence: z.number(),
+  // Her next likeliest pieces after `wardrobe_index`, for Looks like your… once she says the first
+  // is not it (Annie, 27 Nov; from #281).
+  also_indexes: z.array(z.number().int()).max(2),
 });
 export type FoundPiece = z.infer<typeof FoundPiece>;
 
@@ -61,9 +64,30 @@ export function findRules(): string {
   return `${ruleLine('label')}${ruleLine('category')}${WORN_RULE}`;
 }
 
-// The first step: v4's prompt with only the fields it needs (the box and the match lines stay).
+export const ALSO_RULE = `"also_indexes": up to two OTHER numbers of owned pieces this piece may also be, likeliest first — the same kind of garment and colour, never the "wardrobe_index" one; [] when there is none, when "wardrobe_index" is -1, or when she has no pieces filed.`;
+
+// The first step: v4's prompt with only the fields it needs (the box and the match lines stay),
+// and her next likeliest pieces.
 export function buildFindUser(closet: readonly ClosetEntry[]): string {
-  return buildUserV4(closet).replace(fieldRulesV4(), findRules());
+  return `${buildUserV4(closet).replace(fieldRulesV4(), findRules())}\n${ALSO_RULE}`;
+}
+
+// Her next likeliest pieces for each piece of the finished read, by her pieces' ids: the first
+// step's `also_indexes` for the found piece of the same name and category, read against the list
+// the prompt numbered, the matched piece and any number outside the list left out.
+export function alsoMatchesOf(
+  found: FindOutput,
+  pieces: readonly { label: string; category: string; match: { pieceId: string } | null }[],
+  closet: readonly ClosetEntry[],
+): string[][] {
+  return pieces.map((piece) => {
+    if (!piece.match) return [];
+    const f = found.pieces.find((x) => x.label === piece.label && x.category === piece.category);
+    const ids = (f?.also_indexes ?? [])
+      .map((i) => closet[i]?.id)
+      .filter((id): id is string => !!id && id !== piece.match?.pieceId);
+    return [...new Set(ids)].slice(0, 4);
+  });
 }
 
 const pct = (v: number) => `${Math.round(Math.min(1, Math.max(0, v)) * 100)}%`;
@@ -123,6 +147,7 @@ export function fakeFindOutput(closetCategories: readonly string[] = []): FindOu
       worn: p.worn,
       wardrobe_index: p.wardrobe_index,
       match_confidence: p.match_confidence,
+      also_indexes: [],
     })),
   };
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fakeOutput as fakeAnalyseOutput } from '../wardrobe-analyse/v6';
 import {
+  alsoMatchesOf,
   buildDetailUser,
   buildFindUser,
   fakeDetailOutput,
@@ -87,5 +88,24 @@ describe('wardrobe-pieces v5: the read in two steps', () => {
         }),
       ).label,
     ).toBe('Grey coat');
+  });
+});
+
+describe('her next likeliest pieces (Looks like your…, from #281)', () => {
+  const closet = [
+    { id: 'a', label: 'White running shoes', category: 'Shoes', color: 'White', brand: null },
+    { id: 'b', label: 'White trail runners', category: 'Shoes', color: 'White', brand: null },
+    { id: 'c', label: 'White tennis shoes', category: 'Shoes', color: 'White', brand: null },
+  ];
+  it('asks the first step for them', () => {
+    expect(buildFindUser(closet)).toContain('"also_indexes":');
+  });
+  it('reads them against her numbered list, the match and unknown numbers left out', () => {
+    const found = fakeFindOutput(['Shoes']);
+    const shoes = found.pieces[2];
+    if (!shoes) throw new Error('fixture');
+    shoes.also_indexes = [1, 0, 9];
+    const pieces = toPieces(stitch(found, [null, null, null]), closet);
+    expect(alsoMatchesOf(found, pieces, closet)).toEqual([[], [], ['b']]);
   });
 });
