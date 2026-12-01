@@ -247,10 +247,6 @@ test('a swap on a suggestion waits for Save look, which keeps it suggested until
     pathname: '/look-piece/[id]/[key]',
     params: { id: LOOK_ID, key: mules.key },
   });
-  await fireEvent.press(screen.getByTestId('rack-pencil'));
-  expect(
-    screen.queryByRole('button', { name: lookbook.rack.save('Black pointed mules') }),
-  ).toBeNull();
   await fireEvent.press(
     screen.getByRole('button', { name: lookbook.rack.swap('Camel wool coat') }),
   );
@@ -307,7 +303,7 @@ test('a swap can take a wish: the WISHLIST tab stays open, and the wish lands as
     'GET /plan': { from: localDate(), to: localDate(), days: [] },
   });
   await renderWithApi(<LookScreen id={LOOK_ID} />);
-  await fireEvent.press(await screen.findByTestId('rack-pencil'));
+  await screen.findByTestId('draft-tabs');
   await fireEvent.press(
     screen.getByRole('button', { name: lookbook.rack.swap('Camel wool coat') }),
   );

@@ -256,7 +256,7 @@ test('a swap from the picker dresses the model at once', async () => {
   const renders = () => calls.filter((c) => c.method === 'POST' && c.url.endsWith('/render'));
   expect(renders()).toHaveLength(0);
   // The pencil shows the hanger; it opens the picker on the row's category; Swap it in lands it.
-  await fireEvent.press(await screen.findByTestId('rack-pencil'));
+  await screen.findByTestId('draft-tabs');
   await fireEvent.press(
     screen.getByRole('button', { name: lookbook.rack.swap('Camel wool coat') }),
   );
@@ -470,7 +470,6 @@ test('the Edit look sheet: Schedule look at rest, Update look after a change, ×
   expect(screen.getByTestId('schedule-look')).toBeTruthy();
   expect(screen.queryByTestId('update-model')).toBeNull();
   // A change: Update look takes the foot, × asks Update this look?
-  await fireEvent.press(screen.getByTestId('rack-pencil'));
   await fireEvent.press(
     screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') }),
   );
@@ -1185,11 +1184,16 @@ test('a wish from the picker hangs on the rack as a piece to find', async () => 
       ],
     }),
   );
-  // A wish reads as a piece to find: the bag and its price at the row's right.
-  expect(await screen.findByLabelText(`${lookbook.rack.wishlist} · €390`)).toBeTruthy();
+  // A wish on a look reads its filled rose heart on a solid edge (Edit look redesign, 1 Dec).
+  const heart = await screen.findByRole('button', {
+    name: lookbook.rack.save('Black leather loafers'),
+  });
+  expect(heart.props.accessibilityState.selected).toBe(true);
   // It is the wish itself: tapped, it opens the wish's page (Annie, 15 Nov: it couldn't be opened).
   mockRouter.push.mockClear();
-  await fireEvent.press(screen.getByRole('button', { name: /Black leather loafers/ }));
+  await fireEvent.press(
+    screen.getByRole('button', { name: lookbook.rack.open('Black leather loafers') }),
+  );
   expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/wish/[id]', params: { id: WISH_ID } });
 });
 
@@ -1204,7 +1208,7 @@ test('once a piece hangs, the toggle on the tabs line turns the rows to small ph
   await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
   expect(await screen.findByTestId(`rack-row-${PIECE_ID}`)).toBeTruthy();
   const tabs = within(screen.getByTestId('draft-tabs'));
-  expect(tabs.getByTestId('rack-pencil')).toBeTruthy();
+  expect(tabs.queryByTestId('rack-pencil')).toBeNull();
   expect(screen.queryByRole('header', { name: copy.rack })).toBeNull();
   await fireEvent.press(tabs.getByRole('radio', { name: wardrobe.header.grid }));
   expect(screen.queryByTestId(`rack-row-${PIECE_ID}`)).toBeNull();
@@ -1214,12 +1218,6 @@ test('once a piece hangs, the toggle on the tabs line turns the rows to small ph
   expect(screen.getAllByTestId('rack-grid-tile')).toHaveLength(1);
   expect(screen.getByLabelText('Camel wool coat')).toBeTruthy();
   expect(screen.queryByText('Camel wool coat')).toBeNull();
-  // The pencil puts the tiles in edit mode (Robes MVP 2b): × on the corner, swap at the foot.
-  await fireEvent.press(screen.getByTestId('rack-pencil'));
-  expect(
-    screen.getByRole('button', { name: lookbook.rack.remove('Camel wool coat') }),
-  ).toBeTruthy();
-  expect(screen.getByRole('button', { name: lookbook.rack.swap('Camel wool coat') })).toBeTruthy();
 });
 
 // A look Robes made from her words opens on its pieces' photographs (Annie, 16 Nov).

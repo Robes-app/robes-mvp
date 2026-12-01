@@ -271,10 +271,30 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       }
       if (rows.length !== rack.rows.length) change({ ...rack, rows });
     },
+    // A swipe takes the piece off this look only, behind Undo in the toast (Edit look redesign,
+    // D5): Undo puts the rack back as it stood, unless she has changed it again since.
     remove: (key: string) => {
       nativeAnalytics.track('look_piece_removed', { surface: look.status });
+      const before = rack;
+      const wasDirty = dirty;
       const { [key]: _gone, ...edits } = rack.edits;
-      change({ ...rack, rows: rack.rows.filter((r) => r.key !== key), edits });
+      const next = { ...rack, rows: rack.rows.filter((r) => r.key !== key), edits };
+      change(next);
+      toast.show({
+        message: lookbook.rack.removed,
+        action: {
+          label: ui.undo,
+          onPress: () => {
+            if (current.current !== next) return;
+            if (live) {
+              change(before);
+              return;
+            }
+            setRack(before);
+            setDirty(wasDirty);
+          },
+        },
+      });
     },
     // ♡ a proposal: it joins her wishlist and the row reads Wishlist.
     wish: (key: string) => {

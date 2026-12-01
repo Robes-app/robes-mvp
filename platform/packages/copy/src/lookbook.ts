@@ -351,9 +351,6 @@ export const lookbook = {
     // The Rack card before the first piece (PRD §4.6): with a wardrobe it opens the picker; empty
     // it opens Add your pieces. The heading shows once a piece hangs.
     rack: 'The Rack',
-    // The pencil on The Rack (PRD §6.1, plan R2): edit-pieces mode shows each row's swap and ×;
-    // at rest a row opens its piece.
-    editPieces: 'Edit pieces',
     rackCard: {
       pick: 'Pick from your wardrobe',
       // With an empty wardrobe (docked prompt PRD W5).
@@ -609,6 +606,9 @@ export const lookbook = {
     swap: (name: string): string => `Swap ${name}`,
     save: (name: string): string => `Save ${name} to your wishlist`,
     remove: (name: string): string => `Remove ${name} from this look`,
+    // A swipe's toast, Undo beside it (Edit look redesign, 1 Dec).
+    removed: 'Removed from this look',
+    wished: (name: string): string => `${name} is on your wishlist`,
     empty: 'Nothing hangs here yet.',
     addWorn: 'Add the pieces you wore',
   },

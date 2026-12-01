@@ -277,10 +277,31 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       }
       if (rows.length !== rack.rows.length) change({ ...rack, rows });
     },
+    // A × (a swipe on the phone) takes the piece off this look only, behind Undo in the toast
+    // (Edit look redesign, D5): Undo puts the rack back as it stood, unless she has changed it
+    // again since. Native twin: look-editor.ts.
     remove: (key: string) => {
       track('look_piece_removed', { surface: look.status });
+      const before = rack;
+      const wasDirty = dirty;
       const { [key]: _gone, ...edits } = rack.edits;
-      change({ ...rack, rows: rack.rows.filter((r) => r.key !== key), edits });
+      const next = { ...rack, rows: rack.rows.filter((r) => r.key !== key), edits };
+      change(next);
+      toast({
+        message: lookbook.rack.removed,
+        action: {
+          label: wardrobe.undo,
+          onAction: () => {
+            if (current.current !== next) return;
+            if (live) {
+              change(before);
+              return;
+            }
+            setRack(before);
+            setDirty(wasDirty);
+          },
+        },
+      });
     },
     // ♡ a proposal: it joins her wishlist and the row reads Wishlist.
     wish: (key: string) => {

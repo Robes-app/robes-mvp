@@ -158,7 +158,7 @@ function SwipeRow({
   };
   const shown = dx !== 0 || focused;
   return (
-    <div className={`relative overflow-hidden rounded-[3px] ${shown ? 'bg-accent-warm' : ''}`}>
+    <div className={`relative overflow-hidden rounded-xl ${shown ? 'bg-accent-warm' : ''}`}>
       <button
         type="button"
         onClick={() => {
@@ -231,6 +231,7 @@ export function CardRow({
   href,
   openLabel,
   highlight = false,
+  owned = false,
   swipe,
 }: {
   piece: Omit<CardPiece, 'id'>;
@@ -250,7 +251,12 @@ export function CardRow({
   openLabel?: string;
   // A row the prompt changed: the warm fill and an ink dot at its edge.
   highlight?: boolean;
-  swipe?: { text?: string; label: string; onRemove: () => void };
+  // Hers, on a look: the sage tick on the thumbnail (Edit look redesign 1 Dec). The Wardrobe's own
+  // rows are all hers and carry none.
+  owned?: boolean;
+  // A look's rows (`hover`): the web has no swipe, so a × shows on hover at the row's right end
+  // and does the same (Edit look redesign 1 Dec).
+  swipe?: { text?: string; label: string; onRemove: () => void; hover?: boolean };
 }) {
   const name = nameWithoutBrand(piece.label, piece.brand);
   const eye = pieceEyebrow({ ...piece, brand: null });
@@ -258,12 +264,21 @@ export function CardRow({
   const under = maker ?? piece.brand?.trim() ?? '';
   const face = (
     <div
-      className={`relative flex min-h-[65px] items-center gap-3 pr-3 ${highlight ? 'bg-selected' : 'bg-surface-raised'}`}
+      className={`relative flex min-h-[76px] items-center gap-3 py-1.5 pr-3 pl-1.5 ${highlight ? 'bg-selected' : 'bg-surface-raised'}`}
     >
-      <div
-        className={`flex w-[52px] shrink-0 flex-col justify-center self-stretch overflow-hidden bg-surface-sunk ${dashed ? 'border border-dashed border-selected-line' : ''}`}
-      >
-        {thumb}
+      <div className="relative shrink-0">
+        <div className="flex h-16 w-[52px] flex-col justify-center overflow-hidden rounded-lg bg-surface-sunk">
+          {thumb}
+        </div>
+        {owned ? (
+          <span
+            aria-hidden
+            data-testid="card-owned"
+            className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-pill bg-sage text-surface-raised"
+          >
+            <Icon name="check" size={10} />
+          </span>
+        ) : null}
       </div>
       <div className="flex min-w-0 flex-1 flex-col py-2.5">
         <span className="truncate font-medium font-sans text-[9px] text-ink-faint uppercase tracking-[0.18em]">
@@ -297,18 +312,31 @@ export function CardRow({
       ) : null}
       {action ? <div className="relative z-10 flex shrink-0 items-center">{action}</div> : null}
       {href ? <Icon name="forward" size={14} className="shrink-0 text-ink-faint" /> : null}
+      {swipe?.hover ? (
+        <button
+          type="button"
+          onClick={swipe.onRemove}
+          aria-label={swipe.label}
+          title={swipe.label}
+          className={`relative z-10 flex size-10 shrink-0 items-center justify-center rounded-pill text-ink-muted opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 ${focus}`}
+        >
+          <Icon name="close" size={14} />
+        </button>
+      ) : null}
     </div>
   );
   return (
-    <div className="relative rounded-[3px] bg-surface-raised shadow-row">
+    <div
+      className={`group relative rounded-xl bg-surface-raised ${dashed ? 'border border-warm-line border-dashed' : 'border-[0.5px] border-rule-mid'}`}
+    >
       {highlight ? (
         <span
           aria-hidden
           className="absolute top-1/2 -left-1 z-10 size-2 -translate-y-1/2 rounded-pill bg-ink"
         />
       ) : null}
-      <div className="overflow-hidden rounded-[3px]">
-        {swipe ? (
+      <div className="overflow-hidden rounded-xl">
+        {swipe && !swipe.hover ? (
           <SwipeRow
             {...(swipe.text ? { removeText: swipe.text } : {})}
             removeLabel={swipe.label}

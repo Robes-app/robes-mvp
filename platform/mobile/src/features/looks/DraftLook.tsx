@@ -127,8 +127,6 @@ const d = lookbook.draft;
 const DRESS_SETTLE_MS = 800;
 // Longest wait for the picker to say it has gone before her first picks make the draft anyway.
 const PICKS_FALLBACK_MS = 1200;
-// The pencil beside the grid | list toggle, on its 32pt line.
-const RACK_DISC = 32;
 // How long "Look updated" stands (Capture PRD 3.5).
 const UPDATED_MS = 2600;
 const TABS = [lookbook.savedLook.tabs.pieces, lookbook.savedLook.tabs.details] as const;
@@ -260,67 +258,23 @@ function useAskContext(date: string | null, weatherOff: boolean): LookAskInput['
   return { weather: `${shortRange(wx.tempRange)}${city ? ` in ${city}` : ''}`.slice(0, 60) };
 }
 
-// The Rack's controls, at the end of the Pieces · Details line (Annie, 16 Nov): the grid | list
-// toggle and the pencil that turns on Edit pieces (PRD §6.2, plan R2), ink-filled while it is on.
-function RackControls({
-  layout,
-  onLayout,
-  editing,
-  onEditing,
-}: {
-  layout: WardrobeLayout;
-  onLayout: (next: WardrobeLayout) => void;
-  editing: boolean;
-  onEditing: (next: boolean) => void;
-}) {
-  const ink = useColor('ink');
-  const onInk = useColor('bg');
-  return (
-    <View className="flex-row items-center gap-2">
-      <LayoutToggle layout={layout} onLayout={onLayout} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={copy.editPieces}
-        accessibilityState={{ selected: editing }}
-        onPress={() => onEditing(!editing)}
-        hitSlop={6}
-        testID="rack-pencil"
-        className={`items-center justify-center rounded-pill border ${
-          editing ? 'border-ink bg-ink' : 'border-rule-mid bg-surface-raised'
-        }`}
-        style={{ width: RACK_DISC, height: RACK_DISC }}
-      >
-        <Icon name="pencil" size={14} color={editing ? onInk : ink} />
-      </Pressable>
-    </View>
-  );
-}
-
 // The Rack (PRD §4.6): the rows or the tiles, and the add slot under them; its controls sit on the
 // Pieces · Details line. Before the first piece the Rack card stands alone.
 function Rack({
   rows,
   imageOf,
   layout,
-  editing,
   hasWardrobe,
   onAdd,
   onOpen,
-  onSwap,
-  onRemove,
   children,
 }: {
   rows: readonly RackRow[];
   imageOf: Parameters<typeof RackGrid>[0]['imageOf'];
   layout: WardrobeLayout;
-  // Edit-pieces mode (PRD §6.2, plan R2): the rows' swap and × out.
-  editing: boolean;
   hasWardrobe: boolean;
   onAdd: () => void;
   onOpen?: (row: RackRow) => void;
-  // Edit mode on the grid side: each tile's swap and ×.
-  onSwap?: (row: RackRow) => void;
-  onRemove?: (row: RackRow) => void;
   // The rows, as RackRowCards.
   children: ReactNode;
 }) {
@@ -331,12 +285,7 @@ function Rack({
           on a saved look; the big card is only for an empty rack (Annie, 15 Nov). */}
       {layout === 'grid' ? (
         <>
-          <RackGrid
-            rows={rows}
-            imageOf={imageOf}
-            {...(onOpen && !editing ? { onOpen } : {})}
-            {...(editing && onSwap && onRemove ? { editing: { onSwap, onRemove } } : {})}
-          />
+          <RackGrid rows={rows} imageOf={imageOf} {...(onOpen ? { onOpen } : {})} />
           <PieceList onAdd={onAdd}>{null}</PieceList>
         </>
       ) : (
@@ -1120,7 +1069,6 @@ function DraftBody({
   const backToPrompt = useRef(false);
   // Her pick on the toggle; until she makes one the Rack opens as `rackLayoutFor` says.
   const [pickedLayout, setRackLayout] = useState<WardrobeLayout | null>(null);
-  const [editingPieces, setEditingPieces] = useState(false);
   const [adding, setAdding] = useState(false);
   // Left out on New look, the weather stays out of the draft it made (look prompt improvements B4).
   const [weatherOff, setWeatherOff] = useState(brief?.weatherOff === true);
@@ -1513,26 +1461,20 @@ function DraftBody({
         mark={captureDraft ? null : editor.mark(row.key)}
         wasImage={wasImageOf(row.key)}
         styled={editor.rack.styling[row.key]}
-        {...((mode === 'edit' || captureDraft) && row.pieceId
-          ? { wears: pieceOf(row.pieceId)?.wearCount ?? 0 }
-          : {})}
-        // A suggestion's heart is at rest and its edit is a saved look's, swap and × alone; a
-        // saved or draft look hearts a piece to find in edit (design "Suggested looks" 03, 03b).
-        {...(row.proposal && (suggested ? !editingPieces : editingPieces)
-          ? { onWish: () => editor.wish(row.key) }
-          : {})}
-        editing={editingPieces}
-        {...(editingPieces
+        // No pencil (Edit look redesign, 1 Dec): every row carries its one action at rest — the
+        // swap hanger on her piece, the heart on a piece to find — swipes off the look, and opens
+        // its piece.
+        {...(row.proposal ? { onWish: () => editor.wish(row.key) } : {})}
+        {...(row.pieceId
           ? {
               onSwap: () =>
                 setPicker({
                   swap: { key: row.key, name: row.name, category: row.category },
                 }),
-              onRemove: () => editor.remove(row.key),
             }
-          : opens(row)
-            ? { onOpen: () => openPiece(row) }
-            : {})}
+          : {})}
+        onRemove={() => editor.remove(row.key)}
+        {...(opens(row) ? { onOpen: () => openPiece(row) } : {})}
       />
     ),
   );
@@ -1835,19 +1777,10 @@ function DraftBody({
         <Tabs
           items={TABS}
           value={tab}
-          onChange={(next) => {
-            setTab(next);
-            // Edit lives on the Pieces tab only: switching to Details ends it (docked prompt E1).
-            if (next !== TABS[0]) setEditingPieces(false);
-          }}
+          onChange={setTab}
           trailing={
             tab === TABS[0] && rows.length > 0 && !capturePieces ? (
-              <RackControls
-                layout={rackLayout}
-                onLayout={setRackLayout}
-                editing={editingPieces}
-                onEditing={setEditingPieces}
-              />
+              <LayoutToggle layout={rackLayout} onLayout={setRackLayout} />
             ) : undefined
           }
           testID="draft-tabs"
@@ -1864,7 +1797,6 @@ function DraftBody({
                   rows={rows}
                   imageOf={imageOf}
                   layout={rackLayout}
-                  editing={editingPieces}
                   hasWardrobe={hasWardrobe}
                   onAdd={() => {
                     addingFor.current = { add: true };
@@ -1872,10 +1804,6 @@ function DraftBody({
                     else setAdding(true);
                   }}
                   onOpen={openPiece}
-                  onSwap={(row) =>
-                    setPicker({ swap: { key: row.key, name: row.name, category: row.category } })
-                  }
-                  onRemove={(row) => editor.remove(row.key)}
                 >
                   {rackRows}
                 </Rack>
