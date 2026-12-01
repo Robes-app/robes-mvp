@@ -2033,18 +2033,14 @@ function DraftPhoto({
         <Scanning line={line || d.dressing} corner />
       ) : null}
       {pill && !drawing ? (
-        // The photo draft's pill (Edit look redesign 1 Dec). Native twin: ModelPill in DraftLook.tsx.
+        // The photo draft's pill (Edit look redesign 1 Dec; Annie's redline, 1 Dec): words alone,
+        // small caps on glass, no icon. Native twin: ModelPill in DraftLook.tsx.
         <button
           type="button"
           onClick={pill.onPress}
           data-testid={`model-pill-${pill.kind}`}
-          className={`absolute bottom-4 left-1/2 z-10 inline-flex min-h-11 -translate-x-1/2 items-center gap-2 rounded-pill bg-bg px-4 font-medium font-sans text-ink text-xs ${focus}`}
+          className={`absolute bottom-4 left-1/2 z-10 inline-flex min-h-11 -translate-x-1/2 items-center rounded-pill bg-veil-soft px-6 font-medium font-sans text-[11px] text-ink uppercase tracking-[0.22em] backdrop-blur-[8px] ${focus}`}
         >
-          <Icon
-            name={pill.kind === 'dress' ? 'ask' : 'refresh'}
-            size={16}
-            className={pill.kind === 'dress' ? 'text-accent-warm' : ''}
-          />
           {pill.kind === 'dress' ? d.pillDress : d.pillUpdate}
         </button>
       ) : null}

@@ -2253,12 +2253,10 @@ function ProgressLine() {
   );
 }
 
-// The photo draft's pill, centred at the image's foot (Edit look redesign 1 Dec): Dress your model
-// (the sparkle, in rose) before the first picture, Update model (refresh) after a change. Web twin:
-// ModelPill in draft-look.tsx.
+// The photo draft's pill, centred at the image's foot (Edit look redesign 1 Dec; Annie's redline,
+// 1 Dec): words alone, small caps on glass, no icon. Dress your model before the first picture,
+// Update model after a change. Web twin: the pill in draft-look.tsx's DraftPhoto.
 function ModelPill({ kind, onPress }: { kind: 'dress' | 'update'; onPress: () => void }) {
-  const rose = useColor('accent-warm');
-  const ink = useColor('ink');
   const label = kind === 'dress' ? d.pillDress : d.pillUpdate;
   return (
     <View
@@ -2271,14 +2269,14 @@ function ModelPill({ kind, onPress }: { kind: 'dress' | 'update'; onPress: () =>
         accessibilityLabel={label}
         onPress={onPress}
         testID={`model-pill-${kind}`}
-        className="min-h-11 flex-row items-center gap-2 rounded-pill bg-bg px-4"
+        className="min-h-11 items-center justify-center overflow-hidden rounded-pill px-6"
       >
-        <Icon
-          name={kind === 'dress' ? 'ask' : 'refresh'}
-          size={16}
-          color={kind === 'dress' ? rose : ink}
-        />
-        <Text size="caption" style={{ fontFamily: fonts.sansMedium }}>
+        <Glass tone="veil-soft" className="absolute inset-0 rounded-pill" />
+        <Text
+          size="caption"
+          className="uppercase"
+          style={{ fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 2.4 }}
+        >
           {label}
         </Text>
       </Pressable>
