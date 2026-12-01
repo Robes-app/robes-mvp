@@ -144,10 +144,8 @@ test('a new look is a draft; the look prompt swaps a piece and names what it rep
   // about the change it made (kept over the fixed list, Annie 18 Nov).
   await expect(page.getByText(/^How does (it|the change) look/)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Done.', { exact: false })).toHaveCount(0);
-  // The Swapped pill, its full line the label (docked prompt T3).
-  await expect(
-    page.getByRole('img', { name: 'Swapped in for the white wide-leg trouser' }),
-  ).toBeVisible();
+  // The swapped row carries no trace of what it replaced (Annie, 1 Dec).
+  await expect(page.getByRole('img', { name: /^Swapped in for / })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Open Dark straight jean' })).toBeVisible();
 
   // The send leaves the bar where it was, the look live above it: Robes' question and the field
