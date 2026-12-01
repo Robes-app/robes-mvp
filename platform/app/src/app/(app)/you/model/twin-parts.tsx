@@ -20,6 +20,7 @@ import {
   measurePresenceOf,
   type PickerColumn,
   pickerOf,
+  restingPatch,
   settledIndex,
   WHEEL_SIDE,
   wheelOpacity,
@@ -537,6 +538,12 @@ export function FactsSheet({
     });
   };
   const pickUnit = (r: FactRow) => (unit: MeasureUnit) => save({}, { [r.field]: unit });
+  // Done on a wheel she never moved keeps what it rests on: she read it as her answer.
+  const done = (r: FactRow) => {
+    const rest = restingPatch(r.field, pickerOf(r.field, r.unit, dna.facts, presence), dna.facts);
+    if (rest) save(rest);
+    setField(null);
+  };
   const any = rows.some((r) => r.value !== null);
   const close = (next: boolean) => {
     if (!next) setField(null);
@@ -557,7 +564,7 @@ export function FactsSheet({
             )}
             <Button
               className="w-full"
-              onClick={() => (row ? setField(null) : close(false))}
+              onClick={() => (row ? done(row) : close(false))}
               data-testid="facts-done"
             >
               {ui.done}

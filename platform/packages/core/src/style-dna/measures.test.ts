@@ -17,6 +17,7 @@ import {
   type PickerColumn,
   pickerOf,
   readUnitPrefs,
+  restingPatch,
   STORED_RANGES,
   settledIndex,
   startOf,
@@ -233,5 +234,31 @@ describe('a switch of gender (25 Nov)', () => {
       const shown = factRows({ ...CLEARED_FACTS }, {}, presence).map((r) => r.field);
       expect(shown).toEqual(FACT_ROWS[presence]);
     }
+  });
+});
+
+describe('restingPatch', () => {
+  const rest = (
+    field: Parameters<typeof pickerOf>[0],
+    f: MeasureFacts,
+    unit: 'uk' | 'cm' | 'in' = 'uk',
+  ) => restingPatch(field, pickerOf(field, unit, f, 'woman'), f);
+
+  it('keeps the 34B the bust wheel opens on when she has given none', () => {
+    expect(rest('bust', facts())).toEqual({ bustBand: 34, bustCup: 'B', bustCm: null });
+  });
+
+  it('keeps the height the wheel opens on, in cm whatever unit she reads', () => {
+    expect(rest('height', facts(), 'cm')).toEqual({ heightCm: 168 });
+    expect(rest('height', facts(), 'in')).toEqual(storedPatch('height', 'in', 66, 'woman'));
+  });
+
+  it('keeps nothing once the row holds her value', () => {
+    expect(rest('bust', facts({ bustBand: 32, bustCup: 'C' }))).toBeNull();
+    expect(rest('height', facts({ heightCm: 160 }), 'cm')).toBeNull();
+  });
+
+  it('never replaces her tape-measured bust with a size she did not pick', () => {
+    expect(rest('bust', facts({ bustCm: 92 }))).toBeNull();
   });
 });

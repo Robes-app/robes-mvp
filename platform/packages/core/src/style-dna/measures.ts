@@ -465,6 +465,22 @@ export function pickerOf(
   ];
 }
 
+// What Done keeps on a wheel she never moved (tester 1 Dec: the bust opened on 34B, she took it
+// as given, and nothing was saved): the value resting in the band, as if she had picked it. Null
+// once anything is saved for the row, and on the bust while her tape measure stands, which a
+// size she never chose must not replace.
+export function restingPatch(
+  field: MeasureField,
+  columns: readonly PickerColumn[],
+  facts: MeasureFacts,
+): MeasurePatch | null {
+  if (columns.some((c) => c.saved)) return null;
+  if (field === 'bust' && facts.bustCm !== null) return null;
+  const patches = columns.map((c) => c.items[c.selected]?.patch ?? null);
+  if (patches.some((p) => p === null)) return null;
+  return Object.assign({}, ...patches) as MeasurePatch;
+}
+
 // A value she saved outside a wheel's range (given as the other gender, whose sizes run
 // differently: her UK 5 shoes on his UK 6–13) stands as a slot of its own, so the wheel opens on
 // what is saved, never on a neighbour. It saves nothing when tapped: it is already hers.
