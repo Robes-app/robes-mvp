@@ -139,6 +139,50 @@ async function processCut(
   return { status: 'cut', assetId, cutout: stored };
 }
 
+export interface RecutDeps extends ProcessUploadDeps {
+  assets: AssetStore & {
+    // The piece's picture is its rectangle again: what a doubtful cutout always falls back to.
+    clearCutout(assetId: string): Promise<boolean>;
+  };
+}
+
+export type RecutResult =
+  | { status: 'recut' | 'cleared'; assetId: string; outcome: CutoutOutcome }
+  | { status: 'skipped'; assetId: string; reason: 'unknown_asset' | 'not_ready' };
+
+// A stored cutout made again from what it was cut from (1 Dec 2026: every cutout before the
+// mask fix came out as stripes). A crop is cut from its original with its plan; a photograph
+// that is one piece from its master. The lift sits under uploads/ for 30 days; a piece whose
+// lift has gone, or that the rules now turn down, keeps its rectangle. Nothing is deleted: a
+// cutout that cannot be made again is no longer shown. Safe to re-run.
+export async function recutAsset(deps: RecutDeps, assetId: string): Promise<RecutResult> {
+  const asset = await deps.assets.get(assetId);
+  if (!asset?.userId) return { status: 'skipped', assetId, reason: 'unknown_asset' };
+  if (asset.status !== 'ready') return { status: 'skipped', assetId, reason: 'not_ready' };
+  const userId = asset.userId;
+  const plan =
+    asCrop(asset.crop) && asset.sourceAssetId
+      ? asCutPlan((asset.crop as { cut?: unknown }).cut)
+      : null;
+  const photo = await deps.storage.getObject(
+    plan ? mediaKeys.original(userId, assetId) : mediaKeys.master(userId, assetId),
+  );
+  const ids = { userId, assetId, sourceAssetId: plan ? (asset.sourceAssetId as string) : assetId };
+  // The original goes with its lift when uploads/ expires.
+  const outcome: CutoutOutcome = photo
+    ? await storeCutout(
+        deps,
+        ids,
+        photo,
+        plan ?? { route: 'on-device', index: 0, boxes: [{ ...WHOLE_FRAME }] },
+      )
+    : { route: 'on-device', status: 'fallback', reason: 'no_lift', latencyMs: 0 };
+  await deps.onCutout?.({ userId, assetId, outcome }).catch(() => {});
+  if (outcome.status === 'ok') return { status: 'recut', assetId, outcome };
+  await deps.assets.clearCutout(assetId);
+  return { status: 'cleared', assetId, outcome };
+}
+
 // Safe to re-run for the same key: outputs are deterministic and only pending assets are processed.
 // Storage/DB errors propagate so the invoker retries; bad images are marked failed.
 export async function processUpload(deps: ProcessUploadDeps, key: string): Promise<ProcessResult> {
