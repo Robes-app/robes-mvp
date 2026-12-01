@@ -24,6 +24,10 @@ const FAKE_FIXTURES: Record<string, FakeFixture> = {
   // The trainers match the first shoes in her numbered closet.
   [wardrobePieces.FEATURE]: (req) =>
     wardrobePieces.fakeOutput(wardrobePieces.closetCategoriesIn(req.user)),
+  // v5's two steps: the pieces, then each one's fields under its own name.
+  [wardrobePieces.FIND_FEATURE]: (req) =>
+    wardrobePieces.fakeFindOutput(wardrobePieces.closetCategoriesIn(req.user)),
+  [wardrobePieces.DETAIL_FEATURE]: (req) => wardrobePieces.fakeDetailOutput(req.user),
   // Owned pieces by index when the prompt lists a closet (counts the numbered closet lines).
   [daily.FEATURE]: (req) => daily.fakeOutput((req.system.match(/^\d+: /gm) ?? []).length),
   // Plans are the system prompt's "- label" lines under HER PLANS; the closet is indexed lines.

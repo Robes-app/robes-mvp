@@ -278,6 +278,31 @@ export function assetProcessingRepo(db: Db) {
       return Number(res.numUpdatedRows) > 0;
     },
 
+    // The piece's picture is its rectangle again (the cutout re-cut, 1 Dec 2026). Its files stay
+    // where they are; nothing shows them. False once the asset is gone.
+    async clearCutout(assetId: string): Promise<boolean> {
+      const res = await db
+        .updateTable('assets')
+        .set({ hasCutout: false })
+        .where('id', '=', assetId)
+        .where('deletedAt', 'is', null)
+        .executeTakeFirst();
+      return Number(res.numUpdatedRows) > 0;
+    },
+
+    // Every ready asset shown as a cutout, in id order from `after`, a page at a time.
+    async listCutouts(after: string | null, limit: number): Promise<string[]> {
+      let q = db
+        .selectFrom('assets')
+        .select('id')
+        .where('hasCutout', '=', true)
+        .where('status', '=', 'ready')
+        .where('deletedAt', 'is', null);
+      if (after) q = q.where('id', '>', after);
+      const rows = await q.orderBy('id').limit(limit).execute();
+      return rows.map((r) => r.id);
+    },
+
     async markFailed(assetId: string, error: string): Promise<void> {
       await db
         .updateTable('assets')
