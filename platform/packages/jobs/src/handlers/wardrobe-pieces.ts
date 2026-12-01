@@ -123,6 +123,16 @@ export function createWardrobePiecesHandler(deps: WardrobePiecesDeps): JobHandle
         }
         throw err;
       }
+      // Her rack names its loading rows as soon as the pieces are found (Edit look redesign 02).
+      if (!found.no_item_detected && found.pieces.length) {
+        await ctx.writeStage('text', {
+          assetId,
+          foundPieces: found.pieces.slice(0, 20).map((p) => ({
+            label: p.label.slice(0, 80),
+            category: p.category,
+          })),
+        });
+      }
       const details = await Promise.all(
         found.pieces.map((piece) =>
           call(DETAIL_FEATURE, {

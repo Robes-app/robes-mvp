@@ -137,7 +137,16 @@ describe('wardrobe_pieces handler', () => {
       ([line]) => line.feature,
     );
     expect(features.filter((f) => f === 'wardrobe.pieces.detail')).toHaveLength(3);
-    const out = writeStage.mock.calls[0]?.[1] as {
+    // The names first, as soon as the pieces are found (Edit look redesign 02), then the read.
+    expect(writeStage.mock.calls[0]?.[1]).toEqual({
+      assetId: ASSET,
+      foundPieces: [
+        { label: 'Cream long-sleeve t-shirt', category: 'Tops' },
+        { label: 'Black leggings', category: 'Bottoms' },
+        { label: 'White running shoes', category: 'Shoes' },
+      ],
+    });
+    const out = writeStage.mock.calls.at(-1)?.[1] as {
       assetId: string;
       readPieces: Array<{ label: string; match: unknown; cropAssetId: string; itemDna: object }>;
     };
@@ -157,7 +166,7 @@ describe('wardrobe_pieces handler', () => {
   it('keeps a piece whose own read fails, with what the first step found', async () => {
     const { run, writeStage } = setup({ detailFails: 'Black leggings' });
     await expect(run()).resolves.toEqual({ status: 'succeeded' });
-    const out = writeStage.mock.calls[0]?.[1] as {
+    const out = writeStage.mock.calls.at(-1)?.[1] as {
       readPieces: Array<{ label: string; category: string; notes: string | null }>;
     };
     expect(out.readPieces.map((p) => p.label)).toEqual([
