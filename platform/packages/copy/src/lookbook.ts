@@ -396,6 +396,20 @@ export const lookbook = {
         looksLike: 'Looks like your',
         quick: 'Match',
         noMatch: 'No close match in your wardrobe',
+        // Edit look redesign (1 Dec): a found piece's one action opens the found-piece sheet.
+        fromPhoto: 'From your photo',
+        file: (name: string): string => `${name}: add or swap`,
+        notMine: (name: string): string => `Not my ${name}`,
+        isMine: (name: string): string => `Yes, this is my ${name}`,
+      },
+      // 03a, the found-piece sheet: three ways to file a piece found in her photo.
+      sheet: {
+        wardrobe: 'Add to wardrobe',
+        wishlist: 'Add to wishlist',
+        swap: 'Swap for one of mine',
+        added: 'Added to your wardrobe',
+        wished: '1 piece added to your wishlist',
+        removed: 'Removed from this look',
       },
       removed: (n: number): string => (n === 1 ? '1 piece removed' : `${n} pieces removed`),
       undo: 'Undo',

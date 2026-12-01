@@ -113,37 +113,36 @@ test('the rack: find the pieces, match in one tap, add one, remove one, save wit
   await expect.poll(() => draws.length).toBe(1);
   await expect(rack).toHaveAttribute('data-stage', 'rack');
   await expect(drawer.getByTestId('draft-done')).toHaveAttribute('aria-disabled', 'false');
-  // No close match on the tee; the shoes look like hers.
-  await expect(found.nth(0)).toContainText('No close match in your wardrobe');
+  // Each found row: From your photo and its one hanger +; the shoes look like hers (Edit look
+  // redesign, 1 Dec).
+  await expect(found.nth(0)).toContainText('From your photo');
   await expect(found.nth(2)).toContainText('Looks like your');
   await expect(found.nth(2)).toContainText('White running shoes');
 
-  // One tap on the suggestion files the row as her piece: it opens the piece and shows its wears.
-  await found.nth(2).getByRole('button', { name: 'Match', exact: true }).click();
+  // The tick on Looks like your… files the row as her piece: it opens the piece.
+  await found.nth(2).getByRole('button', { name: 'Yes, this is my White running shoes' }).click();
   await expect(rack.getByRole('link', { name: 'Open White running shoes' })).toBeVisible();
   await expect(found).toHaveCount(2);
 
-  // Remove hides the row behind Undo; Undo puts it back.
-  await found.nth(0).getByRole('button', { name: 'Remove' }).click();
-  await expect(rack.getByText('1 piece removed')).toBeVisible();
+  // × on hover takes a row off the look; Undo in the toast puts it back.
+  await found.nth(0).hover();
+  await found
+    .nth(0)
+    .getByRole('button', { name: /^Remove / })
+    .click();
   await expect(found).toHaveCount(1);
-  await rack.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
   await expect(found).toHaveCount(2);
 
-  // Match to piece opens her wardrobe under the row's category; nothing ticked, nothing to match.
-  await found.nth(0).getByRole('button', { name: 'Match to piece' }).click();
-  const picker = page.getByTestId('piece-picker');
-  await expect(picker.getByText('Match to your wardrobe')).toBeVisible();
-  await expect(picker.getByTestId('picker-confirm')).toHaveText(/Match piece/i);
-  await expect(picker.getByTestId('picker-confirm')).toBeDisabled();
-  await picker.getByRole('button', { name: 'Back' }).click();
-
-  // Add piece: the found piece on its own page, Robes' read in the rows, filed with one tap.
-  await found.nth(1).getByRole('button', { name: 'Add piece' }).click();
-  const sheet = page.getByTestId('capture-new-piece');
-  await expect(sheet.getByRole('tab', { name: 'Colour' })).toBeVisible();
-  await sheet.getByTestId('capture-add-to-wardrobe').click();
-  await expect(sheet).toHaveCount(0, { timeout: 15_000 });
+  // The hanger + opens the found-piece sheet (03a); Add to wardrobe files it at once.
+  await found
+    .nth(1)
+    .getByRole('button', { name: /: add or swap$/ })
+    .click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByRole('button', { name: 'Swap for one of mine' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Add to wardrobe' }).click();
+  await expect(page.getByText('Added to your wardrobe').first()).toBeVisible();
   await expect(found).toHaveCount(1);
   const wardrobe = await (await page.request.get('/api/v1/wardrobe/items')).json();
   expect(wardrobe.items).toHaveLength(2);

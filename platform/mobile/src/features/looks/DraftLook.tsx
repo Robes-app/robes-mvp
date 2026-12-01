@@ -10,7 +10,7 @@ import {
   type Wish,
   wishRow,
 } from '@robes/contracts';
-import { lookbook, looks as looksCopy } from '@robes/copy';
+import { errors, lookbook, looks as looksCopy, ui } from '@robes/copy';
 import { readsAsThey } from '@robes/core/avatar';
 import {
   type Balance,
@@ -90,7 +90,7 @@ import { useKeyboardOverlap } from '@/lib/keyboard';
 import { pieceStart } from '@/lib/piece-start';
 import { Answers, Feedback, FeedbackTokens, ThreadLines, Thumbs } from './AdjustDock';
 import { type Adjust, useAdjust } from './adjust';
-import { CapturePieces, CaptureRow, NewPieceSheet, RemovedLine } from './CaptureRack';
+import { CapturePieces, CaptureRow, FoundSheet } from './CaptureRack';
 import { useCaptureRack } from './capture-rack';
 import { DayContext, DayMeta } from './DayContext';
 import { DiarySheet } from './DiarySheet';
@@ -1153,7 +1153,61 @@ function DraftBody({
   const captureDraft = capture.on && mode === 'draft';
   // The capture rack lists its pieces as they are found: the Rack's controls wait for the rack.
   const capturePieces = capture.on && (captureDraft || capture.stage !== 'rack');
+  const api = useApiClient();
+  // The found piece whose sheet (03a) is open.
   const [newPiece, setNewPiece] = useState<string | null>(null);
+  // The found-piece sheet's choices (Edit look redesign, 1 Dec). Each lands at once behind a toast
+  // whose Undo puts the found row back and lets go of what was just filed. Web twin: draft-look.tsx.
+  const foundToWardrobe = async (row: RackRow) => {
+    const capture0 = row.proposal?.capture;
+    if (!capture0) return;
+    const before = editor.rack.rows;
+    try {
+      const piece = await api.call('photoReads.piece', {
+        params: { id: capture0.readId },
+        input: { index: capture0.index },
+      });
+      capture.match(row.key, piece, 'add');
+      toast.show({
+        message: copy.capture.sheet.added,
+        action: {
+          label: ui.undo,
+          onPress: () => {
+            editor.setRows(before);
+            void api.call('wardrobe.delete', { params: { id: piece.id } }).catch(() => undefined);
+          },
+        },
+      });
+    } catch (err) {
+      toast.show({ message: errorMessage(err) });
+    }
+  };
+  const foundToWishlist = async (row: RackRow) => {
+    const before = editor.rack.rows;
+    const wish = await capture.saveWish(row.key);
+    if (!wish) {
+      toast.show({ message: errors.internal });
+      return;
+    }
+    toast.show({
+      message: copy.capture.sheet.wished,
+      action: {
+        label: ui.undo,
+        onPress: () => {
+          editor.setRows(before);
+          void api.call('wishlist.delete', { params: { id: wish.id } }).catch(() => undefined);
+        },
+      },
+    });
+  };
+  // A swipe takes a found piece off the look; Undo in the toast puts it back (D5).
+  const removeFound = (key: string) => {
+    capture.remove(key);
+    toast.show({
+      message: copy.capture.sheet.removed,
+      action: { label: ui.undo, onPress: capture.undo },
+    });
+  };
   useDressOnOpen(look);
   const leaveSheetFor = useLeaveSheetFor();
   const save = useSaveLook(
@@ -1461,23 +1515,27 @@ function DraftBody({
           : null;
   // The rows: a piece found in her photograph and not filed yet is a CaptureRow; every other is
   // the look's own row (a filed piece of a captured draft opens its piece and shows its wears).
+  // A row Robes swapped from the prompt: what it replaced, and its Undo (the swapped card).
+  const swappedOf = (row: RackRow) => {
+    const was = editor.rack.edits[row.key]?.was;
+    return was
+      ? {
+          swappedFor: {
+            name: was.name,
+            image: imageOf(was) ?? null,
+            onUndo: () => editor.undoSwap(row.key),
+          },
+        }
+      : {};
+  };
   const rackRows = rows.map((row) =>
     isCaptureRow(row) ? (
       <CaptureRow
         key={row.key}
         row={row}
         capture={capture}
-        onMatch={() =>
-          setPicker({
-            match: {
-              key: row.key,
-              name: row.name,
-              category: row.category,
-              suggestedId: capture.suggested(row)?.id ?? null,
-            },
-          })
-        }
-        onAdd={() => setNewPiece(row.key)}
+        onFile={() => setNewPiece(row.key)}
+        onRemove={() => removeFound(row.key)}
       />
     ) : (
       <RackRowCard
@@ -1499,15 +1557,7 @@ function DraftBody({
           : {})}
         onRemove={() => editor.remove(row.key)}
         {...(opens(row) ? { onOpen: () => openPiece(row) } : {})}
-        {...(editor.rack.edits[row.key]?.was
-          ? {
-              swappedFor: {
-                name: (editor.rack.edits[row.key]?.was as RackRow).name,
-                image: imageOf(editor.rack.edits[row.key]?.was as RackRow) ?? null,
-                onUndo: () => editor.undoSwap(row.key),
-              },
-            }
-          : {})}
+        {...swappedOf(row)}
       />
     ),
   );
@@ -1825,24 +1875,21 @@ function DraftBody({
                 {rackRows}
               </CapturePieces>
             ) : (
-              <>
-                <Rack
-                  rows={rows}
-                  imageOf={imageOf}
-                  layout={rackLayout}
-                  hasWardrobe={hasWardrobe}
-                  onAdd={() => {
-                    addingFor.current = { add: true };
-                    if (hasWardrobe) setPicker({ add: true });
-                    else setAdding(true);
-                  }}
-                  onOpen={openPiece}
-                  onList={() => setRackLayout('list')}
-                >
-                  {rackRows}
-                </Rack>
-                <RemovedLine capture={capture} />
-              </>
+              <Rack
+                rows={rows}
+                imageOf={imageOf}
+                layout={rackLayout}
+                hasWardrobe={hasWardrobe}
+                onAdd={() => {
+                  addingFor.current = { add: true };
+                  if (hasWardrobe) setPicker({ add: true });
+                  else setAdding(true);
+                }}
+                onOpen={openPiece}
+                onList={() => setRackLayout('list')}
+              >
+                {rackRows}
+              </Rack>
             )}
             {/* How was this look? (Annie, 24 Nov): her verdict on what Robes suggested is kept in
                 her style memory; Not quite asks why, then lets the look go. */}
@@ -1936,15 +1983,17 @@ function DraftBody({
           setAdding(true);
         }}
       />
-      <NewPieceSheet
+      <FoundSheet
         row={
           dockYield.gate(newPiece !== null) ? (rows.find((r) => r.key === newPiece) ?? null) : null
         }
         capture={capture}
         onClose={() => setNewPiece(null)}
-        onAdded={(piece) => {
-          if (newPiece) capture.match(newPiece, piece, 'add');
-        }}
+        onWardrobe={(row) => void foundToWardrobe(row)}
+        onWishlist={(row) => void foundToWishlist(row)}
+        onSwap={(row) =>
+          setPicker({ swap: { key: row.key, name: row.name, category: row.category } })
+        }
       />
       <AddPiecesSheet
         open={dockYield.gate(adding)}

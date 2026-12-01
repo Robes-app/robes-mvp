@@ -60,9 +60,10 @@ export interface CaptureRack {
   skip: () => void;
   match: (key: string, piece: Piece, how: 'match' | 'suggested' | 'add') => void;
   // A wish takes a found row as a piece to find: one from her wishlist, or the found piece saved
-  // to it as a new wish, its crop for its picture (TestFlight 20 Nov). Resolves false on failure.
+  // to it as a new wish, its crop for its picture (TestFlight 20 Nov). Resolves the wish, or null
+  // on failure.
   matchWish: (key: string, wish: Wish) => void;
-  saveWish: (key: string) => Promise<boolean>;
+  saveWish: (key: string) => Promise<Wish | null>;
   remove: (key: string) => void;
   undo: () => void;
 }
@@ -198,7 +199,7 @@ export function useCaptureRack(
     },
     saveWish: async (key) => {
       const capture = rows.find((r) => r.key === key)?.proposal?.capture;
-      if (!capture) return false;
+      if (!capture) return null;
       try {
         const wish = await api.call('photoReads.wish', {
           params: { id: capture.readId },
@@ -208,9 +209,9 @@ export function useCaptureRack(
         setTouched(true);
         editor.setRows(fileRow(current.current, key, wishRow(wish, key)));
         void queryClient.invalidateQueries({ queryKey: queryKeys.route('wishlist.list') });
-        return true;
+        return wish;
       } catch {
-        return false;
+        return null;
       }
     },
     remove: (key) => {
