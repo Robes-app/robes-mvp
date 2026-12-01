@@ -14,6 +14,7 @@ import { lookbook, looks as looksCopy } from '@robes/copy';
 import { readsAsThey } from '@robes/core/avatar';
 import {
   type Balance,
+  capturePill,
   changeableRows,
   cropsLanding,
   type DockMove,
@@ -22,6 +23,7 @@ import {
   dockDot,
   dockNext,
   dockStart,
+  dressingLine,
   type ImageStage,
   isCaptureRow,
   nameNoBrand,
@@ -109,7 +111,7 @@ import { RackCard } from './RackCard';
 import { RackGrid } from './RackGrid';
 import { RackRowCard } from './RackRow';
 import { ImageStack, useDressOnOpen } from './SavedLook';
-import { Scanning } from './ScanLine';
+import { ScanLine, Scanning } from './ScanLine';
 import { SeasonsView } from './SeasonsView';
 import { PromptDock, StylingCard } from './StylingCard';
 import { useRemoveLook } from './saved-looks';
@@ -1167,9 +1169,9 @@ function DraftBody({
           ? fb.placeholder
           : null;
   // A look from her photograph (Capture PRD 1c): The Rack finds, matches and adds its pieces.
-  // Her pieces found in the photograph dress her model at once, all of them in one picture and
-  // nothing filed (D1, Annie 26 Nov); a photograph whose pieces she never finds is never drawn.
-  const capture = useCaptureRack(look, editor, { onFound: () => adjustRef.current?.dress() });
+  // Her model is drawn only when she taps the pill on the image (Edit look redesign, 1 Dec), in
+  // one picture wearing every piece, filed or not (D1); finding the pieces draws nothing.
+  const capture = useCaptureRack(look, editor);
   // A draft from her photograph is the photograph and its rack: no prompt card, no Generate.
   const captureDraft = capture.on && mode === 'draft';
   // The capture rack lists its pieces as they are found: the Rack's controls wait for the rack.
@@ -1404,18 +1406,22 @@ function DraftBody({
   // taken off by hand dress it at once, the picks of one moment in one picture, and a draft that
   // has pieces but no picture yet is dressed as it opens. Not while a picture is being drawn, nor
   // again after one failed; Robes' own photograph is the picture of a look it made. A captured
-  // draft is first dressed when its pieces are found (`onFound`, D1); from then on it is dressed
-  // exactly as a hand-built one, each piece matched, added or taken off drawn as it lands (Annie,
-  // 26 Nov). Filing a found piece changes nothing it wears, so it draws nothing. Before its first
-  // picture her photograph is its only one. A saved look's changes still wait for Update look (D17).
+  // draft is drawn only when she taps its pill (`capturePill`, Edit look redesign 1 Dec): Dress
+  // your model, then Update model after a piece is removed, swapped or added. Filing a found piece
+  // changes nothing it wears, so it raises nothing. Before its first picture her photograph is its
+  // only one. A saved look's changes still wait for Update look (D17).
   const handBuilt = mode === 'draft' && !captureDraft && !look.frame && rows.length > 0;
   const undressed = look.model === null && (look.onModel ?? null) === null;
-  const drawnCapture = captureDraft && rows.length > 0 && (look.onModel ?? null) !== null;
+  const pill = captureDraft
+    ? capturePill({
+        rows: rows.length,
+        drawn: !undressed,
+        drawing: adjust.busy || look.onModel === 'pending',
+        stale: adjust.stale,
+      })
+    : null;
   const toDress =
-    (handBuilt || drawnCapture) &&
-    !adjust.busy &&
-    look.onModel !== 'pending' &&
-    (adjust.stale || undressed);
+    handBuilt && !adjust.busy && look.onModel !== 'pending' && (adjust.stale || undressed);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another pick restarts the wait
   useEffect(() => {
     if (!toDress) return;
@@ -1768,6 +1774,17 @@ function DraftBody({
           modelPending={model.isPending}
           stale={adjust.stale}
           redressing={adjust.busy && !adjust.state.asking}
+          {...(captureDraft
+            ? { dressingTitle: d.dressingModel, dressingLine: dressingLine(rows) }
+            : {})}
+          {...(pill
+            ? {
+                pill: {
+                  kind: pill,
+                  onPress: () => adjustRef.current?.dress(),
+                },
+              }
+            : {})}
           chip={snap.reading ? lookbook.figure.reading : null}
           pronoun={pronoun(model.data)}
           // A suggestion's picture is Robes' alone until she saves it: no image stack, and its
@@ -2009,6 +2026,9 @@ function DraftPhoto({
   modelPending,
   stale,
   redressing,
+  dressingTitle,
+  dressingLine: piecesLine,
+  pill,
   chip,
   pronoun,
   onImages,
@@ -2022,6 +2042,12 @@ function DraftPhoto({
   modelPending: boolean;
   stale: boolean;
   redressing: boolean;
+  // A photo draft while her model is drawn: "Dressing your model" over the pieces it wears
+  // (design 04), in place of the turning lines.
+  dressingTitle?: string;
+  dressingLine?: string;
+  // A photo draft's one pill at the image's foot (Edit look redesign 1 Dec).
+  pill?: { kind: 'dress' | 'update'; onPress: () => void };
   chip: string | null;
   pronoun: string;
   // The image stack's door to the ImageManager; a suggestion has none.
@@ -2095,7 +2121,12 @@ function DraftPhoto({
           </View>
         )}
       </View>
-      {drawing ? <Scanning line={line || d.dressing} corner /> : null}
+      {drawing && dressingTitle ? (
+        <DressingVeil title={dressingTitle} line={piecesLine ?? ''} />
+      ) : drawing ? (
+        <Scanning line={line || d.dressing} corner />
+      ) : null}
+      {pill && !drawing ? <ModelPill kind={pill.kind} onPress={pill.onPress} /> : null}
       {chip ? (
         <View
           pointerEvents="none"
@@ -2137,6 +2168,66 @@ function DraftPhoto({
       ) : null}
       {signed ? <SignedPill label={signed} /> : null}
       {onImages ? <ImageStack look={look} onOpen={onImages} /> : null}
+    </View>
+  );
+}
+
+// "Dressing your model" over the photo draft's image while it is drawn (design 04): the sweep, the
+// title and the pieces it is wearing. Web twin: DressingVeil in draft-look.tsx.
+function DressingVeil({ title, line }: { title: string; line: string }) {
+  return (
+    <>
+      <ScanLine />
+      <View
+        pointerEvents="none"
+        accessibilityLiveRegion="polite"
+        className="absolute inset-x-0 items-center gap-1 px-6"
+        style={{ top: '42%' }}
+      >
+        <View className="items-center gap-1 rounded-xl bg-bg px-4 py-2.5">
+          <Text size="caption" className="uppercase tracking-widest">
+            {title}
+          </Text>
+          {line ? (
+            <Text size="caption" tone="muted" numberOfLines={2} className="text-center">
+              {line}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+    </>
+  );
+}
+
+// The photo draft's pill, centred at the image's foot (Edit look redesign 1 Dec): Dress your model
+// (the sparkle, in rose) before the first picture, Update model (refresh) after a change. Web twin:
+// ModelPill in draft-look.tsx.
+function ModelPill({ kind, onPress }: { kind: 'dress' | 'update'; onPress: () => void }) {
+  const rose = useColor('accent-warm');
+  const ink = useColor('ink');
+  const label = kind === 'dress' ? d.pillDress : d.pillUpdate;
+  return (
+    <View
+      className="absolute inset-x-0 items-center"
+      style={{ bottom: 16 }}
+      pointerEvents="box-none"
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        testID={`model-pill-${kind}`}
+        className="min-h-11 flex-row items-center gap-2 rounded-pill bg-bg px-4"
+      >
+        <Icon
+          name={kind === 'dress' ? 'ask' : 'refresh'}
+          size={16}
+          color={kind === 'dress' ? rose : ink}
+        />
+        <Text size="caption" style={{ fontFamily: fonts.sansMedium }}>
+          {label}
+        </Text>
+      </Pressable>
     </View>
   );
 }

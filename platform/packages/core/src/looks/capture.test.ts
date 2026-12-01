@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   captureEyebrow,
   captureImage,
+  capturePill,
   captureRows,
   captureStage,
   cropReads,
   cropsLanding,
+  dressingLine,
   type FoundPiece,
   filedCount,
   fileRow,
@@ -228,5 +230,38 @@ describe('found rows and their crops', () => {
     });
     expect(captureImage(top, undefined, crop('failed'))).toBeNull();
     expect(captureImage(hers(), undefined, undefined)).toBeNull();
+  });
+});
+
+describe('capturePill', () => {
+  const base = { rows: 3, drawn: false, drawing: false, stale: false };
+  it('shows nothing before pieces are found', () => {
+    expect(capturePill({ ...base, rows: 0 })).toBeNull();
+  });
+  it('asks to dress her model before the first picture', () => {
+    expect(capturePill(base)).toBe('dress');
+  });
+  it('shows nothing while a picture is drawn', () => {
+    expect(capturePill({ ...base, drawing: true })).toBeNull();
+    expect(capturePill({ ...base, drawn: true, stale: true, drawing: true })).toBeNull();
+  });
+  it('offers Update model only once the picture is behind', () => {
+    expect(capturePill({ ...base, drawn: true })).toBeNull();
+    expect(capturePill({ ...base, drawn: true, stale: true })).toBe('update');
+  });
+});
+
+describe('dressingLine', () => {
+  it('names each piece by its last word', () => {
+    expect(
+      dressingLine([
+        { name: 'Cream fringe knit' },
+        { name: 'Black midi skirt' },
+        { name: 'Boots' },
+      ]),
+    ).toBe('Knit · skirt · boots');
+  });
+  it('is empty with no pieces', () => {
+    expect(dressingLine([])).toBe('');
   });
 });

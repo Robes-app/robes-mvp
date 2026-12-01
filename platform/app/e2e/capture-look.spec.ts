@@ -105,7 +105,11 @@ test('the rack: find the pieces, match in one tap, add one, remove one, save wit
   await rack.getByRole('button', { name: 'Find the pieces' }).click();
   const found = rack.locator('[data-testid^="capture-row-"]');
   await expect(found).toHaveCount(3, { timeout: 30_000 });
-  // The pieces found dress her model at once, all of them, nothing filed (D1, 26 Nov).
+  // Nothing is drawn until she taps Dress your model; then her model wears every piece, nothing
+  // filed (D1, 26 Nov; Edit look redesign, 1 Dec).
+  await page.waitForTimeout(1500);
+  expect(draws.length).toBe(0);
+  await drawer.getByTestId('model-pill-dress').click();
   await expect.poll(() => draws.length).toBe(1);
   await expect(rack).toHaveAttribute('data-stage', 'rack');
   await expect(drawer.getByTestId('draft-done')).toHaveAttribute('aria-disabled', 'false');

@@ -223,3 +223,32 @@ export function captureImage<I extends CropImage>(
     ? { assetId, status: 'pending', width: null, height: null, blurhash: null, renditions: [] }
     : null;
 }
+
+// The pill on a photo draft's image (Edit look redesign, 1 Dec): her model is drawn only when she
+// asks. Dress your model once pieces are found and before the first picture; Update model once a
+// piece is removed, swapped or added after it (filing a found piece keeps the picture current, so
+// it raises nothing); nothing while a picture is being drawn. A hand-built draft dresses as she
+// builds it and a saved look carries Update look at its foot, so neither has a pill.
+export type CapturePill = 'dress' | 'update' | null;
+
+export function capturePill(s: {
+  rows: number;
+  // A picture has been drawn, or asked for, at least once.
+  drawn: boolean;
+  drawing: boolean;
+  stale: boolean;
+}): CapturePill {
+  if (s.rows === 0 || s.drawing) return null;
+  if (!s.drawn) return 'dress';
+  return s.stale ? 'update' : null;
+}
+
+// What her model is being dressed in, one line under "Dressing your model" (design 04): each
+// piece by the last word of its name ("Cream fringe knit" → knit), the first capitalised.
+export function dressingLine(rows: readonly Pick<RackRow, 'name'>[]): string {
+  const words = rows
+    .map((r) => r.name.trim().split(/\s+/).pop()?.toLowerCase() ?? '')
+    .filter(Boolean);
+  const line = words.join(' · ');
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}

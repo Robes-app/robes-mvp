@@ -545,6 +545,11 @@ export const lookbook = {
     changedBy: (what: string): string => `Updated the rack with your change: ${what}.`,
     // Work lines, and what the picture says while it is drawn.
     dressing: 'Dressing it…',
+    // A photo draft's pill on its image, and what the image says while her model is drawn
+    // (Edit look redesign, 1 Dec).
+    pillDress: 'Dress your model',
+    pillUpdate: 'Update model',
+    dressingModel: 'Dressing your model',
     dressingAgain: 'Dressing it again…',
     reading: 'Reading your change…',
     usually: 'Usually under a minute',

@@ -310,18 +310,22 @@ test('Find the pieces: a row per piece; the suggestion matches in one tap; Remov
   await waitFor(() => expect(written().proposals).toHaveLength(2));
 });
 
-// D1 (Annie, 26 Nov): finding the pieces draws her model wearing all of them, nothing filed.
+// D1 (Annie, 26 Nov): her model wears every piece found, nothing filed. Edit look redesign
+// (1 Dec): it is drawn only when she taps the pill on the image.
 const RENDER = { [`POST /looks/${LOOK_ID}/render`]: { jobId: JOB_ID, status: 'queued' } };
 const renders = (calls: ReturnType<typeof mockFetch>) =>
   calls.filter((c) => c.method === 'POST' && c.path.endsWith(`/looks/${LOOK_ID}/render`));
 
-test('the pieces found on a captured draft dress her model once, written first, nothing filed', async () => {
+test('the pieces found on a captured draft wait for Dress your model, then dress her once, nothing filed', async () => {
   const calls = mockFetch({ ...draftRoutes(), ...RENDER });
   await renderWithApi(
     <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
   );
   await fireEvent.press(await screen.findByTestId('capture-find'));
   await screen.findByTestId('capture-rack-rack');
+  await act(() => new Promise((r) => setTimeout(r, 1500)));
+  expect(renders(calls)).toHaveLength(0);
+  await fireEvent.press(await screen.findByTestId('model-pill-dress'));
   await waitFor(() => expect(renders(calls)).toHaveLength(1));
   // The rack holding every found piece was written before the picture was asked for.
   const draw = calls.indexOf(renders(calls)[0] as never);
@@ -335,7 +339,7 @@ test('the pieces found on a captured draft dress her model once, written first, 
 
 // Annie, 26 Nov: filing a found piece keeps the picture current (the server carries it), and any
 // other change after the first picture dresses her model exactly as on a draft built by hand.
-test('after its first picture a captured draft is dressed as a hand-built one; filing draws nothing', async () => {
+test('after its first picture a change raises Update model; filing raises nothing', async () => {
   const routes = draftRoutes();
   const patch = routes[`PATCH /looks/${LOOK_ID}`] as (init: RequestInit) => ReturnType<typeof look>;
   let drawn = false;
@@ -363,6 +367,7 @@ test('after its first picture a captured draft is dressed as a hand-built one; f
   );
   await fireEvent.press(await screen.findByTestId('capture-find'));
   await screen.findByTestId('capture-rack-rack');
+  await fireEvent.press(await screen.findByTestId('model-pill-dress'));
   await waitFor(() => expect(renders(calls)).toHaveLength(1));
   const found = calls.find(
     (c) => c.method === 'PATCH' && (c.body as { proposals?: unknown[] }).proposals?.length === 3,
@@ -379,10 +384,12 @@ test('after its first picture a captured draft is dressed as a hand-built one; f
   );
   await act(() => new Promise((r) => setTimeout(r, 1500)));
   expect(renders(calls)).toHaveLength(1);
+  expect(screen.queryByTestId('model-pill-update')).toBeNull();
 
-  // A found piece taken off is a change: the model is dressed again, with no Save.
+  // A found piece taken off is a change: Update model shows, and draws only when she taps it.
   const [removeTop] = screen.getAllByRole('button', { name: copy.row.remove });
   await fireEvent.press(removeTop as never);
+  await fireEvent.press(await screen.findByTestId('model-pill-update'));
   await waitFor(() => expect(renders(calls)).toHaveLength(2), { timeout: 4000 });
 });
 
@@ -402,7 +409,7 @@ test('a captured photo whose pieces are never found is never drawn', async () =>
   expect(renders(calls)).toHaveLength(0);
 });
 
-test('the pieces found on a saved look are kept and drawn at once, with no Update look', async () => {
+test('the pieces found on a saved look are kept at once and drawn only when she asks', async () => {
   const saved = captured({ status: 'saved', photo: PHOTO, image: PHOTO });
   const routes = draftRoutes(saved);
   const calls = mockFetch({
@@ -417,12 +424,16 @@ test('the pieces found on a saved look are kept and drawn at once, with no Updat
   await fireEvent.press(await screen.findByTestId('capture-find'));
   // On a saved look the found pieces join its own rack.
   expect(await screen.findByText('Cropped sweatshirt')).toBeTruthy();
-  await waitFor(() => expect(renders(calls)).toHaveLength(1));
-  expect(
-    (calls.find((c) => c.method === 'PATCH')?.body as { proposals?: unknown[] } | undefined)
-      ?.proposals,
-  ).toHaveLength(3);
-  expect(screen.queryByText(lookbook.draftLook.update)).toBeNull();
+  await waitFor(() =>
+    expect(
+      (calls.find((c) => c.method === 'PATCH')?.body as { proposals?: unknown[] } | undefined)
+        ?.proposals,
+    ).toHaveLength(3),
+  );
+  await act(() => new Promise((r) => setTimeout(r, 1500)));
+  expect(renders(calls)).toHaveLength(0);
+  // A saved look carries no pill on its image.
+  expect(screen.queryByTestId('model-pill-dress')).toBeNull();
 });
 
 test('Match to piece opens the picker as Match to your wardrobe, the suggestion ticked', async () => {
