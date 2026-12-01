@@ -17,20 +17,12 @@ import {
   wishRow,
 } from '@robes/contracts';
 import { errors, lookbook, wardrobe } from '@robes/copy';
-import {
-  applyAsk,
-  changedKeys,
-  filesOnly,
-  type RackRow,
-  type RackState,
-  rowNote,
-} from '@robes/core/looks';
+import { applyAsk, changedKeys, filesOnly, type RackRow, type RackState } from '@robes/core/looks';
 import { useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { z } from 'zod';
 import { useAnalytics } from '@/components/analytics-provider';
-import type { RowMark } from '@/components/looks/rack-row';
 import { isDraftsFull, useRefreshLooks as useInvalidateLooks } from './look-states';
 
 // One look's rack while she works on it. A draft writes through on every change; a saved look
@@ -67,7 +59,6 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
   // The rack as it stands now, for an Undo that fires after later renders.
   const current = useRef(rack);
   current.current = rack;
-  const original = useMemo(() => new Set(rackFromLook(look).rows.map((r) => r.key)), [look]);
   // A fresh look from the server replaces the local rack unless she has unsaved edits.
   const [seen, setSeen] = useState(look.updatedAt);
   if (seen !== look.updatedAt && !dirty) {
@@ -148,12 +139,6 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     });
   };
 
-  const mark = (key: string): RowMark | null => {
-    const note = rowNote(rack, key);
-    if (note) return note;
-    return !live && editing && !original.has(key) ? { kind: 'added' } : null;
-  };
-
   return {
     // Five drafts wait: the page asks; letGo retries with the oldest let go, keep undoes the edit.
     full,
@@ -171,7 +156,6 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     dirty,
     saving: write.isPending,
     changed: changedKeys(rack).length > 0,
-    mark,
     startEditing: () => setEditing(true),
     rename: (name: string) => write.mutate({ params: { id: look.id }, input: { name } }),
     // The picture drawn again for the rack as it stands: Robes' frame, else her model. Resolves

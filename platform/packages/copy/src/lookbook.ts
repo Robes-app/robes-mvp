@@ -593,14 +593,8 @@ export const lookbook = {
     addPiece: '+ Add a piece',
     notYours: 'Not yours yet',
     wishlist: 'Wishlist',
-    // The pill under a piece the last change swapped (docked prompt PRD T3); the full line is
-    // its label. `the` as in feedback.notThe.
-    swapped: 'Swapped',
-    swappedFor: (the: string): string => `Swapped in for ${the}`,
     // A Shop piece's row, in every context (W6).
     shop: (brand: string): string => `${brand} · Shop`,
-    backIn: 'Back in · from the prompt',
-    added: 'Added',
     roles: ROLE,
     open: (name: string): string => `Open ${name}`,
     swap: (name: string): string => `Swap ${name}`,
@@ -608,6 +602,9 @@ export const lookbook = {
     remove: (name: string): string => `Remove ${name} from this look`,
     // A swipe's toast, Undo beside it (Edit look redesign, 1 Dec).
     removed: 'Removed from this look',
+    // Over the rack's grid, which has no actions: the list is where pieces are swapped and removed
+    // (Annie, 1 Dec, design 05b).
+    gridHint: 'Toggle on list view to edit',
     wished: (name: string): string => `${name} is on your wishlist`,
     empty: 'Nothing hangs here yet.',
     addWorn: 'Add the pieces you wore',

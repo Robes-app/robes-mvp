@@ -1218,6 +1218,9 @@ test('once a piece hangs, the toggle on the tabs line turns the rows to small ph
   expect(screen.getAllByTestId('rack-grid-tile')).toHaveLength(1);
   expect(screen.getByLabelText('Camel wool coat')).toBeTruthy();
   expect(screen.queryByText('Camel wool coat')).toBeNull();
+  // The grid carries no actions: its hint turns the rack back to the list (Annie, 1 Dec, 05b).
+  await fireEvent.press(screen.getByRole('button', { name: lookbook.rack.gridHint }));
+  expect(await screen.findByTestId(`rack-row-${PIECE_ID}`)).toBeTruthy();
 });
 
 // A look Robes made from her words opens on its pieces' photographs (Annie, 16 Nov).

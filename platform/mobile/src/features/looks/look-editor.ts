@@ -14,21 +14,13 @@ import {
   wishRow,
 } from '@robes/contracts';
 import { errors, lookbook, ui } from '@robes/copy';
-import {
-  applyAsk,
-  changedKeys,
-  filesOnly,
-  type RackRow,
-  type RackState,
-  rowNote,
-} from '@robes/core/looks';
+import { applyAsk, changedKeys, filesOnly, type RackRow, type RackState } from '@robes/core/looks';
 import { useToast } from '@robes/ui-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { nativeAnalytics } from '@/lib/analytics';
 import { isDraftsFull, useInvalidateLooks } from './look-states';
-import type { RowMark } from './RackRow';
 
 // One look's rack while she works on it. A draft writes through on every change; a saved look
 // edits in place until Update, and a suggestion until Save look, staying suggested as it is kept
@@ -61,7 +53,6 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
   // The rack as it stands now, for an Undo that fires after later renders.
   const current = useRef(rack);
   current.current = rack;
-  const original = useMemo(() => new Set(rackFromLook(look).rows.map((r) => r.key)), [look]);
   // A fresh look from the server replaces the local rack unless she has unsaved edits.
   const [seen, setSeen] = useState(look.updatedAt);
   if (seen !== look.updatedAt && !dirty) {
@@ -154,19 +145,12 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     });
   };
 
-  const mark = (key: string): RowMark | null => {
-    const note = rowNote(rack, key);
-    if (note) return note;
-    return !live && editing && !original.has(key) ? { kind: 'added' } : null;
-  };
-
   return {
     rack,
     editing,
     dirty,
     saving: write.isPending,
     changed: changedKeys(rack).length > 0,
-    mark,
     startEditing: () => setEditing(true),
     rename: (name: string) => write.mutate({ params: { id: look.id }, input: { name } }),
     // The picture drawn again for the rack as it stands: Robes' frame, else her model.

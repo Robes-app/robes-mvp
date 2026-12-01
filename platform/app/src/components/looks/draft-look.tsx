@@ -1,6 +1,12 @@
 'use client';
 
-import { queryKeys, useApi, useApiClient, useApiMutation } from '@robes/api-client/react';
+import {
+  queryKeys,
+  useApi,
+  useApiAll,
+  useApiClient,
+  useApiMutation,
+} from '@robes/api-client/react';
 import {
   type CreateLookInput,
   type Look,
@@ -205,6 +211,23 @@ function useAskContext(date: string | null, weatherOff: boolean): LookAskInput['
   return { weather: `${shortRange(wx.tempRange)}${city ? ` in ${city}` : ''}`.slice(0, 60) };
 }
 
+// Over the rack's grid, which carries no actions (Annie, 1 Dec, design 05b): a quiet line at the
+// right, the list glyph and "Toggle on list view to edit"; a click turns the rack to the list.
+// Native twin: GridHint in DraftLook.tsx.
+function GridHint({ onList }: { onList: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onList}
+      data-testid="rack-grid-hint"
+      className={`inline-flex min-h-11 items-center gap-1.5 self-end font-sans text-ink-muted text-xs hover:text-ink ${focus}`}
+    >
+      <Icon name="list" size={13} />
+      {lookbook.rack.gridHint}
+    </button>
+  );
+}
+
 // The Rack (PRD §4.6): the rows or the tiles, and the add slot under them; its controls sit on the
 // Pieces · Details line. Before the first piece the Rack card stands alone.
 function Rack({
@@ -214,6 +237,7 @@ function Rack({
   hasWardrobe,
   onAdd,
   hrefOf,
+  onList,
   children,
 }: {
   rows: readonly RackRow[];
@@ -223,6 +247,8 @@ function Rack({
   onAdd: () => void;
   // Where a tile opens (a piece's page, a wish's).
   hrefOf?: (row: RackRow) => string | undefined;
+  // The grid's hint turns the rack to the list, where its pieces are edited.
+  onList: () => void;
   // The rows, as RackRowCards.
   children: ReactNode;
 }) {
@@ -233,6 +259,7 @@ function Rack({
           on a saved look; the big card is only for an empty rack (Annie, 15 Nov). */}
       {layout === 'grid' ? (
         <>
+          <GridHint onList={onList} />
           <RackGrid rows={rows} imageOf={imageOf} {...(hrefOf ? { hrefOf } : {})} />
           <PieceList onAdd={onAdd}>{null}</PieceList>
         </>
@@ -1087,7 +1114,13 @@ function DraftBody({
   const [prompt, setPrompt] = useState('');
   const rows = editor.rack.rows;
   const piecesById = new Map(look.pieces.map((p) => [p.piece.id, p.piece]));
-  const pieceOf = (id: string) => piecesById.get(id) ?? capture.pieceOf(id);
+  // A piece swapped or added on a saved look is in the browser only until Update look, so the look
+  // doesn't hold it yet: its photograph comes from her wardrobe (Annie, 1 Dec: swapped rows showed
+  // an initial). The picker's query, so it costs nothing once the picker has opened. Native twin:
+  // DraftLook.tsx.
+  const wardrobe = useApiAll('wardrobe.list', { input: { limit: 100 } });
+  const wardrobeById = new Map((wardrobe.data?.items ?? []).map((p) => [p.id, p]));
+  const pieceOf = (id: string) => piecesById.get(id) ?? capture.pieceOf(id) ?? wardrobeById.get(id);
   const wishOf = useWishOf();
   const wishFor = (row: RackRow) => wishOf(row.proposal?.wishlistItemId);
   const imageOf = (row: RackRow) =>
@@ -1101,11 +1134,6 @@ function DraftBody({
   // two in five of its pieces have no photograph to tile (Annie, 18 Nov). Read on every render, so
   // wishes that load after the look still count. Native twin: DraftLook.tsx.
   const rackLayout = pickedLayout ?? rackLayoutFor(look.composedByRobes, rows.map(imageOf));
-  // The photograph of the piece a change swapped out of a row, for its Swapped pill (T3).
-  const wasImageOf = (key: string) => {
-    const was = editor.rack.edits[key]?.was;
-    return was ? (imageOf(was) ?? null) : null;
-  };
   // A wish on the rack opens its own page (Annie, 15 Nov); a piece Robes picked that the look
   // holds opens as a piece to find until she adds it (ProposalDetail, Annie 24 Nov).
   const hrefOf = (row: RackRow) =>
@@ -1388,8 +1416,6 @@ function DraftBody({
         key={row.key}
         row={row}
         image={imageOf(row)}
-        mark={captureDraft ? null : editor.mark(row.key)}
-        wasImage={wasImageOf(row.key)}
         styled={editor.rack.styling[row.key]}
         // No pencil (Edit look redesign, 1 Dec): every row carries its one action at rest — the
         // swap hanger on her piece, the heart on a piece to find — a × on hover takes it off the
@@ -1727,6 +1753,7 @@ function DraftBody({
                     else setAdding(true);
                   }}
                   hrefOf={hrefOf}
+                  onList={() => setRackLayout('list')}
                 >
                   {rackRows}
                 </Rack>
