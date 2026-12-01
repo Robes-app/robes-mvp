@@ -1073,10 +1073,15 @@ function DraftBody({
   // The found-piece sheet's choices (Edit look redesign, 1 Dec). Each lands at once behind a toast
   // whose Undo puts the found row back and lets go of what was just filed. Native twin:
   // DraftLook.tsx.
+  // Found rows on their way to her wardrobe or wishlist, by key, with what their line says.
+  const [filing, setFiling] = useState<Record<string, string>>({});
+  const markFiling = (key: string, text: string | null) =>
+    setFiling(({ [key]: _was, ...rest }) => (text ? { ...rest, [key]: text } : rest));
   const foundToWardrobe = async (row: RackRow) => {
     const read = row.proposal?.capture;
     if (!read) return;
     const before = editor.rack.rows;
+    markFiling(row.key, d.addingWardrobe);
     try {
       const piece = await api.call('photoReads.piece', {
         params: { id: read.readId },
@@ -1095,11 +1100,15 @@ function DraftBody({
       });
     } catch (err) {
       toast({ message: errorCopy(err) });
+    } finally {
+      markFiling(row.key, null);
     }
   };
   const foundToWishlist = async (row: RackRow) => {
     const before = editor.rack.rows;
+    markFiling(row.key, d.addingWishlist);
     const wish = await capture.saveWish(row.key);
+    markFiling(row.key, null);
     if (!wish) {
       toast({ message: errors.internal });
       return;
@@ -1469,6 +1478,7 @@ function DraftBody({
         capture={capture}
         onFile={() => setNewPiece(row.key)}
         onRemove={() => removeFound(row.key)}
+        adding={filing[row.key] ?? null}
       />
     ) : (
       <RackRowCard
@@ -1754,6 +1764,7 @@ function DraftBody({
           {...(captureDraft
             ? { dressingTitle: d.dressingModel, dressingLine: dressingLine(rows) }
             : {})}
+          finding={capture.on && capture.stage === 'finding'}
           {...(pill
             ? {
                 pill: {
@@ -1981,6 +1992,7 @@ function DraftPhoto({
   redressing,
   dressingTitle,
   dressingLine: piecesLine,
+  finding = false,
   pill,
   chip,
   pronoun,
@@ -1999,6 +2011,8 @@ function DraftPhoto({
   // (design 04), in place of the turning lines.
   dressingTitle?: string;
   dressingLine?: string;
+  // Find the pieces is reading her photo (design 02): the photo softened under the veil.
+  finding?: boolean;
   // A photo draft's one pill at the image's foot (Edit look redesign 1 Dec).
   pill?: { kind: 'dress' | 'update'; onPress: () => void };
   chip: string | null;
@@ -2047,7 +2061,7 @@ function DraftPhoto({
   return (
     <div className="relative overflow-hidden bg-surface-sunk" data-testid="draft-photo">
       <div
-        className={`transition-[opacity,filter] duration-500 ${(stale || held) && !drawing ? 'opacity-80 grayscale-[.75]' : ''} ${drawing ? (dressingTitle ? 'blur-[5px]' : 'opacity-60') : ''}`}
+        className={`transition-[opacity,filter] duration-500 ${(stale || held) && !drawing ? 'opacity-80 grayscale-[.75]' : ''} ${drawing ? (dressingTitle ? 'blur-[5px]' : 'opacity-60') : finding ? 'blur-[2px]' : ''}`}
         data-testid={stale && !drawing ? 'draft-picture-stale' : 'draft-picture'}
       >
         {staged ? (
@@ -2075,10 +2089,12 @@ function DraftPhoto({
       </div>
       {drawing && dressingTitle ? (
         <DressingVeil title={dressingTitle} line={piecesLine ?? ''} />
+      ) : finding ? (
+        <DressingVeil title={d.findingPieces} line="" />
       ) : drawing ? (
         <Scanning line={line || d.dressing} corner />
       ) : null}
-      {pill && !drawing ? (
+      {pill && !drawing && !finding ? (
         // The photo draft's pill (Edit look redesign 1 Dec; Annie's redline, 1 Dec): words alone,
         // small caps on glass, no icon. Native twin: ModelPill in DraftLook.tsx.
         <button

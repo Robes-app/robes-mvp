@@ -2,7 +2,6 @@ import type { PieceImage } from '@robes/contracts';
 import { wardrobe as copy } from '@robes/copy';
 import { nameWithoutBrand, pieceEyebrow } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/native';
-import { shadowNative } from '@robes/tokens';
 import {
   FINE_EDGE,
   fonts,

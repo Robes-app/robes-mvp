@@ -368,6 +368,8 @@ export const lookbook = {
         shutter: 'Take photo',
         review: 'Review your photo',
         reviewNote: 'Whole outfit in frame?',
+        // While Use photo uploads (Annie, 1 Dec: the camera held still and felt broken).
+        uploading: 'Uploading your photo…',
         back: 'Back',
         retake: 'Retake',
         use: 'Use photo',
@@ -571,6 +573,11 @@ export const lookbook = {
     dressing: 'Dressing it…',
     // A photo draft's pill on its image, and what the image says while her model is drawn
     // (Edit look redesign, 1 Dec).
+    // While Find the pieces reads her photo (design 02).
+    findingPieces: 'Finding the pieces',
+    // A found piece on its way to her wardrobe or wishlist, before the server answers.
+    addingWardrobe: 'Adding to your wardrobe…',
+    addingWishlist: 'Adding to your wishlist…',
     pillDress: 'Dress your model',
     pillUpdate: 'Update model',
     dressingModel: 'Dressing your model',

@@ -2,7 +2,7 @@ import { Icon, type IconName } from '@robes/icons/native';
 import { palette } from '@robes/tokens';
 import { fonts, MIN_TOUCH, maxFontSizeMultiplier } from '@robes/ui-native';
 import { useEffect, useRef } from 'react';
-import { Animated, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Pressable, Text, View } from 'react-native';
 
 // The parts every camera in the app is built from (Capture PRD: one viewfinder for a look, a
 // piece and a photo added to a look): the chrome on the dark frame. A viewfinder is dark whatever
@@ -210,7 +210,11 @@ export function UseDisc({
         style={{ width: 78, height: 78, backgroundColor: CAM_INK }}
         className="items-center justify-center rounded-pill"
       >
-        <Icon name="check" size={26} color={CAM_CREAM} />
+        {busy ? (
+          <ActivityIndicator color={CAM_CREAM} />
+        ) : (
+          <Icon name="check" size={26} color={CAM_CREAM} />
+        )}
       </View>
     </Pressable>
   );
@@ -248,17 +252,21 @@ export function ReviewPill({
         opacity: disabled ? 0.6 : 1,
       }}
     >
-      <Text
-        maxFontSizeMultiplier={maxFontSizeMultiplier.label}
-        style={{
-          fontFamily: fonts.sansMedium,
-          fontSize: 9,
-          letterSpacing: 2,
-          color: ink ? CAM_CREAM : CAM_INK,
-        }}
-      >
-        {label.toUpperCase()}
-      </Text>
+      {busy ? (
+        <ActivityIndicator color={ink ? CAM_CREAM : CAM_INK} />
+      ) : (
+        <Text
+          maxFontSizeMultiplier={maxFontSizeMultiplier.label}
+          style={{
+            fontFamily: fonts.sansMedium,
+            fontSize: 9,
+            letterSpacing: 2,
+            color: ink ? CAM_CREAM : CAM_INK,
+          }}
+        >
+          {label.toUpperCase()}
+        </Text>
+      )}
     </Pressable>
   );
 }

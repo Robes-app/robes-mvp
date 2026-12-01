@@ -95,12 +95,16 @@ export function CaptureRow({
   capture,
   onFile,
   onRemove,
+  adding,
 }: {
   row: RackRow;
   look: Look;
   capture: CaptureRack;
   onFile: () => void;
   onRemove: () => void;
+  // Being filed from the sheet, before the server answers (Annie, 1 Dec): its line says so and
+  // the hanger + steps aside.
+  adding?: string | null;
 }) {
   const [dismissed, setDismissed] = useState(false);
   const crop = capture.image(row);
@@ -119,7 +123,7 @@ export function CaptureRow({
           categoryL2: row.categoryL2 ?? null,
           brand: null,
         }}
-        maker={row.brand?.trim() || copy.row.fromPhoto}
+        maker={adding ?? (row.brand?.trim() || copy.row.fromPhoto)}
         dashed
         thumb={
           sources ? (
@@ -138,12 +142,23 @@ export function CaptureRow({
           )
         }
         action={
-          <RowDisc
-            icon="hangerPlus"
-            label={copy.row.file(row.name)}
-            onClick={onFile}
-            testId={`capture-file-${row.key}`}
-          />
+          adding ? (
+            <span
+              role="status"
+              aria-label={adding}
+              data-testid={`capture-adding-${row.key}`}
+              className="flex h-11 w-10 items-center justify-center"
+            >
+              <span className="size-4 animate-spin rounded-pill border-2 border-ink-faint border-t-transparent motion-reduce:animate-none" />
+            </span>
+          ) : (
+            <RowDisc
+              icon="hangerPlus"
+              label={copy.row.file(row.name)}
+              onClick={onFile}
+              testId={`capture-file-${row.key}`}
+            />
+          )
         }
         swipe={{ label: lookbook.rack.remove(row.name), onRemove, hover: true }}
         below={

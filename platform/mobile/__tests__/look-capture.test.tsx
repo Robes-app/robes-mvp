@@ -314,6 +314,19 @@ test('Find the pieces: a row per piece, each its hanger +; Looks like your… li
   await waitFor(() => expect(written().proposals).toHaveLength(2));
 });
 
+// Annie, 1 Dec: the read takes up to a minute, so the photo says what Robes is doing (design 02).
+test('while the pieces are found, the photo says Finding the pieces', async () => {
+  mockFetch({
+    ...draftRoutes(),
+    [`GET /jobs/${JOB_ID}`]: { id: JOB_ID, kind: 'wardrobe_pieces', status: 'running', stage: 'queued', output: {} },
+  });
+  await renderWithApi(
+    <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
+  );
+  await fireEvent.press(await screen.findByTestId('capture-find'));
+  expect(await screen.findByText(lookbook.draft.findingPieces)).toBeTruthy();
+});
+
 test('× on Looks like your… hides the suggestion and files nothing', async () => {
   const calls = mockFetch(draftRoutes());
   await renderWithApi(

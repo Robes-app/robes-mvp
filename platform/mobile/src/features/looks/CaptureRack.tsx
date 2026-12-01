@@ -15,7 +15,7 @@ import {
   useColor,
 } from '@robes/ui-native';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, Text as RNText, View } from 'react-native';
+import { ActivityIndicator, Animated, Pressable, Text as RNText, View } from 'react-native';
 import { CardRow } from '@/features/wardrobe/PieceCard';
 import { pieceSource, renditionUri } from '@/lib/images';
 import type { CaptureRack } from './capture-rack';
@@ -96,11 +96,15 @@ export function CaptureRow({
   capture,
   onFile,
   onRemove,
+  adding,
 }: {
   row: RackRow;
   capture: CaptureRack;
   onFile: () => void;
   onRemove: () => void;
+  // Being filed from the sheet, before the server answers (Annie, 1 Dec: it felt like nothing
+  // happened): its line says so and the hanger + turns to a spinner.
+  adding?: string | null;
 }) {
   const [dismissed, setDismissed] = useState(false);
   const suggested = capture.suggested(row);
@@ -117,15 +121,25 @@ export function CaptureRow({
         brand: null,
         image: capture.image(row),
       }}
-      maker={row.brand?.trim() || copy.row.fromPhoto}
+      maker={adding ?? (row.brand?.trim() || copy.row.fromPhoto)}
       dashed
       action={
-        <RowDisc
-          icon="hangerPlus"
-          label={copy.row.file(row.name)}
-          onPress={onFile}
-          testID={`capture-file-${row.key}`}
-        />
+        adding ? (
+          <View
+            className="items-center justify-center"
+            style={{ width: 40, height: 44 }}
+            testID={`capture-adding-${row.key}`}
+          >
+            <ActivityIndicator />
+          </View>
+        ) : (
+          <RowDisc
+            icon="hangerPlus"
+            label={copy.row.file(row.name)}
+            onPress={onFile}
+            testID={`capture-file-${row.key}`}
+          />
+        )
       }
       swipe={{ label: lookbook.rack.remove(row.name), onRemove }}
       below={

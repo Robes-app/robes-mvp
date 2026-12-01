@@ -87,6 +87,7 @@ import { useArrived, useLeaveSheetFor } from '@/lib/arrival';
 import { errorMessage } from '@/lib/errors';
 import { renditionUri } from '@/lib/images';
 import { useKeyboardOverlap } from '@/lib/keyboard';
+import { localPhoto } from '@/lib/local-photos';
 import { pieceStart } from '@/lib/piece-start';
 import { Answers, Feedback, FeedbackTokens, ThreadLines, Thumbs } from './AdjustDock';
 import { type Adjust, useAdjust } from './adjust';
@@ -1158,10 +1159,15 @@ function DraftBody({
   const [newPiece, setNewPiece] = useState<string | null>(null);
   // The found-piece sheet's choices (Edit look redesign, 1 Dec). Each lands at once behind a toast
   // whose Undo puts the found row back and lets go of what was just filed. Web twin: draft-look.tsx.
+  // Found rows on their way to her wardrobe or wishlist, by key, with what their line says.
+  const [filing, setFiling] = useState<Record<string, string>>({});
+  const markFiling = (key: string, text: string | null) =>
+    setFiling(({ [key]: _was, ...rest }) => (text ? { ...rest, [key]: text } : rest));
   const foundToWardrobe = async (row: RackRow) => {
     const capture0 = row.proposal?.capture;
     if (!capture0) return;
     const before = editor.rack.rows;
+    markFiling(row.key, d.addingWardrobe);
     try {
       const piece = await api.call('photoReads.piece', {
         params: { id: capture0.readId },
@@ -1180,11 +1186,15 @@ function DraftBody({
       });
     } catch (err) {
       toast.show({ message: errorMessage(err) });
+    } finally {
+      markFiling(row.key, null);
     }
   };
   const foundToWishlist = async (row: RackRow) => {
     const before = editor.rack.rows;
+    markFiling(row.key, d.addingWishlist);
     const wish = await capture.saveWish(row.key);
+    markFiling(row.key, null);
     if (!wish) {
       toast.show({ message: errors.internal });
       return;
@@ -1536,6 +1546,7 @@ function DraftBody({
         capture={capture}
         onFile={() => setNewPiece(row.key)}
         onRemove={() => removeFound(row.key)}
+        adding={filing[row.key] ?? null}
       />
     ) : (
       <RackRowCard
@@ -1828,6 +1839,7 @@ function DraftBody({
           {...(captureDraft
             ? { dressingTitle: d.dressingModel, dressingLine: dressingLine(rows) }
             : {})}
+          finding={capture.on && capture.stage === 'finding'}
           {...(pill
             ? {
                 pill: {
@@ -2073,6 +2085,7 @@ function DraftPhoto({
   redressing,
   dressingTitle,
   dressingLine: piecesLine,
+  finding = false,
   pill,
   chip,
   pronoun,
@@ -2091,6 +2104,8 @@ function DraftPhoto({
   // (design 04), in place of the turning lines.
   dressingTitle?: string;
   dressingLine?: string;
+  // Find the pieces is reading her photo (design 02): the photo softened under the veil.
+  finding?: boolean;
   // A photo draft's one pill at the image's foot (Edit look redesign 1 Dec).
   pill?: { kind: 'dress' | 'update'; onPress: () => void };
   chip: string | null;
@@ -2126,7 +2141,9 @@ function DraftPhoto({
   if (drawn) last.current = { id: look.id, image: drawn };
   const held = !drawn && !own && last.current?.id === look.id ? last.current.image : null;
   const shown = drawn ?? held;
-  const uri = renditionUri(shown, 720);
+  // Her own photograph, just taken: shown from the file on her phone until its renditions are made
+  // (Annie, 1 Dec: a new capture opened on the bare model for seconds), never the model's stand.
+  const uri = renditionUri(shown, 720) ?? (own && image ? localPhoto(image.assetId) : null);
   const stand = model?.stand?.imageUrl ?? (model?.filed ? model.cell.imageUrl : null);
   const drawing = look.framePending || look.onModel === 'pending' || redressing;
   const line = useDressingLine(
@@ -2155,8 +2172,11 @@ function DraftPhoto({
             alt={looksCopy.page.imageAlt(look.name)}
             blurhash={shown?.blurhash}
             contentPosition={PERSON_CROP}
-            {...(drawing && dressingTitle ? { blurRadius: 5 } : {})}
+            {...(drawing && dressingTitle ? { blurRadius: 5 } : finding ? { blurRadius: 2 } : {})}
           />
+        ) : own ? (
+          // Her photograph is on its way and her phone no longer holds it: its loading state.
+          <Skeleton width="100%" aspectRatio={4 / 5} />
         ) : stand ? (
           <Image source={stand} alt={lookbook.figure.alt} contentPosition={PERSON_CROP} />
         ) : modelPending ? (
@@ -2169,10 +2189,12 @@ function DraftPhoto({
       </View>
       {drawing && dressingTitle ? (
         <DressingVeil title={dressingTitle} line={piecesLine ?? ''} />
+      ) : finding ? (
+        <DressingVeil title={d.findingPieces} line="" />
       ) : drawing ? (
         <Scanning line={line || d.dressing} corner />
       ) : null}
-      {pill && !drawing ? <ModelPill kind={pill.kind} onPress={pill.onPress} /> : null}
+      {pill && !drawing && !finding ? <ModelPill kind={pill.kind} onPress={pill.onPress} /> : null}
       {chip ? (
         <View
           pointerEvents="none"
