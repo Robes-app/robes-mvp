@@ -39,6 +39,12 @@ export const JobOutput = z.object({
   // wardrobe_pieces: the photo read and every piece found in it
   assetId: z.uuid().optional(),
   readPieces: z.array(ReadPiece).optional(),
+  // wardrobe_pieces, while it reads (wardrobe-pieces v5's first step): the pieces' names as they
+  // are found, so the rack names its loading rows before the read is done (Edit look redesign 02).
+  foundPieces: z
+    .array(z.object({ label: z.string().max(80), category: z.string().max(40) }))
+    .max(20)
+    .optional(),
   // link_import: the Inbox entry the page became (Review opens on it)
   inboxId: z.uuid().optional(),
   // daily

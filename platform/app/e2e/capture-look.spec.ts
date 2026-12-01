@@ -65,10 +65,9 @@ test('capture → use photo → save: the look is in the Lookbook and on today, 
   await expect(drawer.getByTestId('draft-prompt')).toHaveCount(0);
   await expect(drawer.getByTestId('prompt-send')).toHaveCount(0);
 
-  // Skip, keep just the photo: the same card, optional now; Save stands ready.
-  await rack.getByRole('button', { name: 'Skip, keep just the photo' }).click();
-  await expect(rack).toHaveAttribute('data-stage', 'photo');
+  // The card is optional from the start (Edit look redesign 01): no Skip; Save stands ready.
   await expect(rack.getByText('Optional · you can do this later')).toBeVisible();
+  await expect(rack.getByRole('button', { name: 'Skip, keep just the photo' })).toHaveCount(0);
   await expect(drawer.getByTestId('draft-done')).toHaveAttribute('aria-disabled', 'false');
   await drawer.getByTestId('draft-done').click();
 

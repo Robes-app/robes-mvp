@@ -3,7 +3,7 @@
 import type { Look } from '@robes/contracts';
 import { lookbook } from '@robes/copy';
 import { sheetL1For } from '@robes/core';
-import type { RackRow } from '@robes/core/looks';
+import { foundKeys, type RackRow } from '@robes/core/looks';
 import { Icon, type IconName } from '@robes/icons/web';
 import { Button, ErrorText, Image, Sheet, Skeleton, Text } from '@robes/ui';
 import { type ReactNode, useState } from 'react';
@@ -12,12 +12,11 @@ import { CardRow } from '@/components/wardrobe/piece-card';
 import type { CaptureRack } from '@/lib/capture-rack';
 import { imageSources, pieceSources } from '@/lib/image';
 import { localPreview } from '@/lib/local-previews';
-import { DashedCard } from './rack-card';
 
 const copy = lookbook.draftLook.capture;
 const focus =
   'focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
-const quiet = `min-h-11 self-center font-sans text-ink-faint text-xs underline underline-offset-[3px] hover:text-ink ${focus}`;
+const _quiet = `min-h-11 self-center font-sans text-ink-faint text-xs underline underline-offset-[3px] hover:text-ink ${focus}`;
 
 // Her photograph's address: its renditions, else the file in hand while they are made.
 const photoSrc = (look: Look): string | null =>
@@ -259,46 +258,25 @@ export function CapturePieces({
   children: ReactNode;
 }) {
   const { stage } = capture;
-  const photo = photoSrc(look);
-  const card = (sub: string) => (
-    <DashedCard
-      eyebrow={copy.card.eyebrow}
-      title={copy.card.title}
-      sub={sub}
-      icon="forward"
-      photo={photo}
-      onClick={capture.find}
-      testId="capture-find"
-    />
-  );
+  const card = () => <FindCard look={look} onClick={capture.find} />;
   return (
     <div className="flex flex-col gap-2.5 pt-2" data-testid="capture-rack" data-stage={stage}>
       <Head {...(stage === 'finding' ? { status: copy.finding } : {})} />
-      {stage === 'ask' ? (
-        <>
-          {card(copy.card.sub)}
-          <button type="button" onClick={capture.skip} data-testid="capture-skip" className={quiet}>
-            {copy.card.skip}
-          </button>
-        </>
-      ) : null}
-      {stage === 'photo' ? card(copy.card.later) : null}
+      {stage === 'ask' || stage === 'photo' ? card() : null}
       {stage === 'finding' ? (
-        <div aria-hidden className="flex flex-col gap-2.5">
-          {['w-[58%]', 'w-[44%]', 'w-[52%]'].map((w, i) => (
-            <div
-              key={w}
-              style={{ animationDelay: `${i * 180}ms` }}
-              className="flex h-[65px] items-center gap-3 overflow-hidden rounded-[3px] bg-surface-raised shadow-row motion-safe:animate-breathe"
-            >
-              <span className="h-full w-[52px] shrink-0 bg-surface-sunk" />
-              <span className="flex flex-1 flex-col gap-[9px]">
-                <span className="h-[7px] w-11 rounded-[2px] bg-surface-sunk" />
-                <span className={`h-[11px] rounded-[2px] bg-surface-sunk ${w}`} />
-              </span>
-            </div>
-          ))}
-        </div>
+        capture.finding.length ? (
+          <div role="status" className="flex flex-col gap-1.5">
+            {foundKeys(capture.finding).map(({ key, piece }, i) => (
+              <FindingRow key={key} delay={i * 180} piece={piece} />
+            ))}
+          </div>
+        ) : (
+          <div aria-hidden className="flex flex-col gap-1.5">
+            {['w-[58%]', 'w-[44%]', 'w-[52%]'].map((w, i) => (
+              <FindingRow key={w} delay={i * 180} width={w} />
+            ))}
+          </div>
+        )
       ) : null}
       {stage === 'failed' ? (
         <>
@@ -308,7 +286,7 @@ export function CapturePieces({
               {copy.retry}
             </Button>
           </div>
-          {card(copy.card.later)}
+          {card()}
         </>
       ) : null}
       {stage === 'rack' ? <ul className="flex flex-col gap-2.5">{children}</ul> : null}
@@ -317,6 +295,87 @@ export function CapturePieces({
           {copy.clear}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+// 01, Find the pieces (Edit look redesign, 1 Dec): one dashed card under the tabs — her photo with
+// a hanger on it, From your photo, Find the pieces, "Optional · you can do this later", and a
+// chevron disc. A click starts the read; she can leave at any time and the look keeps her photo.
+// Native twin: FindCard in features/looks/CaptureRack.tsx.
+function FindCard({ look, onClick }: { look: Look; onClick: () => void }) {
+  const photo = photoSrc(look);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      data-testid="capture-find"
+      aria-description={copy.card.later}
+      className={`flex min-h-[76px] w-full items-center gap-3 rounded-xl border border-warm-line border-dashed bg-surface-raised py-1.5 pr-3 pl-1.5 text-left ${focus}`}
+    >
+      <span className="relative flex h-16 w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-sunk">
+        {photo ? (
+          <span
+            aria-hidden
+            className="absolute inset-0 bg-cover [background-position:50%_20%]"
+            style={{ backgroundImage: `url(${JSON.stringify(photo)})` }}
+          />
+        ) : null}
+        <span className="relative flex size-[26px] items-center justify-center rounded-pill bg-surface-raised text-ink">
+          <Icon name="wardrobe" size={14} />
+        </span>
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-medium font-sans text-[8.5px] text-ink-faint uppercase tracking-[0.18em]">
+          {copy.card.eyebrow}
+        </span>
+        <span className="font-display text-[17px] text-ink">{copy.card.title}</span>
+        <span className="font-sans text-[11px] text-ink-faint">{copy.card.later}</span>
+      </span>
+      <span className="flex size-[30px] shrink-0 items-center justify-center rounded-pill border-[0.5px] border-rule-mid bg-surface-raised text-ink">
+        <Icon name="forward" size={13} />
+      </span>
+    </button>
+  );
+}
+
+// One loading row while Robes reads the photo (Edit look redesign 02): a found piece's dashed card,
+// breathing. Once the read has found the piece it names it, its thumbnail still breathing while
+// the crop is cut; until then two bars. Native twin: FindingRow in features/looks/CaptureRack.tsx.
+function FindingRow({
+  delay,
+  width = 'w-1/2',
+  piece,
+}: {
+  delay: number;
+  width?: string;
+  piece?: { label: string; category: string };
+}) {
+  return (
+    <div
+      data-testid={piece ? 'capture-finding-named' : 'capture-finding-row'}
+      className="flex min-h-[76px] items-center gap-3 rounded-xl border border-warm-line border-dashed bg-surface-raised py-1.5 pl-1.5"
+    >
+      <span
+        style={{ animationDelay: `${delay}ms` }}
+        className="h-16 w-[52px] shrink-0 rounded-lg bg-surface-sunk motion-safe:animate-breathe"
+      />
+      {piece ? (
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="font-medium font-sans text-[8.5px] text-ink-faint uppercase tracking-[0.18em]">
+            {piece.category}
+          </span>
+          <span className="truncate font-display text-[17px] text-ink">{piece.label}</span>
+        </span>
+      ) : (
+        <span
+          style={{ animationDelay: `${delay}ms` }}
+          className="flex flex-1 flex-col gap-[9px] motion-safe:animate-breathe"
+        >
+          <span className="h-[7px] w-11 rounded-[2px] bg-surface-sunk" />
+          <span className={`h-[11px] rounded-[2px] bg-surface-sunk ${width}`} />
+        </span>
+      )}
     </div>
   );
 }

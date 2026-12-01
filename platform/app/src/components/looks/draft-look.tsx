@@ -1331,13 +1331,9 @@ function DraftBody({
       onClose();
       return;
     }
-    // A photograph she has done nothing with yet is let go without a question (PRD 1c.10).
-    if (captureDraft && !capture.touched && !stack.changed && rows.length === 0) {
-      discard();
-      return;
-    }
-    // A draft from her photograph writes every change as she makes it and stays a draft: back
-    // never asks (Edit look redesign 1 Dec).
+    // A draft from her photograph writes every change as she makes it and stays a draft, her
+    // photo kept whether or not she found its pieces: back never asks (Edit look redesign 01,
+    // 1 Dec; supersedes PRD 1c.10's letting an untouched photo go). Native twin: DraftLook.tsx.
     if (captureDraft && !stack.changed) {
       onClose();
       return;

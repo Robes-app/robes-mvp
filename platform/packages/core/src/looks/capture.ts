@@ -252,3 +252,17 @@ export function dressingLine(rows: readonly Pick<RackRow, 'name'>[]): string {
   const line = words.join(' · ');
   return line.charAt(0).toUpperCase() + line.slice(1);
 }
+
+// The pieces a read has found so far (its first step, Edit look redesign 02), each with a stable
+// key for its loading row: its category and name, and how many of that name came before it.
+export function foundKeys<P extends { label: string; category: string }>(
+  pieces: readonly P[],
+): { key: string; piece: P }[] {
+  const seen = new Map<string, number>();
+  return pieces.map((piece) => {
+    const id = `${piece.category}:${piece.label}`;
+    const n = seen.get(id) ?? 0;
+    seen.set(id, n + 1);
+    return { key: `${id}:${n}`, piece };
+  });
+}

@@ -1,9 +1,8 @@
 import type { Look } from '@robes/contracts';
 import { lookbook } from '@robes/copy';
 import { sheetL1For } from '@robes/core';
-import type { RackRow } from '@robes/core/looks';
+import { foundKeys, type RackRow } from '@robes/core/looks';
 import { Icon, type IconName } from '@robes/icons/native';
-import { shadowNative } from '@robes/tokens';
 import {
   Button,
   ErrorText,
@@ -18,8 +17,8 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Pressable, Text as RNText, View } from 'react-native';
 import { CardRow } from '@/features/wardrobe/PieceCard';
 import { pieceSource, renditionUri } from '@/lib/images';
+import { localPhoto } from '@/lib/local-photos';
 import type { CaptureRack } from './capture-rack';
-import { DashedCard } from './RackCard';
 
 const copy = lookbook.draftLook.capture;
 
@@ -256,8 +255,74 @@ export function FoundSheet({
   );
 }
 
-// One skeleton row while Robes reads the photo: the thumb block and two bars, breathing.
-function FindingRow({ width, delay }: { width: `${number}%`; delay: number }) {
+// 01, Find the pieces (Edit look redesign, 1 Dec): one dashed card under the tabs — her photo with
+// a hanger on it, From your photo, Find the pieces, "Optional · you can do this later", and a
+// chevron disc. A tap starts the read; she can leave at any time and the look keeps her photo.
+// Web twin: FindCard in components/looks/capture-rack.tsx.
+function FindCard({ look, onPress }: { look: Look; onPress: () => void }) {
+  const ink = useColor('ink');
+  const uri = renditionUri(look.photo, 52) ?? (look.photo ? localPhoto(look.photo.assetId) : null);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={copy.card.title}
+      accessibilityHint={copy.card.later}
+      onPress={onPress}
+      testID="capture-find"
+      className="flex-row items-center gap-3 rounded-xl border border-warm-line border-dashed bg-surface-raised pr-3"
+      style={{ minHeight: 76, paddingVertical: 6, paddingLeft: 6 }}
+    >
+      <View
+        className="items-center justify-center overflow-hidden rounded-lg bg-surface-sunk"
+        style={{ width: 52, height: 64 }}
+      >
+        {uri ? (
+          <Image source={uri} alt="" aspect="4:5" contentFit="cover" className="absolute inset-0" />
+        ) : null}
+        <View
+          className="items-center justify-center rounded-pill bg-surface-raised"
+          style={{ width: 26, height: 26 }}
+        >
+          <Icon name="wardrobe" size={14} color={ink} />
+        </View>
+      </View>
+      <View className="flex-1 py-1.5">
+        <RNText
+          className="text-ink-faint uppercase"
+          style={{ fontFamily: fonts.sansMedium, fontSize: 8.5, letterSpacing: 1.5 }}
+        >
+          {copy.card.eyebrow}
+        </RNText>
+        <RNText className="text-ink" style={{ fontFamily: fonts.displayRegular, fontSize: 17 }}>
+          {copy.card.title}
+        </RNText>
+        <RNText className="text-ink-faint" style={{ fontFamily: fonts.sans, fontSize: 11 }}>
+          {copy.card.later}
+        </RNText>
+      </View>
+      <View
+        className="items-center justify-center rounded-pill border-rule-mid bg-surface-raised"
+        style={{ width: 30, height: 30, borderWidth: FINE_EDGE }}
+      >
+        <Icon name="forward" size={13} color={ink} />
+      </View>
+    </Pressable>
+  );
+}
+
+// One loading row while Robes reads the photo (Edit look redesign 02): a found piece's dashed card,
+// breathing. Once the read has found the piece it names it ("Cream fringe knit"), its thumbnail
+// still breathing while the crop is cut; until then two bars. Web twin: FindingRow in
+// components/looks/capture-rack.tsx.
+function FindingRow({
+  width,
+  delay,
+  piece,
+}: {
+  width: `${number}%`;
+  delay: number;
+  piece?: { label: string; category: string };
+}) {
   const opacity = useRef(new Animated.Value(0.45)).current;
   useEffect(() => {
     const loop = Animated.loop(
@@ -270,16 +335,38 @@ function FindingRow({ width, delay }: { width: `${number}%`; delay: number }) {
     return () => loop.stop();
   }, [delay, opacity]);
   return (
-    <Animated.View
-      className="flex-row items-center gap-3 overflow-hidden rounded-[3px] bg-surface-raised"
-      style={{ height: 65, opacity, ...shadowNative.row }}
+    <View
+      className="flex-row items-center gap-3 rounded-xl border border-warm-line border-dashed bg-surface-raised"
+      style={{ minHeight: 76, paddingVertical: 6, paddingLeft: 6 }}
+      testID={piece ? 'capture-finding-named' : 'capture-finding-row'}
     >
-      <View className="self-stretch bg-surface-sunk" style={{ width: 52 }} />
-      <View className="flex-1" style={{ gap: 9 }}>
-        <View className="bg-surface-sunk" style={{ width: 44, height: 7, borderRadius: 2 }} />
-        <View className="bg-surface-sunk" style={{ width, height: 11, borderRadius: 2 }} />
-      </View>
-    </Animated.View>
+      <Animated.View
+        className="rounded-lg bg-surface-sunk"
+        style={{ width: 52, height: 64, opacity }}
+      />
+      {piece ? (
+        <View className="flex-1">
+          <RNText
+            className="text-ink-faint uppercase"
+            style={{ fontFamily: fonts.sansMedium, fontSize: 8.5, letterSpacing: 1.5 }}
+          >
+            {piece.category}
+          </RNText>
+          <RNText
+            numberOfLines={1}
+            className="text-ink"
+            style={{ fontFamily: fonts.displayRegular, fontSize: 17 }}
+          >
+            {piece.label}
+          </RNText>
+        </View>
+      ) : (
+        <Animated.View className="flex-1" style={{ gap: 9, opacity }}>
+          <View className="bg-surface-sunk" style={{ width: 44, height: 7, borderRadius: 2 }} />
+          <View className="bg-surface-sunk" style={{ width, height: 11, borderRadius: 2 }} />
+        </Animated.View>
+      )}
+    </View>
   );
 }
 
@@ -296,50 +383,29 @@ export function CapturePieces({
   children: ReactNode;
 }) {
   const { stage } = capture;
-  const photo = renditionUri(look.photo, 52);
-  const card = (sub: string) => (
-    <DashedCard
-      eyebrow={copy.card.eyebrow}
-      title={copy.card.title}
-      sub={sub}
-      icon="forward"
-      photo={photo}
-      onPress={capture.find}
-      testID="capture-find"
-    />
-  );
+  const card = () => <FindCard look={look} onPress={capture.find} />;
   return (
     <View className="gap-2.5 pt-2" testID={`capture-rack-${stage}`}>
       <Head {...(stage === 'finding' ? { status: copy.finding } : {})} />
-      {stage === 'ask' ? (
-        <>
-          {card(copy.card.sub)}
-          <Pressable
-            accessibilityRole="button"
-            onPress={capture.skip}
-            testID="capture-skip"
-            className="min-h-11 justify-center self-center"
-          >
-            <RNText
-              className="text-ink-faint"
-              style={{ fontFamily: fonts.sans, fontSize: 12, textDecorationLine: 'underline' }}
-            >
-              {copy.card.skip}
-            </RNText>
-          </Pressable>
-        </>
-      ) : null}
-      {stage === 'photo' ? card(copy.card.later) : null}
+      {stage === 'ask' || stage === 'photo' ? card() : null}
       {stage === 'finding' ? (
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          className="gap-2.5"
-        >
-          <FindingRow width="58%" delay={0} />
-          <FindingRow width="44%" delay={180} />
-          <FindingRow width="52%" delay={360} />
-        </View>
+        capture.finding.length ? (
+          <View className="gap-1.5" accessibilityLiveRegion="polite">
+            {foundKeys(capture.finding).map(({ key, piece }, i) => (
+              <FindingRow key={key} width="50%" delay={i * 180} piece={piece} />
+            ))}
+          </View>
+        ) : (
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            className="gap-1.5"
+          >
+            <FindingRow width="58%" delay={0} />
+            <FindingRow width="44%" delay={180} />
+            <FindingRow width="52%" delay={360} />
+          </View>
+        )
       ) : null}
       {stage === 'failed' ? (
         <>
@@ -351,7 +417,7 @@ export function CapturePieces({
               {copy.retry}
             </Button>
           </View>
-          {card(copy.card.later)}
+          {card()}
         </>
       ) : null}
       {stage === 'rack' ? <View className="gap-2.5">{children}</View> : null}

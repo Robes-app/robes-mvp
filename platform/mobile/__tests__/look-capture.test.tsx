@@ -239,39 +239,35 @@ test('a refused camera says how to allow it; her photos still work', async () =>
   expect(await screen.findByTestId('capture-review')).toBeTruthy();
 });
 
-test('a draft from her photo: the Find the pieces card, and Skip keeps just the photo', async () => {
+// 01 (Edit look redesign, 1 Dec): one dashed card under the tabs, optional; she can leave at any
+// time and the look keeps her photo.
+test('a draft from her photo: the Find the pieces card, optional, and no Skip', async () => {
   const calls = mockFetch(draftRoutes(captured({ photo: PHOTO, image: PHOTO })));
   await renderWithApi(
     <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
   );
   expect(await screen.findByTestId('capture-rack-ask')).toBeTruthy();
   expect(screen.getByText(copy.card.title)).toBeTruthy();
-  expect(screen.getByText(copy.card.sub)).toBeTruthy();
+  expect(screen.getByText(copy.card.eyebrow)).toBeTruthy();
+  expect(screen.getByText(copy.card.later)).toBeTruthy();
+  expect(screen.queryByTestId('capture-skip')).toBeNull();
   // The photograph and its rack: no prompt card, no Generate.
   expect(screen.queryByTestId('styling-card')).toBeNull();
   expect(screen.queryByTestId('prompt-send')).toBeNull();
-  await fireEvent.press(screen.getByTestId('capture-skip'));
-  expect(await screen.findByTestId('capture-rack-photo')).toBeTruthy();
-  expect(screen.getByText(copy.card.later)).toBeTruthy();
-  expect(screen.queryByTestId('capture-skip')).toBeNull();
   expect(calls.some((c) => c.path.endsWith('/pieces/find'))).toBe(false);
 });
 
-test('an untouched photo closes without a question and is let go', async () => {
+test('an untouched photo closes without a question and keeps the look', async () => {
+  const onClose = jest.fn();
   const calls = mockFetch({ ...draftRoutes(), [`DELETE /looks/${LOOK_ID}`]: { ok: true } });
-  await renderWithApi(
-    <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
-  );
+  await renderWithApi(<DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={onClose} />);
   await screen.findByTestId('capture-rack-ask');
   await fireEvent.press(screen.getByTestId('draft-close'));
-  await act(async () => {
-    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
-  });
+  expect(onClose).toHaveBeenCalledTimes(1);
   expect(screen.queryByText(copy.discard.title)).toBeNull();
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
 });
 
-// Edit look redesign (Piece row states, 1 Dec): a found row is a dashed card with one action, the
-// hanger +; Looks like your… links her piece in one tap or is dismissed; a swipe removes it, Undo
 // in the toast.
 test('Find the pieces: a row per piece, each its hanger +; Looks like your… links in one tap; a swipe has Undo', async () => {
   const calls = mockFetch(draftRoutes());
@@ -316,15 +312,20 @@ test('Find the pieces: a row per piece, each its hanger +; Looks like your… li
 });
 
 // Annie, 1 Dec: the read takes up to a minute, so the photo says what Robes is doing (design 02).
-test('while the pieces are found, the photo says Finding the pieces', async () => {
+test('while the pieces are found, the photo says Finding the pieces and the rows name them', async () => {
   mockFetch({
     ...draftRoutes(),
     [`GET /jobs/${JOB_ID}`]: {
       id: JOB_ID,
       kind: 'wardrobe_pieces',
       status: 'running',
-      stage: 'queued',
-      output: {},
+      stage: 'text',
+      output: { foundPieces: [{ label: 'Cream fringe knit', category: 'Tops' }] },
+      error: null,
+      cancelRequested: false,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+      finishedAt: null,
     },
   });
   await renderWithApi(
@@ -332,6 +333,9 @@ test('while the pieces are found, the photo says Finding the pieces', async () =
   );
   await fireEvent.press(await screen.findByTestId('capture-find'));
   expect(await screen.findByText(lookbook.draft.findingPieces)).toBeTruthy();
+  // Edit look redesign 02: a row names its piece as soon as the read does.
+  expect(await screen.findByText('Cream fringe knit')).toBeTruthy();
+  expect(screen.getAllByTestId('capture-finding-named')).toHaveLength(1);
 });
 
 test('× on Looks like your… hides the suggestion and files nothing', async () => {
@@ -454,8 +458,7 @@ test('a captured photo whose pieces are never found is never drawn', async () =>
   await renderWithApi(
     <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
   );
-  await fireEvent.press(await screen.findByTestId('capture-skip'));
-  await screen.findByTestId('capture-rack-photo');
+  await screen.findByTestId('capture-rack-ask');
   await fireEvent.press(screen.getByTestId('draft-done'));
   await waitFor(() => expect(calls.some((c) => c.path.endsWith('/save'))).toBe(true));
   expect(renders(calls)).toHaveLength(0);

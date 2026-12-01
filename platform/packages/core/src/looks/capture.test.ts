@@ -12,6 +12,7 @@ import {
   filedCount,
   fileRow,
   filesOnly,
+  foundKeys,
   isCaptureRow,
   removeRow,
   restoreRows,
@@ -263,5 +264,20 @@ describe('dressingLine', () => {
   });
   it('is empty with no pieces', () => {
     expect(dressingLine([])).toBe('');
+  });
+});
+
+describe('foundKeys', () => {
+  it('keys each piece found so far, two of one name apart', () => {
+    const keys = foundKeys([
+      { label: 'Gold hoop', category: 'Accessories' },
+      { label: 'Black boot', category: 'Shoes' },
+      { label: 'Gold hoop', category: 'Accessories' },
+    ]).map((k) => k.key);
+    expect(keys).toEqual([
+      'Accessories:Gold hoop:0',
+      'Shoes:Black boot:0',
+      'Accessories:Gold hoop:1',
+    ]);
   });
 });

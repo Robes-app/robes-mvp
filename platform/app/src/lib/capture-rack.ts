@@ -54,6 +54,9 @@ export interface CaptureRack {
   pieceOf: (id: string) => Piece | undefined;
   // What the read saw of a found row (its box, for the crop drawn from the photo).
   found: (row: RackRow) => ReadPiece | undefined;
+  // While the read runs: the pieces it has found so far, by name (Edit look redesign 02), so the
+  // loading rows can name them before the read is done. Empty until the first step lands.
+  finding: readonly { label: string; category: string }[];
   // A found row's crop: pending (the row's loading state) until its renditions land.
   image: (row: RackRow) => PieceImage | null;
   find: () => void;
@@ -177,6 +180,10 @@ export function useCaptureRack(
     },
     pieceOf: (id) => filed[id],
     found: (row) => reads[row.key],
+    finding:
+      (jobId && job?.id === jobId && !isTerminalJobStatus(job.status)
+        ? job.output.foundPieces
+        : undefined) ?? [],
     image: (row) => {
       const capture = row.proposal?.capture;
       const fromRead = capture ? crops.get(capture.readId)?.get(capture.index) : undefined;
