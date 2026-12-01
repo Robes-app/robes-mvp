@@ -57,13 +57,16 @@ import {
   Tabs,
   Text,
   useColor,
+  useReducedMotion,
   useToast,
   useToastLift,
 } from '@robes/ui-native';
 import { useRouter } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   Dimensions,
+  Easing,
   type HostInstance,
   Pressable,
   ScrollView,
@@ -111,7 +114,7 @@ import { RackCard } from './RackCard';
 import { RackGrid } from './RackGrid';
 import { RackRowCard } from './RackRow';
 import { ImageStack, useDressOnOpen } from './SavedLook';
-import { ScanLine, Scanning } from './ScanLine';
+import { Scanning } from './ScanLine';
 import { SeasonsView } from './SeasonsView';
 import { PromptDock, StylingCard } from './StylingCard';
 import { useRemoveLook } from './saved-looks';
@@ -1781,7 +1784,15 @@ function DraftBody({
             ? {
                 pill: {
                   kind: pill,
-                  onPress: () => adjustRef.current?.dress(),
+                  onPress: () => {
+                    // Her model goes into the frame as it lands (Annie, 1 Dec): it becomes the
+                    // record, and her photo stays a card in the stack. Until it lands the server
+                    // shows her photo.
+                    if (look.record === 'photo') {
+                      update.mutate({ params: { id: look.id }, input: { record: 'model' } });
+                    }
+                    adjustRef.current?.dress();
+                  },
                 },
               }
             : {})}
@@ -2092,7 +2103,7 @@ function DraftPhoto({
   return (
     <View className="overflow-hidden bg-surface-sunk" testID="draft-photo">
       <View
-        style={{ opacity: drawing ? 0.6 : stale || held ? 0.8 : 1 }}
+        style={{ opacity: drawing && !dressingTitle ? 0.6 : stale || held ? 0.8 : 1 }}
         testID={stale && !drawing ? 'draft-picture-stale' : 'draft-picture'}
       >
         {staged ? (
@@ -2110,6 +2121,7 @@ function DraftPhoto({
             alt={looksCopy.page.imageAlt(look.name)}
             blurhash={shown?.blurhash}
             contentPosition={PERSON_CROP}
+            {...(drawing && dressingTitle ? { blurRadius: 5 } : {})}
           />
         ) : stand ? (
           <Image source={stand} alt={lookbook.figure.alt} contentPosition={PERSON_CROP} />
@@ -2172,30 +2184,72 @@ function DraftPhoto({
   );
 }
 
-// "Dressing your model" over the photo draft's image while it is drawn (design 04): the sweep, the
-// title and the pieces it is wearing. Web twin: DressingVeil in draft-look.tsx.
+// "Dressing your model" over the photo draft's image while it is drawn (design 04): the picture
+// blurred under a cream veil, the sparkle disc, the title in serif italic, the pieces it is
+// wearing and a progress line. Web twin: DressingVeil in draft-look.tsx.
 function DressingVeil({ title, line }: { title: string; line: string }) {
+  const rose = useColor('accent-inspire');
   return (
-    <>
-      <ScanLine />
+    <View pointerEvents="none" className="absolute inset-0">
+      <View className="absolute inset-0 bg-bg" style={{ opacity: 0.62 }} />
       <View
-        pointerEvents="none"
         accessibilityLiveRegion="polite"
-        className="absolute inset-x-0 items-center gap-1 px-6"
-        style={{ top: '42%' }}
+        className="flex-1 items-center justify-center gap-2.5 px-12"
       >
-        <View className="items-center gap-1 rounded-xl bg-bg px-4 py-2.5">
-          <Text size="caption" className="uppercase tracking-widest">
-            {title}
-          </Text>
-          {line ? (
-            <Text size="caption" tone="muted" numberOfLines={2} className="text-center">
-              {line}
-            </Text>
-          ) : null}
+        <View
+          className="items-center justify-center rounded-pill bg-surface-raised"
+          style={{ width: 44, height: 44 }}
+        >
+          <Icon name="ask" size={19} color={rose} />
         </View>
+        <Text style={{ fontFamily: fonts.displayRegularItalic, fontSize: 22, lineHeight: 25 }}>
+          {title}
+        </Text>
+        {line ? (
+          <Text size="caption" tone="muted" numberOfLines={2} className="text-center">
+            {line}
+          </Text>
+        ) : null}
+        <ProgressLine />
       </View>
-    </>
+    </View>
+  );
+}
+
+// An indeterminate progress line, 120pt: a short ink bar sliding along a faint track. Still under
+// reduced motion.
+function ProgressLine() {
+  const reduced = useReducedMotion();
+  const x = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduced) return;
+    const loop = Animated.loop(
+      Animated.timing(x, {
+        toValue: 1,
+        duration: 1400,
+        easing: Easing.inOut(Easing.ease),
+        useNativeDriver: true,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [reduced, x]);
+  return (
+    <View
+      className="mt-1.5 overflow-hidden rounded-pill bg-hairline"
+      style={{ width: 120, height: 2 }}
+    >
+      <Animated.View
+        className="rounded-pill bg-ink"
+        style={{
+          width: 55,
+          height: 2,
+          transform: [
+            { translateX: x.interpolate({ inputRange: [0, 1], outputRange: [-55, 120] }) },
+          ],
+        }}
+      />
+    </View>
   );
 }
 

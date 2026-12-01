@@ -72,3 +72,14 @@ body {
     transform: rotate(1.1deg);
   }
 }
+
+/* A photo draft's "Dressing your model" progress line (design 04): an ink bar sliding along its
+   track. Native twin: ProgressLine in DraftLook.tsx. */
+@keyframes robes-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(220%);
+  }
+}

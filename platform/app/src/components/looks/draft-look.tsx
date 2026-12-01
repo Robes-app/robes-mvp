@@ -92,7 +92,7 @@ import { RackCard } from './rack-card';
 import { RackGrid } from './rack-grid';
 import { RackRowCard } from './rack-row';
 import { ImageStack, useDressOnOpen } from './saved-look';
-import { ScanLine, Scanning } from './scan-line';
+import { Scanning } from './scan-line';
 import { SeasonsView } from './seasons-view';
 import { PromptDock, PromptSheetFixed, StylingCard } from './styling-card';
 import { TagsView } from './tags-view';
@@ -1693,7 +1693,22 @@ function DraftBody({
           {...(captureDraft
             ? { dressingTitle: d.dressingModel, dressingLine: dressingLine(rows) }
             : {})}
-          {...(pill ? { pill: { kind: pill, onPress: () => adjustRef.current?.dress() } } : {})}
+          {...(pill
+            ? {
+                pill: {
+                  kind: pill,
+                  onPress: () => {
+                    // Her model goes into the frame as it lands (Annie, 1 Dec): it becomes the
+                    // record, and her photo stays a card in the stack. Until it lands the server
+                    // shows her photo.
+                    if (look.record === 'photo') {
+                      update.mutate({ params: { id: look.id }, input: { record: 'model' } });
+                    }
+                    adjustRef.current?.dress();
+                  },
+                },
+              }
+            : {})}
           chip={reading ? lookbook.figure.reading : null}
           pronoun={pronoun(model.data)}
           // A suggestion's picture is Robes' alone until she saves it: no image stack, and its
@@ -1986,7 +2001,7 @@ function DraftPhoto({
   return (
     <div className="relative overflow-hidden bg-surface-sunk" data-testid="draft-photo">
       <div
-        className={`transition-[opacity,filter] duration-500 ${(stale || held) && !drawing ? 'opacity-80 grayscale-[.75]' : ''} ${drawing ? 'opacity-60' : ''}`}
+        className={`transition-[opacity,filter] duration-500 ${(stale || held) && !drawing ? 'opacity-80 grayscale-[.75]' : ''} ${drawing ? (dressingTitle ? 'blur-[5px]' : 'opacity-60') : ''}`}
         data-testid={stale && !drawing ? 'draft-picture-stale' : 'draft-picture'}
       >
         {staged ? (
@@ -2074,19 +2089,26 @@ function DraftPhoto({
   );
 }
 
-// "Dressing your model" over the photo draft's image while it is drawn (design 04): the sweep, the
-// title and the pieces it is wearing. Native twin: DressingVeil in DraftLook.tsx.
+// "Dressing your model" over the photo draft's image while it is drawn (design 04): the picture
+// blurred under a cream veil, the sparkle disc, the title in serif italic, the pieces it is
+// wearing and a progress line. Native twin: DressingVeil in DraftLook.tsx.
 function DressingVeil({ title, line }: { title: string; line: string }) {
   return (
-    <>
-      <ScanLine />
-      <div
-        role="status"
-        className="pointer-events-none absolute top-[42%] left-1/2 z-10 flex max-w-[80%] -translate-x-1/2 flex-col items-center gap-1 rounded-xl bg-bg px-4 py-2.5 text-center font-sans text-ink"
+    <div
+      role="status"
+      className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-bg/60 px-12 text-center text-ink"
+    >
+      <span className="flex size-11 items-center justify-center rounded-pill bg-surface-raised shadow-sm">
+        <Icon name="ask" size={19} className="text-accent-inspire" />
+      </span>
+      <span className="font-display text-[22px] italic leading-tight">{title}</span>
+      {line ? <span className="font-sans text-[11px] text-ink-muted">{line}</span> : null}
+      <span
+        aria-hidden
+        className="relative mt-1.5 h-0.5 w-[120px] overflow-hidden rounded-pill bg-hairline"
       >
-        <span className="text-[10px] uppercase tracking-[0.2em]">{title}</span>
-        {line ? <span className="text-ink-muted text-xs">{line}</span> : null}
-      </div>
-    </>
+        <span className="absolute inset-y-0 left-0 w-[46%] animate-[robes-progress_1.4s_ease-in-out_infinite] rounded-pill bg-ink motion-reduce:animate-none" />
+      </span>
+    </div>
   );
 }

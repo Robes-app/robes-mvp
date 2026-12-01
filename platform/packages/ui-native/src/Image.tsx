@@ -16,6 +16,8 @@ export interface ImageProps {
   // Where a cropped photo keeps its middle; centred unless the surface says.
   contentPosition?: ImageContentPosition;
   recyclingKey?: string;
+  // Softens the photograph under a veil (a look's picture while her model is drawn).
+  blurRadius?: number;
   className?: string;
   testID?: string;
 }
@@ -29,6 +31,7 @@ export function Image({
   contentFit = 'cover',
   contentPosition,
   recyclingKey,
+  blurRadius,
   className,
   testID,
 }: ImageProps) {
@@ -55,6 +58,7 @@ export function Image({
         contentFit={contentFit}
         {...(contentPosition ? { contentPosition } : {})}
         recyclingKey={recyclingKey}
+        {...(blurRadius ? { blurRadius } : {})}
         transition={200}
         accessible={false}
         style={{ width: '100%', height: '100%' }}
