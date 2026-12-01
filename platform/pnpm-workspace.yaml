@@ -47,6 +47,10 @@ overrides:
   undici@>=8.0.0 <8.12.2: '>=8.12.2 <9'
   # GHSA-ghv9-86vm-4v8m (cross-spawn, Windows only; via the Expo CLI).
   cross-spawn@>=7.0.0 <7.1.0: '>=7.1.0 <8'
+  # GHSA-37g9-w4hg-h9qr (ws, memory exhaustion via unbounded pongs; via Metro and the Expo CLI's
+  # dev servers, and Next's dev tooling).
+  ws@>=8.0.0 <8.23.0: '>=8.23.0 <9'
+  ws@>=7.0.0 <7.5.14: '>=7.5.14 <8'
 
 auditConfig:
   # No patched release yet; each runs only in the build and test toolchain (Expo CLI, Metro, Jest,
