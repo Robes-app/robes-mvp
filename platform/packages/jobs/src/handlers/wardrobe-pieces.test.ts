@@ -1,5 +1,9 @@
 import { AiError, createFakeProvider } from '@robes/ai';
-import { closetCategoriesIn, fakeOutput } from '@robes/ai/prompts/wardrobe-pieces';
+import {
+  closetCategoriesIn,
+  fakeDetailOutput,
+  fakeFindOutput,
+} from '@robes/ai/prompts/wardrobe-pieces';
 import { verifiedUserId } from '@robes/db';
 import { describe, expect, it, vi } from 'vitest';
 import { JobError } from '../runtime';
@@ -15,8 +19,11 @@ function setup(
     status?: string[];
     master?: boolean | 'forbidden';
     closet?: boolean;
+    // The first step's answer, over the fixture's.
     output?: object;
     aiError?: AiError;
+    // A piece whose detail read fails, by its name.
+    detailFails?: string;
   } = {},
 ) {
   const statuses = [...(opts.status ?? ['ready'])];
@@ -74,10 +81,14 @@ function setup(
         generateImage: vi.fn(),
       }
     : createFakeProvider({
-        'wardrobe.pieces': (req) => ({
-          ...fakeOutput(closetCategoriesIn(req.user)),
+        'wardrobe.pieces.find': (req) => ({
+          ...fakeFindOutput(closetCategoriesIn(req.user)),
           ...opts.output,
         }),
+        'wardrobe.pieces.detail': (req) =>
+          opts.detailFails && req.user.includes(`"${opts.detailFails}"`)
+            ? { not: 'valid' }
+            : { ...fakeDetailOutput(req.user), ai_generated_notes: 'Read on its own.' },
       });
   const handler = createWardrobePiecesHandler({
     ai: ai as never,
@@ -118,10 +129,24 @@ describe('wardrobe_pieces handler', () => {
       `uploads/${USER}/77777771-7777-4777-8777-777777777777/original`,
     );
     expect(onGenerated).toHaveBeenCalledTimes(3);
+    // Two steps (wardrobe-pieces v5): the pieces, then each one's fields, each on the ledger.
     expect(ledger.record).toHaveBeenCalledWith(
-      expect.objectContaining({ feature: 'wardrobe.pieces', status: 'ok' }),
+      expect.objectContaining({ feature: 'wardrobe.pieces.find', status: 'ok' }),
     );
-    const out = writeStage.mock.calls[0]?.[1] as {
+    const features = (ledger.record.mock.calls as unknown as Array<[{ feature: string }]>).map(
+      ([line]) => line.feature,
+    );
+    expect(features.filter((f) => f === 'wardrobe.pieces.detail')).toHaveLength(3);
+    // The names first, as soon as the pieces are found (Edit look redesign 02), then the read.
+    expect(writeStage.mock.calls[0]?.[1]).toEqual({
+      assetId: ASSET,
+      foundPieces: [
+        { label: 'Cream long-sleeve t-shirt', category: 'Tops' },
+        { label: 'Black leggings', category: 'Bottoms' },
+        { label: 'White running shoes', category: 'Shoes' },
+      ],
+    });
+    const out = writeStage.mock.calls.at(-1)?.[1] as {
       assetId: string;
       readPieces: Array<{ label: string; match: unknown; cropAssetId: string; itemDna: object }>;
     };
@@ -134,10 +159,27 @@ describe('wardrobe_pieces handler', () => {
     expect(out.readPieces[2]?.match).toEqual({ pieceId: SHOES, confidence: 0.8 });
     expect(out.readPieces[0]?.match).toBeNull();
     expect(out.readPieces[0]?.itemDna).toBeDefined();
+    // Each piece's fields come from its own read.
+    expect((out.readPieces[0] as { notes?: string }).notes).toBe('Read on its own.');
+  });
+
+  it('keeps a piece whose own read fails, with what the first step found', async () => {
+    const { run, writeStage } = setup({ detailFails: 'Black leggings' });
+    await expect(run()).resolves.toEqual({ status: 'succeeded' });
+    const out = writeStage.mock.calls.at(-1)?.[1] as {
+      readPieces: Array<{ label: string; category: string; notes: string | null }>;
+    };
+    expect(out.readPieces.map((p) => p.label)).toEqual([
+      'Cream long-sleeve t-shirt',
+      'Black leggings',
+      'White running shoes',
+    ]);
+    expect(out.readPieces[1]).toMatchObject({ category: 'Bottoms' });
+    expect(out.readPieces[1]?.notes ?? '').toBe('');
   });
 
   it('asks for a cutout of every piece not worn, when her phone sent what it lifted', async () => {
-    const out = fakeOutput();
+    const out = fakeFindOutput();
     const [, leggings] = out.pieces;
     if (!leggings) throw new Error('fixture');
     leggings.worn = true;
