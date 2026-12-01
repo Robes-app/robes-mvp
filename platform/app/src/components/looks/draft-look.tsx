@@ -18,7 +18,7 @@ import {
   type Wish,
   wishRow,
 } from '@robes/contracts';
-import { errors, lookbook, looks as looksCopy, wardrobe } from '@robes/copy';
+import { lookbook, looks as looksCopy, wardrobe } from '@robes/copy';
 import { readsAsThey } from '@robes/core/avatar';
 import { isTerminalJobStatus } from '@robes/core/jobs';
 import {
@@ -77,6 +77,7 @@ import { useCaptureRack } from '@/lib/capture-rack';
 import { dayReturn } from '@/lib/day-origin';
 import { errorCopy } from '@/lib/error-copy';
 import { usePhotoFiling } from '@/lib/file-photo';
+import { takeFoundWish } from '@/lib/found-wish';
 import { onRackIds, useLookEditor } from '@/lib/look-editor';
 import { useImageStage } from '@/lib/look-images';
 import { isDraftsFull, useLetGo, useRefreshLooks, useSaveLook } from '@/lib/look-states';
@@ -1104,26 +1105,35 @@ function DraftBody({
       markFiling(row.key, null);
     }
   };
-  const foundToWishlist = async (row: RackRow) => {
-    const before = editor.rack.rows;
-    markFiling(row.key, d.addingWishlist);
-    const wish = await capture.saveWish(row.key);
-    markFiling(row.key, null);
-    if (!wish) {
-      toast({ message: errors.internal });
-      return;
-    }
-    toast({
-      message: copy.capture.sheet.wished,
-      action: {
-        label: wardrobe.undo,
-        onAction: () => {
-          editor.setRows(before);
-          void api.call('wishlist.delete', { params: { id: wish.id } }).catch(() => undefined);
-        },
-      },
-    });
+  // Add to wishlist runs Review piece on the found piece (03b), as a photo added on the Wishlist
+  // does, with its crop already cut; the wish comes back here as the look opens again (03c).
+  // Native twin: DraftLook.tsx.
+  const foundToWishlist = (row: RackRow) => {
+    const read = row.proposal?.capture;
+    if (!read) return;
+    const found = { readId: read.readId, index: read.index, key: row.key, lookId: look.id };
+    router.push(`/wardrobe/review?to=wishlist&found=${encodeURIComponent(JSON.stringify(found))}`);
   };
+  // A wish handed back from Review piece: the found row becomes it (the filled rose heart), behind
+  // a toast whose Undo puts the found row back and lets the wish go.
+  useEffect(() => {
+    for (const row of editor.rack.rows) {
+      const wish = takeFoundWish(row.key);
+      if (!wish) continue;
+      const before = editor.rack.rows;
+      capture.matchWish(row.key, wish);
+      toast({
+        message: copy.capture.sheet.wished,
+        action: {
+          label: wardrobe.undo,
+          onAction: () => {
+            editor.setRows(before);
+            void api.call('wishlist.delete', { params: { id: wish.id } }).catch(() => undefined);
+          },
+        },
+      });
+    }
+  });
   // A × (a swipe on the phone) takes a found piece off the look; Undo in the toast puts it back.
   const removeFound = (key: string) => {
     capture.remove(key);
@@ -1917,7 +1927,7 @@ function DraftBody({
         capture={capture}
         onClose={() => setNewPiece(null)}
         onWardrobe={(row) => void foundToWardrobe(row)}
-        onWishlist={(row) => void foundToWishlist(row)}
+        onWishlist={foundToWishlist}
         onSwap={(row) =>
           setPicker({ swap: { key: row.key, name: row.name, category: row.category } })
         }

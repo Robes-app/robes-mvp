@@ -577,7 +577,6 @@ export const lookbook = {
     findingPieces: 'Finding the pieces',
     // A found piece on its way to her wardrobe or wishlist, before the server answers.
     addingWardrobe: 'Adding to your wardrobe…',
-    addingWishlist: 'Adding to your wishlist…',
     pillDress: 'Dress your model',
     pillUpdate: 'Update model',
     dressingModel: 'Dressing your model',

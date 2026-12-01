@@ -1,8 +1,9 @@
-import { lookbook, ui, wardrobe } from '@robes/copy';
+import { lookbook, ui } from '@robes/copy';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { LookCapture } from '../src/features/capture/LookCapture';
 import { DraftLook } from '../src/features/looks/DraftLook';
+import { handFoundWish } from '../src/features/looks/found-wish';
 import { errorReply, mockFetch, renderWithApi } from './support/api';
 import { ASSET_ID, JOB_ID, LOOK_ID, look, piece } from './support/fixtures';
 import { mockRouter } from './support/router';
@@ -318,7 +319,13 @@ test('Find the pieces: a row per piece, each its hanger +; Looks like your… li
 test('while the pieces are found, the photo says Finding the pieces', async () => {
   mockFetch({
     ...draftRoutes(),
-    [`GET /jobs/${JOB_ID}`]: { id: JOB_ID, kind: 'wardrobe_pieces', status: 'running', stage: 'queued', output: {} },
+    [`GET /jobs/${JOB_ID}`]: {
+      id: JOB_ID,
+      kind: 'wardrobe_pieces',
+      status: 'running',
+      stage: 'queued',
+      output: {},
+    },
   });
   await renderWithApi(
     <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
@@ -507,7 +514,8 @@ test('Add to wardrobe files the found piece at once; Undo puts the row back and 
   expect(await screen.findByText(copy.sheet.added)).toBeTruthy();
   await waitFor(() =>
     expect(
-      (calls.filter((c) => c.method === 'PATCH').at(-1)?.body as { pieces: unknown[] }).pieces,
+      (calls.filter((c) => c.method === 'PATCH').at(-1)?.body as { pieces?: unknown[] } | undefined)
+        ?.pieces,
     ).toEqual([{ pieceId: SHOES, role: null }]),
   );
   await fireEvent.press(screen.getByRole('button', { name: ui.undo }));
@@ -556,23 +564,39 @@ const lastProposals = (calls: ReturnType<typeof mockFetch>) =>
       | undefined
   )?.proposals;
 
-test('Add to wishlist files the found piece as a wish on the rack, with Undo', async () => {
+// 03b–03c (Edit look redesign, 1 Dec): Add to wishlist runs Review piece on the found piece,
+// which files the wish and hands it back; the look files the row as that wish, behind Undo.
+test('Add to wishlist opens Review piece on the found piece; the wish it hands back takes the row', async () => {
   const calls = mockFetch({
     ...draftRoutes(),
-    [`POST /wardrobe/photo-reads/${JOB_ID}/wishes`]: wishOf({ label: 'Leggings' }),
+    [`DELETE /wishlist/items/${WISH}`]: { id: WISH, deleted: true },
   });
   await renderWithApi(
     <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
   );
   await fireEvent.press(await screen.findByTestId('capture-find'));
   await screen.findByTestId('capture-rack-rack');
+  const found = calls.find(
+    (c) => c.method === 'PATCH' && (c.body as { proposals?: unknown[] }).proposals?.length === 3,
+  )?.body as { proposals: Array<{ key: string; name: string }> };
+  const leggings = found.proposals.find((p) => p.name === 'Leggings')?.key as string;
   await openSheet('Leggings');
   await fireEvent.press(screen.getByTestId('found-wishlist'));
-  await waitFor(() =>
-    expect(calls.find((c) => c.path.endsWith('/wishes'))?.body).toEqual({ index: 1 }),
-  );
+  expect(mockRouter.push).toHaveBeenCalledWith({
+    pathname: '/wardrobe/review',
+    params: {
+      to: 'wishlist',
+      found: JSON.stringify({ readId: JOB_ID, index: 1, key: leggings, lookId: LOOK_ID }),
+    },
+  });
+  // Back from Review piece with the wish: the row is the wish, and Undo lets it go.
+  handFoundWish(leggings, wishOf({ label: 'Leggings' }) as never);
+  await fireEvent.press(screen.getByRole('tab', { name: lookbook.savedLook.tabs.details }));
+  await fireEvent.press(screen.getByRole('tab', { name: lookbook.savedLook.tabs.pieces }));
   await waitFor(() => expect(lastProposals(calls)?.[1]?.wishlistItemId).toBe(WISH));
   expect(await screen.findByText(copy.sheet.wished)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: ui.undo }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
 });
 
 test('a read that fails says so with Retry, and the photo is kept', async () => {

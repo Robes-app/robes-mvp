@@ -41,6 +41,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, Text as RNText, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PinnedAction } from '@/components/PinnedAction';
+import { handFoundWish } from '@/features/looks/found-wish';
 import { isTerminal } from '@/features/looks/ideas';
 import { CropThumb } from '@/features/photo-pieces/PhotoFrame';
 import { nativeAnalytics } from '@/lib/analytics';
@@ -91,11 +92,16 @@ export function Review({
   from,
   shots,
   link,
+  found,
 }: {
   to: AddDestination;
   from: 'camera' | 'roll' | null;
   shots: readonly ReviewShot[];
   link: string | null;
+  // A piece found in a look's photo, filed to her wishlist from the found-piece sheet (Edit look
+  // redesign 03b, 1 Dec): Review piece on that one piece, no camera step, its crop already cut;
+  // Add to wishlist files it alone and hands the wish back to the look (`handFoundWish`).
+  found?: { readId: string; index: number; key: string };
 }) {
   const api = useApiClient();
   const router = useRouter();
@@ -132,6 +138,7 @@ export function Review({
       const job = shot.jobId ? session.jobs.get(shot.jobId) : undefined;
       if (!shot.jobId || !job || !isTerminal(job)) continue;
       for (const piece of job.output.readPieces ?? []) {
+        if (found && piece.index !== found.index) continue;
         out.push({
           key: `${shot.jobId}:${piece.index}`,
           group: shot.jobId,
@@ -152,7 +159,7 @@ export function Review({
       });
     }
     return out;
-  }, [session.shots, session.jobs, held]);
+  }, [session.shots, session.jobs, held, found]);
 
   // Photographs whose read has not landed: each holds a "Reading the details…" row.
   const readingShots = session.shots.filter((s) => {
@@ -204,6 +211,25 @@ export function Review({
     if (adding || reading > 0 || kept.length === 0) return;
     setAdding(true);
     setFailed(false);
+    if (found) {
+      const entry = kept[0];
+      try {
+        const wish = await api.call('photoReads.wish', {
+          params: { id: found.readId },
+          input: {
+            index: found.index,
+            edits: fileEdits(entry?.base.label ?? '', entry ? (changes[entry.key] ?? {}) : {}),
+          },
+        });
+        handFoundWish(found.key, wish);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.route('wishlist.list') });
+        router.back();
+      } catch {
+        setFailed(true);
+        setAdding(false);
+      }
+      return;
+    }
     try {
       for (const { group, answers } of bulkGroups(entries, removed, changes)) {
         const labelOf = (i: number) =>
