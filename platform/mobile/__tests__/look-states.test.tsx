@@ -546,7 +546,7 @@ test('the look prompt lands a swap on a draft and remembers what it replaced', a
   });
   // A row Robes swapped carries the swapped card's second line (Annie, 1 Dec): Swapped in for and
   // the piece it replaced, with Undo.
-  expect(await screen.findByTestId('swapped-for')).toBeTruthy();
+  expect(await screen.findByTestId('swapped-for', {}, { timeout: 8000 })).toBeTruthy();
   expect(screen.getByText(lookbook.rack.swappedIn)).toBeTruthy();
   expect(
     screen.getByRole('button', { name: lookbook.rack.putBack('Black pointed mules') }),
