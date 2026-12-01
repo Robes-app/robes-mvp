@@ -338,7 +338,7 @@ test('while the pieces are found, the photo says Finding the pieces and the rows
   expect(screen.getAllByTestId('capture-finding-named')).toHaveLength(1);
 });
 
-// Annie, 27 Nov (ported from #281): × says it isn't that one, and her next likeliest piece, when
+// Annie, 27 Nov (ported from PR 281): × says it isn't that one, and her next likeliest piece, when
 // the read kept one, takes its place.
 test('× on Looks like your… offers her next likeliest piece', async () => {
   const BOOTS = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
