@@ -3,12 +3,16 @@
 import { queryKeys, useApi, useApiMutation } from '@robes/api-client/react';
 import type { UpdateWishInput, Wish } from '@robes/contracts';
 import { wardrobe as copy } from '@robes/copy';
+import { shopAsk, wishAction } from '@robes/core/shop';
 import { shopName } from '@robes/core/wardrobe';
 import { Button, ErrorText, Skeleton, Tabs, useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useAnalytics } from '@/components/analytics-provider';
+import { useFeatures } from '@/components/features';
+import { useShopFill } from '@/components/shop/shop-parts';
+import { ShopLink } from '@/components/shop/shop-piece';
 import { errorCopy } from '@/lib/error-copy';
 import { PieceToggle } from './piece-card';
 import { type FieldInput, type PieceField, PieceFieldSheet } from './piece-field-sheet';
@@ -102,6 +106,8 @@ export function WishDetail({ id }: { id: string }) {
     onError: (err) => toast({ message: errorCopy(err) }),
   });
   const remove = useRemoveWish();
+  const features = useFeatures();
+  const [, fillShop] = useShopFill();
   if (query.isError) return <ErrorText>{errorCopy(query.error)}</ErrorText>;
   const wish = query.data;
   if (!wish) {
@@ -114,6 +120,25 @@ export function WishDetail({ id }: { id: string }) {
     );
   }
   const values = wishValues(wish);
+  const action = wishAction({ link: wish.sourceUrl !== null, shopOpen: features.shop });
+  // The Shop opens with its box filled from the wish and not sent, as Shop this piece does.
+  const find = () => {
+    fillShop(
+      shopAsk({ name: wish.label, colour: wish.color, category: wish.category, brand: wish.brand }),
+    );
+    router.push('/wardrobe/shop');
+  };
+  const toWardrobe = (variant: 'primary' | 'outline') => (
+    <Button
+      variant={variant}
+      block
+      loading={promote.isPending}
+      onClick={() => promote.mutate({ params: { id: wish.id } })}
+      data-testid="wish-to-wardrobe"
+    >
+      {copy.wishlist.toWardrobe}
+    </Button>
+  );
   return (
     <div className={`mx-auto flex w-full max-w-xl flex-col ${pieceFooterRoom}`}>
       <PieceHeader
@@ -158,22 +183,9 @@ export function WishDetail({ id }: { id: string }) {
             }
           />
           {update.isError ? <ErrorText>{errorCopy(update.error)}</ErrorText> : null}
-          {/* Her way to the shop stays on the wish (Annie, 2 Dec). */}
-          {wish.sourceUrl ? (
-            <div className="flex flex-col gap-1.5">
-              <a
-                href={wish.sourceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                referrerPolicy="no-referrer"
-                onClick={() => track('shop_opened', { from: 'wish' })}
-                data-testid="wish-shop-link"
-                className="self-start font-sans text-ink-muted text-sm underline underline-offset-4 hover:text-ink focus-visible:outline-[1.5px] focus-visible:outline-focus-ring focus-visible:outline-offset-2"
-              >
-                {values.sourceLabel ? copy.shop.shopAt(values.sourceLabel) : copy.piece.openShop}
-              </a>
-            </div>
-          ) : null}
+          {/* Save to wardrobe (PRD, 2 Dec): a quiet outline at the end of the page, as Delete piece
+              is on her own; the footer's button is the way to the shop. */}
+          {action === 'save' ? null : toWardrobe('outline')}
         </div>
         <PieceFieldSheet
           piece={values}
@@ -188,15 +200,20 @@ export function WishDetail({ id }: { id: string }) {
       {/* The style box stands where the footer does, so the footer steps aside for it. */}
       {style.open ? null : (
         <PieceFooter beside={<StyleSparkle onClick={style.show} />}>
-          <Button
-            variant="primary"
-            block
-            loading={promote.isPending}
-            onClick={() => promote.mutate({ params: { id: wish.id } })}
-            data-testid="wish-to-wardrobe"
-          >
-            {copy.wishlist.toWardrobe}
-          </Button>
+          {action === 'shop' && wish.sourceUrl ? (
+            <ShopLink
+              url={wish.sourceUrl}
+              retailer={values.sourceLabel ?? null}
+              onOpen={() => track('shop_opened', { from: 'wish' })}
+              testId="wish-shop-link"
+            />
+          ) : action === 'save' ? (
+            toWardrobe('primary')
+          ) : (
+            <Button variant="primary" block onClick={find} data-testid="wish-find">
+              {copy.wishlist.find}
+            </Button>
+          )}
         </PieceFooter>
       )}
     </div>

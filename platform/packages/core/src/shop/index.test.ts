@@ -10,6 +10,7 @@ import {
   shopPicture,
   shopSend,
   topCeiling,
+  wishAction,
 } from './index';
 
 describe('marketFor', () => {
@@ -180,5 +181,16 @@ describe('shopSend', () => {
       glyph: 'spin',
       ready: false,
     });
+  });
+});
+
+describe('wishAction', () => {
+  it('shops a link, whether or not the Shop is open', () => {
+    expect(wishAction({ link: true, shopOpen: true })).toBe('shop');
+    expect(wishAction({ link: true, shopOpen: false })).toBe('shop');
+  });
+  it('finds the piece when there is no link, and never while the Shop is shut', () => {
+    expect(wishAction({ link: false, shopOpen: true })).toBe('find');
+    expect(wishAction({ link: false, shopOpen: false })).toBe('save');
   });
 });

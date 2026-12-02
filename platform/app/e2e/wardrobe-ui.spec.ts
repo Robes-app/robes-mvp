@@ -224,13 +224,14 @@ test('a wish becomes a piece from Save to wardrobe on its page, and removal can 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(wishes.getByText('Silk scarf')).toBeVisible();
 
-  // Save to wardrobe, in the wish's footer, asks nothing: the wish becomes a piece, and the page
-  // the piece's.
+  // Save to wardrobe asks nothing: the wish becomes a piece, and the page the piece's. It is the
+  // outline at the end of the page, or the footer's one button while the Shop is shut and the wish
+  // has no link (PRD amendment, 2 Dec).
   await wishes.getByRole('link', { name: 'Black leather loafers' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Black leather loafers' }),
   ).toBeVisible();
-  await page.getByTestId('piece-footer').getByRole('button', { name: 'Save to wardrobe' }).click();
+  await page.getByTestId('wish-to-wardrobe').click();
   await expect(page.getByText('Saved to your wardrobe', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/piece\/[0-9a-f-]{36}$/);
   await page.goto('/wardrobe/wishlist');

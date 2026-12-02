@@ -32,7 +32,7 @@ appId: host.exp.Exponent
     timeout: 10000
 - tapOn: 'See your wishlist'
 - tapOn: 'Silk scarf'
-# Save to wardrobe stands in the wish's sticky footer.
+# Save to wardrobe: the outline at the end of the wish's page, or its footer's button with the Shop shut.
 - tapOn:
     id: 'wish-to-wardrobe'
 # Saved, it is her piece: its page offers the favourite star.

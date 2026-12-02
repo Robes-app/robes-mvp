@@ -1,7 +1,8 @@
 import { wardrobe } from '@robes/copy';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Pressable } from 'react-native';
+import { useShopFill } from '../src/features/shop/ShopParts';
 import { ShopPiece } from '../src/features/shop/ShopPiece';
 import { ShopView } from '../src/features/shop/ShopView';
 import { errorReply, mockFetch, renderWithApi } from './support/api';
@@ -196,6 +197,27 @@ test('a search that finds nothing says so in one line', async () => {
   await fireEvent.changeText(screen.getByTestId('shop-field'), 'sparkly skirt');
   await fireEvent.press(screen.getByTestId('shop-send'));
   expect(await screen.findByText(copy.nothing)).toBeTruthy();
+});
+
+// Find this piece, from a wish (PRD, 2 Dec): the words handed over fill the box and are not sent.
+test('words handed to the Shop fill its box, ready to send, with nothing searched', async () => {
+  const calls = mockFetch({});
+  function Handing() {
+    const [, hand] = useShopFill();
+    // biome-ignore lint/correctness/useExhaustiveDependencies: handed once, as a wish's page does.
+    useEffect(() => {
+      hand('Black leather loafers shoes Toteme');
+    }, []);
+    return <ShopView />;
+  }
+  await renderWithApi(<Handing />);
+  await waitFor(() =>
+    expect(screen.getByTestId('shop-field').props.value).toBe('Black leather loafers shoes Toteme'),
+  );
+  expect(screen.getByTestId('shop-send').props.accessibilityState).toEqual(
+    expect.objectContaining({ disabled: false }),
+  );
+  expect(calls.some((c) => c.path.endsWith('/shop/search'))).toBe(false);
 });
 
 // A Shop piece's page (Shop tab design, 2 Dec).

@@ -22,6 +22,12 @@ const copy = wardrobe.shop;
 export type ShopSurface = 'wardrobe' | 'swap' | 'add';
 
 const SHOP_ASKED_KEY = ['shop', 'asked'] as const;
+const SHOP_FILL_KEY = ['shop', 'fill'] as const;
+
+// Words handed to the Wardrobe's Shop from another page (a wish's Find this piece): the box opens
+// filled with them and not sent. They ride in memory, never the address. Native twin: useShopFill
+// in mobile/src/features/shop/ShopParts.tsx.
+export const useShopFill = () => useSessionValue<string | null>(SHOP_FILL_KEY, null);
 
 // The Shop's one search (look prompt PRD H; Shop tab design, 2 Dec): the words in the box, what
 // she sent, and the catalogue's answer to it. Nothing is asked until she sends. On the Wardrobe

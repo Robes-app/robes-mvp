@@ -1,5 +1,6 @@
 import { wardrobe } from '@robes/copy';
 import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { FlatList, View } from 'react-native';
 import { useTabScroll } from '@/components/TabScreen';
 import { CardTile, TileToggle } from '@/features/wardrobe/PieceCard';
@@ -10,6 +11,7 @@ import {
   ShopStatus,
   shopDetail,
   shopPiece,
+  useShopFill,
   useShopSearch,
 } from './ShopParts';
 import { useShopWishes } from './shop-wishes';
@@ -24,6 +26,13 @@ export function ShopView() {
   const shop = useShopSearch('wardrobe');
   const wishes = useShopWishes('wardrobe');
   const tabScroll = useTabScroll();
+  const [fill, setFill] = useShopFill();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per handoff, not per render.
+  useEffect(() => {
+    if (fill === null) return;
+    shop.fill(fill);
+    setFill(null);
+  }, [fill]);
   const router = useRouter();
   return (
     <View className="flex-1">
