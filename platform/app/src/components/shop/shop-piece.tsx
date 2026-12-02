@@ -94,7 +94,6 @@ export function ShopPiece({ id }: { id: string }) {
           <p className="font-display text-[22px] text-ink leading-[1.1]">
             {formatPrice(item.price, item.currency)}
           </p>
-          <p className="font-sans text-[10px] text-ink-faint leading-[1.4]">{copy.note}</p>
         </div>
       </article>
       <PieceFooter

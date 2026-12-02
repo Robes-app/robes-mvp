@@ -130,7 +130,7 @@ test('a wish reads as the rack card: Category · Brand, its price and "Not yours
 
 // A wish's page (canvas 3b, PRD rev 3 §7.3; piece pages design, 2 Dec): the piece's anatomy with
 // Brand and Shop, WEARING with its rows waiting for their data, and the footer's Save to wardrobe
-// beside the sparkle. No Delete piece and no "I bought this"; her link to the shop stays, with what Robes may earn.
+// beside the sparkle. No Delete piece and no "I bought this"; her link to the shop stays.
 test('a wish opens its page: Brand and Shop, a note saves as the wish’s, Save to wardrobe promotes at once', async () => {
   const calls = mockFetch({
     [`GET /wishlist/items/${WISH_ID}`]: {
@@ -151,7 +151,7 @@ test('a wish opens its page: Brand and Shop, a note saves as the wish’s, Save 
   expect(screen.queryByTestId('delete-piece')).toBeNull();
   expect(screen.queryByText('I bought this')).toBeNull();
   expect(screen.getByTestId('wish-shop-link')).toBeTruthy();
-  expect(screen.getByText(wardrobe.shop.note)).toBeTruthy();
+  expect(screen.queryByText(/may earn/)).toBeNull();
   // The bar's heart is full; the footer holds the one button and the sparkle.
   expect(screen.getByTestId('wish-heart').props.accessibilityState).toEqual(
     expect.objectContaining({ selected: true }),

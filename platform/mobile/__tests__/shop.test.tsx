@@ -46,7 +46,7 @@ const WISH_ID = wish.id;
 beforeEach(() => jest.clearAllMocks());
 
 // Shop tab design, 2 Dec: the prompt and the four starters at rest; a starter fills the box and
-// searches at once; then one line (Robes may earn) and the pieces, with no count.
+// searches at once; then the pieces, with no count.
 test('at rest: the prompt and the starters; a starter fills the box and searches at once', async () => {
   const calls = mockFetch({ 'GET /shop/search': { items: [jeans] } });
   await renderWithApi(<ShopView />);
@@ -65,7 +65,7 @@ test('at rest: the prompt and the starters; a starter fills the box and searches
   expect(calls[0]?.url).toContain('/shop/search?q=A+raincoat');
   // Searched: the starters give way to the results; no count, and no line over them.
   expect(screen.queryByText(copy.startWith)).toBeNull();
-  expect(screen.queryByText(copy.note)).toBeNull();
+  expect(screen.queryByText(/may earn/)).toBeNull();
   expect(screen.queryByText(wardrobe.header.count(1))).toBeNull();
   // The tile: the brand, the name and the price.
   expect(screen.getByText('COS')).toBeTruthy();
@@ -207,8 +207,8 @@ test('a Shop piece’s page: its eyebrow and price, and the footer’s link to t
   expect(screen.getByText(/Bottoms ·/)).toBeTruthy();
   expect(screen.getByText('COS')).toBeTruthy();
   expect(screen.getByText('€89')).toBeTruthy();
-  // That Robes may earn is said here, by the link out, and nowhere on the results.
-  expect(screen.getByText(copy.note)).toBeTruthy();
+  // No line on what Robes may earn, for now (Annie, 2 Dec: not seen on other apps).
+  expect(screen.queryByText(/may earn/)).toBeNull();
   const foot = within(screen.getByTestId('piece-footer'));
   expect(foot.getByTestId('shop-piece-save')).toBeTruthy();
   await fireEvent.press(foot.getByRole('button', { name: copy.shopAt('cos.com') }));

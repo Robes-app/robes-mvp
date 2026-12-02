@@ -257,10 +257,9 @@ export function ShopTile({
 
 const SKELETONS = ['a', 'b', 'c', 'd'] as const;
 
-// What stands under the prompt once she has asked (ShopResults artboard): one line saying Robes
-// may earn, then the tiles, two across on a phone; one line when nothing was found; the error line
-// when it failed. No count. Nothing before a search. Native twin:
-// mobile/src/features/shop/ShopParts.tsx.
+// What stands under the prompt once she has asked (ShopResults artboard): the tiles, two across
+// on a phone; one line when nothing was found; the error line when it failed. No count. Nothing
+// before a search. Native twin: mobile/src/features/shop/ShopParts.tsx.
 export function ShopResults({
   shop,
   children,

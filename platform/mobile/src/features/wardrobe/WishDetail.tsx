@@ -183,7 +183,7 @@ export function WishDetail({ id }: { id: string }) {
             }
           />
           {update.isError ? <ErrorText>{errorMessage(update.error)}</ErrorText> : null}
-          {/* Her way to the shop stays on the wish (Annie, 2 Dec), with what Robes may earn. */}
+          {/* Her way to the shop stays on the wish (Annie, 2 Dec). */}
           {wish.sourceUrl ? (
             <View className="gap-0.5">
               <Pressable
@@ -199,9 +199,6 @@ export function WishDetail({ id }: { id: string }) {
                   {values.sourceLabel ? copy.shop.shopAt(values.sourceLabel) : copy.piece.openShop}
                 </Text>
               </Pressable>
-              <Text size="caption" tone="muted">
-                {copy.shop.note}
-              </Text>
             </View>
           ) : null}
         </View>
