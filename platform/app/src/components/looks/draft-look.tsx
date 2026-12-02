@@ -1225,7 +1225,7 @@ function DraftBody({
   // Robes' look opens on the tiles and hers on the list; either opens on the list once more than
   // two in five of its pieces have no photograph to tile (Annie, 18 Nov). Read on every render, so
   // wishes that load after the look still count. Native twin: DraftLook.tsx.
-  const rackLayout = pickedLayout ?? rackLayoutFor(look.composedByRobes, rows.map(imageOf));
+  const rackLayout = pickedLayout ?? rackLayoutFor(look, rows.map(imageOf));
   // A wish on the rack opens its own page (Annie, 15 Nov); a piece Robes picked that the look
   // holds opens as a piece to find until she adds it (ProposalDetail, Annie 24 Nov).
   const hrefOf = (row: RackRow) =>

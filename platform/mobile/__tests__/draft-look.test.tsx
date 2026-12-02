@@ -1404,15 +1404,16 @@ test('once a piece hangs, the toggle on the tabs line turns the rows to small ph
   expect(await screen.findByTestId(`rack-row-${PIECE_ID}`)).toBeTruthy();
 });
 
-// A look Robes made from her words opens on its pieces' photographs (Annie, 16 Nov).
-test('a draft Robes made opens its rack on the photographs', async () => {
+// A draft opens on the list, even one Robes made from her words, photographs and all: the list is
+// where she edits (Annie, 2 Dec; reverses 16 Nov for drafts).
+test('a draft Robes made opens its rack on the list', async () => {
   mockFetch({
     ...BASE,
     [`GET /looks/${LOOK_ID}`]: draftOf({ composedByRobes: true, source: 'generated' }),
   });
   await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
-  expect(await screen.findByTestId('rack-grid-tile')).toBeTruthy();
-  expect(screen.queryByTestId(`rack-row-${PIECE_ID}`)).toBeNull();
+  expect(await screen.findByTestId(`rack-row-${PIECE_ID}`)).toBeTruthy();
+  expect(screen.queryByTestId('rack-grid-tile')).toBeNull();
 });
 
 // Add a photo to a look (Capture PRD flow 3): the Add a photo card opens the camera that only

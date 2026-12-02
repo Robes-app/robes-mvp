@@ -1294,7 +1294,7 @@ function DraftBody({
   // Robes' look opens on the tiles and hers on the list; either opens on the list once more than
   // two in five of its pieces have no photograph to tile (Annie, 18 Nov). Read on every render, so
   // wishes that load after the look still count. Web twin: draft-look.tsx.
-  const rackLayout = pickedLayout ?? rackLayoutFor(look.composedByRobes, rows.map(imageOf));
+  const rackLayout = pickedLayout ?? rackLayoutFor(look, rows.map(imageOf));
   // At rest a row opens its piece (PRD §6.1), a wish its wish; a proposal Robes made has no page.
   const heldProposal = (row: RackRow) =>
     !!row.proposal && look.proposals.some((p) => p.key === row.key);
