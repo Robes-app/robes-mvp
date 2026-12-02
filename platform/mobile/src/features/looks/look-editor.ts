@@ -166,9 +166,11 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       await inFlight.current;
       const input = note === undefined ? {} : { note };
       // A look Robes framed redraws its frame, until she dresses it on her model (`shot`): from
-      // then on the picture in front is hers, and only it is redrawn (Annie, 1 Dec).
+      // then on the picture in front is hers, and only it is redrawn (Annie, 1 Dec). A draft is
+      // always drawn on her model, as Dress your model draws it: one picture, right the first
+      // time, and no Dress your model once it is saved (Annie, 2 Dec).
       const { status } =
-        look.frame || (look.setId && !look.shot)
+        look.status !== 'draft' && (look.frame || (look.setId && !look.shot))
           ? await api.call('looks.frame', { params: { id: look.id }, input })
           : await api.call('looks.renderOnModel', { params: { id: look.id }, input });
       await queryClient.invalidateQueries({

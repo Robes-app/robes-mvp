@@ -444,7 +444,8 @@ test('the draft photo carries no Adjust model image', async () => {
 // thumbs down the chip stands alone, her words its note.
 test('a draft Robes made is asked about; Restyle it all re-writes it from her words', async () => {
   const SET = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-  const draft = draftOf({ setId: SET, setIndex: 0 });
+  // Already dressed on her model: opened, it is asked about at once.
+  const draft = draftOf({ setId: SET, setIndex: 0, model: piece().image, onModel: 'ready' });
   const calls = mockFetch({
     ...BASE,
     'GET /wardrobe/items': { items: [piece()], nextCursor: null },
@@ -475,6 +476,81 @@ test('a draft Robes made is asked about; Restyle it all re-writes it from her wo
   expect(screen.getByTestId('draft-prompt')).toBeTruthy();
   expect(await screen.findByText(`${fb.restyle.label} · “more casual”`)).toBeTruthy();
   expect(screen.getByText(fb.restyle.work(''))).toBeTruthy();
+});
+
+// Annie, 2 Dec: a draft Robes made is dressed on her model as it opens, by Dress your model's
+// draw (a sunglasses edit on a framed draft clipped them to the coat, and saving it brought Dress
+// your model back). Under the veil at once; never a Robes frame, and no pill.
+test('a draft Robes made is dressed on her model as it opens, under the veil, never framed', async () => {
+  const SET = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const calls = mockFetch({
+    ...BASE,
+    'GET /wardrobe/items': { items: [piece()], nextCursor: null },
+    [`GET /looks/${LOOK_ID}`]: draftOf({ setId: SET, setIndex: 0, composedByRobes: true }),
+    [`POST /looks/${LOOK_ID}/render`]: { jobId: MADE_JOB, status: 'queued' },
+  });
+  await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
+  expect(await screen.findByText(lookbook.draft.dressingModel)).toBeTruthy();
+  await waitFor(() =>
+    expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/render'))).toBe(true),
+  );
+  expect(calls.some((c) => c.path.endsWith('/frame'))).toBe(false);
+  expect(screen.queryByTestId('model-pill-dress')).toBeNull();
+});
+
+// A draft Robes framed before 2 Dec is redrawn on her model when its pieces change, never framed
+// again: her model then leads, and a save brings back no Dress your model.
+test('a framed draft is redrawn on her model, not as a new frame', async () => {
+  const SET = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const ASKED = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const framed = draftOf({
+    setId: SET,
+    setIndex: 0,
+    composedByRobes: true,
+    frame: true,
+    image: piece().image,
+    model: piece().image,
+  });
+  const calls = mockFetch({
+    ...BASE,
+    'GET /wardrobe/items': { items: [piece()], nextCursor: null },
+    [`GET /looks/${LOOK_ID}`]: framed,
+    [`POST /looks/${LOOK_ID}/render`]: { jobId: MADE_JOB, status: 'queued' },
+    [`POST /looks/${LOOK_ID}/frame`]: { jobId: MADE_JOB, status: 'queued' },
+    [`POST /looks/${LOOK_ID}/ask`]: { jobId: ASKED, status: 'queued' },
+    [`GET /jobs/${ASKED}`]: {
+      id: ASKED,
+      kind: 'look_ask',
+      status: 'succeeded',
+      stage: 'done',
+      output: {
+        ask: {
+          intent: 'picture',
+          reply: '',
+          swaps: [],
+          back: [],
+          backAll: false,
+          styled: [],
+          draft: '',
+          rule: '',
+          noticed: false,
+          picture: 'sunglasses on her head',
+        },
+      },
+      error: null,
+      cancelRequested: false,
+      createdAt: '2026-10-15T10:00:00.000Z',
+      updatedAt: '2026-10-15T10:00:00.000Z',
+      finishedAt: '2026-10-15T10:00:01.000Z',
+    },
+  });
+  await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
+  await fireEvent.changeText(await openPrompt(), 'sunglasses on her head');
+  await fireEvent.press(dock().getByTestId('prompt-send'));
+  await waitFor(() =>
+    expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/render'))).toBe(true),
+  );
+  expect(calls.some((c) => c.path.endsWith('/frame'))).toBe(false);
 });
 
 // On iOS's own sheet (phase 3) the close puts the bar away first, then asks: iOS presents

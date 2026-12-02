@@ -175,12 +175,13 @@ export function suggestedLooksRepo(db: Db) {
 
     // ↻ on a suggestion, or Dress it again on a draft from the prompt box: the same row re-written
     // in place (the frame comes again; a draft's working notes go with the old rack).
-    // The frame it draws next is claimed in the same write (see mintSet).
+    // The frame it draws next is claimed in the same write (see mintSet). A draft claims none: it
+    // is drawn on her model, as she opens it (Annie, 2 Dec).
     async rewrite(
       userId: UserId,
       lookId: string,
       spec: Pick<SuggestedSpec, 'name' | 'note' | 'pieces' | 'proposals'>,
-      claim: { frameKey: string; jobId: string },
+      claim: { frameKey: string; jobId: string } | null,
     ): Promise<boolean> {
       return db.transaction().execute(async (trx) => {
         const res = await trx
@@ -194,10 +195,14 @@ export function suggestedLooksRepo(db: Db) {
             edits: null,
             frameAssetId: null,
             frameKey: null,
-            renderStatus: 'pending',
-            renderKey: `frame:${claim.frameKey}`,
-            renderJobId: claim.jobId,
-            renderClaimedAt: sql`now()`,
+            ...(claim
+              ? {
+                  renderStatus: 'pending',
+                  renderKey: `frame:${claim.frameKey}`,
+                  renderJobId: claim.jobId,
+                  renderClaimedAt: sql`now()`,
+                }
+              : {}),
             updatedAt: sql`now()`,
           })
           .where('userId', '=', userId)

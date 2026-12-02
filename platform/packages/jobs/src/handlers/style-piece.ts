@@ -802,15 +802,21 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           // The pieces she chose to build the day around stay on the rack through a re-dress.
           aroundIds: (set.data.around ?? []).map((p) => p.pieceId),
         });
+        // A draft is drawn on her model as she opens it, never framed (Annie, 2 Dec: a framed draft
+        // drew the waistcoat over the coat, and asked for Dress your model again once saved).
+        const onHer = found.look.status === 'draft';
         if (
-          !(await deps.suggested.rewrite(ctx.userId, input.lookId, spec, {
-            frameKey: specKey(spec, found.look.pictureNote),
-            jobId: ctx.jobId,
-          }))
+          !(await deps.suggested.rewrite(
+            ctx.userId,
+            input.lookId,
+            spec,
+            onHer ? null : { frameKey: specKey(spec, found.look.pictureNote), jobId: ctx.jobId },
+          ))
         ) {
           throw new JobError('not_found');
         }
         await ctx.writeStage('text', { setId: found.look.setId, lookIds: [input.lookId] });
+        if (onHer) return { status: 'succeeded' };
         await frame(ctx, {
           lookId: input.lookId,
           setIndex: found.look.setIndex ?? 0,
@@ -1001,14 +1007,18 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           anchorWish,
         }),
       );
-      // The hero's frame is claimed with the mint, before the set is exposed (no second draw).
+      // The hero's frame is claimed with the mint, before the set is exposed (no second draw). A
+      // draft claims none: her model is dressed in it as it opens, by the same draw as Dress your
+      // model, so its one picture is right the first time (Annie, 2 Dec).
       const [heroSpec] = specs;
       const lookIds = deps.suggested
         ? await deps.suggested.mintSet(
             ctx.userId,
             setId,
             specs,
-            heroSpec ? { setIndex: 0, frameKey: specKey(heroSpec), jobId: ctx.jobId } : undefined,
+            heroSpec && !draft
+              ? { setIndex: 0, frameKey: specKey(heroSpec), jobId: ctx.jobId }
+              : undefined,
             { status: draft ? 'draft' : 'suggested' },
           )
         : [];
@@ -1023,10 +1033,12 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
         ...(occasion ? { occasion } : {}),
       });
 
-      // Only the first frame is drawn now; the others when she reaches them (UX-09).
+      // Only the first frame is drawn now; the others when she reaches them (UX-09). A draft's
+      // picture is drawn on her model as it opens.
       const [hero] = ways;
       const [heroId] = lookIds;
       if (!hero || !heroSpec || !heroId) return { status: 'partial', artifactId: setId };
+      if (draft) return { status: 'succeeded', artifactId: setId };
       const landed = await frame(ctx, {
         lookId: heroId,
         setIndex: 0,
