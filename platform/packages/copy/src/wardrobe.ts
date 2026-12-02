@@ -408,6 +408,10 @@ export const wardrobe = {
       next: 'Next piece, or review when you’re done',
       ready: (n: number): string => (n === 1 ? '1 piece ready' : `${n} pieces ready`),
       review: (n: number): string => `Review ${n}`,
+      // While her photos are still on their way: Review waits on the last of them, and said
+      // nothing, so it read as stuck (testers, 2 Dec). Onboarding's camera says the same.
+      uploaded: (n: number, total: number): string => `${n} of ${total} photos uploaded`,
+      notUploaded: 'This photo couldn’t upload',
       close: 'Close',
       photos: 'Choose from your photos',
       // The strip's waiting tile, from the moment her photos are chosen until they arrive (the
