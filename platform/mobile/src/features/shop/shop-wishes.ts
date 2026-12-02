@@ -9,6 +9,11 @@ import type { ShopSurface } from './ShopParts';
 
 const copy = wardrobe.shop;
 
+// A piece the catalogue no longer holds (or no longer sells in her market) cannot be saved: it
+// says so in the Shop's own words, not as something Robes lost.
+const goneOr = (err: unknown, other: string): string =>
+  (err as { code?: string } | null)?.code === 'not_found' ? copy.gone : other;
+
 // Which Shop pieces she has saved, by the catalogue's id: the wish each became, or null while it
 // is being filed (the heart is already full).
 export type ShopWishMap = Readonly<Record<string, Wish | null>>;
@@ -101,7 +106,7 @@ export function useShopWishes(surface: ShopSurface) {
         },
         (err: unknown) => {
           move({ type: 'dropped', productId: item.id });
-          toast.show({ message: errorMessage(err) });
+          toast.show({ message: goneOr(err, errorMessage(err)) });
           throw err;
         },
       )

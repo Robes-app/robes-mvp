@@ -131,7 +131,7 @@ export function ShopField({
       className="flex-row items-center gap-2 border-rule-mid bg-surface-raised"
       style={[
         { height: 52, borderRadius: 14, borderWidth: FINE_EDGE, paddingLeft: 16, paddingRight: 12 },
-        raised ? shadowNative.sheet : null,
+        raised ? shadowNative.float : null,
       ]}
     >
       <SheetField

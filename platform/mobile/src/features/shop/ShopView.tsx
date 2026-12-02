@@ -33,11 +33,12 @@ export function ShopView() {
         data={shop.asked === null ? [] : (shop.results.data?.items ?? [])}
         keyExtractor={(item) => item.id}
         numColumns={2}
-        contentContainerClassName="px-4 pt-5 pb-8"
+        contentContainerClassName="px-4 pb-8"
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
-          // The band above holds only the tabs: the prompt stands in the page (PRD, Resting).
-          <View className="gap-4 px-1 pb-4">
+          // The band above holds only the tabs: the prompt stands in the page (PRD, Resting). The
+          // room over it is the header's own: the tab's list sets its container's top padding.
+          <View className="gap-4 px-1 pt-5 pb-4">
             <ShopField shop={shop} raised />
             {shop.asked === null ? <ShopStarters shop={shop} /> : <ShopStatus shop={shop} />}
           </View>

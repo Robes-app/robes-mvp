@@ -85,8 +85,11 @@ async function readProduct(
     logger.warn({ reason: err.message }, failed);
     throw new ApiError('capacity');
   }
-  if (!item || item.price > priceCeiling(profile.investmentLevel, item.category, market.currency))
+  if (!item || item.price > priceCeiling(profile.investmentLevel, item.category, market.currency)) {
+    // Which of the two it was, for whoever reads the log; she reads one line either way.
+    logger.info({ reason: item ? 'over_ceiling' : 'gone' }, 'shop_product_not_found');
     throw new ApiError('not_found');
+  }
   return item;
 }
 

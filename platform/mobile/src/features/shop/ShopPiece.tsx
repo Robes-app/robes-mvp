@@ -115,7 +115,14 @@ export function ShopPiece({ id }: { id: string }) {
             style={{ fontFamily: fonts.sansRegular, fontSize: 10, letterSpacing: 2.2 }}
           >
             {brand ? eyebrow.slice(0, eyebrow.length - brand.length) : eyebrow}
-            {brand ? <Text className="text-accent-warm">{brand}</Text> : null}
+            {brand ? (
+              <Text
+                className="text-accent-warm uppercase"
+                style={{ fontFamily: fonts.sansRegular, fontSize: 10, letterSpacing: 2.2 }}
+              >
+                {brand}
+              </Text>
+            ) : null}
           </Text>
           <Text style={{ fontFamily: fonts.displayRegular, fontSize: 22, lineHeight: 24 }}>
             {formatPrice(item.price, item.currency) ?? ''}

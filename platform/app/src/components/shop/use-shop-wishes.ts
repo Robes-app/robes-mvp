@@ -65,7 +65,7 @@ export function useShopWishes(surface: 'wardrobe' | 'swap' | 'add') {
         },
         (err) => {
           move({ type: 'unsaved', productId });
-          toast({ message: errorCopy(err) });
+          toast({ message: err.code === 'not_found' ? copy.gone : errorCopy(err) });
           throw err;
         },
       )
