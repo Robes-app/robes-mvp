@@ -16,7 +16,7 @@
     "./prompts/wardrobe-pieces": "./src/prompts/wardrobe-pieces/v5.ts",
     "./prompts/wardrobe-detail": "./src/prompts/wardrobe-detail/v1.ts",
     "./prompts/style-piece/v2": "./src/prompts/style-piece/v2.ts",
-    "./prompts/look-ask": "./src/prompts/look-ask/v6.ts"
+    "./prompts/look-ask": "./src/prompts/look-ask/v7.ts"
   },
   "scripts": {
     "test": "vitest run",

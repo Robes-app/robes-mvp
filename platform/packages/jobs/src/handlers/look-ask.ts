@@ -159,31 +159,31 @@ export function createLookAskHandler(deps: LookAskDeps): JobHandler {
       });
       // What Robes asked and its answer are kept 30 days (SEC-82), so a change can be replayed.
       const prompt = `${system}\n\n${user}`;
-      let out: Output;
-      try {
-        const res = await deps.ai.generateJson({
-          feature: FEATURE,
-          capability: 'text.fast',
-          system,
-          user,
-          schema: Output,
-          maxOutputTokens: MAX_OUTPUT_TOKENS,
-          temperature: TEMPERATURE,
-          signal: ctx.signal,
-        });
-        await deps.ledger.record({
-          ...res.usage,
-          jobId: ctx.jobId,
-          userId: ctx.userId,
-          feature: FEATURE,
-          status: 'ok',
-          prompt,
-          response: res.data,
-        });
-        out = res.data;
-      } catch (err) {
-        if (err instanceof AiError) {
-          if (err.usage) {
+      // Every call is a ledger row, the failed ones too, so a retry shows as two.
+      const attempt = async (): Promise<Output> => {
+        try {
+          const res = await deps.ai.generateJson({
+            feature: FEATURE,
+            capability: 'text.fast',
+            system,
+            user,
+            schema: Output,
+            maxOutputTokens: MAX_OUTPUT_TOKENS,
+            temperature: TEMPERATURE,
+            signal: ctx.signal,
+          });
+          await deps.ledger.record({
+            ...res.usage,
+            jobId: ctx.jobId,
+            userId: ctx.userId,
+            feature: FEATURE,
+            status: 'ok',
+            prompt,
+            response: res.data,
+          });
+          return res.data;
+        } catch (err) {
+          if (err instanceof AiError && err.usage) {
             await deps.ledger.record({
               ...err.usage,
               jobId: ctx.jobId,
@@ -193,6 +193,22 @@ export function createLookAskHandler(deps: LookAskDeps): JobHandler {
               prompt,
             });
           }
+          throw err;
+        }
+      };
+      let out: Output;
+      try {
+        try {
+          out = await attempt();
+        } catch (err) {
+          // An answer cut off mid-JSON (or one that doesn't read) is asked once more, so she
+          // isn't sent back to retype her words (production, 28 Nov: 3 of ~38 asks). Any other
+          // failure — cancelled, timed out, blocked — is final.
+          if (!(err instanceof AiError) || err.code !== 'invalid_output') throw err;
+          out = await attempt();
+        }
+      } catch (err) {
+        if (err instanceof AiError) {
           if (err.code === 'cancelled') throw err;
           throw new JobError(`ai_${err.code}`);
         }
