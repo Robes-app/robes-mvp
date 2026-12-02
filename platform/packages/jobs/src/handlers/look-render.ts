@@ -546,6 +546,7 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
           fallback: set?.success ? set.data.fallback : false,
           pieceLabel: anchor?.label ?? null,
           piecePhoto,
+          pieceAssetId: anchor?.imageAssetId ?? null,
           model: ref.image,
           face: ref.face,
           figure: ref.figure,
