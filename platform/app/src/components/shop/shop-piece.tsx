@@ -9,12 +9,9 @@ import { buttonClasses, ErrorText, Skeleton, Text } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useAnalytics } from '@/components/analytics-provider';
-import { PieceToggle } from '@/components/wardrobe/piece-card';
 import { PieceFooter, pieceFooterRoom } from '@/components/wardrobe/piece-footer';
 import { PieceHeader } from '@/components/wardrobe/piece-header';
-import { StyleSparkle } from '@/components/wardrobe/piece-style';
 import { errorCopy } from '@/lib/error-copy';
-import { openStyled } from '@/lib/wish-style';
 import { ShopPicture } from './shop-parts';
 import { useShopWishes } from './use-shop-wishes';
 
@@ -75,34 +72,16 @@ export function ShopPiece({ id }: { id: string }) {
   }
   const saved = wishes.on(item.id);
   // Her wish's page takes this one's place; a failed save has already said so and stays here.
-  const toWish = (styled: boolean) =>
+  const toWish = () =>
     wishes.save(item).then(
-      (wish) => {
-        if (styled) openStyled(wish.id);
-        router.replace(`/wardrobe/wishlist/${wish.id}`);
-      },
+      (wish) => router.replace(`/wardrobe/wishlist/${wish.id}`),
       () => undefined,
     );
   const whole = copy.eyebrow(item.category, item.brand);
   const category = copy.eyebrow(item.category, null);
   return (
     <div className={`mx-auto flex w-full max-w-xl flex-col ${pieceFooterRoom}`}>
-      <PieceHeader
-        title={item.name}
-        back={BACK}
-        backLabel={copy.back}
-        trailing={
-          <PieceToggle
-            icon="heart"
-            place="bar"
-            on={saved}
-            label={saved ? copy.unwish(item.name) : copy.wish(item.name)}
-            // Saved from her results already: the heart lets it go, here as on its tile.
-            onToggle={() => (saved ? wishes.toggle(item) : void toWish(false))}
-            testId="shop-piece-heart"
-          />
-        }
-      />
+      <PieceHeader title={item.name} back={BACK} backLabel={copy.back} />
       <article className="flex flex-col gap-5" data-testid="shop-piece">
         <div className="-mx-5 bg-surface-raised p-10 md:mx-0 md:rounded-soft md:border md:border-hairline">
           <ShopPicture item={item} />
@@ -118,7 +97,25 @@ export function ShopPiece({ id }: { id: string }) {
           <p className="font-sans text-[10px] text-ink-faint leading-[1.4]">{copy.note}</p>
         </div>
       </article>
-      <PieceFooter beside={<StyleSparkle onClick={() => void toWish(true)} />}>
+      <PieceFooter
+        beside={
+          // Styled only once it is on her wishlist (Annie, 2 Dec): the disc here saves it.
+          <button
+            type="button"
+            aria-pressed={saved}
+            aria-label={saved ? copy.unwish(item.name) : copy.wish(item.name)}
+            title={saved ? copy.unwish(item.name) : copy.wish(item.name)}
+            // Saved from her results already: the heart lets it go, here as on its tile.
+            onClick={() => (saved ? wishes.toggle(item) : void toWish())}
+            data-testid="shop-piece-save"
+            className={`flex size-[52px] shrink-0 items-center justify-center rounded-pill border-[0.5px] border-rule-mid bg-surface-raised shadow-float focus-visible:outline-[1.5px] focus-visible:outline-focus-ring focus-visible:outline-offset-2 ${
+              saved ? 'text-accent-warm' : 'text-ink'
+            }`}
+          >
+            <Icon name="heart" size={20} filled={saved} />
+          </button>
+        }
+      >
         <ShopLink item={item} onOpen={() => track('shop_opened', { from: 'shop' })} />
       </PieceFooter>
     </div>

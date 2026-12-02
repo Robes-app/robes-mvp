@@ -12,7 +12,7 @@ import {
 import { Icon } from '@robes/icons/native';
 import { Button, fonts, Image, Text, useColor, useToast } from '@robes/ui-native';
 import { useRouter } from 'expo-router';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDockYield } from '@/features/looks/dock-yield';
@@ -25,10 +25,6 @@ import { PieceFooter, SparkleDisc } from './PieceFooter';
 
 const copy = wardrobe.piece;
 const CHIP_CLOSE = 30;
-// How long a screen takes to arrive. iOS presents no sheet over a screen still sliding in, so a
-// box asked for with the page (the Shop piece's sparkle) went up to nothing and the tap looked
-// dead (Annie, 2 Dec); it opens once the page has settled.
-const ARRIVE_MS = 600;
 
 // What the box needs of the piece or the wish it styles.
 export type StyleTarget = Pick<Piece, 'id' | 'label' | 'brand' | 'category' | 'image'>;
@@ -49,13 +45,11 @@ export function PieceStyle({
   wish = false,
   hidden,
   action,
-  startOpen = false,
 }: {
   piece: StyleTarget;
   wish?: boolean;
   hidden: boolean;
   action?: ReactNode;
-  startOpen?: boolean;
 }) {
   const api = useApiClient();
   const router = useRouter();
@@ -65,11 +59,6 @@ export function PieceStyle({
   const summary = useApi('wardrobe.summary', undefined, { enabled: wish });
   const owned = wish ? (summary.data?.total ?? null) : 1;
   const [state, setState] = useState<'spark' | 'bar' | 'thread'>('spark');
-  useEffect(() => {
-    if (!startOpen) return;
-    const arrived = setTimeout(() => setState('bar'), ARRIVE_MS);
-    return () => clearTimeout(arrived);
-  }, [startOpen]);
   const [prompt, setPrompt] = useState('');
   const [chosen, setChosen] = useState<Sources | null>(null);
   const sources = chosen ?? styleSources(wish, owned ?? 1);

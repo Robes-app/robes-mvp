@@ -26,15 +26,20 @@ export function PieceFooter({ children }: { children: ReactNode }) {
   );
 }
 
-// The round white sparkle beside the footer's button: Style this piece.
+// The round white disc beside the footer's button: the sparkle (Style this piece) on a wish, the
+// heart (save it) on a Shop piece, which is styled only once it is on her wishlist (Annie, 2 Dec).
 export function SparkleDisc({
   label,
   onPress,
   disabled = false,
+  icon = 'looks',
+  testID = 'prompt-spark',
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  icon?: 'looks' | 'heart';
+  testID?: string;
 }) {
   const ink = useColor('ink');
   return (
@@ -44,11 +49,11 @@ export function SparkleDisc({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      testID="prompt-spark"
+      testID={testID}
       className="items-center justify-center rounded-pill border-rule-mid bg-surface-raised"
       style={[shadowNative.float, { width: SPARKLE, height: SPARKLE, borderWidth: FINE_EDGE }]}
     >
-      <Icon name="looks" size={20} color={ink} />
+      <Icon name={icon} size={20} color={ink} />
     </Pressable>
   );
 }

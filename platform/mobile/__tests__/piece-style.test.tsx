@@ -70,23 +70,20 @@ test('while another sheet of the page is open the footer stands and the box stay
   expect(screen.queryByTestId('prompt-scrim')).toBeNull();
 });
 
-// A wish's footer is its own button with the sparkle beside it; opened to be styled, the box is up.
-test('with the page’s own button the sparkle stands beside it, and `startOpen` opens the box', async () => {
+// A wish's footer is its own button with the sparkle beside it.
+test('with the page’s own button the sparkle stands beside it', async () => {
   mockFetch({ 'GET /wardrobe/summary': { total: 4, categories: [] } });
   await renderWithApi(
     <PieceStyle
       piece={coat}
       wish
       hidden={false}
-      startOpen
       action={<Button onPress={jest.fn()}>{wardrobe.wishlist.toWardrobe}</Button>}
     />,
   );
   expect(screen.getByRole('button', { name: wardrobe.wishlist.toWardrobe })).toBeTruthy();
   expect(screen.getByRole('button', { name: copy.stylePiece })).toBeTruthy();
-  // The box goes up once the page has arrived, never while it is still sliding in.
   expect(screen.queryByTestId('piece-chip')).toBeNull();
-  expect(await screen.findByTestId('piece-chip', {}, { timeout: 3000 })).toBeTruthy();
 });
 
 // Style a piece on a wish (Annie, 24 Nov): styled with her wardrobe, to see if it is worth buying.

@@ -209,12 +209,16 @@ test('the heart in a wish’s bar lets it go behind Undo, and goes back', async 
   expect(screen.getByRole('button', { name: wardrobe.undo })).toBeTruthy();
 });
 
-// From a Shop piece's sparkle the wish's page opens with its style box up.
-test('a wish opened to be styled has its box up, the wish as its chip', async () => {
+// A piece is styled from its wish's page (Annie, 2 Dec): the page opens at rest, and its sparkle
+// puts the box up with the wish as its chip.
+test('a wish opens at rest; its sparkle puts the style box up, the wish as its chip', async () => {
   mockFetch({
     [`GET /wishlist/items/${WISH_ID}`]: wish,
     'GET /wardrobe/summary': { total: 4, categories: [] },
   });
-  await renderWithApi(<WishDetail id={WISH_ID} styling />);
+  await renderWithApi(<WishDetail id={WISH_ID} />);
+  const sparkle = await screen.findByRole('button', { name: wardrobe.piece.stylePiece });
+  expect(screen.queryByTestId('piece-chip')).toBeNull();
+  await fireEvent.press(sparkle);
   expect(await screen.findByTestId('piece-chip')).toBeTruthy();
 });

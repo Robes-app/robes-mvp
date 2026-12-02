@@ -81,7 +81,7 @@ export function wishInput(input: FieldInput): UpdateWishInput {
 // Seasons and Wear it for are drawn but wait for their data (Annie, 9 Nov). `styling`: the style
 // box is up as the page opens (from a Shop piece's sparkle). Web twin:
 // app/src/components/wardrobe/wish-detail.tsx.
-export function WishDetail({ id, styling = false }: { id: string; styling?: boolean }) {
+export function WishDetail({ id }: { id: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -218,7 +218,6 @@ export function WishDetail({ id, styling = false }: { id: string; styling?: bool
         piece={wish}
         wish
         hidden={field !== null}
-        startOpen={styling}
         action={
           <Button
             loading={promote.isPending}

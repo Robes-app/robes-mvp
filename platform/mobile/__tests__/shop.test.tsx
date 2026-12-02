@@ -210,41 +210,27 @@ test('a Shop piece’s page: its eyebrow and price, and the footer’s link to t
   // That Robes may earn is said here, by the link out, and nowhere on the results.
   expect(screen.getByText(copy.note)).toBeTruthy();
   const foot = within(screen.getByTestId('piece-footer'));
-  expect(foot.getByRole('button', { name: wardrobe.piece.stylePiece })).toBeTruthy();
+  expect(foot.getByTestId('shop-piece-save')).toBeTruthy();
   await fireEvent.press(foot.getByRole('button', { name: copy.shopAt('cos.com') }));
   expect(open).toHaveBeenCalledWith(jeans.url);
 });
 
-test('the page’s heart saves the piece and the wish’s page takes its place', async () => {
-  const calls = mockFetch({
-    [`GET /shop/products/${jeans.id}`]: jeans,
-    'POST /shop/wishes': wish,
-    'GET /wishlist/items': { items: [wish], nextCursor: null },
-  });
-  await renderWithApi(<ShopPiece id={jeans.id} />);
-  await fireEvent.press(await screen.findByRole('button', { name: copy.wish('Flare jeans') }));
-  expect(await screen.findByText(copy.wished)).toBeTruthy();
-  expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ productId: jeans.id });
-  await waitFor(() =>
-    expect(mockRouter.replace).toHaveBeenCalledWith({
-      pathname: '/wish/[id]',
-      params: { id: WISH_ID },
-    }),
-  );
-});
-
-test('the page’s sparkle saves it and opens the wish’s page on its style box', async () => {
+// Styled only once it is on her wishlist (Annie, 2 Dec): the footer's disc is the heart, no sparkle.
+test('the footer’s heart saves it and opens the wish’s page; the page has no sparkle', async () => {
   mockFetch({
     [`GET /shop/products/${jeans.id}`]: jeans,
     'POST /shop/wishes': wish,
     'GET /wishlist/items': { items: [wish], nextCursor: null },
   });
   await renderWithApi(<ShopPiece id={jeans.id} />);
-  await fireEvent.press(await screen.findByRole('button', { name: wardrobe.piece.stylePiece }));
+  expect(await screen.findByTestId('shop-piece-save')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: wardrobe.piece.stylePiece })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: copy.wish('Flare jeans') }));
+  expect(await screen.findByText(copy.wished)).toBeTruthy();
   await waitFor(() =>
     expect(mockRouter.replace).toHaveBeenCalledWith({
       pathname: '/wish/[id]',
-      params: { id: WISH_ID, style: '1' },
+      params: { id: WISH_ID },
     }),
   );
 });

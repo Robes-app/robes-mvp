@@ -122,9 +122,9 @@ export function PieceStyle({
 }
 
 // Whether a piece page's style box is open; opening it is counted.
-export function useStyleBox(initial = false) {
+export function useStyleBox() {
   const { track } = useAnalytics().analytics;
-  const [open, setOpen] = useState(initial);
+  const [open, setOpen] = useState(false);
   return {
     open,
     show: () => {

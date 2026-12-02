@@ -7,10 +7,9 @@ import { shopName } from '@robes/core/wardrobe';
 import { Button, ErrorText, Skeleton, Tabs, useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useAnalytics } from '@/components/analytics-provider';
 import { errorCopy } from '@/lib/error-copy';
-import { opensStyled, styledOpened } from '@/lib/wish-style';
 import { PieceToggle } from './piece-card';
 import { type FieldInput, type PieceField, PieceFieldSheet } from './piece-field-sheet';
 import { PieceFooter, pieceFooterRoom } from './piece-footer';
@@ -80,8 +79,7 @@ export function WishDetail({ id }: { id: string }) {
   const [field, setField] = useState<PieceField | null>(null);
   const [tab, setTab] = useState<TabLabel>(TABS[0]);
   // Opened from a Shop piece's sparkle, its style box is already up, that once.
-  const style = useStyleBox(opensStyled(id));
-  useEffect(() => styledOpened(), []);
+  const style = useStyleBox();
   const query = useApi('wishlist.get', { params: { id } });
   const { track } = useAnalytics().analytics;
   const update = useApiMutation('wishlist.update', {
