@@ -25,11 +25,11 @@ import {
   twinSpec,
 } from '@robes/core/avatar';
 import { categoryFromWords, detailOf, shapeOf } from '@robes/core/taxonomy';
-import type { StoredFrame, SystemRepositories } from '@robes/db';
+import type { StoredFrame, SystemRepositories, UserId } from '@robes/db';
 import { mediaKeys } from '@robes/media';
 import type { MediaStorage } from '@robes/media/storage';
 import { z } from 'zod';
-import { pieceReference } from '../piece-photo';
+import { pieceReference, proposalReference, type Reference } from '../piece-photo';
 import { JobError, type JobHandler } from '../runtime';
 import { drawSuggestedFrame, type FrameRackPiece, frameAnchor, modelReference } from './look-frame';
 import { frameSetting, StoredSet } from './style-piece';
@@ -105,6 +105,7 @@ const StoredRenderProposals = z
       brand: z.string().default(''),
       stillAssetId: z.uuid().nullable().optional().catch(null),
       capture: z.looseObject({ cropAssetId: z.uuid() }).nullable().optional().catch(null),
+      picture: z.string().nullable().optional().catch(null),
     }),
   )
   .catch([]);
@@ -133,7 +134,41 @@ export function renderProposals(raw: unknown) {
     color: p.color,
     brand: p.brand,
     photoAssetId: p.capture?.cropAssetId ?? p.stillAssetId ?? null,
+    picture: p.picture ?? null,
   }));
+}
+
+// Each proposal's picture, read once its asset is known to be a ready one of hers (a found crop,
+// a seed still in the shared catalog) or, failing that, from the Shop's CDN. By proposal key;
+// none where it has no picture or the cap is reached (`room` pictures at most, in rack order).
+async function proposalPhotos(
+  storage: LookRenderDeps['storage'],
+  readyAssets: SystemRepositories['modelRender']['readyAssets'] | undefined,
+  userId: UserId,
+  proposals: ReturnType<typeof renderProposals>,
+  room: number,
+): Promise<Map<string, Reference>> {
+  const ids = proposals.flatMap((p) => (p.photoAssetId ? [p.photoAssetId] : []));
+  const ready = readyAssets ? await readyAssets(userId, ids) : new Map<string, string | null>();
+  const out = new Map<string, Reference>();
+  let left = room;
+  for (const p of proposals) {
+    if (!p.key || out.has(p.key)) continue;
+    const assetId = p.photoAssetId && ready.has(p.photoAssetId) ? p.photoAssetId : null;
+    const photo =
+      left > 0
+        ? await proposalReference(storage, userId, {
+            assetId,
+            catalogBase: assetId ? (ready.get(assetId) ?? null) : null,
+            picture: assetId ? null : p.picture,
+          })
+        : null;
+    if (photo) {
+      left -= 1;
+      out.set(p.key, photo);
+    }
+  }
+  return out;
 }
 
 interface Plan {
@@ -283,10 +318,6 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
     // proposals — found in her photograph (its crop as the photo), or added by the prompt (a
     // wish, a new piece to shop: drawn from its name, as the frame draws them).
     const proposals = renderProposals(found.look.proposals);
-    const ready = await model.readyAssets(
-      ctx.userId,
-      proposals.flatMap((p) => (p.photoAssetId ? [p.photoAssetId] : [])),
-    );
     const pieces = [];
     for (const p of found.pieces) {
       let photo: Uint8Array | null = null;
@@ -310,16 +341,16 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
         detail: detailOf(p.detail),
       });
     }
+    const photos = await proposalPhotos(
+      deps.storage,
+      model.readyAssets,
+      ctx.userId,
+      proposals,
+      Math.max(0, MAX_PIECE_REFERENCES + 1 - references.length),
+    );
     for (const p of proposals) {
-      let photo: Uint8Array | null = null;
-      if (
-        references.length <= MAX_PIECE_REFERENCES &&
-        p.photoAssetId &&
-        ready.has(p.photoAssetId)
-      ) {
-        photo = await pieceReference(deps.storage, ctx.userId, p.photoAssetId).catch(() => null);
-      }
-      if (photo) references.push({ mimeType: 'image/jpeg', data: photo });
+      const photo = photos.get(p.key) ?? null;
+      if (photo) references.push(photo);
       pieces.push({
         name: p.name,
         category: p.category,
@@ -396,6 +427,14 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
     const styleCtx = await deps.styling.context(ctx.userId);
     const styling = StoredStyling.parse(found.look.styling ?? {});
     const proposals = StoredProposals.parse(found.look.proposals ?? []);
+    // A seeded look's pieces and Shop finds are shown by their pictures, not their names alone.
+    const photos = await proposalPhotos(
+      deps.storage,
+      deps.model?.readyAssets,
+      ctx.userId,
+      renderProposals(found.look.proposals),
+      MAX_PIECE_REFERENCES,
+    );
     const rack: (FrameRackPiece & { styled: string | null })[] = [
       ...found.pieces.map((p) => ({
         name: p.label,
@@ -414,6 +453,7 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
         color: p.color,
         brand: p.brand,
         imageAssetId: null,
+        photo: photos.get(p.key) ?? null,
         styled: styling[p.key] ?? null,
       })),
     ];
@@ -468,12 +508,15 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
       if (anchor?.image) references.push(anchor.image);
       if (anchor?.image && anchor.face) references.push(anchor.face);
       const pieces = [];
-      for (const p of rack) {
-        let photo: Uint8Array | null = null;
-        if (p.imageAssetId && references.length <= MAX_PIECE_REFERENCES) {
-          photo = await pieceReference(deps.storage, ctx.userId, p.imageAssetId).catch(() => null);
+      for (const { photo: proposed, ...p } of rack) {
+        let photo: InlineImage | null = null;
+        if (references.length <= MAX_PIECE_REFERENCES) {
+          const data = p.imageAssetId
+            ? await pieceReference(deps.storage, ctx.userId, p.imageAssetId).catch(() => null)
+            : null;
+          photo = data ? { mimeType: 'image/jpeg', data } : (proposed ?? null);
         }
-        if (photo) references.push({ mimeType: 'image/jpeg', data: photo });
+        if (photo) references.push(photo);
         pieces.push({ ...p, hasImage: Boolean(photo) });
       }
       const prompt = buildFrameRenderPrompt(

@@ -283,8 +283,8 @@ describe('look rendered on her model', () => {
       .where('id', 'in', [mine.id, hers.id])
       .execute();
     const ready = await system.modelRender.readyAssets(niall, [mine.id, pending.id, hers.id]);
-    expect([...ready]).toEqual([mine.id]);
-    expect(await system.modelRender.readyAssets(niall, [])).toEqual(new Set());
+    expect([...ready]).toEqual([[mine.id, null]]);
+    expect(await system.modelRender.readyAssets(niall, [])).toEqual(new Map());
   });
 
   // D21: her picture note sent asks for a fresh picture even when the key is the same.

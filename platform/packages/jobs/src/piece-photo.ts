@@ -1,4 +1,5 @@
-import { mediaKeys } from '@robes/media';
+import { shopPicture } from '@robes/core/shop';
+import { catalogMasterKey, mediaKeys } from '@robes/media';
 import type { MediaStorage } from '@robes/media/storage';
 
 // The picture of a piece the drawing step is shown (cutout brief, 21 Nov 2026): the piece cut
@@ -15,4 +16,59 @@ export async function pieceReference(
     .getObject(mediaKeys.cutoutReference(userId, assetId))
     .catch(() => null);
   return cutout ?? storage.getObject(mediaKeys.master(userId, assetId));
+}
+
+export type ReferenceMime = 'image/jpeg' | 'image/png' | 'image/webp';
+export interface Reference {
+  mimeType: ReferenceMime;
+  data: Uint8Array;
+}
+
+// Where a proposal's picture is, as the render knows it: a ready asset of hers (a crop found in
+// her photograph, or a seeded piece's still, whose file sits once in the shared catalog), or the
+// Shop catalogue's picture on its CDN (shopPicture has held it to that one origin).
+export interface ProposalPhoto {
+  assetId: string | null;
+  catalogBase: string | null;
+  picture: string | null;
+}
+
+const SHOP_PICTURE_MAX_BYTES = 8 * 1024 * 1024;
+const SHOP_PICTURE_TIMEOUT_MS = 10_000;
+const MIMES: readonly ReferenceMime[] = ['image/jpeg', 'image/png', 'image/webp'];
+
+// The picture of a piece Robes proposed, for the drawing step. Without one, or when it cannot be
+// read, null: the piece is drawn from its words, never failing the render. Seed stills and Shop
+// pictures were drawn from their names alone until 2 Dec 2026 (a sleeveless dress for a
+// long-sleeved one, brown pumps for black).
+export async function proposalReference(
+  storage: Pick<MediaStorage, 'getObject'>,
+  userId: string,
+  photo: ProposalPhoto,
+  fetcher: typeof fetch = fetch,
+): Promise<Reference | null> {
+  try {
+    if (photo.assetId && photo.catalogBase) {
+      const data = await storage.getObject(catalogMasterKey(photo.catalogBase));
+      return data ? { mimeType: 'image/jpeg', data } : null;
+    }
+    if (photo.assetId) {
+      const data = await pieceReference(storage, userId, photo.assetId);
+      return data ? { mimeType: 'image/jpeg', data } : null;
+    }
+    const url = shopPicture(photo.picture);
+    if (!url) return null;
+    const res = await fetcher(url, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(SHOP_PICTURE_TIMEOUT_MS),
+    });
+    const mimeType = res.headers.get('content-type')?.split(';')[0]?.trim() as ReferenceMime;
+    const length = Number(res.headers.get('content-length') ?? 0);
+    if (!res.ok || !MIMES.includes(mimeType) || length > SHOP_PICTURE_MAX_BYTES) return null;
+    const data = new Uint8Array(await res.arrayBuffer());
+    if (data.byteLength === 0 || data.byteLength > SHOP_PICTURE_MAX_BYTES) return null;
+    return { mimeType, data };
+  } catch {
+    return null;
+  }
 }

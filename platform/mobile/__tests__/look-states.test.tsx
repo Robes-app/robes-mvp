@@ -126,7 +126,7 @@ test('the Lookbook: Saved leads with drafts in progress; a suggestion is deleted
   await waitFor(() => expect(calls.some((c) => c.path.endsWith('/restore'))).toBe(true));
 });
 
-test('a seeded drop waiting: the Lookbook opens on Suggested under its header, each card signed by Robes', async () => {
+test('a seeded drop waiting: the Lookbook still opens on Saved; Suggested carries its header, each card signed by Robes', async () => {
   mockFetch({
     'GET /me': ME,
     'GET /looks': byStatus({
@@ -137,6 +137,10 @@ test('a seeded drop waiting: the Lookbook opens on Suggested under its header, e
     }),
   });
   await renderWithApi(<LooksView />);
+  // From the menu she lands on Saved, never pulled over to the drop (staging, 2 Dec 2026).
+  expect(await screen.findByText('Weekend navy')).toBeTruthy();
+  expect(screen.queryByText('Red sequins')).toBeNull();
+  await fireEvent.press(screen.getByRole('tab', { name: `${lookbook.tabs.suggested} 1` }));
   expect(await screen.findByText('Red sequins')).toBeTruthy();
   const drop = lookbook.seedDrops['xmas-2026'];
   expect(screen.getByText(drop?.title ?? '')).toBeTruthy();
@@ -147,7 +151,7 @@ test('a seeded drop waiting: the Lookbook opens on Suggested under its header, e
   // Each tab counts what it holds (never as a fraction).
   expect(screen.getByRole('tab', { name: `${lookbook.tabs.saved} 1` })).toBeTruthy();
   expect(screen.getByRole('tab', { name: `${lookbook.tabs.suggested} 1` })).toBeTruthy();
-  // A tap on Saved stays on Saved.
+  // Back on Saved, the drop's header goes with Suggested.
   await fireEvent.press(screen.getByRole('tab', { name: `${lookbook.tabs.saved} 1` }));
   expect(await screen.findByText('Weekend navy')).toBeTruthy();
   expect(screen.queryByText(lookbook.seedKeep, { exact: false })).toBeNull();

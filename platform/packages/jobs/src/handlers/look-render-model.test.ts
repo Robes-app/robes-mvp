@@ -22,6 +22,7 @@ function setup(
     pictureNote?: string | null;
     proposals?: object[];
     ready?: string[];
+    catalog?: Record<string, string>;
   } = {},
 ) {
   const model = {
@@ -65,8 +66,10 @@ function setup(
     failRender: vi.fn(async () => {}),
     model: vi.fn(async () => opts.twin),
     readyAssets: vi.fn(async (_u: string, ids: readonly string[]) => {
-      const ready = new Set(opts.ready ?? []);
-      return new Set(ids.filter((id) => ready.has(id)));
+      const ready = new Set([...(opts.ready ?? []), ...Object.keys(opts.catalog ?? {})]);
+      return new Map(
+        ids.filter((id) => ready.has(id)).map((id) => [id, opts.catalog?.[id] ?? null]),
+      );
     }),
   };
   const storage = {
@@ -142,6 +145,59 @@ describe('look_render on her model', () => {
     expect(req?.prompt).toContain('- IMAGE 3: the Straight blue jeans');
     expect(req?.prompt).toContain('- the Black loafers (Shoes by Sézane)');
     expect(req?.prompt).toContain('- the Silk scarf');
+  });
+
+  // Staging, 2 Dec 2026: a seeded look drawn on her model lost the dress's sleeves and turned
+  // black pumps brown — every piece went by its name, its picture never sent.
+  it('sends a seeded piece’s still from the shared catalog, and a Shop find’s picture', async () => {
+    const STILL = '99999999-9999-4999-8999-999999999999';
+    const fetcher = vi.fn(
+      async (_url: string, _init?: RequestInit) =>
+        new Response(new Uint8Array([7, 7]), { headers: { 'content-type': 'image/webp' } }),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    try {
+      const { run, storage, generateImage } = setup({
+        pieces: [],
+        proposals: [
+          {
+            key: 'p-dress',
+            name: 'Plisse Metallic Maxi Dress, Silver',
+            category: 'Dresses',
+            brand: 'Never Fully Dressed',
+            stillAssetId: STILL,
+          },
+          {
+            key: 'p-pump',
+            name: 'Penelope High Pump',
+            category: 'Shoes',
+            brand: 'The Row',
+            picture: 'https://cdn.trychannel3.com/p/penelope.webp',
+          },
+          // A picture anywhere but the Shop's CDN is never fetched.
+          { key: 'p-bag', name: 'Bag', category: 'Bags', picture: 'https://evil.example/x.jpg' },
+        ],
+        catalog: { [STILL]: 'catalog/seeds/xmas-2026/xmas-05-1' },
+      });
+      await expect(run()).resolves.toEqual({ status: 'succeeded' });
+      expect(storage.getObject).toHaveBeenCalledWith(
+        'catalog/seeds/xmas-2026/xmas-05-1/master.jpg',
+      );
+      expect(storage.getObject).not.toHaveBeenCalledWith(`media/${USER}/${STILL}/master.jpg`);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect(fetcher.mock.calls[0]?.[0]).toBe('https://cdn.trychannel3.com/p/penelope.webp');
+      const req = generateImage.mock.calls[0]?.[0];
+      expect(req?.references?.map((r) => r.mimeType)).toEqual([
+        'image/png',
+        'image/jpeg',
+        'image/webp',
+      ]);
+      expect(req?.prompt).toContain('- IMAGE 2: the Plisse Metallic Maxi Dress, Silver');
+      expect(req?.prompt).toContain('- IMAGE 3: the Penelope High Pump');
+      expect(req?.prompt).toContain('- the Bag');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('draws a look whose pieces are all found in her photograph, none filed', async () => {

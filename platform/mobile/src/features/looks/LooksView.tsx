@@ -13,7 +13,7 @@ import {
   Tabs,
 } from '@robes/ui-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, Text, View } from 'react-native';
 import { TabScreen, TabSticky } from '@/components/TabScreen';
 import { FilterRow } from '@/features/filters/FilterRow';
@@ -65,16 +65,11 @@ export function LooksView() {
   const filters = useLookFilters(all);
   const items = filters.filtered;
   const draftItems = drafts.data?.items ?? [];
-  // A seeded drop waiting in Suggested (the Christmas trial): the Lookbook opens there once, on
-  // arrival; a tap on Saved then stays on Saved. Web twin: lookbook.tsx.
+  // A seeded drop waiting in Suggested (the Christmas trial) heads that tab. The Lookbook itself
+  // always opens on Saved from the menu (staging, 2 Dec 2026); only a door naming the tab opens it.
+  // Web twin: lookbook.tsx.
   const seed = waitingSeed(suggested.data?.items ?? []);
   const drop = seed ? copy.seedDrops[seed] : undefined;
-  const landed = useRef(false);
-  useEffect(() => {
-    if (landed.current || !suggested.data) return;
-    landed.current = true;
-    if (seed && !params.tab) setTab('suggested');
-  }, [suggested.data, seed, params.tab]);
   // Each tab's count once it holds a look, and the tab in view's always (design "Suggested
   // looks": Saved 1 · Suggested 9, and Suggested 0 when the last has gone). Web twin: lookbook.tsx.
   const counted = lookbookCounts(tab, saved.data?.items.length, suggested.data?.items.length);

@@ -24,6 +24,8 @@ const CAMERA_COPY: ShotCameraCopy = {
   ready: copy.ready,
   done: copy.review,
   taken: old.taken,
+  uploaded: copy.uploaded,
+  notUploaded: copy.notUploaded,
 };
 
 // Wardrobe › Photo, the camera (Capture PRD 3c.2; canvas frame 3c): the shared ShotCamera, each
@@ -80,7 +82,17 @@ export function Camera() {
   return (
     <ShotCamera
       copy={CAMERA_COPY}
-      shots={shots}
+      // Each shot's upload shows on its tile: a spinner until its read has started, never a tick
+      // over a photo still on its way (testers, 2 Dec: Review n looked stuck under four ticks).
+      shots={shots.map((s) => ({
+        key: s.key,
+        uri: s.uri,
+        ...(s.failed
+          ? { upload: 'failed' as const }
+          : s.jobId
+            ? {}
+            : { upload: 'pending' as const }),
+      }))}
       max={REVIEW_MAX}
       canDone={canReview}
       onAdd={(photo) => void session.add(photo)}

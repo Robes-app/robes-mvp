@@ -296,6 +296,33 @@ describe('look_render: Robes’ frame of a look', () => {
     );
   });
 
+  // Staging, 2 Dec 2026: a seeded suggestion's pieces were drawn from their names alone.
+  it('shows a seeded piece by its still from the shared catalog', async () => {
+    const STILL = '99999999-9999-4999-8999-999999999999';
+    const cell = vi.fn(async () => undefined);
+    const readyAssets = vi.fn(async () => new Map([[STILL, 'catalog/seeds/xmas-2026/xmas-05-1']]));
+    const { run, generateImage, storage } = setup(
+      {
+        status: 'suggested',
+        proposals: [
+          {
+            key: 'p-dress',
+            name: 'Plisse Metallic Maxi Dress',
+            category: 'Dresses',
+            stillAssetId: STILL,
+          },
+        ],
+      },
+      { cell, readyAssets } as never,
+    );
+    await expect(run()).resolves.toEqual({ status: 'succeeded' });
+    expect(readyAssets).toHaveBeenCalledWith(USER, [STILL]);
+    expect(storage.getObject).toHaveBeenCalledWith('catalog/seeds/xmas-2026/xmas-05-1/master.jpg');
+    expect(generateImage.mock.calls[0]?.[0]?.prompt).toMatch(
+      /IMAGE \d+: the Plisse Metallic Maxi Dress/,
+    );
+  });
+
   // D21: her picture note rides every frame, re-dressed or drawn fresh; the rack is the rack.
   it('carries her picture note into the frame, re-dressed or drawn fresh', async () => {
     const redress = setup({ pictureNote: 'sleeves rolled up' });

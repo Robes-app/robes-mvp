@@ -114,6 +114,8 @@ export function ShotCamera({
   const full = shots.length >= max;
   const pending = shots.filter((s) => s.upload === 'pending').length;
   const savable = shots.filter((s) => s.upload !== 'failed').length;
+  // Ready means landed: a photo still uploading, or one that failed, is not counted yet.
+  const landed = shots.filter((s) => !s.upload).length;
   const rolled = useRef(false);
   useEffect(() => {
     if (!rollFirst || rolled.current) return;
@@ -184,7 +186,7 @@ export function ShotCamera({
       <View style={{ position: 'absolute', top: insets.top + 12, left: 16 }}>
         <CamDisc icon="close" label={copy.close} onPress={onClose} testID="piece-camera-close" />
       </View>
-      {shots.length ? (
+      {landed ? (
         <View
           pointerEvents="none"
           accessibilityLiveRegion="polite"
@@ -202,7 +204,7 @@ export function ShotCamera({
             maxFontSizeMultiplier={maxFontSizeMultiplier.control}
             style={{ ...LABEL, color: CAM_INK }}
           >
-            {copy.ready(shots.length)}
+            {copy.ready(landed)}
           </Text>
         </View>
       ) : null}

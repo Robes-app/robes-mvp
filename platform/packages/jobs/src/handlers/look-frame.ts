@@ -19,7 +19,7 @@ import {
 import type { SystemRepositories, UserId } from '@robes/db';
 import { mediaKeys } from '@robes/media';
 import type { MediaStorage } from '@robes/media/storage';
-import { pieceReference } from '../piece-photo';
+import { pieceReference, type Reference } from '../piece-photo';
 
 // Drawing Robes' frame of a suggested look (legacy /api/style's image loop, 2026-10-13): her
 // model's cell first when she has one, the key piece's photo, then each of her pieces' photographs
@@ -41,6 +41,8 @@ export interface FrameRackPiece {
   brand: string;
   // Her piece's photo, when it is hers.
   imageAssetId: string | null;
+  // A proposal's picture, already read (a seed still, a found crop, a Shop picture).
+  photo?: Reference | null;
   // What defines it, as her photo read it (silhouette_fit); none for a proposal.
   shape?: readonly string[];
   // Its one defining detail (wardrobe-analyse v6, or her words for it); none for a proposal.
@@ -206,14 +208,17 @@ export async function drawSuggestedFrame(
   for (const p of opts.rack) {
     // The same piece twice on the rack is drawn once.
     if (p.imageAssetId && drawn.has(p.imageAssetId)) continue;
-    let photo: Uint8Array | null = null;
+    let photo: Reference | null = null;
     if (p.imageAssetId && keyPhoto && keyOnRack && p.imageAssetId === opts.pieceAssetId) {
-      photo = keyPhoto;
+      photo = { mimeType: 'image/jpeg', data: keyPhoto };
     } else if (p.imageAssetId && references.length < cap) {
-      photo = await pieceReference(deps.storage, ctx.userId, p.imageAssetId).catch(() => null);
+      const data = await pieceReference(deps.storage, ctx.userId, p.imageAssetId).catch(() => null);
+      photo = data ? { mimeType: 'image/jpeg', data } : null;
+    } else if (p.photo && references.length < cap) {
+      photo = p.photo;
     }
     if (p.imageAssetId) drawn.add(p.imageAssetId);
-    if (photo) references.push({ mimeType: 'image/jpeg', data: photo });
+    if (photo) references.push(photo);
     pieces.push({
       name: p.name,
       category: p.category,
