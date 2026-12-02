@@ -162,6 +162,7 @@ export type { StoredModelPicks } from './model';
 export { OVERNIGHT_LEASE_HOURS, OVERNIGHT_LOCAL_HOUR, overnightKey } from './overnight';
 export { encodeCursor, type Page } from './paging';
 export type { PieceAnalysis } from './piece-analysis';
+export type { PieceFill } from './piece-fill';
 export type { PlanSlot } from './plan';
 export {
   EDITABLE_PROFILE_FIELDS,
