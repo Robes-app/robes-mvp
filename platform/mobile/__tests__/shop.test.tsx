@@ -187,7 +187,7 @@ test('a search that finds nothing says so in one line', async () => {
 
 // A Shop piece's page (Shop tab design, 2 Dec).
 test('a Shop piece’s page: its eyebrow and price, and the footer’s link to the shop', async () => {
-  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   mockFetch({ [`GET /shop/products/${jeans.id}`]: jeans });
   await renderWithApi(<ShopPiece id={jeans.id} />);
   expect(await screen.findByRole('header', { name: 'Flare jeans' })).toBeTruthy();

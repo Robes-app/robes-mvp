@@ -50,8 +50,8 @@ export function PieceHeader({
 }
 
 // The bar's one toggle (piece pages design, 2 Dec): a 44pt white disc on a fine edge, at the
-// right. The heart on a Shop piece and a wish (full once it is on her wishlist), the Hero Rack
-// star on a piece she owns; on is the glyph full in the rose. Web twin: BarToggle in
+// right. The heart on a Shop piece and a wish (full once it is on her wishlist), the
+// star (a favourite) on a piece she owns; on is the glyph full in the rose. Web twin: BarToggle in
 // app/src/components/wardrobe/piece-header.tsx.
 export function BarToggle({
   icon,
