@@ -79,6 +79,11 @@ export default function TabsLayout() {
           selected: { fontFamily: fonts.sansMedium, fontSize: 9.5, color: ink },
         }}
         minimizeBehavior={MINIMISES.has(pathname) ? 'onScrollDown' : 'never'}
+        // Before iOS 26 the system bar went see-through wherever a list met its edge, the labels
+        // floating over the page (tester on iOS 18.7, 1 Dec). Keep it on iOS's own bar material;
+        // from iOS 26 the system draws Liquid Glass and ignores both.
+        disableTransparentOnScrollEdge
+        blurEffect="systemChromeMaterial"
       >
         {TABS.map((tab) => (
           <NativeTabs.Trigger

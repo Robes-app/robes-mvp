@@ -95,6 +95,16 @@ describe('photo reads', () => {
     expect(await processing.markCutout(plain)).toBe(true);
     expect((await repos.assets.getForUser(ann, plain))?.hasCutout).toBe(true);
     expect(await processing.markCutout('00000000-0000-4000-8000-000000000000')).toBe(false);
+    // The re-cut lists what is shown cut out, a page at a time, and can put a rectangle back.
+    const listed = await processing.listCutouts(null, 500);
+    expect(listed).toEqual(expect.arrayContaining([crop, plain]));
+    expect(listed).toEqual([...listed].sort());
+    const [first] = [crop, plain].sort();
+    expect(await processing.listCutouts(first as string, 500)).not.toContain(first);
+    expect(await processing.clearCutout(plain)).toBe(true);
+    expect((await repos.assets.getForUser(ann, plain))?.hasCutout).toBe(false);
+    expect(await processing.listCutouts(null, 500)).not.toContain(plain);
+    expect(await processing.clearCutout('00000000-0000-4000-8000-000000000000')).toBe(false);
   });
 
   it('files each piece of a read once, however often the filing is retried', async () => {

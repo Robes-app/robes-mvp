@@ -53,6 +53,8 @@ export class WorkersStack extends RobesStack {
           ...db,
           GEMINI_API_KEY_SECRET_ARN: secrets.geminiApiKey,
           FAL_API_KEY_SECRET_ARN: secrets.falApiKey,
+          // key_piece and look_ask find real pieces in the Shop's catalogue (flag `shop`).
+          CHANNEL3_API_KEY_SECRET_ARN: secrets.channel3ApiKey,
         },
         // fetch: a pasted link's product photo, asked of the isolated fetcher (SEC-40).
         sendTo: ['notify', 'fetch'],

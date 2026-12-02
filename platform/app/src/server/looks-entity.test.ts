@@ -189,6 +189,47 @@ describe('a look’s frame', () => {
   });
 });
 
+// Annie, 1 Dec: a look Robes framed, dressed on her model when she asks; Robes' shot is kept.
+describe('a look Robes framed, dressed on her model', () => {
+  const RENDER = '55555555-5555-4555-8555-555555555555';
+  it('leads with her model once it lands, Robes’ shot kept beside it', async () => {
+    assets.set(FRAME, { id: FRAME, status: 'ready' });
+    assets.set(RENDER, { id: RENDER, status: 'ready' });
+    const dressed = row({
+      frameAssetId: FRAME,
+      renderAssetId: RENDER,
+      renderKey: 'twin:k:rack',
+      renderStatus: 'ready',
+    });
+    const [look] = await toLooks(USER, [dressed], NOW);
+    expect(look).toMatchObject({
+      frame: false,
+      model: { assetId: RENDER },
+      shot: { assetId: FRAME },
+      onModel: 'ready',
+    });
+  });
+
+  it('keeps Robes’ shot in front while her model is drawn, and when the frame is redrawn after', async () => {
+    assets.set(FRAME, { id: FRAME, status: 'ready' });
+    const drawing = row({ frameAssetId: FRAME, renderKey: 'twin:k:rack', renderStatus: 'pending' });
+    expect((await toLooks(USER, [drawing], NOW))[0]).toMatchObject({
+      frame: true,
+      shot: null,
+      onModel: 'pending',
+      model: { assetId: FRAME },
+    });
+    assets.set(RENDER, { id: RENDER, status: 'ready' });
+    const reframed = row({
+      frameAssetId: FRAME,
+      renderAssetId: RENDER,
+      renderKey: 'frame:k2',
+      renderStatus: 'ready',
+    });
+    expect((await toLooks(USER, [reframed], NOW))[0]).toMatchObject({ frame: true, shot: null });
+  });
+});
+
 // The picture is stale once the rack it was drawn for differs from the rack now (plan 2026-11-03).
 describe('a stale picture', () => {
   it('reads stale when the frame was drawn for another rack', async () => {

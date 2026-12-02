@@ -66,7 +66,7 @@ async function app(initialUrl = '/') {
 
 const ROUTES = {
   'GET /me': ME,
-  'GET /me/features': { trips: false },
+  'GET /me/features': { trips: false, shop: false },
   'GET /today': {
     date: '2026-10-01',
     hour: 9,

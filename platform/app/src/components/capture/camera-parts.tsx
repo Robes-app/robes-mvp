@@ -162,7 +162,7 @@ export function CamDisc({
 }
 
 // One line on glass over the frame: the hint, the review's question, or what went wrong.
-export function CamPill({ children, role }: { children: string; role?: 'alert' }) {
+export function CamPill({ children, role }: { children: string; role?: 'alert' | 'status' }) {
   return (
     <p
       role={role}

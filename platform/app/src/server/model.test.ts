@@ -500,11 +500,20 @@ describe('a look on her model', () => {
     expect((repos.looks.claimRender.mock.calls[0] as unknown[])[2]).toMatch(/^twin:k:/);
   });
 
-  it('never draws over Robes’ frame, nor a suggestion', async () => {
+  // Annie, 1 Dec: a look Robes framed — a suggestion, saved or not — dresses on her model when she
+  // asks; Robes' shot is kept beside it.
+  it('draws a look Robes framed, and a suggestion, on her model when she asks', async () => {
     repos.avatarCells.get.mockImplementation(readyCell);
-    look = { status: 'draft', frameAssetId: 'f', styling: {} };
-    await expect(renderOnModel(USER, req, LOOK)).rejects.toMatchObject({ code: 'conflict' });
-    look = { status: 'suggested', frameAssetId: null, styling: {} };
+    look = { status: 'saved', frameAssetId: 'f', styling: {} };
+    await renderOnModel(USER, req, LOOK);
+    look = { status: 'suggested', frameAssetId: 'f', styling: {} };
+    await renderOnModel(USER, req, LOOK);
+    expect(startJob).toHaveBeenCalledTimes(2);
+  });
+
+  it('never draws a look that is neither a draft, saved nor suggested', async () => {
+    repos.avatarCells.get.mockImplementation(readyCell);
+    look = { status: 'archived', frameAssetId: null, styling: {} };
     await expect(renderOnModel(USER, req, LOOK)).rejects.toMatchObject({ code: 'conflict' });
     expect(startJob).not.toHaveBeenCalled();
   });
@@ -586,7 +595,7 @@ describe('a look on her model', () => {
 
   it('writes no note on a look it can’t draw, nor on one that is not hers', async () => {
     repos.avatarCells.get.mockImplementation(readyCell);
-    look = { status: 'draft', frameAssetId: 'f', styling: {} };
+    look = { status: 'archived', frameAssetId: null, styling: {} };
     await expect(renderOnModel(USER, req, LOOK, { note: 'cuffed' })).rejects.toMatchObject({
       code: 'conflict',
     });

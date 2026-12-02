@@ -32,6 +32,8 @@ export interface CaptureCameraCopy {
   // The review as two pills (Add a photo to a look, Capture PRD 3.4): Retake reads this when the
   // photo came from her library, and reopens it.
   another?: string;
+  // Said over the still while Use photo uploads (Annie, 1 Dec). Native twin: CaptureCamera.tsx.
+  uploading?: string;
 }
 
 // The review's pills (PRD 3.4): 48px, the label caps at 9px and 0.22em.
@@ -140,6 +142,8 @@ export function CaptureCamera({
         <div className="absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+36px)] flex flex-col items-stretch gap-[22px]">
           {error ? (
             <CamPill role="alert">{error}</CamPill>
+          ) : busy && copy.uploading ? (
+            <CamPill role="status">{copy.uploading}</CamPill>
           ) : photo && pills ? null : (
             <CamPill>{photo ? copy.reviewNote : copy.hint}</CamPill>
           )}

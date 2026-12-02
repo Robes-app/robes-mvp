@@ -149,7 +149,9 @@ export function StylingCard({
       testId="draft-prompt"
     />
   );
-  // The send is the sparkle on ink (pin 8); at rest the same, at 35%.
+  // The send is the sparkle on ink (pin 8), at 35% when it can't send; once she has typed, an arrow
+  // up, as a message app sends (testers, 1 Dec: the sparkle didn't read as send). Native twin:
+  // features/looks/StylingCard.tsx.
   const sendButton = (
     <button
       type="button"
@@ -162,7 +164,7 @@ export function StylingCard({
         ready ? '' : 'cursor-default opacity-35'
       } ${focus}`}
     >
-      <Icon name="looks" size={16} />
+      <Icon name={words ? 'send' : 'looks'} size={16} />
     </button>
   );
   const over = tooLong ? (

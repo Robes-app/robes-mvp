@@ -32,6 +32,30 @@ describe('wishlist repo', () => {
     expect(await wishlist.promote(bea, wish.id)).toBeUndefined();
   });
 
+  it('keeps the picture of a piece from the Shop, and only from the catalogue CDN', async () => {
+    const shop = await wishlist.create(ann, {
+      label: 'Flare jeans',
+      category: 'Bottoms',
+      pictureUrl: 'https://cdn.trychannel3.com/stickers/abc-v2?aid=1&mid=2',
+    });
+    // Its category is Robes' own, and the address is kept without the catalogue's query.
+    expect(shop).toMatchObject({
+      category: 'Bottoms',
+      pictureUrl: 'https://cdn.trychannel3.com/stickers/abc-v2',
+    });
+    expect((await wishlist.get(ann, shop.id))?.pictureUrl).toBe(shop.pictureUrl);
+    const other = await wishlist.create(ann, {
+      label: 'Wool coat',
+      pictureUrl: 'https://evil.example/a.jpg',
+    });
+    expect(other.pictureUrl).toBeNull();
+    await expect(
+      sql`update app.wishlist_items set picture_url = 'http://plain.example/a' where id = ${shop.id}`.execute(
+        db,
+      ),
+    ).rejects.toThrow(/check/);
+  });
+
   it('pages newest first, and never skips or repeats rows created in the same instant', async () => {
     const user = await createTestUser(db);
     const labels = ['A', 'B', 'C', 'D', 'E'];

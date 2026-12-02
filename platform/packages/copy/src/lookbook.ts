@@ -145,6 +145,10 @@ export const lookbook = {
     manager: {
       title: 'Images of this look',
       robes: 'Robes’ picture',
+      // A look Robes framed, dressed on her model (Annie, 1 Dec): her model leads, Robes' shot
+      // stays beside it.
+      yourModel: 'Your model',
+      shot: 'Robes’ shot',
       photo: (n: number): string => `Photograph ${n}`,
       add: 'Add a photo',
       remove: 'Remove this image',
@@ -351,9 +355,6 @@ export const lookbook = {
     // The Rack card before the first piece (PRD §4.6): with a wardrobe it opens the picker; empty
     // it opens Add your pieces. The heading shows once a piece hangs.
     rack: 'The Rack',
-    // The pencil on The Rack (PRD §6.1, plan R2): edit-pieces mode shows each row's swap and ×;
-    // at rest a row opens its piece.
-    editPieces: 'Edit pieces',
     rackCard: {
       pick: 'Pick from your wardrobe',
       // With an empty wardrobe (docked prompt PRD W5).
@@ -371,6 +372,8 @@ export const lookbook = {
         shutter: 'Take photo',
         review: 'Review your photo',
         reviewNote: 'Whole outfit in frame?',
+        // While Use photo uploads (Annie, 1 Dec: the camera held still and felt broken).
+        uploading: 'Uploading your photo…',
         back: 'Back',
         retake: 'Retake',
         use: 'Use photo',
@@ -382,10 +385,8 @@ export const lookbook = {
       card: {
         eyebrow: 'From your photo',
         title: 'Find the pieces',
-        sub: 'Match or add each piece',
-        // Once she has skipped, or the look is saved with only its photo (1c.4).
+        // Edit look redesign 01: the card is optional from the start.
         later: 'Optional · you can do this later',
-        skip: 'Skip, keep just the photo',
       },
       finding: 'Finding the pieces…',
       failed: 'Couldn’t find the pieces',
@@ -393,28 +394,21 @@ export const lookbook = {
       retry: 'Retry',
       clear: 'The rack is clear. The look keeps its photo.',
       row: {
-        match: 'Match to piece',
-        add: 'Add piece',
-        remove: 'Remove',
         looksLike: 'Looks like your',
-        quick: 'Match',
-        noMatch: 'No close match in your wardrobe',
+        // Edit look redesign (1 Dec): a found piece's one action opens the found-piece sheet.
+        fromPhoto: 'From your photo',
+        file: (name: string): string => `${name}: add or swap`,
+        notMine: (name: string): string => `Not my ${name}`,
+        isMine: (name: string): string => `Yes, this is my ${name}`,
       },
-      removed: (n: number): string => (n === 1 ? '1 piece removed' : `${n} pieces removed`),
-      undo: 'Undo',
-      match: {
-        title: 'Match to your wardrobe',
-        cta: 'Match piece',
-        from: (category: string): string => `From the photo · ${category}`,
-      },
-      // The new-piece review (1c.8): the found piece's details, hers to change before it files.
-      review: {
-        back: 'Back',
-        cta: 'Add to wardrobe',
-        adding: 'Adding…',
-        failed: 'That piece didn’t file. Try again.',
-        // The read is gone (a look saved long ago): the piece is added from the wardrobe instead.
-        gone: 'This photo’s read has expired. Add the piece from your wardrobe.',
+      // 03a, the found-piece sheet: three ways to file a piece found in her photo.
+      sheet: {
+        wardrobe: 'Add to wardrobe',
+        wishlist: 'Add to wishlist',
+        swap: 'Swap for one of mine',
+        added: 'Added to your wardrobe',
+        wished: '1 piece added to your wishlist',
+        removed: 'Removed from this look',
       },
       discard: {
         title: 'Discard this look?',
@@ -443,8 +437,6 @@ export const lookbook = {
       // The ink + at the rail's end: a new piece, filed as she adds it.
       addNew: 'Add a new piece',
       // The + on WISHLIST while matching a piece from her photograph: it becomes a new wish.
-      addWish: 'Save it to your wishlist',
-      wishFailed: 'That didn’t save to your wishlist. Try again.',
     },
     discard: {
       title: 'Discard this draft?',
@@ -459,6 +451,19 @@ export const lookbook = {
       body: 'The look stays as it was.',
       discard: 'Discard',
       keep: 'Keep editing',
+    },
+    // Leaving a saved look or a suggestion with changes not kept yet (Edit look redesign, Annie
+    // 1 Dec): keep them in one tap, let them go, or stay.
+    leaveEdit: {
+      title: 'Update this look?',
+      body: 'Your changes aren’t saved yet.',
+      update: 'Update look',
+      discard: 'Discard changes',
+      keep: 'Keep editing',
+    },
+    leaveSuggested: {
+      title: 'Save this look?',
+      save: 'Save look',
     },
   },
   // Beta's save toast: a look she worked on, by name (a suggestion's is savedSuggestion).
@@ -545,6 +550,15 @@ export const lookbook = {
     changedBy: (what: string): string => `Updated the rack with your change: ${what}.`,
     // Work lines, and what the picture says while it is drawn.
     dressing: 'Dressing it…',
+    // A photo draft's pill on its image, and what the image says while her model is drawn
+    // (Edit look redesign, 1 Dec).
+    // While Find the pieces reads her photo (design 02).
+    findingPieces: 'Finding the pieces',
+    // A found piece on its way to her wardrobe or wishlist, before the server answers.
+    addingWardrobe: 'Adding to your wardrobe…',
+    pillDress: 'Dress your model',
+    pillUpdate: 'Update model',
+    dressingModel: 'Dressing your model',
     dressingAgain: 'Dressing it again…',
     reading: 'Reading your change…',
     usually: 'Usually under a minute',
@@ -578,19 +592,23 @@ export const lookbook = {
     addPiece: '+ Add a piece',
     notYours: 'Not yours yet',
     wishlist: 'Wishlist',
-    // The pill under a piece the last change swapped (docked prompt PRD T3); the full line is
-    // its label. `the` as in feedback.notThe.
-    swapped: 'Swapped',
-    swappedFor: (the: string): string => `Swapped in for ${the}`,
     // A Shop piece's row, in every context (W6).
     shop: (brand: string): string => `${brand} · Shop`,
-    backIn: 'Back in · from the prompt',
-    added: 'Added',
     roles: ROLE,
     open: (name: string): string => `Open ${name}`,
     swap: (name: string): string => `Swap ${name}`,
     save: (name: string): string => `Save ${name} to your wishlist`,
     remove: (name: string): string => `Remove ${name} from this look`,
+    // A swipe's toast, Undo beside it (Edit look redesign, 1 Dec).
+    removed: 'Removed from this look',
+    // Over the rack's grid, which has no actions: the list is where pieces are swapped and removed
+    // (Annie, 1 Dec, design 05b).
+    gridHint: 'Toggle on list view to edit',
+    // A row Robes swapped from the prompt (Annie, 1 Dec, the swapped card): what it replaced, and
+    // Undo, which puts that piece back with no toast.
+    swappedIn: 'Swapped in for',
+    putBack: (name: string): string => `Undo: put ${name} back`,
+    wished: (name: string): string => `${name} is on your wishlist`,
     empty: 'Nothing hangs here yet.',
     addWorn: 'Add the pieces you wore',
   },

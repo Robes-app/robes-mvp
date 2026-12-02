@@ -15,12 +15,14 @@ import {
   captureRows,
   captureStage,
   cropReads,
+  dismissSuggestion,
   fileRow,
   isCaptureRow,
   type RackRow,
   type RemovedRow,
   removeRow,
   restoreRows,
+  suggestedIds,
 } from '@robes/core/looks';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -47,19 +49,21 @@ export interface CaptureRack {
   touched: boolean;
   // Her piece a found row looks like, when it is still in her wardrobe.
   suggested: (row: RackRow) => Piece | null;
+  // × on Looks like your… (not mine): the next likeliest of her pieces takes its place, if any.
+  dismiss: (key: string, shown: string) => void;
   // A filed piece, before the look comes back from the server with it.
   pieceOf: (id: string) => Piece | undefined;
   // What the read saw of a found row.
   found: (row: RackRow) => ReadPiece | undefined;
+  // While the read runs: the pieces it has found so far, by name (Edit look redesign 02), so the
+  // loading rows can name them before the read is done. Empty until the first step lands.
+  finding: readonly { label: string; category: string }[];
   // A found row's crop: pending (the row's loading state) until its renditions land.
   image: (row: RackRow) => PieceImage | null;
   find: () => void;
-  skip: () => void;
-  match: (key: string, piece: Piece, how: 'match' | 'suggested' | 'add') => void;
-  // A wish takes a found row as a piece to find: one from her wishlist, or the found piece saved
-  // to it as a new wish, its crop for its picture (TestFlight 20 Nov). Resolves false on failure.
+  match: (key: string, piece: Piece, how: 'suggested' | 'add') => void;
+  // A wish takes a found row as a piece to find: the wish Review piece made of it (03b).
   matchWish: (key: string, wish: Wish) => void;
-  saveWish: (key: string) => Promise<boolean>;
   remove: (key: string) => void;
   undo: () => void;
 }
@@ -86,7 +90,6 @@ export function useCaptureRack(
   const [starting, setStarting] = useState(false);
   const [failed, setFailed] = useState(false);
   const [nothing, setNothing] = useState(false);
-  const [skipped, setSkipped] = useState(false);
   const [touched, setTouched] = useState(false);
   const [everFound, setEverFound] = useState(false);
   const [removed, setRemoved] = useState<RemovedRow[]>([]);
@@ -168,26 +171,34 @@ export function useCaptureRack(
       rows: rows.length,
       finding: starting || jobId !== null,
       failed,
-      settled: skipped || look.status === 'saved',
+      settled: look.status === 'saved',
       cleared: everFound && rows.length === 0,
     }),
     nothing,
     removed: removed.length,
     touched,
+    // The likeliest of her pieces the row may be that is still in her wardrobe and not on the
+    // look already (the read keeps up to five, likeliest first).
     suggested: (row) => {
-      const id = row.proposal?.capture?.suggestedPieceId;
-      const piece = id ? byId.get(id) : undefined;
-      return piece && !rows.some((r) => r.pieceId === piece.id) ? piece : null;
+      for (const id of suggestedIds(row)) {
+        const piece = byId.get(id);
+        if (piece && !rows.some((r) => r.pieceId === piece.id)) return piece;
+      }
+      return null;
+    },
+    dismiss: (key, shown) => {
+      setTouched(true);
+      editor.setRows(dismissSuggestion(rows, key, shown));
     },
     pieceOf: (id) => filed[id],
     found: (row) => reads[row.key],
+    finding: (jobId && !isTerminal(job.data) ? job.data?.output.foundPieces : undefined) ?? [],
     image: (row) => {
       const capture = row.proposal?.capture;
       const fromRead = capture ? crops.get(capture.readId)?.get(capture.index) : undefined;
       return captureImage(row, look.captureImages[row.key], fromRead);
     },
     find,
-    skip: () => setSkipped(true),
     match: (key, piece, how) => {
       nativeAnalytics.track('look_piece_filed', { how });
       setTouched(true);
@@ -203,23 +214,6 @@ export function useCaptureRack(
       nativeAnalytics.track('look_piece_filed', { how: 'wish' });
       setTouched(true);
       editor.setRows(fileRow(rows, key, wishRow(wish, key)));
-    },
-    saveWish: async (key) => {
-      const capture = rows.find((r) => r.key === key)?.proposal?.capture;
-      if (!capture) return false;
-      try {
-        const wish = await api.call('photoReads.wish', {
-          params: { id: capture.readId },
-          input: { index: capture.index },
-        });
-        nativeAnalytics.track('look_piece_filed', { how: 'new_wish' });
-        setTouched(true);
-        setRows.current(fileRow(current.current, key, wishRow(wish, key)));
-        void queryClient.invalidateQueries({ queryKey: queryKeys.route('wishlist.list') });
-        return true;
-      } catch {
-        return false;
-      }
     },
     remove: (key) => {
       nativeAnalytics.track('look_piece_filed', { how: 'remove' });

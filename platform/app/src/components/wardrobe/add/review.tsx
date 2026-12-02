@@ -44,6 +44,7 @@ import {
   type ShotSession,
   wardrobeHref,
 } from '@/lib/add-flow';
+import { handFoundWish } from '@/lib/found-wish';
 import { invalidateWardrobe } from '@/lib/wardrobe';
 import { type PieceField, PieceFieldSheet } from '../piece-field-sheet';
 import { PieceImage } from '../piece-image';
@@ -96,8 +97,13 @@ export function Review({
   onCamera,
   onAnother,
   onFillIn,
+  found,
 }: {
   to: AddDestination;
+  // A piece found in a look's photo, filed to her wishlist from the found-piece sheet (Edit look
+  // redesign 03b, 1 Dec): Review piece on that one piece, its crop already cut; Add to wishlist
+  // files it alone and hands the wish back to the look (`handFoundWish`). Native twin: Review.tsx.
+  found?: { readId: string; index: number; key: string };
   session?: ShotSession;
   link?: string | null;
   // Back to the camera with the photographs kept (the back disc, "+ Add another piece", and the
@@ -142,6 +148,7 @@ export function Review({
       const job = shot.jobId ? session.jobs.get(shot.jobId) : undefined;
       if (!shot.jobId || !isTerminal(job)) continue;
       for (const piece of job.output.readPieces ?? []) {
+        if (found && piece.index !== found.index) continue;
         out.push({
           key: `${shot.jobId}:${piece.index}`,
           group: shot.jobId,
@@ -162,7 +169,7 @@ export function Review({
       });
     }
     return out;
-  }, [session.shots, session.jobs, held]);
+  }, [session.shots, session.jobs, held, found]);
 
   // Photographs whose read has not landed: each holds a "Reading the details…" row.
   const readingShots = session.shots.filter(
@@ -203,6 +210,25 @@ export function Review({
     if (adding || reading > 0 || kept.length === 0) return;
     setAdding(true);
     setFailed(false);
+    if (found) {
+      const entry = kept[0];
+      try {
+        const wish = await api.call('photoReads.wish', {
+          params: { id: found.readId },
+          input: {
+            index: found.index,
+            edits: fileEdits(entry?.base.label ?? '', entry ? (changes[entry.key] ?? {}) : {}),
+          },
+        });
+        handFoundWish(found.key, wish);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.route('wishlist.list') });
+        router.back();
+      } catch {
+        setFailed(true);
+        setAdding(false);
+      }
+      return;
+    }
     try {
       for (const { group, answers } of bulkGroups(entries, removed, changes)) {
         const labelOf = (i: number) =>

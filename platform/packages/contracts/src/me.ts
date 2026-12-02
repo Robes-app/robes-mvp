@@ -62,7 +62,8 @@ export const Me = z.object({
 export type Me = z.infer<typeof Me>;
 
 // Which flagged doors her clients show (GET /me/features); flags themselves stay server-side.
-export const Features = z.object({ trips: z.boolean() });
+// `shop` is absent from a server older than the Shop: off.
+export const Features = z.object({ trips: z.boolean(), shop: z.boolean().default(false) });
 export type Features = z.infer<typeof Features>;
 
 export const UpdateMeInput = z

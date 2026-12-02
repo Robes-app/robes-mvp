@@ -12,6 +12,7 @@ import {
   PROPOSAL_KEY_PATTERN,
 } from '@robes/core/looks';
 import { z } from 'zod';
+import { ShopPicture } from './shop';
 import { LEGACY_CATEGORY, Piece, PieceImage, SeasonBand, Seasons } from './wardrobe';
 
 // Style a piece: one of her pieces, or a piece described in words.
@@ -126,6 +127,9 @@ export const CaptureRead = z.object({
   material: z.string().max(60).nullable().default(null),
   // Her piece it very likely is ("Looks like your …"), when the read saw one.
   suggestedPieceId: z.uuid().nullable().default(null),
+  // Her next likeliest pieces, offered one at a time once she says the one above is not it
+  // (Annie, 27 Nov). Defaulted: an older app sends none and reads none.
+  alsoSuggestedIds: z.array(z.uuid()).max(4).default([]),
 });
 export type CaptureRead = z.infer<typeof CaptureRead>;
 
@@ -154,6 +158,10 @@ export const Proposal = z.object({
   // Her asset row for the piece's still (a seeded look's pieces): shown on the rack, and the
   // wish's picture once Save files it.
   stillAssetId: z.uuid().nullable().optional(),
+  // The catalogue's picture of a piece from the Shop (found by Robes, or ticked in the picker):
+  // shown on its row from the catalogue's CDN. Robes keeps no copy, so a wish filed from it has
+  // no picture yet.
+  picture: ShopPicture,
   // The wish the draft was started from (Style a piece on a wish): the look's anchor, held through
   // every change the prompt makes. Set by the server only; a rack saved from the app keeps it.
   anchor: z.boolean().optional(),
@@ -239,9 +247,12 @@ export const Look = z.object({
   // Her note on how Robes' picture is drawn ("sleeves rolled up", D21): every redraw reads it, and
   // it never changes the pieces. Her own words, verbatim. Defaulted across skew.
   pictureNote: z.string().nullable().default(null),
-  // True when the picture is Robes' frame: it holds through every state; edits re-draw it and
-  // her model never replaces it.
+  // True when the picture is Robes' frame: it holds through every state and edits re-draw it,
+  // until she dresses the look on her model (Annie, 1 Dec), when her model leads (`shot`).
   frame: z.boolean(),
+  // Robes' own shot of a look she has dressed on her model: kept beside her model, which leads
+  // (Dress your model on a look Robes framed, Annie 1 Dec). Null otherwise. Defaulted across skew.
+  shot: PieceImage.nullable().default(null),
   // A frame re-drawing for the rack as it stands now.
   framePending: z.boolean(),
   composedByRobes: z.boolean(),
@@ -536,6 +547,14 @@ export const AskTarget = z.union([
       // A swap to a piece on her wishlist keeps its row's identity.
       wishlisted: z.boolean().optional(),
       wishlistItemId: z.uuid().nullable().optional(),
+      // The shop's page for it, and the catalogue's picture, when Robes found the piece in the
+      // catalogue (Shop on).
+      url: z
+        .url({ protocol: /^https$/ })
+        .max(2048)
+        .nullable()
+        .optional(),
+      picture: ShopPicture,
     }),
   }),
 ]);

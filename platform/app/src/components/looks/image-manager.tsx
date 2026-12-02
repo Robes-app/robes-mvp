@@ -147,16 +147,29 @@ export function ImageManager({
         className="absolute inset-0 flex snap-x snap-mandatory items-center gap-3 overflow-x-auto px-[calc(50%-122px)] motion-safe:animate-fade-in [scrollbar-width:none]"
       >
         {cards.map((card) => {
-          const label = card.kind === 'robes' ? copy.robes : copy.photo(++photoNo);
+          const label =
+            card.kind === 'robes'
+              ? look.shot
+                ? copy.yourModel
+                : copy.robes
+              : card.kind === 'shot'
+                ? copy.shot
+                : copy.photo(++photoNo);
           return (
             <figure
-              key={card.kind === 'robes' ? 'robes' : card.kind === 'photo' ? card.id : card.assetId}
+              key={
+                card.kind === 'robes' || card.kind === 'shot'
+                  ? card.kind
+                  : card.kind === 'photo'
+                    ? card.id
+                    : card.assetId
+              }
               aria-label={label}
               data-testid={`image-card-${card.kind}`}
               className={`${cardClass} ${card.kind === 'added' ? 'motion-safe:animate-pop' : ''}`}
             >
               <CardPicture look={look} card={card} alt={label} />
-              {card.kind === 'robes' ? (
+              {card.kind === 'robes' || card.kind === 'shot' ? (
                 // Robes drew this one: its sparkle, bottom-right (PRD 3.1).
                 <span
                   aria-hidden
@@ -165,7 +178,7 @@ export function ImageManager({
                   <Icon name="describe" size={16} />
                 </span>
               ) : null}
-              {removable ? (
+              {removable && card.kind !== 'shot' ? (
                 <button
                   type="button"
                   onClick={() => onStage((s) => stageRemove(base, s, card))}
@@ -245,6 +258,19 @@ export function CardPicture({ look, card, alt }: { look: Look; card: StageCard; 
         alt={alt}
         aspect="4:5"
         blurhash={robes?.blurhash ?? null}
+      />
+    );
+  }
+  if (card.kind === 'shot') {
+    // Robes' own shot, kept beside her model on a look she dressed (Annie, 1 Dec). Native twin:
+    // ImageManager.tsx CardPicture.
+    const shot = look.shot;
+    return (
+      <Image
+        src={shot ? (imageSources(shot.renditions)?.src ?? '') : ''}
+        alt={alt}
+        aspect="4:5"
+        blurhash={shot?.blurhash ?? null}
       />
     );
   }

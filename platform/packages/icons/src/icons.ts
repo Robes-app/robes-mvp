@@ -9,6 +9,12 @@ export const ICONS = {
     'M12 4.2a1.9 1.9 0 1 0 1.4 3.2',
     'M12 7.6 3.6 14.2a1.4 1.4 0 0 0 .9 2.5h15a1.4 1.4 0 0 0 .9-2.5L12 7.6z',
   ],
+  // A found piece's one action (Edit look redesign, 1 Dec): the hanger with a + at its shoulder.
+  hangerPlus: [
+    'M11 6.2a1.9 1.9 0 1 0 1.4 3.2',
+    'M11 9.6 2.6 16.2a1.4 1.4 0 0 0 .9 2.5h15a1.4 1.4 0 0 0 .9-2.5L11 9.6z',
+    'M19.5 2.5v5M17 5h5',
+  ],
   looks: [
     'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z',
     'M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z',

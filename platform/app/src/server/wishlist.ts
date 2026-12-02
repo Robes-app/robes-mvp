@@ -1,6 +1,7 @@
 import 'server-only';
 import { ApiError } from '@robes/api';
-import { Wish } from '@robes/contracts';
+import { shopPictureImage, Wish } from '@robes/contracts';
+import { shopPicture } from '@robes/core/shop';
 import type { UserId } from '@robes/db';
 import { toImage } from './asset-urls';
 import { repos } from './db';
@@ -35,7 +36,10 @@ export async function toWishes(userId: UserId, rows: WishRow[]): Promise<Wish[]>
         size: row.size,
         sourceUrl: row.sourceUrl,
         sourceLabel: row.sourceLabel,
-        image: asset ? await toImage(mediaDelivery, userId, asset) : null,
+        // Her own photograph of it leads; a piece from the Shop shows the catalogue's picture.
+        image: asset
+          ? await toImage(mediaDelivery, userId, asset)
+          : shopPictureImage(shopPicture(row.pictureUrl)),
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
       });

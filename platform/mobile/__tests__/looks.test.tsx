@@ -374,7 +374,7 @@ test('Update on a saved look her model wears asks her model to wear the new rack
   });
   // Home's Edit look sheet (D18): the rack is worked there, Update look keeps it.
   await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
-  await fireEvent.press(await screen.findByTestId('rack-pencil'));
+  await screen.findByTestId('draft-tabs');
   await fireEvent.press(
     screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') }),
   );

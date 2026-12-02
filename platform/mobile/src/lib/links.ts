@@ -26,6 +26,7 @@ const RULES: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
   rule(`/plan/${DATE}`, (m) => `/day/${m[1]}`),
   // The Wishlist is a segment of the Wardrobe tab on native; a wish's page is /wish/:id.
   rule('/wardrobe/wishlist', () => '/wardrobe?segment=wishlist'),
+  rule('/wardrobe/shop', () => '/wardrobe?segment=shop'),
   rule(`/wardrobe/wishlist/${UUID}`, (m) => `/wish/${m[1]}`),
   // A piece Robes picked for a look (ProposalDetail): web /look/:id/piece/:key, native /look-piece.
   rule(`/look/${UUID}/piece/([^/]+)`, (m) => `/look-piece/${m[1]}/${m[2]}`),

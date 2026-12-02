@@ -36,6 +36,8 @@ export interface CaptureCameraCopy {
   // The review as two pills (Add a photo to a look, Capture PRD 3.4): Retake reads this when the
   // photo came from her library, and reopens it.
   another?: string;
+  // Said over the still while Use photo uploads.
+  uploading?: string;
 }
 
 type Photo = { shot: PickedPhoto; from: 'camera' | 'library' };
@@ -168,6 +170,8 @@ export function CaptureCamera({
       >
         {error ? (
           <CamPill text={error} alert />
+        ) : busy && copy.uploading ? (
+          <CamPill text={copy.uploading} />
         ) : photo && pills ? null : (
           <CamPill text={photo ? copy.reviewNote : copy.hint} />
         )}

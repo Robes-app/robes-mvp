@@ -1,33 +1,22 @@
 'use client';
 
-import { useApi, useApiClient } from '@robes/api-client/react';
-import type { Look, Piece, PieceValues, ReadPiece, UpdatePieceInput } from '@robes/contracts';
-import { lookbook, wardrobe } from '@robes/copy';
+import type { Look } from '@robes/contracts';
+import { lookbook } from '@robes/copy';
 import { sheetL1For } from '@robes/core';
-import {
-  fileEdits,
-  type RowChanges,
-  readDraft,
-  rowChanges,
-  withTagDefaults,
-} from '@robes/core/add-flow';
-import { captureEyebrow, type RackRow } from '@robes/core/looks';
+import { foundKeys, type RackRow } from '@robes/core/looks';
 import { Icon, type IconName } from '@robes/icons/web';
-import { Button, ErrorText, Image, Skeleton, Subview, Tabs, Text } from '@robes/ui';
-import { type ReactNode, useState } from 'react';
+import { Button, ErrorText, Image, Sheet, Skeleton, Text } from '@robes/ui';
+import type { ReactNode } from 'react';
 import { CropThumb } from '@/components/photo-pieces/photo-frame';
 import { CardRow } from '@/components/wardrobe/piece-card';
-import { type PieceField, PieceFieldSheet } from '@/components/wardrobe/piece-field-sheet';
-import { PieceRow, RecordRows, type RecordTab } from '@/components/wardrobe/piece-rows';
 import type { CaptureRack } from '@/lib/capture-rack';
 import { imageSources, pieceSources } from '@/lib/image';
 import { localPreview } from '@/lib/local-previews';
-import { DashedCard } from './rack-card';
 
 const copy = lookbook.draftLook.capture;
 const focus =
   'focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
-const quiet = `min-h-11 self-center font-sans text-ink-faint text-xs underline underline-offset-[3px] hover:text-ink ${focus}`;
+const _quiet = `min-h-11 self-center font-sans text-ink-faint text-xs underline underline-offset-[3px] hover:text-ink ${focus}`;
 
 // Her photograph's address: its renditions, else the file in hand while they are made.
 const photoSrc = (look: Look): string | null =>
@@ -38,18 +27,19 @@ const photoSrc = (look: Look): string | null =>
 const sheetOf = (row: Pick<RackRow, 'category' | 'categoryL2'>) =>
   (row.categoryL2 && sheetL1For(row.categoryL2)) || row.category;
 
-// A found row's action: a 32px cream disc in a 44px target, its name on a dark pill above it on
-// hover and focus (the canvas's tooltips; touch reads the label through the control itself).
+// A found row's action: a 30px white disc on a fine edge in a 40 × 44 target (Edit look redesign,
+// Piece row states, 1 Dec), its name on a dark pill above it on hover and focus. `tone` sunk:
+// Looks like your…'s tick.
 function RowDisc({
   icon,
   label,
-  faint = false,
+  tone = 'raised',
   onClick,
   testId,
 }: {
   icon: IconName;
   label: string;
-  faint?: boolean;
+  tone?: 'raised' | 'sunk';
   onClick: () => void;
   testId?: string;
 }) {
@@ -59,16 +49,16 @@ function RowDisc({
       aria-label={label}
       onClick={onClick}
       data-testid={testId}
-      className={`group relative flex h-11 w-[38px] items-center justify-center rounded-pill ${focus}`}
+      className={`group/disc relative z-10 flex h-11 w-10 items-center justify-center rounded-pill ${focus}`}
     >
       <span
-        className={`flex size-8 items-center justify-center rounded-pill bg-surface-sunk ${faint ? 'text-ink-faint' : 'text-ink'}`}
+        className={`flex size-[30px] items-center justify-center rounded-pill ${tone === 'sunk' ? 'bg-surface-sunk' : 'border-[0.5px] border-rule-mid bg-surface-raised'} ${icon === 'close' ? 'text-ink-muted' : 'text-ink'}`}
       >
-        <Icon name={icon} size={14} />
+        <Icon name={icon} size={icon === 'close' ? 11 : 15} />
       </span>
       <span
         aria-hidden
-        className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-0.5 hidden -translate-x-1/2 whitespace-nowrap rounded-pill bg-ink px-2.5 py-1.5 font-sans text-[11px] text-bg group-hover:block group-focus-visible:block"
+        className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-0.5 hidden -translate-x-1/2 whitespace-nowrap rounded-pill bg-ink px-2.5 py-1.5 font-sans text-[11px] text-bg group-hover/disc:block group-focus-visible/disc:block"
       >
         {label}
       </span>
@@ -92,22 +82,28 @@ function Head({ status }: { status?: string }) {
   );
 }
 
-// A piece found in her photograph, not filed yet (Capture PRD 1c.6): the shared piece row with
-// the crop, CATEGORY · COLOUR · MATERIAL, the name, and Match to piece · Add piece · Remove. When
-// Robes sees one of hers in it, "Looks like your …" sits under a hairline with its one-tap Match;
-// otherwise the row says there is no close match. Native twin: features/looks/CaptureRack.tsx.
+// A piece found in her photograph, not filed yet (Edit look redesign, Piece row states, 1 Dec): a
+// dashed card (it needs her action), the crop, category, name, and its brand or "From your photo".
+// Its one action, the hanger +, opens the found-piece sheet (03a); there is no chevron until it is
+// hers. A × on hover takes it off the look (Undo in the toast). Where Robes spots a likely piece of
+// hers, "Looks like your …" sits on a second line with × (not mine) and the tick (link it). Native
+// twin: features/looks/CaptureRack.tsx.
 export function CaptureRow({
   row,
   look,
   capture,
-  onMatch,
-  onAdd,
+  onFile,
+  onRemove,
+  adding,
 }: {
   row: RackRow;
   look: Look;
   capture: CaptureRack;
-  onMatch: () => void;
-  onAdd: () => void;
+  onFile: () => void;
+  onRemove: () => void;
+  // Being filed from the sheet, before the server answers (Annie, 1 Dec): its line says so and
+  // the hanger + steps aside.
+  adding?: string | null;
 }) {
   const crop = capture.image(row);
   const sources = crop ? imageSources(crop.renditions) : null;
@@ -115,7 +111,6 @@ export function CaptureRow({
   const photo = photoSrc(look);
   const hers = capture.suggested(row);
   const hersImage = pieceSources(hers?.image);
-  const [, ...said] = captureEyebrow(row, '').split(' · ').filter(Boolean);
   return (
     <li data-testid={`capture-row-${row.key}`}>
       <CardRow
@@ -125,8 +120,8 @@ export function CaptureRow({
           categoryL2: row.categoryL2 ?? null,
           brand: null,
         }}
-        {...(said.length ? { role: said.join(' · ') } : {})}
-        maker={hers ? '' : copy.row.noMatch}
+        maker={adding ?? (row.brand?.trim() || copy.row.fromPhoto)}
+        dashed
         thumb={
           sources ? (
             <Image src={sources.src} srcSet={sources.srcSet} sizes="52px" alt="" aspect="4:5" />
@@ -144,41 +139,51 @@ export function CaptureRow({
           )
         }
         action={
-          <div className="-mr-1.5 flex items-center">
+          adding ? (
+            <span
+              role="status"
+              aria-label={adding}
+              data-testid={`capture-adding-${row.key}`}
+              className="flex h-11 w-10 items-center justify-center"
+            >
+              <span className="size-4 animate-spin rounded-pill border-2 border-ink-faint border-t-transparent motion-reduce:animate-none" />
+            </span>
+          ) : (
             <RowDisc
-              icon="wardrobe"
-              label={copy.row.match}
-              onClick={onMatch}
-              testId="capture-match"
+              icon="hangerPlus"
+              label={copy.row.file(row.name)}
+              onClick={onFile}
+              testId={`capture-file-${row.key}`}
             />
-            <RowDisc icon="plus" label={copy.row.add} onClick={onAdd} testId="capture-add" />
-            <RowDisc
-              icon="close"
-              label={copy.row.remove}
-              faint
-              onClick={() => capture.remove(row.key)}
-              testId="capture-remove"
-            />
-          </div>
+          )
         }
+        swipe={{ label: lookbook.rack.remove(row.name), onRemove, hover: true }}
         below={
           hers ? (
-            <div className="flex items-center gap-2.5">
-              <span className="h-[35px] w-7 shrink-0 overflow-hidden rounded-[2px] bg-surface-sunk">
+            <div
+              className="flex items-center gap-2.5"
+              data-testid={`capture-looks-like-${row.key}`}
+            >
+              <span className="h-[34px] w-7 shrink-0 overflow-hidden rounded-[2px] bg-surface-sunk">
                 {hersImage ? <Image sizes="28px" alt="" aspect="4:5" {...hersImage} /> : null}
               </span>
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="font-sans text-[10.5px] text-ink-faint">{copy.row.looksLike}</span>
-                <span className="truncate font-sans text-[12.5px] text-ink">{hers.label}</span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="font-sans text-[11px] text-ink-faint">{copy.row.looksLike}</span>
+                <span className="truncate font-display text-[15px] text-ink">{hers.label}</span>
               </span>
-              <span className="-mr-1.5">
-                <RowDisc
-                  icon="check"
-                  label={copy.row.quick}
-                  onClick={() => capture.match(row.key, hers, 'suggested')}
-                  testId="capture-quick-match"
-                />
-              </span>
+              <RowDisc
+                icon="close"
+                label={copy.row.notMine(hers.label)}
+                onClick={() => capture.dismiss(row.key, hers.id)}
+                testId={`capture-not-mine-${row.key}`}
+              />
+              <RowDisc
+                icon="check"
+                tone="sunk"
+                label={copy.row.isMine(hers.label)}
+                onClick={() => capture.match(row.key, hers, 'suggested')}
+                testId={`capture-quick-match-${row.key}`}
+              />
             </div>
           ) : null
         }
@@ -187,21 +192,54 @@ export function CaptureRow({
   );
 }
 
-// "2 pieces removed · Undo" under the list: Undo puts every removed row back (1c.6).
-export function RemovedLine({ capture }: { capture: CaptureRack }) {
-  if (!capture.removed) return null;
+// 03a, the found-piece sheet (Edit look redesign, 1 Dec): over the dimmed look, the piece's crop on
+// a dashed edge, its category, name and brand, then three choices — Add to wardrobe, Add to
+// wishlist, Swap for one of mine. A click outside or Escape closes it with nothing changed. Native
+// twin: FoundSheet in features/looks/CaptureRack.tsx.
+export function FoundSheet({
+  row,
+  capture,
+  onClose,
+  onWardrobe,
+  onWishlist,
+  onSwap,
+}: {
+  row: RackRow | null;
+  capture: CaptureRack;
+  onClose: () => void;
+  onWardrobe: (row: RackRow) => void;
+  onWishlist: (row: RackRow) => void;
+  onSwap: (row: RackRow) => void;
+}) {
+  const then = (act: (r: RackRow) => void) => () => {
+    if (!row) return;
+    onClose();
+    act(row);
+  };
+  const crop = row ? capture.image(row) : null;
+  const sources = crop ? imageSources(crop.renditions) : null;
   return (
-    <p className="flex items-center justify-center gap-2 font-sans text-ink-faint text-xs">
-      <span role="status">{copy.removed(capture.removed)}</span>
-      <button
-        type="button"
-        onClick={capture.undo}
-        data-testid="capture-undo"
-        className={`min-h-11 text-ink-muted underline underline-offset-[3px] hover:text-ink ${focus}`}
-      >
-        {copy.undo}
-      </button>
-    </p>
+    <Sheet
+      open={row !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      floating
+      title={row?.name ?? ''}
+      eyebrow={row ? sheetOf(row) : ''}
+      media={
+        <span className="block h-[54px] w-11 overflow-hidden rounded-lg border border-warm-line border-dashed bg-surface-sunk">
+          {sources ? (
+            <Image src={sources.src} srcSet={sources.srcSet} sizes="44px" alt="" aspect="4:5" />
+          ) : null}
+        </span>
+      }
+      rows={[
+        { icon: 'hangerPlus', label: copy.sheet.wardrobe, onClick: then(onWardrobe) },
+        { icon: 'heart', label: copy.sheet.wishlist, onClick: then(onWishlist) },
+        { icon: 'wardrobe', label: copy.sheet.swap, onClick: then(onSwap) },
+      ]}
+    />
   );
 }
 
@@ -218,46 +256,25 @@ export function CapturePieces({
   children: ReactNode;
 }) {
   const { stage } = capture;
-  const photo = photoSrc(look);
-  const card = (sub: string) => (
-    <DashedCard
-      eyebrow={copy.card.eyebrow}
-      title={copy.card.title}
-      sub={sub}
-      icon="forward"
-      photo={photo}
-      onClick={capture.find}
-      testId="capture-find"
-    />
-  );
+  const card = () => <FindCard look={look} onClick={capture.find} />;
   return (
     <div className="flex flex-col gap-2.5 pt-2" data-testid="capture-rack" data-stage={stage}>
       <Head {...(stage === 'finding' ? { status: copy.finding } : {})} />
-      {stage === 'ask' ? (
-        <>
-          {card(copy.card.sub)}
-          <button type="button" onClick={capture.skip} data-testid="capture-skip" className={quiet}>
-            {copy.card.skip}
-          </button>
-        </>
-      ) : null}
-      {stage === 'photo' ? card(copy.card.later) : null}
+      {stage === 'ask' || stage === 'photo' ? card() : null}
       {stage === 'finding' ? (
-        <div aria-hidden className="flex flex-col gap-2.5">
-          {['w-[58%]', 'w-[44%]', 'w-[52%]'].map((w, i) => (
-            <div
-              key={w}
-              style={{ animationDelay: `${i * 180}ms` }}
-              className="flex h-[65px] items-center gap-3 overflow-hidden rounded-[3px] bg-surface-raised shadow-row motion-safe:animate-breathe"
-            >
-              <span className="h-full w-[52px] shrink-0 bg-surface-sunk" />
-              <span className="flex flex-1 flex-col gap-[9px]">
-                <span className="h-[7px] w-11 rounded-[2px] bg-surface-sunk" />
-                <span className={`h-[11px] rounded-[2px] bg-surface-sunk ${w}`} />
-              </span>
-            </div>
-          ))}
-        </div>
+        capture.finding.length ? (
+          <div role="status" className="flex flex-col gap-1.5">
+            {foundKeys(capture.finding).map(({ key, piece }, i) => (
+              <FindingRow key={key} delay={i * 180} piece={piece} />
+            ))}
+          </div>
+        ) : (
+          <div aria-hidden className="flex flex-col gap-1.5">
+            {['w-[58%]', 'w-[44%]', 'w-[52%]'].map((w, i) => (
+              <FindingRow key={w} delay={i * 180} width={w} />
+            ))}
+          </div>
+        )
       ) : null}
       {stage === 'failed' ? (
         <>
@@ -267,7 +284,7 @@ export function CapturePieces({
               {copy.retry}
             </Button>
           </div>
-          {card(copy.card.later)}
+          {card()}
         </>
       ) : null}
       {stage === 'rack' ? <ul className="flex flex-col gap-2.5">{children}</ul> : null}
@@ -276,186 +293,87 @@ export function CapturePieces({
           {copy.clear}
         </p>
       ) : null}
-      <RemovedLine capture={capture} />
     </div>
   );
 }
 
-const TABS = [
-  wardrobe.piece.tabs.piece,
-  wardrobe.piece.tabs.colour,
-  wardrobe.piece.tabs.wearing,
-] as const;
-type TabLabel = (typeof TABS)[number];
-const TAB_OF: Record<TabLabel, RecordTab> = {
-  [wardrobe.piece.tabs.piece]: 'piece',
-  [wardrobe.piece.tabs.colour]: 'colour',
-  [wardrobe.piece.tabs.wearing]: 'wearing',
-};
-
-// The new-piece review (Capture PRD 1c.8): the found piece on its own page before it files — its
-// crop, then PIECE · COLOUR · WEARING as the piece page draws them, every value Robes' read and
-// hers to change. ADD TO WARDROBE files it once with her edits and hands the piece back to the
-// rack. Native twin: features/looks/CaptureRack.tsx NewPieceSheet.
-export function NewPieceSheet({
-  row,
-  look,
-  capture,
-  onClose,
-  onAdded,
-}: {
-  // The found row being added; null closes the sheet.
-  row: RackRow | null;
-  look: Look;
-  capture: CaptureRack;
-  onClose: () => void;
-  onAdded: (piece: Piece) => void;
-}) {
-  const api = useApiClient();
-  const read = row?.proposal?.capture ?? null;
-  // The read's own words for the piece: held from this sitting, else read back from its job.
-  const held = row ? capture.found(row) : undefined;
-  const job = useApi(
-    'jobs.get',
-    { params: { id: read?.readId ?? '' } },
-    { enabled: read !== null && !held },
-  );
-  const piece: ReadPiece | undefined =
-    held ?? job.data?.output.readPieces?.find((p) => p.index === read?.index);
-  const [tab, setTab] = useState<TabLabel>(TABS[0]);
-  const [field, setField] = useState<PieceField | null>(null);
-  const [changes, setChanges] = useState<RowChanges>({});
-  const [adding, setAdding] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // A new row starts clean.
-  const [seen, setSeen] = useState<string | null>(null);
-  if ((row?.key ?? null) !== seen) {
-    setSeen(row?.key ?? null);
-    setTab(TABS[0]);
-    setChanges({});
-    setError(null);
-  }
-  const base: PieceValues | null = piece
-    ? ({ ...readDraft(piece), category: piece.category } as PieceValues)
-    : null;
-  const values = base ? withTagDefaults({ ...base, ...changes } as PieceValues) : null;
-  const crop = row ? capture.image(row) : null;
-  const sources = crop ? imageSources(crop.renditions) : null;
+// 01, Find the pieces (Edit look redesign, 1 Dec): one dashed card under the tabs — her photo with
+// a hanger on it, From your photo, Find the pieces, "Optional · you can do this later", and a
+// chevron disc. A click starts the read; she can leave at any time and the look keeps her photo.
+// Native twin: FindCard in features/looks/CaptureRack.tsx.
+function FindCard({ look, onClick }: { look: Look; onClick: () => void }) {
   const photo = photoSrc(look);
-  const gone = read !== null && !held && job.isError;
-
-  const add = async () => {
-    if (!read || !values || adding) return;
-    setAdding(true);
-    setError(null);
-    try {
-      const filed = await api.call('photoReads.piece', {
-        params: { id: read.readId },
-        input: {
-          index: read.index,
-          edits: fileEdits(values.label, {
-            ...changes,
-            // What she wears it for is offered from the category; she files what she sees.
-            ...(values.wearFor.length ? { wearFor: [...values.wearFor] } : {}),
-          }),
-        },
-      });
-      onAdded(filed);
-      onClose();
-    } catch {
-      setError(copy.review.failed);
-    } finally {
-      setAdding(false);
-    }
-  };
-
   return (
-    <Subview
-      open={row !== null}
-      title={values?.label ?? row?.name ?? ''}
-      onBack={onClose}
-      testId="capture-new-piece"
-      footer={
-        <Button
-          variant="primary"
-          block
-          disabled={!values || adding}
-          aria-busy={adding}
-          onClick={() => void add()}
-          data-testid="capture-add-to-wardrobe"
-        >
-          {adding ? copy.review.adding : copy.review.cta}
-        </Button>
-      }
+    <button
+      type="button"
+      onClick={onClick}
+      data-testid="capture-find"
+      aria-description={copy.card.later}
+      className={`flex min-h-[76px] w-full items-center gap-3 rounded-xl border border-warm-line border-dashed bg-surface-raised py-1.5 pr-3 pl-1.5 text-left ${focus}`}
     >
-      <div className="flex flex-col gap-4">
-        <div className="-mx-5 -mt-5 flex aspect-[4/5] items-center justify-center overflow-hidden bg-surface-raised">
-          {sources ? (
-            <Image
-              src={sources.src}
-              srcSet={sources.srcSet}
-              sizes="(min-width: 768px) 420px, 100vw"
-              alt=""
-              aspect="4:5"
-              className="object-contain"
-            />
-          ) : piece && photo ? (
-            <CropThumb src={photo} box={piece.box} natural={null} className="size-full" />
-          ) : crop?.status === 'pending' ? (
-            <Skeleton className="size-full" />
-          ) : null}
-        </div>
-        <Tabs items={TABS} value={tab} onChange={setTab} label={wardrobe.piece.sections.piece} />
-        {values ? (
-          <RecordRows
-            values={values}
-            onField={setField}
-            withName
-            only={TAB_OF[tab]}
-            wearing={
-              <>
-                <PieceRow label={wardrobe.piece.rows.worn} value={wardrobe.card.new} />
-                <PieceRow
-                  label={wardrobe.piece.rows.inLooks}
-                  value={lookbook.savedLook.details.none}
-                />
-              </>
-            }
+      <span className="relative flex h-16 w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-sunk">
+        {photo ? (
+          <span
+            aria-hidden
+            className="absolute inset-0 bg-cover [background-position:50%_20%]"
+            style={{ backgroundImage: `url(${JSON.stringify(photo)})` }}
           />
-        ) : gone ? (
-          <ErrorText>{copy.review.gone}</ErrorText>
-        ) : (
-          <RecordRows
-            values={
-              {
-                ...readDraft({
-                  label: row?.name ?? '',
-                  brand: null,
-                  notes: null,
-                  categoryL2: null,
-                  categoryL3: null,
-                  color: null,
-                }),
-                category: row ? sheetOf(row) : null,
-              } as PieceValues
-            }
-            onField={setField}
-            withName
-            only={TAB_OF[tab]}
-            reading
-          />
-        )}
-        {error ? <ErrorText>{error}</ErrorText> : null}
-      </div>
-      {values ? (
-        <PieceFieldSheet
-          piece={values}
-          field={field}
-          onClose={() => setField(null)}
-          onSave={(input: UpdatePieceInput) => setChanges((c) => ({ ...c, ...rowChanges(input) }))}
-          saving={false}
-        />
-      ) : null}
-    </Subview>
+        ) : null}
+        <span className="relative flex size-[26px] items-center justify-center rounded-pill bg-surface-raised text-ink">
+          <Icon name="wardrobe" size={14} />
+        </span>
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-medium font-sans text-[8.5px] text-ink-faint uppercase tracking-[0.18em]">
+          {copy.card.eyebrow}
+        </span>
+        <span className="font-display text-[17px] text-ink">{copy.card.title}</span>
+        <span className="font-sans text-[11px] text-ink-faint">{copy.card.later}</span>
+      </span>
+      <span className="flex size-[30px] shrink-0 items-center justify-center rounded-pill border-[0.5px] border-rule-mid bg-surface-raised text-ink">
+        <Icon name="forward" size={13} />
+      </span>
+    </button>
+  );
+}
+
+// One loading row while Robes reads the photo (Edit look redesign 02): a found piece's dashed card,
+// breathing. Once the read has found the piece it names it, its thumbnail still breathing while
+// the crop is cut; until then two bars. Native twin: FindingRow in features/looks/CaptureRack.tsx.
+function FindingRow({
+  delay,
+  width = 'w-1/2',
+  piece,
+}: {
+  delay: number;
+  width?: string;
+  piece?: { label: string; category: string };
+}) {
+  return (
+    <div
+      data-testid={piece ? 'capture-finding-named' : 'capture-finding-row'}
+      className="flex min-h-[76px] items-center gap-3 rounded-xl border border-warm-line border-dashed bg-surface-raised py-1.5 pl-1.5"
+    >
+      <span
+        style={{ animationDelay: `${delay}ms` }}
+        className="h-16 w-[52px] shrink-0 rounded-lg bg-surface-sunk motion-safe:animate-breathe"
+      />
+      {piece ? (
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="font-medium font-sans text-[8.5px] text-ink-faint uppercase tracking-[0.18em]">
+            {piece.category}
+          </span>
+          <span className="truncate font-display text-[17px] text-ink">{piece.label}</span>
+        </span>
+      ) : (
+        <span
+          style={{ animationDelay: `${delay}ms` }}
+          className="flex flex-1 flex-col gap-[9px] motion-safe:animate-breathe"
+        >
+          <span className="h-[7px] w-11 rounded-[2px] bg-surface-sunk" />
+          <span className={`h-[11px] rounded-[2px] bg-surface-sunk ${width}`} />
+        </span>
+      )}
+    </div>
   );
 }
