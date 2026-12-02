@@ -244,6 +244,24 @@ test('a suggestion offers Dress your model, drawn on her model; dressed, the pil
   expect(calls.some((c) => c.path.endsWith('/frame'))).toBe(false);
 });
 
+// Annie, 2 Dec: a draft Robes made from her words is already dressed on her model, in its own
+// pieces; it shows that one picture and no Dress your model.
+test('a draft Robes made carries no Dress your model', async () => {
+  mockFetch({
+    'GET /me': ME,
+    [`GET /looks/${LOOK_ID}`]: suggestion({
+      status: 'draft',
+      pieces: [{ piece: piece(), slot: null, role: 'anchor' }],
+    }),
+    'GET /wardrobe/items': { items: [piece()], nextCursor: null },
+    'GET /looks': byStatus({}),
+    'GET /plan': { from: localDate(), to: localDate(), days: [] },
+  });
+  await renderWithApi(<LookScreen id={LOOK_ID} />);
+  await screen.findByTestId('draft-tabs');
+  expect(screen.queryByTestId('model-pill-dress')).toBeNull();
+});
+
 test('a look dressed on her model carries no pill', async () => {
   mockFetch({
     'GET /me': ME,

@@ -396,6 +396,34 @@ function FindingRow({
   );
 }
 
+// The loading rows while Robes finds a look's pieces: three bare rows, then one per piece as it is
+// named. Find the pieces in her photograph and a draft from her words both wait on these (Annie,
+// 2 Dec). Web twin: FindingRows in components/looks/capture-rack.tsx.
+export function FindingRows({
+  pieces,
+}: {
+  pieces: readonly { label: string; category: string }[];
+}) {
+  return pieces.length ? (
+    <View className="gap-1.5" accessibilityLiveRegion="polite" testID="finding-rows">
+      {foundKeys(pieces).map(({ key, piece }, i) => (
+        <FindingRow key={key} width="50%" delay={i * 180} piece={piece} />
+      ))}
+    </View>
+  ) : (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      className="gap-1.5"
+      testID="finding-rows"
+    >
+      <FindingRow width="58%" delay={0} />
+      <FindingRow width="44%" delay={180} />
+      <FindingRow width="52%" delay={360} />
+    </View>
+  );
+}
+
 // The Pieces tab of a look from her photograph (Capture PRD 1c.3–1c.6; canvas 1c): the dashed
 // Find the pieces card with "Skip, keep just the photo", the skeleton rows while Robes reads, the
 // rack once it has, and the photo kept when there is nothing left on it. `children` are the rows.
@@ -414,25 +442,7 @@ export function CapturePieces({
     <View className="gap-2.5 pt-2" testID={`capture-rack-${stage}`}>
       <Head {...(stage === 'finding' ? { status: copy.finding } : {})} />
       {stage === 'ask' || stage === 'photo' ? card() : null}
-      {stage === 'finding' ? (
-        capture.finding.length ? (
-          <View className="gap-1.5" accessibilityLiveRegion="polite">
-            {foundKeys(capture.finding).map(({ key, piece }, i) => (
-              <FindingRow key={key} width="50%" delay={i * 180} piece={piece} />
-            ))}
-          </View>
-        ) : (
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            className="gap-1.5"
-          >
-            <FindingRow width="58%" delay={0} />
-            <FindingRow width="44%" delay={180} />
-            <FindingRow width="52%" delay={360} />
-          </View>
-        )
-      ) : null}
+      {stage === 'finding' ? <FindingRows pieces={capture.finding} /> : null}
       {stage === 'failed' ? (
         <>
           <View className="flex-row items-center justify-between gap-3">

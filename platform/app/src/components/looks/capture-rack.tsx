@@ -269,21 +269,7 @@ export function CapturePieces({
     <div className="flex flex-col gap-2.5 pt-2" data-testid="capture-rack" data-stage={stage}>
       <Head {...(stage === 'finding' ? { status: copy.finding } : {})} />
       {stage === 'ask' || stage === 'photo' ? card() : null}
-      {stage === 'finding' ? (
-        capture.finding.length ? (
-          <div role="status" className="flex flex-col gap-1.5">
-            {foundKeys(capture.finding).map(({ key, piece }, i) => (
-              <FindingRow key={key} delay={i * 180} piece={piece} />
-            ))}
-          </div>
-        ) : (
-          <div aria-hidden className="flex flex-col gap-1.5">
-            {['w-[58%]', 'w-[44%]', 'w-[52%]'].map((w, i) => (
-              <FindingRow key={w} delay={i * 180} width={w} />
-            ))}
-          </div>
-        )
-      ) : null}
+      {stage === 'finding' ? <FindingRows pieces={capture.finding} /> : null}
       {stage === 'failed' ? (
         <>
           <div className="flex items-center justify-between gap-3">
@@ -342,6 +328,29 @@ function FindCard({ look, onClick }: { look: Look; onClick: () => void }) {
         <Icon name="forward" size={13} />
       </span>
     </button>
+  );
+}
+
+// The loading rows while Robes finds a look's pieces: three bare rows, then one per piece as it is
+// named. Find the pieces in her photograph and a draft from her words both wait on these (Annie,
+// 2 Dec). Native twin: FindingRows in features/looks/CaptureRack.tsx.
+export function FindingRows({
+  pieces,
+}: {
+  pieces: readonly { label: string; category: string }[];
+}) {
+  return pieces.length ? (
+    <div role="status" className="flex flex-col gap-1.5" data-testid="finding-rows">
+      {foundKeys(pieces).map(({ key, piece }, i) => (
+        <FindingRow key={key} delay={i * 180} piece={piece} />
+      ))}
+    </div>
+  ) : (
+    <div aria-hidden className="flex flex-col gap-1.5" data-testid="finding-rows">
+      {['w-[58%]', 'w-[44%]', 'w-[52%]'].map((w, i) => (
+        <FindingRow key={w} delay={i * 180} width={w} />
+      ))}
+    </div>
   );
 }
 
