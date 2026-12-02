@@ -1221,6 +1221,8 @@ function DraftBody({
   const sendOpts = {
     balance: src.balance,
     ...(askContext ? { context: askContext } : {}),
+    // An ask that fails puts her words back in the box, unless she has typed again (28 Nov).
+    unsend: (words: string) => setPrompt((now) => now || words),
   };
   // A photograph filed from the picker lands where the picker was opened.
   const photo = usePhotoFiling();

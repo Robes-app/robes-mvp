@@ -9,6 +9,11 @@ import * as v5 from './v5';
 // wornLine). Everything else is v5's, byte for byte.
 export * from './v5';
 export const VERSION = 6;
+// Thinking is billed inside the cap: two production asks stopped at 2,384 of v1's 2,400 and were
+// cut off mid-JSON (28 Nov; 3 of ~38 since 22 Nov). Thinking stays LOW (gemini.ts) and the cap
+// gets style-piece's room, as on 7 Nov; only what is used is billed. The words sent are
+// unchanged, so the version is too.
+export const MAX_OUTPUT_TOKENS = 6000;
 
 export function buildSystem(ctx: v5.AskContext): string {
   return `${v5.buildSystem(ctx)}

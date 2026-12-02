@@ -89,55 +89,68 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
   const drawAfter = useRef(false);
   const draw = useRef<() => void>(() => {});
 
-  // Her ask: an edit comes back keyed by the rack she sent.
-  const ask = useLookAsk(look.id, (result) => {
-    // A note about the whole picture (look-ask v5, docked prompt PRD M5): it becomes the look's
-    // picture note and the model is drawn again with it. Nothing on the rack changes; Robes asks
-    // "Closer?" once the picture lands.
-    if (result.intent === 'picture' && result.picture) {
-      drawAfter.current = false;
-      dispatch({ type: 'work', text: d.dressing });
-      hushed.current = true;
-      sawPending.current = false;
-      setDrawing(true);
-      setHeldQuestion(fb.closer);
-      editor.redraw(result.picture).catch((err) => {
-        setDrawing(false);
-        dispatch({ type: 'settle' });
-        // No picture is coming: Robes asks at once.
-        setHeldQuestion(null);
-        dispatch({ type: 'question', text: fb.closer });
-        toast({ message: errorCopy(err) });
-      });
-      return;
-    }
-    const changed = askChanges(result);
-    // Robes' words stand when nothing changed (it asks back, or says why not). A change is seen
-    // on the rack and the model, and Robes only asks its question.
-    // An answer that names a change none of which landed says so plainly: its own "Done. The
-    // scarf is on the look now." stood over a look with no scarf (testing, 18 Nov).
-    const claimed = !changed && ['swap', 'back', 'styled'].includes(result.intent);
-    if (!changed || !shown)
-      dispatch({
-        type: 'robes',
-        text: claimed ? copy.prompt.didNotLand : result.reply || copy.prompt.doneNone,
-      });
-    else dispatch({ type: 'settle' });
-    if (result.noticed) dispatch({ type: 'filed', text: copy.prompt.noticed });
-    const slots = result.swaps.length + result.back.length + result.styled.length;
-    if (slots) track('look_prompt_applied', { surface, intent: result.intent, slots });
-    if (changed) editor.answer(result);
-    // The drawer's send draws the picture once the rack is answered (D14).
-    if (drawAfter.current) {
-      drawAfter.current = false;
-      if (changed) draw.current();
-    }
-    // Robes asks once per returned look: its own question about the change it made when it
-    // wrote one ("Does the chartreuse coat feel more exciting?", Annie 18 Nov), else the one
-    // about what she asked (docked prompt PRD Q2–Q4). Held until the picture wears the change
-    // (16 Nov: "How does the pink coat feel?" stood over the old picture while it was dressed).
-    if (changed) setHeldQuestion(result.followUp || lastAsk.current.question);
-  });
+  // The words of the ask in flight and where they go back to if it fails (`send`'s `unsend`).
+  const inFlight = useRef<{ text: string; unsend?: (words: string) => void } | null>(null);
+  // Her ask: an edit comes back keyed by the rack she sent. An ask that never answers puts her
+  // words back in the box, so she need not type them again (production, 28 Nov). Twin: native
+  // features/looks/adjust.ts.
+  const ask = useLookAsk(
+    look.id,
+    (result) => {
+      inFlight.current = null;
+      // A note about the whole picture (look-ask v5, docked prompt PRD M5): it becomes the look's
+      // picture note and the model is drawn again with it. Nothing on the rack changes; Robes asks
+      // "Closer?" once the picture lands.
+      if (result.intent === 'picture' && result.picture) {
+        drawAfter.current = false;
+        dispatch({ type: 'work', text: d.dressing });
+        hushed.current = true;
+        sawPending.current = false;
+        setDrawing(true);
+        setHeldQuestion(fb.closer);
+        editor.redraw(result.picture).catch((err) => {
+          setDrawing(false);
+          dispatch({ type: 'settle' });
+          // No picture is coming: Robes asks at once.
+          setHeldQuestion(null);
+          dispatch({ type: 'question', text: fb.closer });
+          toast({ message: errorCopy(err) });
+        });
+        return;
+      }
+      const changed = askChanges(result);
+      // Robes' words stand when nothing changed (it asks back, or says why not). A change is seen
+      // on the rack and the model, and Robes only asks its question.
+      // An answer that names a change none of which landed says so plainly: its own "Done. The
+      // scarf is on the look now." stood over a look with no scarf (testing, 18 Nov).
+      const claimed = !changed && ['swap', 'back', 'styled'].includes(result.intent);
+      if (!changed || !shown)
+        dispatch({
+          type: 'robes',
+          text: claimed ? copy.prompt.didNotLand : result.reply || copy.prompt.doneNone,
+        });
+      else dispatch({ type: 'settle' });
+      if (result.noticed) dispatch({ type: 'filed', text: copy.prompt.noticed });
+      const slots = result.swaps.length + result.back.length + result.styled.length;
+      if (slots) track('look_prompt_applied', { surface, intent: result.intent, slots });
+      if (changed) editor.answer(result);
+      // The drawer's send draws the picture once the rack is answered (D14).
+      if (drawAfter.current) {
+        drawAfter.current = false;
+        if (changed) draw.current();
+      }
+      // Robes asks once per returned look: its own question about the change it made when it
+      // wrote one ("Does the chartreuse coat feel more exciting?", Annie 18 Nov), else the one
+      // about what she asked (docked prompt PRD Q2–Q4). Held until the picture wears the change
+      // (16 Nov: "How does the pink coat feel?" stood over the old picture while it was dressed).
+      if (changed) setHeldQuestion(result.followUp || lastAsk.current.question);
+    },
+    () => {
+      const sent = inFlight.current;
+      inFlight.current = null;
+      if (sent?.text) sent.unsend?.(sent.text);
+    },
+  );
   const askFailed = useRef(ask.reading);
   useEffect(() => {
     // The ask ended without an answer (the hook toasts): the work line goes.
@@ -280,9 +293,15 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
     // `draw`: the picture is drawn once the answer lands (the drawer's Send and Generate); only a
     // live look writes its rack as it goes, so a saved look's edit still draws on Update.
     // True when the send went to Robes (an ask or a restyle is now in hand).
+    // `unsend`: where her words go back if the ask fails (the box she typed them in).
     send: (
       words: string,
-      opts: { draw?: boolean; balance?: Balance; context?: LookAskInput['context'] } = {},
+      opts: {
+        draw?: boolean;
+        balance?: Balance;
+        context?: LookAskInput['context'];
+        unsend?: (words: string) => void;
+      } = {},
     ): boolean => {
       const text = words.trim();
       // What she tapped after a thumbs down rides with her words, or stands for them (F10, F11).
@@ -357,6 +376,7 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
         ),
         said: feedbackBubble(labels, text),
       };
+      inFlight.current = { text, ...(opts.unsend ? { unsend: opts.unsend } : {}) };
       ask.send({
         surface,
         text: notThe ? feedbackBubble([notThe], text) : text,
