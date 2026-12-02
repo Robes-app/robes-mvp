@@ -1,4 +1,4 @@
-import { lookbook } from '@robes/copy';
+import { lookbook, wardrobe } from '@robes/copy';
 import { ASK_MAX_CHARS, type DockState, type Source, type Sources } from '@robes/core/looks';
 import { Icon } from '@robes/icons/native';
 import { shadowNative } from '@robes/tokens';
@@ -267,12 +267,15 @@ export function StylingCard({
 export function PromptSend({
   ready,
   typed,
+  busy = false,
   onPress,
   inline = false,
   testID = 'prompt-send',
 }: {
   ready: boolean;
   typed: boolean;
+  // Her words are out (the Shop's search): the disc turns at full strength and takes no send.
+  busy?: boolean;
   onPress: () => void;
   inline?: boolean;
   testID?: string;
@@ -281,8 +284,8 @@ export function PromptSend({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={copy.send}
-      accessibilityState={{ disabled: !ready }}
+      accessibilityLabel={busy ? wardrobe.shop.searching : copy.send}
+      accessibilityState={{ disabled: !ready, busy }}
       onPress={onPress}
       testID={testID}
       className="items-center justify-center"
@@ -291,14 +294,18 @@ export function PromptSend({
         minHeight: inline ? 38 : MIN_TOUCH,
         marginRight: -(MIN_TOUCH - SEND) / 2,
         marginLeft: -(MIN_TOUCH - SEND) / 2,
-        opacity: ready ? 1 : 0.35,
+        opacity: ready || busy ? 1 : 0.35,
       }}
     >
       <View
         className="items-center justify-center rounded-pill bg-ink"
         style={{ width: SEND, height: SEND }}
       >
-        <Icon name={typed ? 'send' : 'looks'} size={16} color={onInk} />
+        {busy ? (
+          <ActivityIndicator size="small" color={onInk} />
+        ) : (
+          <Icon name={typed ? 'send' : 'looks'} size={16} color={onInk} />
+        )}
       </View>
     </Pressable>
   );

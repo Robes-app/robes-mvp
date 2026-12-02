@@ -218,6 +218,9 @@ export const wardrobe = {
     swapPlaceholder: 'Describe what to swap it for…',
     swapLabel: 'Describe what to swap it for',
     send: 'Send',
+    // The send while a search is out, and the × that empties the box and the results.
+    searching: 'Searching',
+    clear: 'Clear search',
     // The resting tab: four ways in, each a search at a tap.
     startWith: 'Start with',
     starters: ['A raincoat', 'A little black dress', 'Blue denim jeans', 'Everyday trainers'],

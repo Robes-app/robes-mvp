@@ -50,6 +50,7 @@ export function PromptSend({
   label,
   ready,
   words,
+  busy = false,
   onClick,
   submit = false,
   testId,
@@ -58,6 +59,8 @@ export function PromptSend({
   ready: boolean;
   // She has typed: the arrow, not the sparkle.
   words: boolean;
+  // Her words are out (the Shop's search): the disc turns at full strength and takes no send.
+  busy?: boolean;
   onClick?: () => void;
   // Inside a form, it sends the form.
   submit?: boolean;
@@ -72,10 +75,17 @@ export function PromptSend({
       onClick={onClick}
       data-testid={testId}
       className={`relative flex size-8 shrink-0 items-center justify-center rounded-pill bg-ink text-bg after:absolute after:-inset-1.5 after:content-[''] ${
-        ready ? '' : 'cursor-default opacity-35'
+        ready ? '' : busy ? 'cursor-default' : 'cursor-default opacity-35'
       } ${focus}`}
     >
-      <Icon name={words ? 'send' : 'looks'} size={16} />
+      {busy ? (
+        <span
+          aria-hidden
+          className="size-3.5 animate-spin rounded-pill border-[1.5px] border-bg border-t-transparent motion-reduce:animate-none"
+        />
+      ) : (
+        <Icon name={words ? 'send' : 'looks'} size={16} />
+      )}
     </button>
   );
 }

@@ -71,9 +71,22 @@ test('at rest: the prompt and the starters; a starter fills the box and searches
   expect(screen.getByText('COS')).toBeTruthy();
   expect(screen.getByText('€89')).toBeTruthy();
 
-  // Emptying the box clears the search and brings the starters back.
-  await fireEvent.changeText(screen.getByTestId('shop-field'), '');
+  // The send rests on words already sent, wakes when she edits them and rests again on them.
+  const send = () => screen.getByTestId('shop-send').props.accessibilityState;
+  expect(send()).toEqual(expect.objectContaining({ disabled: true, busy: false }));
+  const sent = calls.length;
+  await fireEvent.press(screen.getByTestId('shop-send'));
+  expect(calls).toHaveLength(sent);
+  await fireEvent.changeText(screen.getByTestId('shop-field'), 'A raincoat in red');
+  expect(send()).toEqual(expect.objectContaining({ disabled: false }));
+  await fireEvent.changeText(screen.getByTestId('shop-field'), 'A raincoat');
+  expect(send()).toEqual(expect.objectContaining({ disabled: true }));
+
+  // The × empties the box and the results, and the starters come back.
+  await fireEvent.press(screen.getByRole('button', { name: copy.clear }));
   await waitFor(() => expect(screen.queryByText('Flare jeans')).toBeNull());
+  expect(screen.getByTestId('shop-field').props.value).toBe('');
+  expect(screen.queryByTestId('shop-clear')).toBeNull();
   expect(screen.getByText(copy.startWith)).toBeTruthy();
 });
 

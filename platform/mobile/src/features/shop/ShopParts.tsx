@@ -1,6 +1,7 @@
 import { useApi } from '@robes/api-client/react';
 import { SHOP_QUERY_MAX, SHOP_QUERY_MIN, type ShopItem } from '@robes/contracts';
 import { wardrobe } from '@robes/copy';
+import { shopSend } from '@robes/core/shop';
 import { formatPrice } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/native';
 import { shadowNative } from '@robes/tokens';
@@ -103,8 +104,8 @@ export type ShopSearch = ReturnType<typeof useShopSearch>;
 // The prompt she describes a piece in (Shop tab design, 2 Dec): the look prompt's own field and
 // send (SheetField, PromptSend) in a white card on a fine edge, 52 high — her words in the italic
 // serif over the placeholder grey, the round ink send the sparkle, faded, while the box is empty
-// and the arrow once she has typed. Return or the send searches. There is no × and no search
-// glyph: emptying the box clears the search. `raised`: the Wardrobe tab's soft shadow (none in the
+// and the arrow once she has typed. Return or the send searches; the send follows shopSend and
+// the × empties the box and the results (PRD, prompt box). `raised`: the Wardrobe tab's soft shadow (none in the
 // picker); `variant` swap: the picker's words on a swap. Web twin: ShopField in shop-parts.tsx.
 export function ShopField({
   shop,
@@ -115,9 +116,16 @@ export function ShopField({
   variant?: 'shop' | 'swap';
   raised?: boolean;
 }) {
+  const faint = useColor('ink-faint');
   const typed = shop.words.trim().length > 0;
-  const ready = shop.words.trim().length >= SHOP_QUERY_MIN;
-  const send = () => (ready ? shop.search(shop.words) : undefined);
+  // The send rests dimmed on the search that stands, wakes as she edits and turns while it is out.
+  const state = shopSend({
+    words: shop.words,
+    asked: shop.asked,
+    searching: shop.asked !== null && shop.results.isFetching,
+    min: SHOP_QUERY_MIN,
+  });
+  const send = () => (state.ready ? shop.search(shop.words) : undefined);
   return (
     <View
       className="flex-row items-center gap-2 border-rule-mid bg-surface-raised"
@@ -139,7 +147,25 @@ export function ShopField({
         minHeight={50}
         testID="shop-field"
       />
-      <PromptSend ready={ready} typed={typed} onPress={send} testID="shop-send" />
+      {typed ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={copy.clear}
+          onPress={shop.clear}
+          testID="shop-clear"
+          className="items-center justify-center"
+          style={{ width: 32, height: 44, marginRight: -6 }}
+        >
+          <Icon name="close" size={14} color={faint} />
+        </Pressable>
+      ) : null}
+      <PromptSend
+        ready={state.ready}
+        typed={state.glyph !== 'spark'}
+        busy={state.glyph === 'spin'}
+        onPress={send}
+        testID="shop-send"
+      />
     </View>
   );
 }

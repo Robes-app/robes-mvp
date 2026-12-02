@@ -3,6 +3,7 @@
 import { useApi } from '@robes/api-client/react';
 import { SHOP_QUERY_MAX, SHOP_QUERY_MIN, type ShopItem } from '@robes/contracts';
 import { wardrobe } from '@robes/copy';
+import { shopSend } from '@robes/core/shop';
 import { formatPrice } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/web';
 import { ErrorText, Skeleton, Text } from '@robes/ui';
@@ -77,7 +78,9 @@ export type ShopSearch = ReturnType<typeof useShopSearch>;
 
 // The Shop's prompt (Shop, Wardrobe & Wishlist PRD, 2 Dec): the look prompt's own field and send
 // (SheetField, PromptSend) in a white card on a hairline, 52 high. Enter or the send searches;
-// there is no × and no search glyph. It lifts on the prompt's shadow on the Wardrobe only.
+// the send rests dimmed on the search that stands, wakes as she edits and turns while the search
+// is out (shopSend); the × beside it empties the box and the results. It lifts on the prompt's
+// shadow on the Wardrobe only.
 // `swap`: the picker open for a swap asks what to swap the piece for. Native twin: ShopField in
 // mobile/src/features/shop/ShopParts.tsx.
 export function ShopField({
@@ -88,6 +91,13 @@ export function ShopField({
   variant?: 'shop' | 'swap';
 }) {
   const words = shop.words.trim();
+  const send = shopSend({
+    words,
+    asked: shop.asked,
+    searching: shop.asked !== null && shop.results.isFetching,
+    min: SHOP_QUERY_MIN,
+  });
+  const go = () => (send.ready ? shop.search() : undefined);
   return (
     <div
       className={`flex min-h-[52px] items-center gap-2 rounded-card border-[0.5px] border-rule-mid bg-surface-raised pr-1.5 pl-4 ${
@@ -99,7 +109,7 @@ export function ShopField({
         placeholder={variant === 'swap' ? copy.swapPlaceholder : copy.placeholder}
         value={shop.words}
         onChange={shop.type}
-        onSend={() => shop.search()}
+        onSend={go}
         disabled={false}
         autoFocus={false}
         maxLength={SHOP_QUERY_MAX}
@@ -107,12 +117,25 @@ export function ShopField({
         className="py-3.5"
         testId="shop-field"
       />
+      {words ? (
+        <button
+          type="button"
+          aria-label={copy.clear}
+          title={copy.clear}
+          onClick={shop.clear}
+          data-testid="shop-clear"
+          className="-mr-2 flex h-11 w-8 shrink-0 items-center justify-center text-ink-faint hover:text-ink focus-visible:outline-[1.5px] focus-visible:outline-focus-ring focus-visible:outline-offset-2"
+        >
+          <Icon name="close" size={14} />
+        </button>
+      ) : null}
       <span className="flex size-11 shrink-0 items-center justify-center">
         <PromptSend
-          label={copy.send}
-          ready={words.length >= SHOP_QUERY_MIN}
-          words={words.length > 0}
-          onClick={() => shop.search()}
+          label={send.glyph === 'spin' ? copy.searching : copy.send}
+          ready={send.ready}
+          words={send.glyph !== 'spark'}
+          busy={send.glyph === 'spin'}
+          onClick={go}
           testId="shop-send"
         />
       </span>

@@ -222,3 +222,21 @@ export function shopAsk(piece: {
   const brand = fresh(piece.brand);
   return [...colour, ...name, ...category, ...brand].join(' ').slice(0, SHOP_ASK_MAX).trim();
 }
+
+// The Shop prompt's send (Shop, Wardrobe & Wishlist PRD, 2 Dec, "prompt box"): it turns while a
+// search is out, is the sparkle on an empty box and the arrow once there are words, and is ready
+// only for words not yet sent — so it rests dimmed on the search that stands, comes back to full
+// strength as she edits, and dims again once the answer lands.
+export function shopSend(box: {
+  words: string;
+  asked: string | null;
+  searching: boolean;
+  min: number;
+}): { glyph: 'spin' | 'arrow' | 'spark'; ready: boolean } {
+  const words = box.words.trim();
+  if (box.searching) return { glyph: 'spin', ready: false };
+  return {
+    glyph: words ? 'arrow' : 'spark',
+    ready: words.length >= box.min && words !== box.asked,
+  };
+}

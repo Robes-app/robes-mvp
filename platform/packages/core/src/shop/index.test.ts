@@ -8,6 +8,7 @@ import {
   SHOP_ASK_MAX,
   shopAsk,
   shopPicture,
+  shopSend,
   topCeiling,
 } from './index';
 
@@ -155,5 +156,29 @@ describe('shopAsk', () => {
     );
     expect(shopAsk({ name: 'a'.repeat(200) })).toHaveLength(SHOP_ASK_MAX);
     expect(shopAsk({ name: '' })).toBe('');
+  });
+});
+
+describe('shopSend', () => {
+  const box = { words: '', asked: null as string | null, searching: false, min: 2 };
+  it('is the faded sparkle on an empty box', () => {
+    expect(shopSend(box)).toEqual({ glyph: 'spark', ready: false });
+  });
+  it('is the arrow, ready, for words not yet sent', () => {
+    expect(shopSend({ ...box, words: 'a coat' })).toEqual({ glyph: 'arrow', ready: true });
+    expect(shopSend({ ...box, words: 'a' })).toEqual({ glyph: 'arrow', ready: false });
+  });
+  it('rests on the search that stands and wakes when she edits it', () => {
+    expect(shopSend({ ...box, words: ' a coat ', asked: 'a coat' })).toEqual({
+      glyph: 'arrow',
+      ready: false,
+    });
+    expect(shopSend({ ...box, words: 'a red coat', asked: 'a coat' }).ready).toBe(true);
+  });
+  it('turns while the search is out and takes no second send', () => {
+    expect(shopSend({ ...box, words: 'a coat', asked: 'a coat', searching: true })).toEqual({
+      glyph: 'spin',
+      ready: false,
+    });
   });
 });
