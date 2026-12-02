@@ -299,7 +299,7 @@ test('the diary: the strip selects a day, the slot adds and changes its look, Cr
   const drawer = page.getByRole('dialog').filter({
     has: page.getByRole('heading', { name: 'What are you wearing?' }),
   });
-  await expect(drawer.getByTestId('drawer-done')).toBeDisabled();
+  await expect(drawer.getByTestId('drawer-done')).toHaveCount(0);
   await expect(drawer.getByRole('button', { name: 'Filter' })).toBeVisible();
   await expect(drawer.getByRole('searchbox', { name: 'Search your looks' })).toBeVisible();
   await drawer.getByRole('button', { name: /Office/ }).click();
