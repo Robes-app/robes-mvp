@@ -251,9 +251,10 @@ describe('look_render: Robes’ frame of a look', () => {
       'Oversized mother-of-pearl buttons. That is the point of this piece: draw it unmistakably, never softened into a plain version.' +
         wornLine('tucked at the front'),
     );
-    // Its shape as her photo read it, and only that garment taken from her photograph (21 Nov).
+    // Its shape as her photo read it, and only that garment taken from her photograph, which
+    // decides its cut over its name (21 Nov; avatar v12).
     expect(req?.prompt).toContain(
-      'details, never a generic version of it. Its shape: Relaxed, Point collar.',
+      'its name only says which garment it is. Never draw a generic version of it. Its shape: Relaxed, Point collar.',
     );
     // …and the one detail that makes it itself, read with the piece or put in her words (v8).
     expect(req?.prompt).toContain(

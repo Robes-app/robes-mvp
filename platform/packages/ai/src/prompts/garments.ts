@@ -60,6 +60,19 @@ const FAITHFUL =
 const FROM_PHOTO =
   '— take ONLY this garment from that photograph, whoever wears it and whatever else it shows, and reproduce it faithfully: its true colour, cut, silhouette, fabric and details, never a generic version of it.';
 
+// From avatar v12 and style-piece v14 (a tester's look, Dec 2026): her "Black elasticated lounge
+// pant", a generic name the old app gave it, was drawn as cuffed sweatpants though its photograph
+// was sent: the name steered the cut. Where a photo is sent, the photograph decides what the piece
+// looks like and its name only says which piece it is. A piece drawn from words alone keeps its
+// line.
+const PHOTO_LEADS =
+  '— take ONLY this garment from that photograph, whoever wears it and whatever else it shows. The photograph decides its cut, length, hem, fabric and colour; its name only says which garment it is. Never draw a generic version of it.';
+
+// A dressed prompt's photographed garment lines, rewritten so the photograph leads.
+export function photoLeads(prompt: string): string {
+  return prompt.replaceAll(FROM_PHOTO, PHOTO_LEADS);
+}
+
 // The garment list's lines: the first line of each piece, in order. They come before anything she
 // wrote (her picture note goes at the end), so a note cannot pass for a garment.
 function garmentLines(lines: readonly string[], n: number): number[] {
