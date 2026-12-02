@@ -1882,11 +1882,11 @@ function DraftBody({
             : {})}
           chip={snap.reading ? lookbook.figure.reading : null}
           pronoun={pronoun(model.data)}
-          // A suggestion's picture is Robes' alone until she saves it: no image stack, and its
-          // pill says whose it is.
-          {...(suggested
-            ? { signed: lookbook.suggestedTile.by }
-            : { onImages: () => setManaging(true) })}
+          // A suggestion's pill says whose it is. Its picture is Robes' alone until she dresses it
+          // on her model; from then it carries the image stack as a saved look does, her model in
+          // front and Robes' shot beside it (Annie, 2 Dec).
+          {...(suggested ? { signed: lookbook.suggestedTile.by } : {})}
+          {...(!suggested || look.shot ? { onImages: () => setManaging(true) } : {})}
           onRetry={adjust.updateModel}
           stage={stack.stage}
           {...(presentation === 'saved' ? { onBack: close } : {})}

@@ -231,6 +231,8 @@ test('a suggestion offers Dress your model, drawn on her model; dressed, the pil
     'GET /plan': { from: localDate(), to: localDate(), days: [] },
   });
   await renderWithApi(<LookScreen id={LOOK_ID} />);
+  // Robes' picture alone until it is dressed: no image stack yet.
+  expect(screen.queryByTestId('saved-look-stack')).toBeNull();
   await fireEvent.press(await screen.findByTestId('model-pill-dress'));
   await waitFor(() =>
     expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/render'))).toBe(true),
@@ -255,6 +257,8 @@ test('a look dressed on her model carries no pill', async () => {
   await renderWithApi(<LookScreen id={LOOK_ID} />);
   await screen.findByTestId('draft-tabs');
   expect(screen.queryByTestId('model-pill-dress')).toBeNull();
+  // Dressed, a suggestion carries the image stack as a saved look does (Annie, 2 Dec).
+  expect(screen.getByTestId('saved-look-stack')).toBeTruthy();
 });
 
 test('a swap on a suggestion waits for Save look, which keeps it suggested until it saves', async () => {
