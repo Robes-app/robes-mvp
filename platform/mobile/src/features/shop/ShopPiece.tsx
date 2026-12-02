@@ -1,7 +1,9 @@
-import { useApi } from '@robes/api-client/react';
+import { queryKeys, useApi } from '@robes/api-client/react';
+import type { ShopResults } from '@robes/contracts';
 import { ui, wardrobe } from '@robes/copy';
 import { formatPrice } from '@robes/core/wardrobe';
 import { Button, EmptyState, fonts, Skeleton, Text } from '@robes/ui-native';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Linking, ScrollView, View } from 'react-native';
@@ -24,7 +26,21 @@ const copy = wardrobe.shop;
 export function ShopPiece({ id }: { id: string }) {
   const router = useRouter();
   const wishes = useShopWishes('wardrobe');
-  const query = useApi('shop.product', { params: { id } });
+  const queryClient = useQueryClient();
+  // Tapped from her results, the piece is already in hand: the page opens on it at once and asks
+  // the catalogue nothing. A link straight to the page reads it by id.
+  const query = useApi(
+    'shop.product',
+    { params: { id } },
+    {
+      initialData: () =>
+        queryClient
+          .getQueriesData<ShopResults>({ queryKey: queryKeys.route('shop.search') })
+          .flatMap(([, found]) => found?.items ?? [])
+          .find((item) => item.id === id),
+      staleTime: 5 * 60_000,
+    },
+  );
   // The sparkle saved it: the wish's page opens on its style box.
   const styling = useRef(false);
   const wishId = wishes.wishOf(id)?.id;

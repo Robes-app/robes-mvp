@@ -13,9 +13,9 @@ export function Shop() {
   const wishes = useShopWishes('wardrobe');
   return (
     <div className="flex flex-col gap-4">
-      <WardrobeHeader current="/wardrobe/shop">
-        <ShopField shop={shop} />
-      </WardrobeHeader>
+      {/* The band holds only the tabs: the prompt stands in the page (PRD, Resting). */}
+      <WardrobeHeader current="/wardrobe/shop" />
+      <ShopField shop={shop} />
       {shop.asked === null ? (
         <ShopStarters shop={shop} />
       ) : (

@@ -160,6 +160,23 @@ export function WishDetail({ id }: { id: string }) {
             }
           />
           {update.isError ? <ErrorText>{errorCopy(update.error)}</ErrorText> : null}
+          {/* Her way to the shop stays on the wish (Annie, 2 Dec), with what Robes may earn. */}
+          {wish.sourceUrl ? (
+            <div className="flex flex-col gap-1.5">
+              <a
+                href={wish.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                referrerPolicy="no-referrer"
+                onClick={() => track('shop_opened', { from: 'wish' })}
+                data-testid="wish-shop-link"
+                className="self-start font-sans text-ink-muted text-sm underline underline-offset-4 hover:text-ink focus-visible:outline-[1.5px] focus-visible:outline-focus-ring focus-visible:outline-offset-2"
+              >
+                {values.sourceLabel ? copy.shop.shopAt(values.sourceLabel) : copy.piece.openShop}
+              </a>
+              <p className="font-sans text-[10px] text-ink-faint leading-[1.4]">{copy.shop.note}</p>
+            </div>
+          ) : null}
         </div>
         <PieceFieldSheet
           piece={values}

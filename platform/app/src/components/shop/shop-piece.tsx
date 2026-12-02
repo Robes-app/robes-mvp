@@ -1,11 +1,12 @@
 'use client';
 
-import { useApi } from '@robes/api-client/react';
-import type { ShopItem } from '@robes/contracts';
+import { queryKeys, useApi } from '@robes/api-client/react';
+import type { ShopItem, ShopResults } from '@robes/contracts';
 import { wardrobe } from '@robes/copy';
 import { formatPrice } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/web';
 import { buttonClasses, ErrorText, Skeleton, Text } from '@robes/ui';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useAnalytics } from '@/components/analytics-provider';
 import { PieceToggle } from '@/components/wardrobe/piece-card';
@@ -31,11 +32,22 @@ export function ShopPiece({ id }: { id: string }) {
   const router = useRouter();
   const wishes = useShopWishes('wardrobe');
   const { track } = useAnalytics().analytics;
+  const queryClient = useQueryClient();
   const query = useApi(
     'shop.product',
     { params: { id } },
-    // Gone is an answer, not a failure to try again.
-    { retry: (failures, err) => err.code !== 'not_found' && failures < 2 },
+    {
+      // Gone is an answer, not a failure to try again.
+      retry: (failures, err) => err.code !== 'not_found' && failures < 2,
+      // Opened from her results, the piece is already in hand: the page shows it at once and asks
+      // the catalogue nothing. A link straight to the page reads it by id.
+      initialData: () =>
+        queryClient
+          .getQueriesData<ShopResults>({ queryKey: queryKeys.route('shop.search') })
+          .flatMap(([, found]) => found?.items ?? [])
+          .find((item) => item.id === id),
+      staleTime: 5 * 60_000,
+    },
   );
   if (query.isError) {
     return (

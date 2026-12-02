@@ -1,7 +1,7 @@
 import { wardrobe } from '@robes/copy';
 import { useRouter } from 'expo-router';
 import { FlatList, View } from 'react-native';
-import { TabSticky, useTabScroll } from '@/components/TabScreen';
+import { useTabScroll } from '@/components/TabScreen';
 import { CardTile, TileToggle } from '@/features/wardrobe/PieceCard';
 import {
   ShopField,
@@ -27,19 +27,18 @@ export function ShopView() {
   const router = useRouter();
   return (
     <View className="flex-1">
-      <TabSticky className="px-5 pt-5 pb-2">
-        <ShopField shop={shop} raised />
-      </TabSticky>
       <FlatList
         {...tabScroll}
         testID="shop"
         data={shop.asked === null ? [] : (shop.results.data?.items ?? [])}
         keyExtractor={(item) => item.id}
         numColumns={2}
-        contentContainerClassName="px-4 pt-2 pb-8"
+        contentContainerClassName="px-4 pt-5 pb-8"
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
-          <View className="px-1">
+          // The band above holds only the tabs: the prompt stands in the page (PRD, Resting).
+          <View className="gap-4 px-1 pb-4">
+            <ShopField shop={shop} raised />
             {shop.asked === null ? <ShopStarters shop={shop} /> : <ShopStatus shop={shop} />}
           </View>
         }

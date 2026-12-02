@@ -10,13 +10,14 @@ import {
   Image,
   Skeleton,
   Tabs,
+  Text,
   useColor,
   useToast,
 } from '@robes/ui-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { nativeAnalytics } from '@/lib/analytics';
 import { errorMessage } from '@/lib/errors';
 import { cutoutUri, renditionUri } from '@/lib/images';
@@ -182,6 +183,27 @@ export function WishDetail({ id, styling = false }: { id: string; styling?: bool
             }
           />
           {update.isError ? <ErrorText>{errorMessage(update.error)}</ErrorText> : null}
+          {/* Her way to the shop stays on the wish (Annie, 2 Dec), with what Robes may earn. */}
+          {wish.sourceUrl ? (
+            <View className="gap-0.5">
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => {
+                  nativeAnalytics.track('shop_opened', { from: 'wish' });
+                  void Linking.openURL(wish.sourceUrl ?? '');
+                }}
+                className="min-h-11 justify-center self-start"
+                testID="wish-shop-link"
+              >
+                <Text size="small" tone="muted" style={{ textDecorationLine: 'underline' }}>
+                  {values.sourceLabel ? copy.shop.shopAt(values.sourceLabel) : copy.piece.openShop}
+                </Text>
+              </Pressable>
+              <Text size="caption" tone="muted">
+                {copy.shop.note}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </ScrollView>
       <PieceFieldSheet
