@@ -1,4 +1,4 @@
-import { createFakeProvider } from '@robes/ai';
+import { AiError, type AiErrorCode, createFakeProvider } from '@robes/ai';
 import { FEATURE, fakeOutput } from '@robes/ai/prompts/look-ask';
 import { verifiedUserId } from '@robes/db';
 import { describe, expect, it, vi } from 'vitest';
@@ -248,7 +248,7 @@ describe('look_ask handler (the look prompt)', () => {
 
   // "Add high heels" on a look with no heels (testing, 14 Nov): the piece lands as a new row —
   // one she owns by its id, a wish with its identity, a new one with brand, retailer and price.
-  it('adds a piece to the look as a new row, from her wardrobe, her wishlist or new', async () => {
+  it('adds a piece as a new row, or in place of the row already wearing its slot', async () => {
     const { run, answer, generateJson } = setup();
     const blank = { name: '', brand: '', retailer_hint: '', price_point: '', category: '' };
     generateJson.mockResolvedValueOnce({
@@ -279,26 +279,40 @@ describe('look_ask handler (the look prompt)', () => {
     await run('add high heels', { balance: 'mix' });
     const system = generateJson.mock.calls[0]?.[0].system ?? '';
     expect(system).toContain('put it in "adds"');
+    // The look already wears a bottom and shoes: the jean and the heels take their rows (one of
+    // each, tester 1 Dec); the cami is a new row.
     expect(answer()).toMatchObject({
       intent: 'swap',
-      swaps: [],
+      swaps: [
+        {
+          key: TROUSER,
+          to: {
+            pieceId: JEAN,
+            name: 'Dark straight jean',
+            category: 'Bottoms',
+            categoryL2: 'Jeans',
+          },
+        },
+        {
+          key: 'p-aaaa1111',
+          to: {
+            proposal: {
+              name: 'Black slingback heels',
+              brand: 'Aeyde',
+              retailerHint: 'aeyde.com',
+              pricePoint: '€295',
+            },
+          },
+        },
+      ],
       followUp: 'Do the heels work?',
       adds: [
-        { pieceId: JEAN, name: 'Dark straight jean', category: 'Bottoms', categoryL2: 'Jeans' },
         {
           proposal: {
             name: 'Silk cami',
             wishlisted: true,
             wishlistItemId: CAMI,
             pricePoint: '€89',
-          },
-        },
-        {
-          proposal: {
-            name: 'Black slingback heels',
-            brand: 'Aeyde',
-            retailerHint: 'aeyde.com',
-            pricePoint: '€295',
           },
         },
       ],
@@ -355,7 +369,11 @@ describe('look_ask handler (the look prompt)', () => {
       [expect.objectContaining({ name: 'Black slingback heels', category: 'Shoes' })],
     );
     expect(on.answer()).toMatchObject({
-      adds: [{ pieceId: JEAN }, { proposal: { ...heels, category: 'Shoes' } }],
+      swaps: [
+        { key: TROUSER, to: { pieceId: JEAN } },
+        { key: 'p-aaaa1111', to: { proposal: { ...heels, category: 'Shoes' } } },
+      ],
+      adds: [],
     });
 
     // Shop off: nothing is asked of the catalogue.
@@ -364,6 +382,94 @@ describe('look_ask handler (the look prompt)', () => {
     off.generateJson.mockResolvedValueOnce(said);
     await off.run('add high heels', { balance: 'owned' });
     expect(shop).not.toHaveBeenCalled();
+  });
+
+  it('never puts the same piece on twice: two identical proposed bags land as one row', async () => {
+    const shop = vi.fn(async (_her: unknown, wanted: unknown) =>
+      (wanted as unknown[]).map(() => ({
+        name: 'Puzzle bag',
+        brand: 'Loewe',
+        retailerHint: 'loewe.com',
+        pricePoint: '€450',
+        url: 'https://buy.trychannel3.com/puzzle',
+      })),
+    );
+    const { run, answer, generateJson } = setup(null, [], shop);
+    const bag = {
+      pool_index: -1,
+      name: 'Loewe Puzzle bag',
+      brand: 'Loewe',
+      retailer_hint: 'loewe.com',
+      price_point: '€450',
+    };
+    generateJson.mockResolvedValueOnce({
+      data: {
+        intent: 'swap',
+        reply: '',
+        swaps: [],
+        back: [],
+        styled: [],
+        draft: '',
+        rule: '',
+        // The same bag twice, once filed loosely; the finder answers both with one product.
+        adds: [
+          { ...bag, category: 'Bags' },
+          { ...bag, name: 'Small Puzzle bag', category: 'Accessories' },
+        ],
+      },
+      usage: {},
+    } as never);
+    await run('add a bag', { balance: 'mix' });
+    const result = answer() as { swaps: unknown[]; adds: { proposal: { url: string } }[] };
+    expect(result.swaps).toEqual([]);
+    expect(result.adds).toHaveLength(1);
+    expect(result.adds[0]?.proposal.url).toBe('https://buy.trychannel3.com/puzzle');
+  });
+
+  it('drops an add that repeats a row, and never swaps out a held row for a slot', async () => {
+    const { run, answer, generateJson } = setup();
+    generateJson.mockResolvedValueOnce({
+      data: {
+        intent: 'swap',
+        reply: '',
+        swaps: [],
+        back: [],
+        styled: [],
+        draft: '',
+        rule: '',
+        adds: [
+          {
+            pool_index: -1,
+            name: 'Black mules',
+            brand: 'Toteme',
+            retailer_hint: '',
+            price_point: '',
+            category: 'Shoes',
+          },
+          {
+            pool_index: -1,
+            name: 'Linen shorts',
+            brand: 'COS',
+            retailer_hint: '',
+            price_point: '',
+            category: 'Bottoms',
+          },
+        ],
+      },
+      usage: {},
+    } as never);
+    await run('add shoes and shorts', {
+      balance: 'mix',
+      rack: [
+        { key: TROUSER, pieceId: TROUSER, proposal: null, keep: true },
+        {
+          key: 'p-aaaa1111',
+          pieceId: null,
+          proposal: { name: 'Black mules', category: 'Shoes', brand: 'Toteme' },
+        },
+      ],
+    });
+    expect(answer()).toMatchObject({ swaps: [], adds: [] });
   });
 
   it('refuses a look that isn’t hers and bad input', async () => {
@@ -401,5 +507,66 @@ describe('look_ask handler (the look prompt)', () => {
     const { run } = setup();
     await expect(run('')).rejects.toMatchObject({ code: 'invalid_input' });
     await expect(run('', { reasons: [] })).rejects.toMatchObject({ code: 'invalid_input' });
+  });
+
+  // A cut-off answer, as production's of 28 Nov: 3,846 in, 2,384 out, the JSON unfinished.
+  const cutOff = (code: AiErrorCode = 'invalid_output') =>
+    new AiError(code, {
+      model: 'gemini-3.1-flash-lite',
+      family: 'gemini-flash-lite',
+      tokensIn: 3846,
+      tokensOut: 2384,
+      images: 0,
+      costMicros: 4538,
+      latencyMs: 9000,
+    });
+
+  it('asks once more when the answer is cut off mid-JSON, and both calls are in the ledger', async () => {
+    const { run, answer, generateJson, ledger, lookPrompt } = setup();
+    generateJson.mockRejectedValueOnce(cutOff());
+    await expect(run('swap the trouser for the dark straight jean')).resolves.toEqual({
+      status: 'succeeded',
+    });
+    expect(generateJson).toHaveBeenCalledTimes(2);
+    // The same question both times.
+    expect(generateJson.mock.calls[1]?.[0].system).toBe(generateJson.mock.calls[0]?.[0].system);
+    expect(answer()).toMatchObject({ intent: 'swap', swaps: [{ key: TROUSER }] });
+    expect(ledger.record).toHaveBeenCalledTimes(2);
+    expect(ledger.record).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ feature: 'looks.ask', status: 'error', tokensOut: 2384 }),
+    );
+    expect(ledger.record).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ feature: 'looks.ask', status: 'ok' }),
+    );
+    // Her words land in memory once.
+    expect(lookPrompt.remember).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails as ai_invalid_output when the second answer is cut off too, never a third', async () => {
+    const { run, generateJson, ledger, lookPrompt } = setup();
+    generateJson.mockRejectedValueOnce(cutOff()).mockRejectedValueOnce(cutOff());
+    await expect(run('swap the trouser for the dark straight jean')).rejects.toMatchObject({
+      code: 'ai_invalid_output',
+    });
+    expect(generateJson).toHaveBeenCalledTimes(2);
+    expect(ledger.record).toHaveBeenCalledTimes(2);
+    expect(ledger.record).toHaveBeenCalledWith(expect.objectContaining({ status: 'error' }));
+    expect(lookPrompt.remember).not.toHaveBeenCalled();
+  });
+
+  it('never asks again after any other failure: cancelled, timed out or blocked', async () => {
+    const cancelled = setup();
+    cancelled.generateJson.mockRejectedValueOnce(new AiError('cancelled'));
+    await expect(cancelled.run('swap the trouser')).rejects.toMatchObject({ code: 'cancelled' });
+    expect(cancelled.generateJson).toHaveBeenCalledTimes(1);
+    for (const code of ['timeout', 'blocked'] as const) {
+      const s = setup();
+      s.generateJson.mockRejectedValueOnce(cutOff(code));
+      await expect(s.run('swap the trouser')).rejects.toMatchObject({ code: `ai_${code}` });
+      expect(s.generateJson).toHaveBeenCalledTimes(1);
+      expect(s.ledger.record).toHaveBeenCalledTimes(1);
+    }
   });
 });

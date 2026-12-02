@@ -33,6 +33,7 @@ import {
   type LookRole,
   newProposalKey,
   noteShort,
+  oneOfEach,
 } from '@robes/core/looks';
 import type { SuggestedSpec, SystemRepositories, UserId } from '@robes/db';
 import type { MediaStorage } from '@robes/media/storage';
@@ -265,6 +266,23 @@ export async function shopPieces(
   );
 }
 
+// A way's pieces, each once and one per single slot (`oneOfEach`): two proposals naming the same
+// piece, or the Shop's finder turning two into one product, never put it on the look twice
+// (tester, 1 Dec). Her pieces are read by the category her wardrobe stores for them.
+export function oneOfEachPiece<P extends ShopPiece>(
+  pieces: readonly P[],
+  closet: readonly { id: string; category?: string | null }[],
+): P[] {
+  return oneOfEach(pieces, (p) => ({
+    pieceId: p.pieceId,
+    name: p.name,
+    category: (p.pieceId ? closet.find((c) => c.id === p.pieceId)?.category : null) ?? p.category,
+    brand: p.brand,
+    url: p.url ?? null,
+    wishlistItemId: p.wishlistItemId ?? null,
+  }));
+}
+
 // A suggested look from one way (legacy _lkSuggSpec): her pieces with their roles, the anchor
 // always on the rack, the rest proposals; the scene line is the note under the frame.
 export function specFromWay(
@@ -316,7 +334,16 @@ export function specFromWay(
     name: way.title.replace(/\.$/, '').trim() || 'A look',
     note: noteShort(way.scene) || null,
     pieces,
-    proposals,
+    // The wish held as the anchor keeps its slot over a proposal the model listed beside it.
+    proposals: oneOfEach(proposals, (p) => ({
+      pieceId: null,
+      name: String(p.name ?? ''),
+      category: String(p.category ?? ''),
+      brand: String(p.brand ?? ''),
+      url: typeof p.url === 'string' ? p.url : null,
+      wishlistItemId: typeof p.wishlistItemId === 'string' ? p.wishlistItemId : null,
+      anchor: p.anchor === true,
+    })),
     anchorPieceId: o.anchorPieceId,
     dateHint: o.dateHint,
   };
@@ -564,6 +591,8 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
       fallback: boolean;
       pieceLabel: string | null;
       piecePhoto: Uint8Array | null;
+      // The photo's asset: the rack row of the same piece carries it, never a second copy.
+      pieceAssetId: string | null;
       brief: string | null;
       way: { title: string; eyebrow: string; scene: string };
       rack: FrameRackPiece[];
@@ -746,7 +775,11 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
               deps.shop,
             )
           : [written];
-        const way = { ...raw, scene: sceneOf(raw), pieces: real ?? written };
+        const way = {
+          ...raw,
+          scene: sceneOf(raw),
+          pieces: oneOfEachPiece(real ?? written, styleCtx.closet),
+        };
         const spec = specFromWay(way, found.look.setIndex ?? 0, {
           anchorPieceId: held?.id ?? null,
           anchorWish: keyWish ?? null,
@@ -772,6 +805,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           pieceLabel: anchorPiece?.label ?? null,
           // A key piece is drawn from its own rack row; only the piece door's photo leads.
           piecePhoto: anchorPiece ? photo : null,
+          pieceAssetId: anchorPiece?.imageAssetId ?? null,
           brief: set.data.prompt,
           way,
           rack: rackOf(way.pieces, styleCtx.closet),
@@ -793,6 +827,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
       let ask: Ask;
       let anchor: z.infer<typeof StoredSet>['anchor'];
       let photo: Uint8Array | null = null;
+      let photoAssetId: string | null = null;
       let anchorPieceId: string | null = null;
       let day: DayContext | null = null;
       let dateHint: string | null = null;
@@ -830,6 +865,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           const piece = await deps.styling.anchorPiece(ctx.userId, input.anchorPieceId);
           if (!piece) throw new JobError('not_found');
           photo = await piecePhoto(ctx.userId, piece.imageAssetId);
+          photoAssetId = piece.imageAssetId ?? null;
           anchorPieceId = piece.id;
           key = { pieceId: piece.id, label: piece.label };
           keyAsk = { label: piece.label, wearFor: piece.wearFor };
@@ -838,6 +874,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           const wish = await deps.styling.anchorWish(ctx.userId, input.anchorWishId);
           if (!wish) throw new JobError('not_found');
           photo = await piecePhoto(ctx.userId, wish.imageAssetId);
+          photoAssetId = wish.imageAssetId ?? null;
           anchorWish = wish;
           key = { wishId: wish.id, label: wish.label };
           keyAsk = { label: wish.label, wish: { brand: wish.brand } };
@@ -856,6 +893,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           const piece = await deps.styling.anchorPiece(ctx.userId, input.anchor.pieceId);
           if (!piece) throw new JobError('not_found');
           photo = await piecePhoto(ctx.userId, piece.imageAssetId);
+          photoAssetId = piece.imageAssetId ?? null;
           anchorPieceId = piece.id;
           ask = { mode, anchor: { type: 'piece', label: piece.label, wearFor: piece.wearFor } };
           anchor = { type: 'piece', pieceId: piece.id, label: piece.label };
@@ -901,7 +939,10 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
             deps.shop,
           )
         : written.map((w) => w.pieces);
-      const ways = written.map((w, i) => ({ ...w, pieces: real[i] ?? w.pieces }));
+      const ways = written.map((w, i) => ({
+        ...w,
+        pieces: oneOfEachPiece(real[i] ?? w.pieces, styleCtx.closet),
+      }));
       const label = fallback ? FALLBACK_PIECE : anchor.label;
       const setId = await deps.styling.createSet(ctx.userId, {
         jobId: ctx.jobId,
@@ -969,6 +1010,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
         pieceLabel: fallback ? null : anchor.label,
         // A key piece is drawn from its own rack row; only the piece door's photo leads.
         piecePhoto: key ? null : photo,
+        pieceAssetId: key ? null : photoAssetId,
         brief,
         way: hero,
         rack: rackOf(hero.pieces, styleCtx.closet),

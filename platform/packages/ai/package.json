@@ -5,18 +5,18 @@
   "exports": {
     ".": "./src/index.ts",
     "./prompts/wardrobe-analyse": "./src/prompts/wardrobe-analyse/v6.ts",
-    "./prompts/style-piece": "./src/prompts/style-piece/v13.ts",
+    "./prompts/style-piece": "./src/prompts/style-piece/v14.ts",
     "./prompts/style-analyse": "./src/prompts/style-analyse/v1.ts",
     "./prompts/daily": "./src/prompts/daily/v4.ts",
     "./prompts/travel": "./src/prompts/travel/v3.ts",
     "./prompts/receipt-read": "./src/prompts/receipt-read/v2.ts",
     "./prompts/receipt-photo": "./src/prompts/receipt-photo/v3.ts",
-    "./prompts/avatar": "./src/prompts/avatar/v11.ts",
+    "./prompts/avatar": "./src/prompts/avatar/v13.ts",
     "./prompts/style-brief": "./src/prompts/style-brief/v2.ts",
     "./prompts/wardrobe-pieces": "./src/prompts/wardrobe-pieces/v5.ts",
     "./prompts/wardrobe-detail": "./src/prompts/wardrobe-detail/v2.ts",
     "./prompts/style-piece/v2": "./src/prompts/style-piece/v2.ts",
-    "./prompts/look-ask": "./src/prompts/look-ask/v6.ts"
+    "./prompts/look-ask": "./src/prompts/look-ask/v7.ts"
   },
   "scripts": {
     "test": "vitest run",
