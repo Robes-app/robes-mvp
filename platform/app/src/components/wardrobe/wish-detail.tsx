@@ -158,7 +158,7 @@ export function WishDetail({ id }: { id: string }) {
             }
           />
           {update.isError ? <ErrorText>{errorCopy(update.error)}</ErrorText> : null}
-          {/* Her way to the shop stays on the wish (Annie, 2 Dec), with what Robes may earn. */}
+          {/* Her way to the shop stays on the wish (Annie, 2 Dec). */}
           {wish.sourceUrl ? (
             <div className="flex flex-col gap-1.5">
               <a
@@ -172,7 +172,6 @@ export function WishDetail({ id }: { id: string }) {
               >
                 {values.sourceLabel ? copy.shop.shopAt(values.sourceLabel) : copy.piece.openShop}
               </a>
-              <p className="font-sans text-[10px] text-ink-faint leading-[1.4]">{copy.shop.note}</p>
             </div>
           ) : null}
         </div>
