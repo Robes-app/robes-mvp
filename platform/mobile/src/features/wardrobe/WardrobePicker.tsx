@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { DetentSheet } from '@/components/DetentSheet';
 import { flyoutCta } from '@/features/home/diary';
 import { pickOne, usePhotoFiling } from '@/features/home/file-photo';
+import { PieceStar, pieceDetail } from './PieceCard';
 import { useAllPieces } from './pieces';
 import { WardrobeGrid } from './WardrobeGrid';
 
@@ -97,6 +98,8 @@ export function WardrobePicker({
         pieces={data ? all : undefined}
         picked={picked}
         onToggle={toggle}
+        detail={pieceDetail}
+        toggle={(p) => <PieceStar piece={p} />}
         query={query}
         onQuery={setQuery}
         category={category}

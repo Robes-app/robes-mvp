@@ -94,9 +94,17 @@ export const EVENTS = {
   shop_opened: z.object({ from: z.enum(['wish', 'piece_to_find', 'shop']) }).strict(),
   // The Shop (look prompt PRD M): a search came back, a piece was hearted, pieces were added to a
   // look. Where and how many; never her words, the piece or the shop.
-  shop_searched: z.object({ surface: z.enum(['wardrobe', 'picker']), results: count }).strict(),
-  shop_wishlisted: z.object({ surface: z.enum(['wardrobe', 'picker']) }).strict(),
+  // `swap` and `add` name the picker's two uses (Shop, Wardrobe & Wishlist PRD, 2 Dec: prompts
+  // sent from Shop, Swap and Add pieces are counted apart); `picker` is what older builds send.
+  shop_searched: z
+    .object({ surface: z.enum(['wardrobe', 'picker', 'swap', 'add']), results: count })
+    .strict(),
+  shop_wishlisted: z.object({ surface: z.enum(['wardrobe', 'picker', 'swap', 'add']) }).strict(),
   shop_pieces_added: z.object({ count }).strict(),
+  // A starter pill under the Shop's prompt was tapped; never which.
+  shop_starter_tapped: z.object({}).strict(),
+  // A wish became a piece she owns, from its page's Save to wardrobe.
+  wish_saved_to_wardrobe: z.object({}).strict(),
   // The wardrobe sheet opens to swap a piece or add one.
   swap_drawer_opened: z.object({ mode: z.enum(['swap', 'add', 'match']) }).strict(),
   // The look editor: a piece is swapped in (`surface` is the look's state).

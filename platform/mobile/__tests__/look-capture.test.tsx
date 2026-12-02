@@ -1,4 +1,4 @@
-import { lookbook, ui } from '@robes/copy';
+import { lookbook, ui, wardrobe } from '@robes/copy';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { LookCapture } from '../src/features/capture/LookCapture';
@@ -575,6 +575,163 @@ test('Swap for one of mine opens the swap picker on the row', async () => {
   expect(
     await screen.findByText(lookbook.draftLook.picker.swapTitle('Leggings'.toLowerCase())),
   ).toBeTruthy();
+});
+
+// Piece drawer design, 2 Dec: the head reads "{Category} · to find"; Shop this piece stands only
+// while the Shop is open.
+test('the found-piece sheet says what is to find, and has no Shop row while the Shop is shut', async () => {
+  mockFetch(draftRoutes());
+  await renderWithApi(
+    <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
+  );
+  await fireEvent.press(await screen.findByTestId('capture-find'));
+  await screen.findByTestId('capture-rack-rack');
+  await openSheet('Leggings');
+  expect(screen.getByText(copy.sheet.toFind('Bottoms'))).toBeTruthy();
+  expect(screen.getByTestId('found-wardrobe')).toBeTruthy();
+  expect(screen.getByTestId('found-wishlist')).toBeTruthy();
+  expect(screen.getByTestId('found-swap')).toBeTruthy();
+  expect(screen.queryByTestId('found-shop')).toBeNull();
+});
+
+const SHOP_WISH = '77777777-7777-4777-8777-777777777777';
+const shopItem = (id: string, name: string) => ({
+  id,
+  name,
+  brand: 'COS',
+  category: 'Bottoms',
+  price: 89,
+  currency: 'EUR',
+  retailer: 'cos.com',
+  url: `https://buy.trychannel3.com/${id}`,
+  image: null,
+});
+const shopWish = (productId: string) => {
+  const item = shopItem(productId, productId === 'p1' ? 'Flare leggings' : 'Stirrup leggings');
+  return {
+    id: productId === 'p1' ? SHOP_WISH : SHOP_WISH.replace(/7$/, '8'),
+    label: item.name,
+    category: 'Bottoms',
+    categoryL2: null,
+    categoryL3: null,
+    color: null,
+    brand: 'COS',
+    note: null,
+    price: 89,
+    currency: 'EUR',
+    size: null,
+    sourceUrl: item.url,
+    sourceLabel: 'cos.com',
+    image: null,
+    createdAt: '2026-12-02T10:00:00.000Z',
+    updatedAt: '2026-12-02T10:00:00.000Z',
+  };
+};
+const shopRoutes = () => ({
+  ...draftRoutes(),
+  'GET /me/features': { trips: false, shop: true },
+  'GET /shop/search': {
+    items: [shopItem('p1', 'Flare leggings'), shopItem('p2', 'Stirrup leggings')],
+  },
+  'POST /shop/wishes': (init: RequestInit) =>
+    shopWish((JSON.parse(String(init.body)) as { productId: string }).productId),
+  [`DELETE /wishlist/items/${SHOP_WISH}`]: { ok: true },
+});
+const shopThis = async () => {
+  await renderWithApi(
+    <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
+  );
+  await fireEvent.press(await screen.findByTestId('capture-find'));
+  await screen.findByTestId('capture-rack-rack');
+  await openSheet('Leggings');
+  await fireEvent.press(await screen.findByTestId('found-shop'));
+};
+const ticked = (id: string) =>
+  screen.getByTestId(`shop-pick-${id}`).props.accessibilityState.checked as boolean;
+
+// Shop this piece (owner, 2 Dec): the picker opens as a swap for the row, on SHOP, with the piece
+// described in the box and nothing sent; she sends as is or refines first.
+test('Shop this piece opens the swap picker on SHOP, the box filled and not yet sent', async () => {
+  const calls = mockFetch(shopRoutes());
+  await shopThis();
+  expect(
+    await screen.findByText(lookbook.draftLook.picker.swapTitle('Leggings'.toLowerCase())),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('tab', { name: wardrobe.segments.shop }).props.accessibilityState.selected,
+  ).toBe(true);
+  // The swap's own words on the box, the piece in it, the send ready with its arrow.
+  expect(screen.getByLabelText(wardrobe.shop.swapLabel).props.value).toBe('Leggings bottoms');
+  expect(screen.getByTestId('shop-send').props.accessibilityState.disabled).toBe(false);
+  expect(calls.some((c) => c.path.endsWith('/shop/search'))).toBe(false);
+  expect(screen.queryByText(wardrobe.shop.startWith)).toBeNull();
+  // She refines, then sends.
+  await fireEvent.changeText(screen.getByTestId('shop-field'), 'Black leggings');
+  await fireEvent.press(screen.getByTestId('shop-send'));
+  expect(await screen.findByText('Flare leggings')).toBeTruthy();
+  expect(calls.find((c) => c.path.endsWith('/shop/search'))?.url).toContain('q=Black+leggings');
+  expect(screen.queryByText(wardrobe.shop.note)).toBeNull();
+});
+
+// Decision 2: a tick files the piece to her wishlist at the tick and picks that wish; a swap takes
+// one thing; the look receives a wish, never a raw Shop piece.
+test('a tick on a Shop result files the wish, a swap keeps one tick, and the look receives the wish', async () => {
+  const calls = mockFetch(shopRoutes());
+  await shopThis();
+  await fireEvent.press(await screen.findByTestId('shop-send'));
+  await screen.findByText('Flare leggings');
+  expect(screen.getByTestId('picker-confirm').props.accessibilityState.disabled).toBe(true);
+
+  await fireEvent.press(screen.getByTestId('shop-pick-p1'));
+  await waitFor(() => expect(ticked('p1')).toBe(true));
+  expect(screen.getByTestId('shop-pick-p1').props.accessibilityLabel).toBe(
+    wardrobe.shop.picked('Flare leggings'),
+  );
+  // Filed at the tick: the heart is full, and it is said.
+  expect(await screen.findByText(wardrobe.shop.wished)).toBeTruthy();
+  expect(screen.getByTestId('shop-heart-p1').props.accessibilityState.selected).toBe(true);
+  expect(calls.filter((c) => c.method === 'POST' && c.path.endsWith('/shop/wishes'))).toHaveLength(
+    1,
+  );
+
+  // A swap is single-select: the second tick takes the first one's place; the first stays saved.
+  await fireEvent.press(screen.getByTestId('shop-pick-p2'));
+  await waitFor(() => expect(ticked('p2')).toBe(true));
+  expect(ticked('p1')).toBe(false);
+  expect(screen.getByTestId('shop-heart-p1').props.accessibilityState.selected).toBe(true);
+  // Unticking unpicks only; ticking again files nothing twice.
+  await fireEvent.press(screen.getByTestId('shop-pick-p1'));
+  await waitFor(() => expect(ticked('p1')).toBe(true));
+  expect(calls.filter((c) => c.method === 'POST' && c.path.endsWith('/shop/wishes'))).toHaveLength(
+    2,
+  );
+
+  await fireEvent.press(screen.getByRole('button', { name: lookbook.draftLook.picker.swapCta }));
+  await waitFor(() =>
+    expect(lastProposals(calls)?.some((p) => p.wishlistItemId === SHOP_WISH)).toBe(true),
+  );
+  expect(lastProposals(calls)?.some((p) => p.name === 'Leggings')).toBe(false);
+});
+
+test('the heart of a ticked Shop piece taken off also unticks it', async () => {
+  const calls = mockFetch(shopRoutes());
+  await shopThis();
+  await fireEvent.press(await screen.findByTestId('shop-send'));
+  await screen.findByText('Flare leggings');
+  await fireEvent.press(screen.getByTestId('shop-pick-p1'));
+  expect(await screen.findByText(wardrobe.shop.wished)).toBeTruthy();
+  await waitFor(() => expect(ticked('p1')).toBe(true));
+  await fireEvent.press(screen.getByTestId('shop-heart-p1'));
+  await waitFor(() => expect(ticked('p1')).toBe(false));
+  expect(await screen.findByText(wardrobe.shop.unwished)).toBeTruthy();
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(true);
+  expect(screen.getByTestId('picker-confirm').props.accessibilityState.disabled).toBe(true);
+  // The heart alone saves without picking.
+  await fireEvent.press(screen.getByTestId('shop-heart-p2'));
+  await waitFor(() =>
+    expect(screen.getByTestId('shop-heart-p2').props.accessibilityState.selected).toBe(true),
+  );
+  expect(ticked('p2')).toBe(false);
 });
 
 const WISH = '88888888-8888-4888-8888-888888888888';

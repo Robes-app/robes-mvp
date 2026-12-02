@@ -1,4 +1,4 @@
-import { lookbook } from '@robes/copy';
+import { lookbook, wardrobe } from '@robes/copy';
 import { ASK_MAX_CHARS, type DockState, type Source, type Sources } from '@robes/core/looks';
 import { Icon } from '@robes/icons/native';
 import { shadowNative } from '@robes/tokens';
@@ -130,7 +130,6 @@ export function StylingCard({
 }) {
   const turning = useTurningPlaceholder(placeholders ?? [], value.length === 0 && !placeholder);
   const hint = placeholder ?? turning ?? copy.placeholder;
-  const onInk = useColor('bg');
   const words = value.trim();
   const tooLong = words.length > ASK_MAX_CHARS;
   const ready = !busy && !tooLong && (words.length > 0 || emptySend !== undefined);
@@ -202,32 +201,8 @@ export function StylingCard({
       testID="draft-prompt"
     />
   );
-  // The send is the sparkle on ink (pin 8), at 35% when it can't send; once she has typed, an arrow
-  // up, as a message app sends (testers, 1 Dec: the sparkle didn't read as send). Web twin:
-  // components/looks/styling-card.tsx.
   const sendButton = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={copy.send}
-      accessibilityState={{ disabled: !ready }}
-      onPress={send}
-      testID="prompt-send"
-      className="items-center justify-center"
-      style={{
-        minWidth: MIN_TOUCH,
-        minHeight: inline ? 38 : MIN_TOUCH,
-        marginRight: -(MIN_TOUCH - SEND) / 2,
-        marginLeft: -(MIN_TOUCH - SEND) / 2,
-        opacity: ready ? 1 : 0.35,
-      }}
-    >
-      <View
-        className="items-center justify-center rounded-pill bg-ink"
-        style={{ width: SEND, height: SEND }}
-      >
-        <Icon name={words ? 'send' : 'looks'} size={16} color={onInk} />
-      </View>
-    </Pressable>
+    <PromptSend ready={ready} typed={words.length > 0} onPress={send} inline={inline} />
   );
   const over = tooLong ? (
     <ErrorText size="caption" className="pb-2">
@@ -285,6 +260,57 @@ export function StylingCard({
   );
 }
 
+// The prompt's send: the sparkle on ink (pin 8), at 35% when it can't send; once she has typed, an
+// arrow up, as a message app sends (testers, 1 Dec: the sparkle didn't read as send). Shared with
+// the Shop's prompt box (ShopField), which is this field. Web twin: PromptSend in
+// components/looks/styling-card.tsx.
+export function PromptSend({
+  ready,
+  typed,
+  busy = false,
+  onPress,
+  inline = false,
+  testID = 'prompt-send',
+}: {
+  ready: boolean;
+  typed: boolean;
+  // Her words are out (the Shop's search): the disc turns at full strength and takes no send.
+  busy?: boolean;
+  onPress: () => void;
+  inline?: boolean;
+  testID?: string;
+}) {
+  const onInk = useColor('bg');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={busy ? wardrobe.shop.searching : copy.send}
+      accessibilityState={{ disabled: !ready, busy }}
+      onPress={onPress}
+      testID={testID}
+      className="items-center justify-center"
+      style={{
+        minWidth: MIN_TOUCH,
+        minHeight: inline ? 38 : MIN_TOUCH,
+        marginRight: -(MIN_TOUCH - SEND) / 2,
+        marginLeft: -(MIN_TOUCH - SEND) / 2,
+        opacity: ready || busy ? 1 : 0.35,
+      }}
+    >
+      <View
+        className="items-center justify-center rounded-pill bg-ink"
+        style={{ width: SEND, height: SEND }}
+      >
+        {busy ? (
+          <ActivityIndicator size="small" color={onInk} />
+        ) : (
+          <Icon name={typed ? 'send' : 'looks'} size={16} color={onInk} />
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
 // Robes in the conversation and on the closed bar (pin 18): the sparkle, cream on a 26pt ink disc.
 export function RobesAvatar({ working = false }: { working?: boolean }) {
   const onInk = useColor('bg');
@@ -327,6 +353,7 @@ export function PromptDock({
   answers,
   dot,
   beside = false,
+  noSpark = false,
   sparkLabel,
   conversation,
   turns = 0,
@@ -355,6 +382,8 @@ export function PromptDock({
   // The sparkle stands beside the saved look's ink button (design 2c): outlined on white, so the
   // button stays the screen's one ink fill, with no padding of its own.
   beside?: boolean;
+  // The screen draws its own way in (a piece page's footer): at rest the dock draws nothing.
+  noSpark?: boolean;
   // What the sparkle says where it opens something of its own ("Style this piece").
   sparkLabel?: string;
   conversation?: ReactNode;
@@ -392,7 +421,7 @@ export function PromptDock({
     scroll.current?.scrollToEnd({ animated: true });
   }, [turns, open]);
   const resting =
-    state === 'spark' ? (
+    state === 'spark' && noSpark ? null : state === 'spark' ? (
       <View
         className="items-end"
         style={beside ? undefined : { paddingHorizontal: 12, paddingBottom: 14 }}

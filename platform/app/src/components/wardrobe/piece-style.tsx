@@ -29,21 +29,24 @@ const noop = () => undefined;
 // What the box needs of the piece or the wish it styles.
 export type StyleTarget = Pick<Piece, 'id' | 'label' | 'brand' | 'category' | 'image'>;
 
-// Style a piece → draft look (handoff 24 Nov, design 3b): the sparkle on her piece's page opens the
-// draft look's own bar, the piece as a chip over the sources and her words. A send — her words, or
+// Style a piece → draft look (handoff 24 Nov, design 3b): the sparkle in her piece's footer (the
+// ink Style this piece on her own, the round white `StyleSparkle` on a wish) opens the draft
+// look's own bar, the piece as a chip over the sources and her words. A send — her words, or
 // none, when the piece is the request — starts one draft styled around the piece, its anchor, and
 // opens the draft look following it. The bar's × or the scrim closes it, and nothing is made.
 // `wish`: a wish she is thinking of buying (Annie, 24 Nov), styled with her wardrobe alone at first
-// so she sees whether it is worth buying. `hidden`: another sheet of the page is open.
+// so she sees whether it is worth buying. The page holds whether it is open (`useStyleBox`).
 // Native twin: features/wardrobe/PieceStyle.tsx.
 export function PieceStyle({
   piece,
   wish = false,
-  hidden,
+  open,
+  onClose,
 }: {
   piece: StyleTarget;
   wish?: boolean;
-  hidden: boolean;
+  open: boolean;
+  onClose: () => void;
 }) {
   const api = useApiClient();
   const router = useRouter();
@@ -52,14 +55,13 @@ export function PieceStyle({
   // A wish's box opens on her wardrobe, so it needs to know whether she owns anything.
   const summary = useApi('wardrobe.summary', undefined, { enabled: wish });
   const owned = wish ? (summary.data?.total ?? null) : 1;
-  const [open, setOpen] = useState(false);
   const [prompt, setPrompt] = useState('');
   const [chosen, setChosen] = useState<Sources | null>(null);
   const sources = chosen ?? styleSources(wish, owned ?? 1);
   const [busy, setBusy] = useState(false);
   const close = () => {
     if (busy) return;
-    setOpen(false);
+    onClose();
   };
   const send = async () => {
     if (busy) return;
@@ -78,7 +80,7 @@ export function PieceStyle({
       });
       tracked(true);
       handPieceStart({ jobId, words, sources });
-      setOpen(false);
+      onClose();
       setPrompt('');
       router.push(`/looks/draft/new?job=${jobId}&from=${piece.id}${wish ? '&back=wish' : ''}`);
     } catch (err) {
@@ -88,50 +90,66 @@ export function PieceStyle({
       setBusy(false);
     }
   };
-  if (open) {
-    return (
-      <PromptSheetFixed onScrim={close}>
-        <PromptDock
-          state="bar"
-          first
-          line={null}
-          working={busy}
-          dot={false}
-          expandable={false}
-          onRestore={noop}
-          onExpand={noop}
-          onCollapse={noop}
-        >
-          <StylingCard
-            lead={<PieceChip piece={piece} onClose={close} />}
-            sources={sources}
-            onSource={(which: Source) => setChosen(toggleSource(sources, which, owned ?? 1))}
-            wardrobeEmpty={owned === 0}
-            placeholder={copy.style.placeholder}
-            value={prompt}
-            onChange={setPrompt}
-            onSend={() => void send()}
-            emptySend="send"
-            busy={busy}
-          />
-        </PromptDock>
-      </PromptSheetFixed>
-    );
-  }
-  if (hidden) return null;
+  if (!open) return null;
+  return (
+    <PromptSheetFixed onScrim={close}>
+      <PromptDock
+        state="bar"
+        first
+        line={null}
+        working={busy}
+        dot={false}
+        expandable={false}
+        onRestore={noop}
+        onExpand={noop}
+        onCollapse={noop}
+      >
+        <StylingCard
+          lead={<PieceChip piece={piece} onClose={close} />}
+          sources={sources}
+          onSource={(which: Source) => setChosen(toggleSource(sources, which, owned ?? 1))}
+          wardrobeEmpty={owned === 0}
+          placeholder={copy.style.placeholder}
+          value={prompt}
+          onChange={setPrompt}
+          onSend={() => void send()}
+          emptySend="send"
+          busy={busy}
+        />
+      </PromptDock>
+    </PromptSheetFixed>
+  );
+}
+
+// Whether a piece page's style box is open; opening it is counted.
+export function useStyleBox() {
+  const { track } = useAnalytics().analytics;
+  const [open, setOpen] = useState(false);
+  return {
+    open,
+    show: () => {
+      track('piece_style_opened');
+      setOpen(true);
+    },
+    close: () => setOpen(false),
+  };
+}
+
+// The round white sparkle beside a piece page's ink button (ShopPiece and WishlistPiece
+// artboards): 52 across on a hairline, lifted. Native twin: SparkleDisc in
+// features/wardrobe/PieceFooter.tsx.
+export function StyleSparkle({ onClick, busy = false }: { onClick: () => void; busy?: boolean }) {
   return (
     <button
       type="button"
       aria-label={copy.stylePiece}
       title={copy.stylePiece}
-      onClick={() => {
-        track('piece_style_opened');
-        setOpen(true);
-      }}
+      aria-busy={busy}
+      onClick={onClick}
       data-testid="piece-style"
-      className={`fixed right-[18px] bottom-[calc(22px+env(safe-area-inset-bottom))] z-30 flex size-[54px] items-center justify-center rounded-pill bg-ink text-bg shadow-float ${focus}`}
+      className={`flex size-[52px] shrink-0 items-center justify-center rounded-pill border-[0.5px] border-rule-mid bg-surface-raised text-ink shadow-float ${focus}`}
     >
-      <Icon name="looks" size={19} />
+      <Icon name="looks" size={20} />
     </button>
   );
 }

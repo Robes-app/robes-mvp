@@ -1,5 +1,5 @@
 import { wardrobe } from '@robes/copy';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { WishDetail } from '../src/features/wardrobe/WishDetail';
 import { WishlistView } from '../src/features/wardrobe/WishlistView';
 import { mockFetch, renderWithApi } from './support/api';
@@ -111,10 +111,10 @@ test('a wish reads as the rack card: Category · Brand, its price and "Not yours
   // The search row under the glass (Robes MVP 3b) stands where the count line was.
   expect(await screen.findByLabelText(wardrobe.search.wishlist)).toBeTruthy();
   await fireEvent.press(screen.getByRole('radio', { name: wardrobe.header.grid }));
-  // The 3-up tile reads the price alone (PRD rev 3 §7.2); "Not yours yet" where there is none.
+  // The tile reads the price alone (PRD rev 3 §7.2); "Not yours yet" where there is none.
   expect(await screen.findByText('€27.95')).toBeTruthy();
   expect(screen.getByText('Not yours yet')).toBeTruthy();
-  // The filled heart on the photograph lets a wish go.
+  // The full heart beside the text lets a wish go (Piece card design, 2 Dec).
   expect(
     screen.getByRole('button', { name: wardrobe.wishlist.unwish('Black leather loafers') }),
   ).toBeTruthy();
@@ -128,11 +128,16 @@ test('a wish reads as the rack card: Category · Brand, its price and "Not yours
   expect(screen.queryByText('Black leather loafers')).toBeNull();
 });
 
-// A wish's page (canvas 3b, PRD rev 3 §7.3): the piece's anatomy with Brand and Shop, WEARING with
-// its rows waiting for their data, Bought and Delete piece at the foot.
-test('a wish opens its page: Brand and Shop, a note saves as the wish’s, Bought promotes', async () => {
+// A wish's page (canvas 3b, PRD rev 3 §7.3; piece pages design, 2 Dec): the piece's anatomy with
+// Brand and Shop, WEARING with its rows waiting for their data, and the footer's Save to wardrobe
+// beside the sparkle. No Delete piece and no "I bought this"; her link to the shop stays, with what Robes may earn.
+test('a wish opens its page: Brand and Shop, a note saves as the wish’s, Save to wardrobe promotes at once', async () => {
   const calls = mockFetch({
-    [`GET /wishlist/items/${WISH_ID}`]: { ...wish, sourceLabel: 'toteme.com' },
+    [`GET /wishlist/items/${WISH_ID}`]: {
+      ...wish,
+      sourceUrl: 'https://toteme.com/loafers',
+      sourceLabel: 'toteme.com',
+    },
     [`PATCH /wishlist/items/${WISH_ID}`]: { ...wish, note: 'For the wedding' },
     [`POST /wishlist/items/${WISH_ID}/promote`]: piece({ label: wish.label }),
     'GET /wishlist/items': { items: [], nextCursor: null },
@@ -143,7 +148,17 @@ test('a wish opens its page: Brand and Shop, a note saves as the wish’s, Bough
   expect(
     screen.getByRole('button', { name: `${wardrobe.piece.rows.shop}: toteme.com` }),
   ).toBeTruthy();
-  expect(screen.getByTestId('delete-piece')).toBeTruthy();
+  expect(screen.queryByTestId('delete-piece')).toBeNull();
+  expect(screen.queryByText('I bought this')).toBeNull();
+  expect(screen.getByTestId('wish-shop-link')).toBeTruthy();
+  expect(screen.getByText(wardrobe.shop.note)).toBeTruthy();
+  // The bar's heart is full; the footer holds the one button and the sparkle.
+  expect(screen.getByTestId('wish-heart').props.accessibilityState).toEqual(
+    expect.objectContaining({ selected: true }),
+  );
+  const foot = within(screen.getByTestId('piece-footer'));
+  expect(foot.getByRole('button', { name: wardrobe.wishlist.toWardrobe })).toBeTruthy();
+  expect(foot.getByRole('button', { name: wardrobe.piece.stylePiece })).toBeTruthy();
   await fireEvent.press(
     screen.getByRole('button', { name: `${wardrobe.piece.rows.notes}: ${wardrobe.piece.add}` }),
   );
@@ -151,7 +166,9 @@ test('a wish opens its page: Brand and Shop, a note saves as the wish’s, Bough
   await fireEvent.press(screen.getByRole('button', { name: wardrobe.piece.saveField }));
   await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
   expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ note: 'For the wedding' });
-  await fireEvent.press(screen.getByTestId('wish-bought'));
+  await fireEvent.press(screen.getByTestId('wish-to-wardrobe'));
+  // Nothing is asked: it is promoted at the tap, and said.
+  expect(await screen.findByText(wardrobe.wishlist.toWardrobeToast)).toBeTruthy();
   await waitFor(() =>
     expect(mockRouter.replace).toHaveBeenCalledWith({
       pathname: '/piece/[id]',
@@ -176,19 +193,32 @@ test('a wish’s WEARING tab: New, and its rows drawn but waiting for their data
   ).toBeNull();
 });
 
-test('Delete piece on a wish asks first, then lets it go', async () => {
+test('the heart in a wish’s bar lets it go behind Undo, and goes back', async () => {
   const calls = mockFetch({
     [`GET /wishlist/items/${WISH_ID}`]: wish,
     [`DELETE /wishlist/items/${WISH_ID}`]: { ok: true },
     'GET /wishlist/items': { items: [], nextCursor: null },
   });
   await renderWithApi(<WishDetail id={WISH_ID} />);
-  await fireEvent.press(await screen.findByTestId('delete-piece'));
-  expect(await screen.findByText(wardrobe.piece.deleteWishBody)).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: wardrobe.piece.cancel }));
-  expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
-  await fireEvent.press(screen.getByTestId('delete-piece'));
-  await fireEvent.press(await screen.findByRole('button', { name: wardrobe.piece.deleteConfirm }));
+  await fireEvent.press(
+    await screen.findByRole('button', { name: wardrobe.wishlist.unwish(wish.label) }),
+  );
   await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
   expect(mockRouter.back).toHaveBeenCalled();
+  expect(await screen.findByText(wardrobe.wishlist.removed)).toBeTruthy();
+  expect(screen.getByRole('button', { name: wardrobe.undo })).toBeTruthy();
+});
+
+// A piece is styled from its wish's page (Annie, 2 Dec): the page opens at rest, and its sparkle
+// puts the box up with the wish as its chip.
+test('a wish opens at rest; its sparkle puts the style box up, the wish as its chip', async () => {
+  mockFetch({
+    [`GET /wishlist/items/${WISH_ID}`]: wish,
+    'GET /wardrobe/summary': { total: 4, categories: [] },
+  });
+  await renderWithApi(<WishDetail id={WISH_ID} />);
+  const sparkle = await screen.findByRole('button', { name: wardrobe.piece.stylePiece });
+  expect(screen.queryByTestId('piece-chip')).toBeNull();
+  await fireEvent.press(sparkle);
+  expect(await screen.findByTestId('piece-chip')).toBeTruthy();
 });

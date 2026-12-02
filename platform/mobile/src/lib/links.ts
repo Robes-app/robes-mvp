@@ -28,6 +28,8 @@ const RULES: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
   rule('/wardrobe/wishlist', () => '/wardrobe?segment=wishlist'),
   rule('/wardrobe/shop', () => '/wardrobe?segment=shop'),
   rule(`/wardrobe/wishlist/${UUID}`, (m) => `/wish/${m[1]}`),
+  // A Shop piece's page, by the catalogue's id: web /wardrobe/shop/:id, native /shop-piece/:id.
+  rule('/wardrobe/shop/([A-Za-z0-9_-]{1,64})', (m) => `/shop-piece/${m[1]}`),
   // A piece Robes picked for a look (ProposalDetail): web /look/:id/piece/:key, native /look-piece.
   rule(`/look/${UUID}/piece/([^/]+)`, (m) => `/look-piece/${m[1]}/${m[2]}`),
   rule('/soon/[a-z-]+', () => '/soon'),

@@ -405,7 +405,11 @@ export const lookbook = {
       sheet: {
         wardrobe: 'Add to wardrobe',
         wishlist: 'Add to wishlist',
+        // A piece to find (Shop tab design, 2 Dec): its Shop page, or the Shop searched for it.
+        shop: 'Shop this piece',
         swap: 'Swap for one of mine',
+        // "Shoes · to find"
+        toFind: (category: string): string => `${category} · to find`,
         added: 'Added to your wardrobe',
         wished: '1 piece added to your wishlist',
         removed: 'Removed from this look',

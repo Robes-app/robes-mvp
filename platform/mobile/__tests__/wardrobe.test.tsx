@@ -170,6 +170,11 @@ test('COLOUR and WEARING hold their rows; Worn opens the record; Delete piece as
     screen.getByRole('button', { name: `${wardrobe.piece.rows.worn}: 2 times · last 27 Oct` }),
   );
   expect(await screen.findByText('Office')).toBeTruthy();
+  // The footer holds Style this piece alone (piece pages design, 2 Dec); Delete piece ends the
+  // page's content, outside it.
+  const foot = within(screen.getByTestId('piece-footer'));
+  expect(foot.getByRole('button', { name: wardrobe.piece.stylePiece })).toBeTruthy();
+  expect(foot.queryByTestId('delete-piece')).toBeNull();
   // Delete piece (R14): the dialog asks; Cancel keeps it, Delete lets it go and leaves.
   await fireEvent.press(screen.getByTestId('delete-piece'));
   expect(await screen.findByText(wardrobe.piece.deleteTitle)).toBeTruthy();
@@ -647,9 +652,19 @@ test('the list is the shared piece row: its wears or New, the brand beneath, and
   expect(screen.getByText('6')).toBeTruthy();
   expect(screen.getByLabelText(wardrobe.card.neverWorn)).toBeTruthy();
   expect(screen.getByText(wardrobe.card.new)).toBeTruthy();
-  // The brand is its own line under the name; the star lives on the piece's page now.
+  // The brand is its own line under the name; a row carries no star.
   expect(screen.getByText('Toteme')).toBeTruthy();
   expect(screen.queryByRole('button', { name: wardrobe.card.star('Camel wool coat') })).toBeNull();
+  // The grid's tile carries it beside the text (Piece card design, 2 Dec): a favourite, said.
+  await fireEvent.press(screen.getByRole('radio', { name: wardrobe.header.grid }));
+  await fireEvent.press(
+    await screen.findByRole('button', { name: wardrobe.card.star('Camel wool coat') }),
+  );
+  await waitFor(() =>
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ hero: true }),
+  );
+  expect(await screen.findByText(wardrobe.card.starred)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: wardrobe.header.list }));
 
   await fireEvent.press(await screen.findByRole('button', { name: 'Accessories 1' }));
   await waitFor(() => expect(calls.some((c) => c.url.includes('category=Accessories'))).toBe(true));

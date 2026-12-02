@@ -1,22 +1,23 @@
 'use client';
 
-import { queryKeys, useApiAll, useApiClient, useUndoableMutation } from '@robes/api-client/react';
+import { useApiAll } from '@robes/api-client/react';
 import type { Wish } from '@robes/contracts';
 import { wardrobe } from '@robes/copy';
 import { shade } from '@robes/core/colour';
 import { countByCategory, formatPrice, rankCategories } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/web';
-import { Button, CardSkeleton, EmptyState, ErrorText, Text, useToast } from '@robes/ui';
+import { Button, CardSkeleton, EmptyState, ErrorText, Text } from '@robes/ui';
 import { useMemo, useState } from 'react';
 import { FilterRow } from '@/components/filters/filter-row';
 import { useWardrobeFilters } from '@/components/filters/use-wardrobe-filters';
 import { errorCopy } from '@/lib/error-copy';
-import { withoutId } from '@/lib/wardrobe';
+import { wishDetail } from '@/lib/wardrobe';
 import { AddPiecesSheet, useAddPiecesOpen } from './add/add-pieces-sheet';
-import { CardRow, type CardStatus, CardTile, HeartButton, type RowMeta } from './piece-card';
+import { CardRow, CardTile, HeartButton, PieceToggle, type RowMeta } from './piece-card';
 import { WardrobeFilterSheet } from './piece-grid';
 import { PieceImage } from './piece-image';
 import { useWardrobeLayout } from './use-layout';
+import { useRemoveWish } from './use-remove-wish';
 import { AddCircle, CountRow, WardrobeHeader } from './wardrobe-header';
 
 const copy = wardrobe.wishlist;
@@ -26,13 +27,6 @@ const copy = wardrobe.wishlist;
 function wishMeta(wish: Wish): RowMeta {
   const price = formatPrice(wish.price, wish.currency);
   return price ? { text: price, label: price } : { label: wardrobe.card.notYours(null) };
-}
-
-function wishStatus(wish: Wish): CardStatus {
-  return {
-    text: formatPrice(wish.price, wish.currency) ?? wardrobe.card.notYours(null),
-    warm: true,
-  };
 }
 
 // A wish under the wardrobe's filters, here in the browser: the list is small and whole. A wish
@@ -51,12 +45,10 @@ function wishMatches(
   return true;
 }
 
-// Wardrobe › Wishlist (Front Door PRD rev 3 §7.2): the same tabs, filter row and 3-up tiles as
-// Owned; a wish shows its price, and the filled heart on its photograph lets it go. The list view
-// keeps Bought and the remove. Native twin: WishlistView.tsx.
+// Wardrobe › Wishlist (Front Door PRD rev 3 §7.2; Shop tab design, 2 Dec): the same tabs, filter
+// row and tiles as Owned, two across on a phone; a wish shows its price, and the filled rose heart
+// beside it lets the wish go, behind Undo. Native twin: WishlistView.tsx.
 export function Wishlist() {
-  const client = useApiClient();
-  const toast = useToast();
   const list = useApiAll('wishlist.list', { input: { limit: 100 } });
   const [layout, setLayout] = useWardrobeLayout();
   const filters = useWardrobeFilters();
@@ -64,20 +56,7 @@ export function Wishlist() {
   // The + files a wish: the Add pieces sheet (PRD rev 3 §7.4) opens on the wishlist.
   const [adding, setAdding] = useAddPiecesOpen();
 
-  const remove = useUndoableMutation('wishlist.delete', {
-    optimistic: (args) => [
-      { queryKey: queryKeys.route('wishlist.list'), update: withoutId(args.params.id) },
-    ],
-    onError: (err) => toast({ message: errorCopy(err) }),
-    undo: {
-      onAvailable: (handle) =>
-        toast({
-          message: copy.removed,
-          action: { label: wardrobe.undo, onAction: () => void handle.undo() },
-        }),
-      compensate: (args) => client.call('wishlist.restore', { params: { id: args.params.id } }),
-    },
-  });
+  const remove = useRemoveWish();
 
   const items = list.data?.items ?? [];
   const sheetMatched = useMemo(
@@ -143,7 +122,7 @@ export function Wishlist() {
       {list.isError ? (
         <ErrorText>{errorCopy(list.error)}</ErrorText>
       ) : !list.data || !layout ? (
-        <div aria-busy className="grid grid-cols-3 gap-2 md:grid-cols-4">
+        <div aria-busy className="grid grid-cols-2 gap-2 md:grid-cols-4">
           <CardSkeleton />
           <CardSkeleton />
           <CardSkeleton />
@@ -176,7 +155,7 @@ export function Wishlist() {
           className={
             list_
               ? 'grid grid-cols-1 gap-[3px] md:grid-cols-[repeat(auto-fill,minmax(360px,1fr))] md:gap-x-3.5'
-              : 'grid grid-cols-3 gap-2 md:grid-cols-4 md:gap-3 lg:grid-cols-6'
+              : 'grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3 lg:grid-cols-6'
           }
         >
           {visible.map((wish) => (
@@ -191,7 +170,6 @@ export function Wishlist() {
                   meta={wishMeta(wish)}
                   action={
                     <HeartButton
-                      onRow
                       label={copy.unwish(wish.label)}
                       onClick={() => remove.mutate({ params: { id: wish.id } })}
                     />
@@ -205,19 +183,21 @@ export function Wishlist() {
                 <CardTile
                   piece={wish}
                   href={`/wardrobe/wishlist/${wish.id}`}
-                  status={wishStatus(wish)}
-                  compact
+                  detail={wishDetail(wish)}
                   photo={
                     <PieceImage
                       piece={wish}
                       mat
-                      sizes="(min-width: 1024px) 16vw, (min-width: 768px) 25vw, 33vw"
+                      sizes="(min-width: 1024px) 16vw, (min-width: 768px) 25vw, 50vw"
                     />
                   }
-                  onImage={
-                    <HeartButton
+                  toggle={
+                    <PieceToggle
+                      icon="heart"
+                      on
+                      place="tile"
                       label={copy.unwish(wish.label)}
-                      onClick={() => remove.mutate({ params: { id: wish.id } })}
+                      onToggle={() => remove.mutate({ params: { id: wish.id } })}
                     />
                   }
                 />

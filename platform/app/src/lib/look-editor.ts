@@ -9,8 +9,6 @@ import {
   pieceRow,
   rackFromLook,
   rackUpdate,
-  type ShopItem,
-  shopRow,
   swapForWish,
   type UpdateLookInput,
   type Wish,
@@ -254,12 +252,9 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     // Everything she picked at once lands as ONE change: one write, one picture. Added one by
     // one, each add rebuilt the rack she opened the picker on and the last pick replaced the
     // others (21 Nov: three pieces picked, one on the look). A wish from the WISHLIST tab (PRD
-    // rev 3 §4.6) is a proposal row already hers to find, so Save files nothing twice.
-    addAll: (
-      pieces: readonly Piece[],
-      wishes: readonly Wish[] = [],
-      shop: readonly ShopItem[] = [],
-    ) => {
+    // rev 3 §4.6), or a Shop piece filed at its tick (Shop tab design, 2 Dec), is a proposal row
+    // already hers to find, so Save files nothing twice.
+    addAll: (pieces: readonly Piece[], wishes: readonly Wish[] = []) => {
       const rows = [...rack.rows];
       for (const piece of pieces) {
         if (rows.some((r) => r.pieceId === piece.id)) continue;
@@ -270,13 +265,6 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
         if (rows.some((r) => r.proposal?.wishlistItemId === wish.id)) continue;
         track('look_piece_added', { surface: look.status, cat: wish.category });
         rows.push(wishRow(wish));
-      }
-      // A Shop piece (look prompt PRD H7) is a piece to find; one already on the rack, by its
-      // shop's page, is not added twice.
-      for (const item of shop) {
-        if (rows.some((r) => r.proposal?.url === item.url)) continue;
-        track('look_piece_added', { surface: look.status, cat: item.category });
-        rows.push(shopRow(item));
       }
       if (rows.length !== rack.rows.length) change({ ...rack, rows });
     },

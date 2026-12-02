@@ -134,21 +134,26 @@ test('photos become pieces she can edit, remove and undo', async ({ page }) => {
   await expect(name.getByRole('button', { name: 'Save' })).toBeDisabled();
   await name.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Camel wool coat' })).toBeVisible();
-  // The Hero Rack star sits in the page's bar, opposite ‹ (Annie, 9 Nov).
-  await page.getByRole('button', { name: 'Feature Camel wool coat in your Hero Rack' }).click();
-  await expect(page.getByText('Saved to your Hero Rack.').first()).toBeVisible();
+  // The favourite star sits in the page's bar, opposite ‹ (Annie, 9 Nov; "favourite", 2 Dec), and
+  // says what it did.
+  await page.getByRole('button', { name: 'Add Camel wool coat to favourites' }).click();
+  await expect(page.getByText('Added to favourites').first()).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Remove Camel wool coat from your Hero Rack' }),
+    page.getByRole('button', { name: 'Remove Camel wool coat from favourites' }),
   ).toHaveAttribute('aria-pressed', 'true');
 
   await page.goto('/wardrobe');
   // The web opens on the grid; the count row counts.
   await expect(page.getByText('1 piece', { exact: true })).toBeVisible();
-  await expect(pieces.getByText('Never worn')).toBeVisible();
+  // The tile (Shop tab design, 2 Dec): "New" before the first wear, and the star beside the text.
+  await expect(pieces.getByText('New', { exact: true })).toBeVisible();
+  await expect(
+    pieces.getByRole('button', { name: 'Remove Camel wool coat from favourites' }),
+  ).toHaveAttribute('aria-pressed', 'true');
   // The list is the shared piece row (canvas 3b): the category in small caps, the brand beneath,
   // "New" at the right; it swipes (or tabs) to Delete, which asks first (R14).
   await page.getByRole('radio', { name: 'List', exact: true }).click();
-  await expect(pieces.getByRole('button', { name: /Hero Rack/ })).toHaveCount(0);
+  await expect(pieces.getByRole('button', { name: /favourites/ })).toHaveCount(0);
   // Re-filed above as a crew neck tee, so the row's category reads Tops now.
   await expect(pieces.getByText('Tops', { exact: true })).toBeVisible();
   await expect(pieces.getByText('Harbour', { exact: true })).toBeVisible();
@@ -176,7 +181,7 @@ test('photos become pieces she can edit, remove and undo', async ({ page }) => {
   await expect(page.getByText('Harbour')).toBeVisible();
 });
 
-test('a wish becomes a piece when she buys it on its page, and removal can be undone', async ({
+test('a wish becomes a piece from Save to wardrobe on its page, and removal can be undone', async ({
   page,
 }) => {
   await signIn(page);
@@ -208,16 +213,25 @@ test('a wish becomes a piece when she buys it on its page, and removal can be un
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(wishes.getByText('Silk scarf')).toBeVisible();
 
-  // Bought lives on the wish's page now (Annie, 9 Nov): the wish becomes a piece, and the page the
-  // piece's.
+  // The wish's page (WishlistPiece, 2 Dec): its heart lets the wish go and goes back, behind Undo;
+  // there is no Delete piece on a wish.
+  await wishes.getByRole('link', { name: 'Silk scarf' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Silk scarf' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete piece' })).toHaveCount(0);
+  await page.getByTestId('wish-heart').click();
+  await expect(page).toHaveURL(/\/wardrobe\/wishlist$/);
+  await expect(wishes.getByText('Silk scarf')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(wishes.getByText('Silk scarf')).toBeVisible();
+
+  // Save to wardrobe, in the wish's footer, asks nothing: the wish becomes a piece, and the page
+  // the piece's.
   await wishes.getByRole('link', { name: 'Black leather loafers' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Black leather loafers' }),
   ).toBeVisible();
-  await page.getByTestId('wish-bought').click();
-  await expect(
-    page.getByText('Black leather loafers is in your wardrobe now.', { exact: true }),
-  ).toBeVisible();
+  await page.getByTestId('piece-footer').getByRole('button', { name: 'Save to wardrobe' }).click();
+  await expect(page.getByText('Saved to your wardrobe', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/piece\/[0-9a-f-]{36}$/);
   await page.goto('/wardrobe/wishlist');
   await expect(page.getByText('Black leather loafers')).toHaveCount(0);

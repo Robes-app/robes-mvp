@@ -9,7 +9,7 @@ vi.mock('./db', () => ({
 vi.mock('./wishlist', () => ({ toWish: vi.fn(async (_u: unknown, row: unknown) => row) }));
 vi.mock('./env', () => ({ env: {} }));
 
-const { searchShop, wishFromShop } = await import('./shop');
+const { searchShop, shopProduct, wishFromShop } = await import('./shop');
 const { CatalogueError } = await import('@robes/jobs');
 
 const userId = 'u1' as never;
@@ -80,6 +80,43 @@ describe('searchShop', () => {
       }),
     };
     await expect(searchShop(userId, 'coat', catalogue as never)).rejects.toMatchObject({
+      code: 'capacity',
+    });
+  });
+});
+
+describe('shopProduct', () => {
+  beforeEach(() => profile.mockReset());
+
+  it('reads the piece in her market, as the catalogue has it now', async () => {
+    profile.mockResolvedValue(her());
+    const catalogue = { product: vi.fn(async () => item('cos-tee', 'COS', 35)) };
+    await expect(shopProduct(userId, 'cos-tee', catalogue as never)).resolves.toMatchObject({
+      id: 'cos-tee',
+      price: 35,
+    });
+    expect(catalogue.product).toHaveBeenCalledWith('cos-tee', { country: 'IE', currency: 'EUR' });
+  });
+  it('finds nothing above her level, or that the catalogue no longer holds', async () => {
+    profile.mockResolvedValue(her());
+    const dear = { product: vi.fn(async () => item('bag', 'Mango', 300, 'Bags')) };
+    await expect(shopProduct(userId, 'bag', dear as never)).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    const gone = { product: vi.fn(async () => null) };
+    await expect(shopProduct(userId, 'x', gone as never)).rejects.toMatchObject({
+      code: 'not_found',
+    });
+  });
+  it('is shut without a catalogue, and answers in the product voice when it fails', async () => {
+    await expect(shopProduct(userId, 'x')).rejects.toMatchObject({ code: 'disabled' });
+    profile.mockResolvedValue(her());
+    const down = {
+      product: vi.fn(async () => {
+        throw new CatalogueError('status_500');
+      }),
+    };
+    await expect(shopProduct(userId, 'x', down as never)).rejects.toMatchObject({
       code: 'capacity',
     });
   });

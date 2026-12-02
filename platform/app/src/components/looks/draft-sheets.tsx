@@ -17,6 +17,7 @@ export function SheetField({
   disabled,
   autoFocus = true,
   hardLimit = true,
+  maxLength = ASK_MAX_CHARS,
   faintHint = false,
   className,
   testId,
@@ -30,6 +31,8 @@ export function SheetField({
   autoFocus?: boolean;
   // The prompt box lets her run past the limit and says so (look prompt PRD P4); the sheets cut.
   hardLimit?: boolean;
+  // The most the field takes where it is cut: the Shop's prompt is shorter than a look's.
+  maxLength?: number;
   // The prompt box's resting line is the lighter `placeholder` grey (redline 14 Nov, pin 9).
   faintHint?: boolean;
   className?: string;
@@ -51,7 +54,7 @@ export function SheetField({
       rows={1}
       aria-label={label}
       value={value}
-      {...(hardLimit ? { maxLength: ASK_MAX_CHARS } : {})}
+      {...(hardLimit ? { maxLength } : {})}
       placeholder={placeholder}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value)}

@@ -1,25 +1,63 @@
 import { useApi } from '@robes/api-client/react';
 import { SHOP_QUERY_MAX, SHOP_QUERY_MIN, type ShopItem } from '@robes/contracts';
 import { wardrobe } from '@robes/copy';
+import { shopSend } from '@robes/core/shop';
 import { formatPrice } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/native';
-import { FINE_EDGE, fonts, Text, useColor } from '@robes/ui-native';
+import { shadowNative } from '@robes/tokens';
+import { Eyebrow, FINE_EDGE, fonts, Text, useColor } from '@robes/ui-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { SheetField } from '@/features/looks/DraftSheets';
+import { PromptSend } from '@/features/looks/StylingCard';
+import type { CardPiece, TileDetail } from '@/features/wardrobe/PieceCard';
 import { nativeAnalytics } from '@/lib/analytics';
 import { errorMessage } from '@/lib/errors';
 
 const copy = wardrobe.shop;
 
-export const shopMeta = (item: ShopItem): string =>
-  copy.meta(formatPrice(item.price, item.currency) ?? '', item.retailer);
+// A Shop piece as the one tile draws it (CardTile): its brand, name and price.
+export const shopPiece = (item: ShopItem): CardPiece => ({
+  id: item.id,
+  label: item.name,
+  category: item.category,
+  categoryL2: null,
+  brand: item.brand,
+  image: null,
+});
+export const shopDetail = (item: ShopItem): TileDetail => ({
+  text: formatPrice(item.price, item.currency) ?? '',
+});
 
-// The Shop's one search (look prompt PRD H): what she sent, and the catalogue's answer to it.
-// Nothing is asked until she sends, and clearing forgets both. Web twin: useShopSearch in
-// app/src/components/shop/shop-parts.tsx.
-export function useShopSearch(surface: 'wardrobe' | 'picker') {
-  const [asked, setAsked] = useState<string | null>(null);
+// What she last asked the Wardrobe's Shop, kept in memory (never the address) so the tab shows her
+// results again when she comes back from a piece's page or another tab.
+const askedKey = ['shop', 'asked'] as const;
+
+// Where a Shop search or heart happens: the Wardrobe's tab, or the picker on a swap or an add.
+export type ShopSurface = 'wardrobe' | 'swap' | 'add';
+
+// The Shop's one search (look prompt PRD H; Shop tab design, 2 Dec): the words in the box, what
+// she sent, and the catalogue's answer to it. Nothing is asked until she sends; emptying the box
+// forgets both and the resting state comes back. The picker's search is its own and starts
+// afresh each time. Web twin: useShopSearch in app/src/components/shop/shop-parts.tsx.
+export function useShopSearch(surface: ShopSurface) {
+  const queryClient = useQueryClient();
+  const kept = surface === 'wardrobe';
+  const { data: remembered = null } = useQuery<string | null>({
+    queryKey: askedKey,
+    queryFn: () => queryClient.getQueryData<string | null>(askedKey) ?? null,
+    initialData: null,
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: Number.POSITIVE_INFINITY,
+    enabled: kept,
+  });
+  const [own, setOwn] = useState<string | null>(null);
+  const asked = kept ? remembered : own;
+  const setAsked = (next: string | null) =>
+    kept ? queryClient.setQueryData<string | null>(askedKey, next) : setOwn(next);
+  const [words, setWords] = useState(asked ?? '');
   const results = useApi('shop.search', { input: { q: asked ?? '' } }, { enabled: asked !== null });
   const told = useRef<string | null>(null);
   const items = results.data?.items;
@@ -28,64 +66,136 @@ export function useShopSearch(surface: 'wardrobe' | 'picker') {
     told.current = asked;
     nativeAnalytics.track('shop_searched', { surface, results: items.length });
   }, [asked, items, surface]);
+  const clear = () => {
+    told.current = null;
+    setWords('');
+    setAsked(null);
+  };
   return {
     asked,
-    search: setAsked,
-    clear: () => {
+    words,
+    // What she types; an emptied box clears the search.
+    type: (next: string) => {
+      setWords(next);
+      if (!next.trim() && asked !== null) {
+        told.current = null;
+        setAsked(null);
+      }
+    },
+    // Her words, a starter or a piece's name: the box shows them and they are searched at once.
+    // Fewer than the catalogue takes sends nothing.
+    search: (next: string) => {
+      const q = next.trim().slice(0, SHOP_QUERY_MAX);
+      setWords(q);
+      if (q.length >= SHOP_QUERY_MIN) setAsked(q);
+    },
+    // Words put in the box for her to send or refine (Shop this piece): nothing is asked yet.
+    fill: (next: string) => {
       told.current = null;
+      setWords(next.trim().slice(0, SHOP_QUERY_MAX));
       setAsked(null);
     },
+    clear,
     results,
   };
 }
 export type ShopSearch = ReturnType<typeof useShopSearch>;
 
-// The single line she searches with (H2–H4): no toggles, no filters. The round button sends; once
-// a search stands it is the × that clears her words and the results.
-export function ShopField({ shop }: { shop: ShopSearch }) {
-  const [words, setWords] = useState('');
-  const ink = useColor('ink');
-  const bg = useColor('bg');
-  const hint = useColor('placeholder');
-  const ready = words.trim().length >= SHOP_QUERY_MIN;
-  const standing = shop.asked !== null && shop.asked === words.trim();
-  const send = () => {
-    if (standing) {
-      setWords('');
-      shop.clear();
-    } else if (ready) shop.search(words.trim());
-  };
+// The prompt she describes a piece in (Shop tab design, 2 Dec): the look prompt's own field and
+// send (SheetField, PromptSend) in a white card on a fine edge, 52 high — her words in the italic
+// serif over the placeholder grey, the round ink send the sparkle, faded, while the box is empty
+// and the arrow once she has typed. Return or the send searches; the send follows shopSend and
+// the × empties the box and the results (PRD, prompt box). `raised`: the Wardrobe tab's soft shadow (none in the
+// picker); `variant` swap: the picker's words on a swap. Web twin: ShopField in shop-parts.tsx.
+export function ShopField({
+  shop,
+  variant = 'shop',
+  raised = false,
+}: {
+  shop: ShopSearch;
+  variant?: 'shop' | 'swap';
+  raised?: boolean;
+}) {
+  const faint = useColor('ink-faint');
+  const typed = shop.words.trim().length > 0;
+  // The send rests dimmed on the search that stands, wakes as she edits and turns while it is out.
+  const state = shopSend({
+    words: shop.words,
+    asked: shop.asked,
+    searching: shop.asked !== null && shop.results.isFetching,
+    min: SHOP_QUERY_MIN,
+  });
+  const send = () => (state.ready ? shop.search(shop.words) : undefined);
   return (
     <View
-      className="min-h-11 flex-row items-center gap-2.5 rounded-pill border-rule-mid bg-surface-raised py-1.5 pr-1.5 pl-4"
-      style={{ borderWidth: FINE_EDGE }}
+      className="flex-row items-center gap-2 border-rule-mid bg-surface-raised"
+      style={[
+        { height: 52, borderRadius: 14, borderWidth: FINE_EDGE, paddingLeft: 16, paddingRight: 12 },
+        raised ? shadowNative.float : null,
+      ]}
     >
-      <TextInput
-        value={words}
-        onChangeText={setWords}
-        onSubmitEditing={() => (ready && !standing ? shop.search(words.trim()) : undefined)}
+      <SheetField
+        label={variant === 'swap' ? copy.swapLabel : copy.label}
+        placeholder={variant === 'swap' ? copy.swapPlaceholder : copy.placeholder}
+        value={shop.words}
+        onChange={shop.type}
+        onSend={send}
+        disabled={false}
+        autoFocus={false}
         maxLength={SHOP_QUERY_MAX}
-        placeholder={copy.placeholder}
-        placeholderTextColor={hint}
-        accessibilityLabel={copy.placeholder}
-        returnKeyType="search"
-        autoCorrect={false}
-        className="h-full min-w-0 flex-1 py-0"
-        style={{ fontFamily: fonts.sans, fontSize: 14, color: ink, height: '100%' }}
+        faintHint
+        minHeight={50}
         testID="shop-field"
       />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={standing ? copy.clear : copy.search}
-        accessibilityState={{ disabled: !standing && !ready }}
+      {typed ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={copy.clear}
+          onPress={shop.clear}
+          testID="shop-clear"
+          className="items-center justify-center"
+          style={{ width: 32, height: 44, marginRight: -6 }}
+        >
+          <Icon name="close" size={14} color={faint} />
+        </Pressable>
+      ) : null}
+      <PromptSend
+        ready={state.ready}
+        typed={state.glyph !== 'spark'}
+        busy={state.glyph === 'spin'}
         onPress={send}
-        hitSlop={6}
-        className="size-8 items-center justify-center rounded-pill bg-ink"
-        style={{ opacity: standing || ready ? 1 : 0.3 }}
         testID="shop-send"
-      >
-        <Icon name={standing ? 'close' : 'search'} size={14} color={bg} />
-      </Pressable>
+      />
+    </View>
+  );
+}
+
+// The resting Shop (Shop tab design, 2 Dec): "Start with" over four ways in, each a search at a
+// tap. On the Wardrobe tab only, never in the picker. Web twin: ShopStarters in shop-parts.tsx.
+export function ShopStarters({ shop }: { shop: ShopSearch }) {
+  return (
+    <View className="gap-2.5 pt-1" testID="shop-starters">
+      <Eyebrow>{copy.startWith}</Eyebrow>
+      <View className="flex-row flex-wrap gap-2" accessibilityLabel={copy.startWith}>
+        {copy.starters.map((starter) => (
+          <Pressable
+            key={starter}
+            accessibilityRole="button"
+            accessibilityLabel={starter}
+            onPress={() => {
+              nativeAnalytics.track('shop_starter_tapped');
+              shop.search(starter);
+            }}
+            hitSlop={{ top: 6, bottom: 6 }}
+            className="justify-center rounded-pill border border-selected-line bg-surface-raised"
+            style={{ height: 32, paddingHorizontal: 13 }}
+          >
+            <Text className="text-ink" style={{ fontFamily: fonts.sans, fontSize: 12 }}>
+              {starter}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
@@ -107,9 +217,9 @@ export function ShopPicture({ item }: { item: ShopItem }) {
   );
 }
 
-// What stands over the grid (H3, H5, H9): nothing before a search; a spinner while it is asked;
-// then how many and how they are ordered; one line when nothing was found; the error line when
-// it failed. The grid itself is the caller's list.
+// What stands over the grid (H3, H5, H9; Shop tab design, 2 Dec): nothing before a search; a
+// spinner while it is asked; one line when nothing was found; the error line when it failed. No
+// count, and nothing over results. The grid itself is the caller's list.
 export function ShopStatus({ shop }: { shop: ShopSearch }): ReactNode {
   if (shop.asked === null) return null;
   if (shop.results.isError)
@@ -126,18 +236,5 @@ export function ShopStatus({ shop }: { shop: ShopSearch }): ReactNode {
         {copy.nothing}
       </Text>
     );
-  return (
-    <View className="gap-0.5 pt-1 pb-3">
-      <Text
-        className="text-[19px] text-ink-faint"
-        style={{ fontFamily: fonts.displayItalic }}
-        accessibilityLiveRegion="polite"
-      >
-        {wardrobe.header.count(items.length)}
-      </Text>
-      <Text size="caption" tone="muted">
-        {copy.note}
-      </Text>
-    </View>
-  );
+  return null;
 }

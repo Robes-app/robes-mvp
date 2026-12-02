@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { WardrobeGrid } from '@/components/wardrobe/wardrobe-grid';
 import { flyoutCta } from '@/lib/diary';
 import { usePhotoFiling } from '@/lib/file-photo';
+import { pieceDetail } from '@/lib/wardrobe';
 
 const copy = diary.flyout;
 
@@ -90,6 +91,7 @@ export function WardrobePicker({
           pieces={pieces.data ? all : undefined}
           picked={picked}
           onToggle={toggle}
+          detail={pieceDetail}
           query={query}
           onQuery={setQuery}
           category={category}
