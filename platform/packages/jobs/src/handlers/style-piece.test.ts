@@ -1,5 +1,6 @@
 import { AiError, createFakeProvider } from '@robes/ai';
 import { fakeOutput } from '@robes/ai/prompts/style-piece';
+import { SHOP_IMAGE_ORIGIN } from '@robes/core/shop';
 import { verifiedUserId } from '@robes/db';
 import { describe, expect, it, vi } from 'vitest';
 import { createStylePieceHandler, holdWish, type specFromWay } from './style-piece';
@@ -431,6 +432,29 @@ describe('key_piece handler (suggested looks)', () => {
     const prompt = generateImage.mock.calls[0]?.[0].prompt ?? '';
     expect(prompt).toContain('clean warm-grey studio backdrop');
     expect(prompt).not.toContain('real setting');
+  });
+
+  // Annie, 2 Dec: her draft's rows are named as Find the pieces names them, before the Shop and
+  // the mint, so the sheet never waits on bare rows.
+  it("names the draft's pieces before it is minted", async () => {
+    const { run, suggested, writeStage } = setup();
+    await run({ mode: 'prompt', draft: true, prompt: 'the office, then drinks' });
+    const calls = writeStage.mock.calls as unknown as [string, Record<string, unknown>][];
+    const named = calls.findIndex(([, o]) => Array.isArray(o.foundPieces));
+    const minted = calls.findIndex(([, o]) => Array.isArray(o.lookIds));
+    expect(named).toBeGreaterThanOrEqual(0);
+    expect(named).toBeLessThan(minted);
+    const found = calls[named]?.[1].foundPieces as { label: string; category: string }[];
+    expect(found.length).toBeGreaterThan(0);
+    expect(found[0]).toEqual({ label: expect.any(String), category: expect.any(String) });
+    expect(suggested.mintSet).toHaveBeenCalledOnce();
+  });
+
+  it('names nothing early for the deck: three suggestions are not a draft', async () => {
+    const { run, writeStage } = setup();
+    await run();
+    const calls = writeStage.mock.calls as unknown as [string, Record<string, unknown>][];
+    expect(calls.some(([, o]) => 'foundPieces' in o)).toBe(false);
   });
 
   it('her words make one look with or without a day: one way asked for, its occasion named', async () => {
@@ -937,6 +961,36 @@ describe('one of each on the rack (tester, 1 Dec: two of the same Loewe bag)', (
     expect(call?.references).toHaveLength(1);
     expect(call?.prompt).toContain('- IMAGE 1: the Camel coat');
     expect(call?.prompt).not.toContain('shows the key piece only');
+  });
+
+  // Testing 2 Dec: a prompt draft wore a burgundy suit for the blue check blazer the Shop found;
+  // the frame now sees the catalogue's picture, as Dress your model does.
+  it("draws a Shop find from the catalogue's picture", async () => {
+    const picture = `${SHOP_IMAGE_ORIGIN}/puzzle.jpg`;
+    const withPicture = vi.fn(async (_her: unknown, wanted: readonly { name: string }[]) =>
+      ((await shop(_her, wanted)) as (Record<string, unknown> | null)[]).map((hit) =>
+        hit ? { ...hit, picture } : null,
+      ),
+    );
+    const fetched = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(new Uint8Array([9, 9]), { headers: { 'content-type': 'image/jpeg' } }),
+      );
+    try {
+      const { run, generateImage } = setup(
+        createFakeProvider({ 'looks.style_piece': out }),
+        withPicture as never,
+      );
+      await run({ anchor: { type: 'piece', pieceId: PIECE }, balance: 'mix' });
+      expect(fetched).toHaveBeenCalledWith(picture, expect.anything());
+      const call = generateImage.mock.calls[0]?.[0];
+      // Her coat, then the bag's picture.
+      expect(call?.references).toHaveLength(2);
+      expect(call?.prompt).toMatch(/- IMAGE 2: the Puzzle bag/);
+    } finally {
+      fetched.mockRestore();
+    }
   });
 
   it('keeps one bag through Restyle it all too, Shop off', async () => {

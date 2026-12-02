@@ -92,7 +92,7 @@ import { localPhoto } from '@/lib/local-photos';
 import { pieceStart } from '@/lib/piece-start';
 import { Answers, Feedback, FeedbackTokens, ThreadLines, Thumbs } from './AdjustDock';
 import { type Adjust, useAdjust } from './adjust';
-import { CapturePieces, CaptureRow, FoundSheet, shopAskOf } from './CaptureRack';
+import { CapturePieces, CaptureRow, FindingRows, FoundSheet, shopAskOf } from './CaptureRack';
 import { useCaptureRack } from './capture-rack';
 import { DayContext, DayMeta } from './DayContext';
 import { DiarySheet } from './DiarySheet';
@@ -795,6 +795,8 @@ function NewDraft({
     ),
   );
   const madeId = followed?.output?.lookIds?.[0] ?? null;
+  // The pieces Robes chose, named before the Shop has found them (style-piece writes them first).
+  const found = followed?.output?.foundPieces ?? [];
   const occasion = followed?.output?.occasion;
   // The draft the job made opens here, once.
   const opening = useRef(false);
@@ -968,7 +970,12 @@ function NewDraft({
     >
       <View className="overflow-hidden bg-surface-sunk">
         {stand ? (
-          <Image source={stand} alt={lookbook.figure.alt} contentPosition={PERSON_CROP} />
+          <Image
+            source={stand}
+            alt={lookbook.figure.alt}
+            contentPosition={PERSON_CROP}
+            {...(waiting ? { blurRadius: 5 } : {})}
+          />
         ) : model.isPending ? (
           <Skeleton width="100%" aspectRatio={4 / 5} />
         ) : (
@@ -977,14 +984,25 @@ function NewDraft({
           </View>
         )}
         {snap.reading ? <ReadingChip /> : null}
-        {waiting ? <Scanning line={d.dressing} corner /> : null}
+        {/* Robes dresses her model as Find the pieces does (Annie, 2 Dec; design 04): the veil,
+            the pieces once named, and a progress line, carried on by the draft as it opens. */}
+        {waiting ? (
+          <DressingVeil
+            title={d.dressingModel}
+            line={dressingLine(found.map((p) => ({ name: p.label })))}
+          />
+        ) : null}
       </View>
       <View className="gap-3 px-5 pt-3">
         <Tabs items={TABS} value={TABS[0]} onChange={() => undefined} testID="draft-tabs" />
-        <RackCard
-          hasWardrobe={hasWardrobe}
-          onPress={() => (hasWardrobe ? setPicker({ add: true }) : setAdding(true))}
-        />
+        {waiting ? (
+          <FindingRows pieces={found} />
+        ) : (
+          <RackCard
+            hasWardrobe={hasWardrobe}
+            onPress={() => (hasWardrobe ? setPicker({ add: true }) : setAdding(true))}
+          />
+        )}
       </View>
       <EmptyWardrobeAlert
         open={dockYield.gate(emptyWardrobe)}
@@ -1464,9 +1482,11 @@ function DraftBody({
   // only one. A saved look's changes still wait for Update look (D17).
   const handBuilt = mode === 'draft' && !captureDraft && !look.frame && rows.length > 0;
   const undressed = look.model === null && (look.onModel ?? null) === null;
-  // A look Robes framed — a suggestion, saved or not, or a draft Robes made — that she hasn't
-  // dressed on her model yet carries Dress your model too (Annie, 1 Dec; Q18).
-  const robesShot = !captureDraft && look.frame && !look.shot && rows.length > 0;
+  // A look Robes framed — a suggestion, saved or not — that she hasn't dressed on her model yet
+  // carries Dress your model too (Annie, 1 Dec; Q18). A draft Robes made is already dressed on her
+  // model, in the pieces it chose: it shows that one picture, never a second (Annie, 2 Dec).
+  const robesShot =
+    !captureDraft && look.status !== 'draft' && look.frame && !look.shot && rows.length > 0;
   const pill = captureDraft
     ? capturePill({
         rows: rows.length,
@@ -1835,7 +1855,7 @@ function DraftBody({
           modelPending={model.isPending}
           stale={adjust.stale}
           redressing={adjust.busy && !adjust.state.asking}
-          {...(captureDraft || look.frame
+          {...(captureDraft || look.frame || (look.status === 'draft' && look.setId !== null)
             ? { dressingTitle: d.dressingModel, dressingLine: dressingLine(rows) }
             : {})}
           finding={capture.on && capture.stage === 'finding'}
@@ -2178,7 +2198,12 @@ function DraftPhoto({
           // Her photograph is on its way and her phone no longer holds it: its loading state.
           <Skeleton width="100%" aspectRatio={4 / 5} />
         ) : stand ? (
-          <Image source={stand} alt={lookbook.figure.alt} contentPosition={PERSON_CROP} />
+          <Image
+            source={stand}
+            alt={lookbook.figure.alt}
+            contentPosition={PERSON_CROP}
+            {...(drawing && dressingTitle ? { blurRadius: 5 } : {})}
+          />
         ) : modelPending ? (
           <Skeleton width="100%" aspectRatio={4 / 5} />
         ) : (

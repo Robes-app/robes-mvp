@@ -944,6 +944,40 @@ test('an ask that cannot start puts her words back in the box too', async () => 
   await waitFor(() => expect(screen.getByTestId('draft-prompt').props.value).toBe('add a belt'));
 });
 
+// Annie, 2 Dec: dressing a draft from her words waits as Find the pieces does: her model under the
+// veil (design 04), the rows at once, each named as Robes chooses it.
+test('her words dress the model under the veil, the rows named as the pieces are chosen', async () => {
+  mockFetch({
+    ...BASE,
+    'POST /looks/prompt': { jobId: MADE_JOB, status: 'queued' },
+    [`GET /jobs/${MADE_JOB}`]: {
+      id: MADE_JOB,
+      kind: 'key_piece',
+      status: 'running',
+      stage: 'text',
+      output: {
+        foundPieces: [
+          { label: 'Blue check blazer', category: 'Outerwear' },
+          { label: 'Brown suede trousers', category: 'Bottoms' },
+        ],
+      },
+      error: null,
+      cancelRequested: false,
+      createdAt: '2026-11-06T09:00:00.000Z',
+      updatedAt: '2026-11-06T09:00:05.000Z',
+      finishedAt: null,
+    },
+  });
+  await renderWithApi(<DraftLook id="new" presentation="sheet" onClose={() => undefined} />);
+  await fireEvent.changeText(await openPrompt(), 'Office, then drinks');
+  await fireEvent.press(dock().getByTestId('prompt-send'));
+  expect(await screen.findByText(lookbook.draft.dressingModel)).toBeTruthy();
+  expect(await screen.findByText('Blue check blazer')).toBeTruthy();
+  expect(screen.getByText('Brown suede trousers')).toBeTruthy();
+  expect(screen.getByText('Blazer · trousers')).toBeTruthy();
+  expect(screen.getAllByTestId('capture-finding-named')).toHaveLength(2);
+});
+
 test('the weather left out on New look stays out of the draft it makes', async () => {
   const calls = mockFetch({
     ...BASE,

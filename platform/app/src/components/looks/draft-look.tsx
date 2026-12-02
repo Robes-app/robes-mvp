@@ -87,7 +87,7 @@ import { pieceStart } from '@/lib/piece-start';
 import { useJob } from '@/lib/use-job';
 import { useWishOf } from '@/lib/wish-of';
 import { Answers, Feedback, FeedbackTokens, ThreadLines, Thumbs } from './adjust-dock';
-import { CapturePieces, CaptureRow, FoundSheet } from './capture-rack';
+import { CapturePieces, CaptureRow, FindingRows, FoundSheet } from './capture-rack';
 import { DayContext, DayMeta } from './day-context';
 import { DiarySheet } from './diary-sheet';
 import { CardPicture, ImageManager } from './image-manager';
@@ -767,6 +767,8 @@ function NewDraft({
   const ended =
     followed.job && isTerminalJobStatus(followed.job.status) ? followed.job.status : null;
   const madeId = followed.job?.output?.lookIds?.[0] ?? null;
+  // The pieces Robes chose, named before the Shop has found them (style-piece writes them first).
+  const found = followed.job?.output?.foundPieces ?? [];
   const occasion = followed.job?.output?.occasion;
   // The draft the job made opens here, once.
   const opening = useRef(false);
@@ -898,7 +900,9 @@ function NewDraft({
     >
       <div className="relative overflow-hidden bg-surface-sunk">
         {stand ? (
-          <Image src={stand} alt={lookbook.figure.alt} aspect="4:5" />
+          <div className={waiting ? 'blur-[5px]' : ''}>
+            <Image src={stand} alt={lookbook.figure.alt} aspect="4:5" />
+          </div>
         ) : model.isPending ? (
           <Skeleton className="aspect-[4/5] w-full" />
         ) : (
@@ -910,7 +914,14 @@ function NewDraft({
           </div>
         )}
         {reading ? <ReadingChip /> : null}
-        {waiting ? <Scanning line={d.dressing} corner /> : null}
+        {/* Robes dresses her model as Find the pieces does (Annie, 2 Dec; design 04): the veil,
+            the pieces once named, and a progress line, carried on by the draft as it opens. */}
+        {waiting ? (
+          <DressingVeil
+            title={d.dressingModel}
+            line={dressingLine(found.map((p) => ({ name: p.label })))}
+          />
+        ) : null}
       </div>
       <div className="flex flex-col gap-3 px-5 pt-3">
         <Tabs
@@ -919,10 +930,14 @@ function NewDraft({
           onChange={() => undefined}
           label={lookbook.savedLook.tabs.pieces}
         />
-        <RackCard
-          hasWardrobe={hasWardrobe}
-          onClick={() => (hasWardrobe ? setPicker({ add: true }) : setAdding(true))}
-        />
+        {waiting ? (
+          <FindingRows pieces={found} />
+        ) : (
+          <RackCard
+            hasWardrobe={hasWardrobe}
+            onClick={() => (hasWardrobe ? setPicker({ add: true }) : setAdding(true))}
+          />
+        )}
       </div>
       <EmptyWardrobeAlert
         open={emptyWardrobe}
@@ -1399,9 +1414,12 @@ function DraftBody({
   // only one. A saved look's changes still wait for Update look (D17). Native twin: DraftLook.tsx.
   const handBuilt = mode === 'draft' && !captureDraft && !look.frame && rows.length > 0;
   const undressed = look.model === null && (look.onModel ?? null) === null;
-  // A look Robes framed — a suggestion, saved or not, or a draft Robes made — that she hasn't
-  // dressed on her model yet carries Dress your model too (Annie, 1 Dec; Q18). Native twin.
-  const robesShot = !captureDraft && look.frame && !look.shot && rows.length > 0;
+  // A look Robes framed — a suggestion, saved or not — that she hasn't dressed on her model yet
+  // carries Dress your model too (Annie, 1 Dec; Q18). A draft Robes made is already dressed on her
+  // model, in the pieces it chose: it shows that one picture, never a second (Annie, 2 Dec).
+  // Native twin.
+  const robesShot =
+    !captureDraft && look.status !== 'draft' && look.frame && !look.shot && rows.length > 0;
   const pill = captureDraft
     ? capturePill({
         rows: rows.length,
@@ -1776,7 +1794,7 @@ function DraftBody({
           modelPending={model.isPending}
           stale={adjust.stale}
           redressing={adjust.busy && !adjust.state.asking}
-          {...(captureDraft || look.frame
+          {...(captureDraft || look.frame || (look.status === 'draft' && look.setId !== null)
             ? { dressingTitle: d.dressingModel, dressingLine: dressingLine(rows) }
             : {})}
           finding={capture.on && capture.stage === 'finding'}

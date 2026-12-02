@@ -38,7 +38,7 @@ import {
 import type { SuggestedSpec, SystemRepositories, UserId } from '@robes/db';
 import type { MediaStorage } from '@robes/media/storage';
 import { z } from 'zod';
-import { pieceReference } from '../piece-photo';
+import { pieceReference, proposalReference } from '../piece-photo';
 import { JobError, type JobHandler } from '../runtime';
 import type { Found, ShopFinder, ShopFor } from '../shop/find';
 import type { DayForecastFor, DestinationWeatherFor } from '../weather';
@@ -559,26 +559,41 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
   });
 
   const rackOf = (
-    pieces: StoredPiece[],
+    pieces: ShopPiece[],
     closet: {
       id: string;
       imageAssetId?: string | null;
       shape?: readonly string[] | null;
       detail?: string | null;
     }[],
-  ): FrameRackPiece[] =>
-    pieces.map((p) => {
-      const hers = p.pieceId ? closet.find((c) => c.id === p.pieceId) : undefined;
-      return {
-        name: p.name,
-        category: p.category,
-        color: p.color,
-        brand: p.brand,
-        imageAssetId: hers?.imageAssetId ?? null,
-        shape: hers?.shape ?? [],
-        detail: hers?.detail ?? null,
-      };
-    });
+    userId: UserId,
+  ): Promise<FrameRackPiece[]> =>
+    Promise.all(
+      pieces.map(async (p) => {
+        const hers = p.pieceId ? closet.find((c) => c.id === p.pieceId) : undefined;
+        // A Shop find is drawn from the catalogue's picture of it, as Dress your model draws it
+        // (testing 2 Dec: a prompt draft wore a burgundy suit for a blue check blazer and brown
+        // suede trousers, drawn from the words Robes wrote before the Shop answered).
+        const picture = hers ? null : (p.picture ?? null);
+        const photo = picture
+          ? await proposalReference(deps.storage, userId, {
+              assetId: null,
+              catalogBase: null,
+              picture,
+            })
+          : null;
+        return {
+          name: p.name,
+          category: p.category,
+          color: p.color,
+          brand: p.brand,
+          imageAssetId: hers?.imageAssetId ?? null,
+          ...(photo ? { photo } : {}),
+          shape: hers?.shape ?? [],
+          detail: hers?.detail ?? null,
+        };
+      }),
+    );
 
   // One frame for a set's look; a failed frame never sinks the result (UX-08).
   async function frame(
@@ -808,7 +823,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           pieceAssetId: anchorPiece?.imageAssetId ?? null,
           brief: set.data.prompt,
           way,
-          rack: rackOf(way.pieces, styleCtx.closet),
+          rack: await rackOf(way.pieces, styleCtx.closet, ctx.userId),
           styleIcons: styleCtx.styleIcons,
           spec,
           pictureNote: found.look.pictureNote,
@@ -929,6 +944,17 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
         scene: sceneOf(w),
         pieces: markWants(normalisePieces(w.pieces, styleCtx.closet), styleCtx, steer),
       }));
+      // Her draft's rows are named while the Shop looks for the real pieces (Annie, 2 Dec: as
+      // Find the pieces names its loading rows, Edit look redesign 02).
+      const [first] = written;
+      if (draft && first && !dropPieces) {
+        await ctx.writeStage('text', {
+          foundPieces: first.pieces.slice(0, 20).map((p) => ({
+            label: p.name.slice(0, 80),
+            category: p.category.slice(0, 40),
+          })),
+        });
+      }
       // Real pieces for the new ones, before anything is stored or drawn: the set, the rack and
       // the picture all carry the piece she can buy.
       const real: ShopPiece[][] = deps.shop
@@ -1013,7 +1039,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
         pieceAssetId: key ? null : photoAssetId,
         brief,
         way: hero,
-        rack: rackOf(hero.pieces, styleCtx.closet),
+        rack: await rackOf(hero.pieces, styleCtx.closet, ctx.userId),
         styleIcons: styleCtx.styleIcons,
         spec: heroSpec,
         setting: draft ? 'studio' : 'scene',
