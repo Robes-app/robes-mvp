@@ -267,6 +267,21 @@ test('a sheet asks one question with Felix choice rows', async () => {
   });
 });
 
+test('the piece drawer’s rows stand 64 high', async () => {
+  await render(
+    <Sheet
+      open
+      onClose={jest.fn()}
+      title="Red pointed slingback pumps"
+      tallRows
+      rows={[{ icon: 'shop', label: 'Shop this piece', onPress: jest.fn() }]}
+    />,
+  );
+  expect(screen.getByRole('button', { name: 'Shop this piece' }).props.style).toMatchObject({
+    minHeight: 64,
+  });
+});
+
 // A field that takes the keyboard as its sheet opens waits until the sheet is on the screen: iOS
 // drops a focus asked for while the modal is presenting (look prompt, 16 Nov).
 test('useSheetPresented is false until the sheet is shown, and true outside a sheet', async () => {

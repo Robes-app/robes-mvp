@@ -1173,6 +1173,7 @@ function DraftBody({
   });
   const [tab, setTab] = useState<Tab>(TABS[0]);
   const [picker, setPicker] = useState<PickerMode | null>(null);
+  const features = useFeatures();
   const [subview, setSubview] = useState<'tags' | 'seasons' | 'worn' | null>(null);
   const [diary, setDiary] = useState(schedule);
   // `?schedule=1` opened the diary once; the address drops it so Back never re-opens it.
@@ -1893,7 +1894,7 @@ function DraftBody({
         mode={picker}
         onRack={onRackIds(rows)}
         onClose={() => setPicker(null)}
-        onPick={(pieces, wishes, shop) => {
+        onPick={(pieces, wishes) => {
           if (!picker) return;
           if ('swap' in picker) {
             const [piece] = pieces;
@@ -1902,7 +1903,7 @@ function DraftBody({
             else if (wish) editor.swap(picker.swap.key, { wish });
             return;
           }
-          editor.addAll(pieces, wishes, shop);
+          editor.addAll(pieces, wishes);
         }}
         shop
         onSnap={(file) => {
@@ -1916,6 +1917,26 @@ function DraftBody({
         onClose={() => setNewPiece(null)}
         onWardrobe={(row) => void foundToWardrobe(row)}
         onWishlist={foundToWishlist}
+        // Shop this piece (Shop tab design, 2 Dec): the swap opens on SHOP with the piece described
+        // in the prompt box, not sent. A plain swap never fills the box.
+        {...(features.shop
+          ? {
+              onShop: (row: RackRow) =>
+                setPicker({
+                  swap: {
+                    key: row.key,
+                    name: row.name,
+                    category: row.category,
+                    ask: shopAsk({
+                      name: row.name,
+                      colour: row.proposal?.color,
+                      category: row.category,
+                      brand: row.brand,
+                    }),
+                  },
+                }),
+            }
+          : {})}
         onSwap={(row) =>
           setPicker({ swap: { key: row.key, name: row.name, category: row.category } })
         }
