@@ -125,6 +125,10 @@ test('a saved look’s send keeps the sheet at the bar; Robes’ words alone sta
   expect(await screen.findByText('Which coat do you mean?')).toBeTruthy();
   expect(screen.getByTestId('prompt-dock')).toBeTruthy();
   expect(screen.queryByTestId('prompt-spark')).toBeNull();
+  // The sheet is the bar's box: the field draws no box of its own inside it (staging, 2 Dec).
+  for (const card of screen.getAllByTestId('styling-card')) {
+    expect(card.props.style).not.toEqual(expect.objectContaining({ borderWidth: 1 }));
+  }
   expect(nativeAnalytics.track).not.toHaveBeenCalledWith(
     'dock_state_changed',
     expect.objectContaining({ to: 'spark' }),

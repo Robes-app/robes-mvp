@@ -512,6 +512,11 @@ export function PromptDock({
           card: false,
         })
       : children;
+    // On the bar the sheet is the box: the field drawn boxed there read as a box inside a box
+    // (staging, 2 Dec 2026). The thread keeps its box, under the turns.
+    const barField = isValidElement(field)
+      ? cloneElement(field as ReactElement<{ boxed?: boolean }>, { boxed: false })
+      : field;
     return (
       <>
         {state === 'spark' ? resting : <View style={{ height: SHEET_BAR_ROOM }} />}
@@ -550,7 +555,7 @@ export function PromptDock({
                 </View>
               ) : null}
               {/* No padding under the field: iOS's own inset sits below it. */}
-              <View style={{ paddingHorizontal: 10 }}>{field}</View>
+              <View style={{ paddingHorizontal: 10 }}>{barField}</View>
             </View>
           }
           thread={
