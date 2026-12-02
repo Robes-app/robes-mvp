@@ -1,8 +1,9 @@
 import { wardrobe } from '@robes/copy';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { Linking } from 'react-native';
 import { WishDetail } from '../src/features/wardrobe/WishDetail';
 import { WishlistView } from '../src/features/wardrobe/WishlistView';
-import { mockFetch, renderWithApi } from './support/api';
+import { errorReply, mockFetch, renderWithApi } from './support/api';
 import { PIECE_ID, piece } from './support/fixtures';
 import { mockRouter } from './support/router';
 
@@ -129,9 +130,11 @@ test('a wish reads as the rack card: Category · Brand, its price and "Not yours
 });
 
 // A wish's page (canvas 3b, PRD rev 3 §7.3; piece pages design, 2 Dec): the piece's anatomy with
-// Brand and Shop, WEARING with its rows waiting for their data, and the footer's Save to wardrobe
-// beside the sparkle. No Delete piece and no "I bought this"; her link to the shop stays.
-test('a wish opens its page: Brand and Shop, a note saves as the wish’s, Save to wardrobe promotes at once', async () => {
+// Brand and Shop, WEARING with its rows waiting for their data. The footer's button is the way to
+// the shop, beside the sparkle; Save to wardrobe is the outline at the end of the page (PRD, 2 Dec).
+// No Delete piece and no "I bought this".
+test('a wish opens its page: Shop at the retailer in the footer, a note saves, Save to wardrobe promotes at once', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   const calls = mockFetch({
     [`GET /wishlist/items/${WISH_ID}`]: {
       ...wish,
@@ -150,15 +153,16 @@ test('a wish opens its page: Brand and Shop, a note saves as the wish’s, Save 
   ).toBeTruthy();
   expect(screen.queryByTestId('delete-piece')).toBeNull();
   expect(screen.queryByText('I bought this')).toBeNull();
-  expect(screen.getByTestId('wish-shop-link')).toBeTruthy();
   expect(screen.queryByText(/may earn/)).toBeNull();
   // The bar's heart is full; the footer holds the one button and the sparkle.
   expect(screen.getByTestId('wish-heart').props.accessibilityState).toEqual(
     expect.objectContaining({ selected: true }),
   );
   const foot = within(screen.getByTestId('piece-footer'));
-  expect(foot.getByRole('button', { name: wardrobe.wishlist.toWardrobe })).toBeTruthy();
+  expect(foot.queryByRole('button', { name: wardrobe.wishlist.toWardrobe })).toBeNull();
   expect(foot.getByRole('button', { name: wardrobe.piece.stylePiece })).toBeTruthy();
+  await fireEvent.press(foot.getByRole('button', { name: wardrobe.shop.shopAt('toteme.com') }));
+  expect(open).toHaveBeenCalledWith('https://toteme.com/loafers');
   await fireEvent.press(
     screen.getByRole('button', { name: `${wardrobe.piece.rows.notes}: ${wardrobe.piece.add}` }),
   );
@@ -207,6 +211,47 @@ test('the heart in a wish’s bar lets it go behind Undo, and goes back', async 
   expect(mockRouter.back).toHaveBeenCalled();
   expect(await screen.findByText(wardrobe.wishlist.removed)).toBeTruthy();
   expect(screen.getByRole('button', { name: wardrobe.undo })).toBeTruthy();
+});
+
+// "When there's no retailer" (PRD, 2 Dec): the footer's button never dead-ends.
+test('a wish with no shop link finds the piece: the Shop opens with its box filled, not sent', async () => {
+  const calls = mockFetch({
+    [`GET /wishlist/items/${WISH_ID}`]: wish,
+    'GET /me/features': { trips: false, shop: true },
+  });
+  await renderWithApi(<WishDetail id={WISH_ID} />);
+  const foot = within(await screen.findByTestId('piece-footer'));
+  await fireEvent.press(await foot.findByRole('button', { name: wardrobe.wishlist.find }));
+  expect(mockRouter.push).toHaveBeenCalledWith('/wardrobe?segment=shop');
+  expect(calls.some((c) => c.path.endsWith('/shop/search'))).toBe(false);
+  // Save to wardrobe stands at the end of the page.
+  expect(screen.getByRole('button', { name: wardrobe.wishlist.toWardrobe })).toBeTruthy();
+});
+
+test('a wish whose shop no longer sells it says so and finds similar', async () => {
+  mockFetch({
+    [`GET /wishlist/items/${WISH_ID}`]: {
+      ...wish,
+      sourceUrl: 'https://buy.trychannel3.com/a',
+      sourceLabel: 'toteme.com',
+      shopProductId: '4PwlxxG',
+    },
+    'GET /me/features': { trips: false, shop: true },
+    'GET /shop/products/4PwlxxG': () => errorReply(404, 'not_found'),
+  });
+  await renderWithApi(<WishDetail id={WISH_ID} />);
+  expect(await screen.findByText(wardrobe.wishlist.unavailable('toteme.com'))).toBeTruthy();
+  const foot = within(screen.getByTestId('piece-footer'));
+  expect(foot.getByRole('button', { name: wardrobe.wishlist.similar })).toBeTruthy();
+  expect(foot.queryByRole('button', { name: wardrobe.shop.shopAt('toteme.com') })).toBeNull();
+});
+
+test('with the Shop shut, a wish with no link keeps Save to wardrobe as its one button', async () => {
+  mockFetch({ [`GET /wishlist/items/${WISH_ID}`]: wish });
+  await renderWithApi(<WishDetail id={WISH_ID} />);
+  const foot = within(await screen.findByTestId('piece-footer'));
+  expect(foot.getByRole('button', { name: wardrobe.wishlist.toWardrobe })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: wardrobe.wishlist.find })).toBeNull();
 });
 
 // A piece is styled from its wish's page (Annie, 2 Dec): the page opens at rest, and its sparkle

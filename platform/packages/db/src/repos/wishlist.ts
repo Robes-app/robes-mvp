@@ -29,6 +29,7 @@ export const WISH_COLUMNS = [
   'sourceLabel',
   'sourceUrl',
   'pictureUrl',
+  'shopProductId',
   'createdAt',
   'updatedAt',
 ] as const;
@@ -51,8 +52,9 @@ export interface WishFields {
   sourceLabel?: string | null;
 }
 
-// The catalogue's picture of a piece from the Shop: Robes' own to set, never part of her edits.
-type ShopFields = { category?: string; pictureUrl?: string | null };
+// The catalogue's picture of a piece from the Shop, and its id there: Robes' own to set, never
+// part of her edits.
+type ShopFields = { category?: string; pictureUrl?: string | null; shopProductId?: string | null };
 
 // Same rule as pieces: the taxonomy decides the legacy category.
 function withTaxonomy(fields: WishFields): Updateable<WishlistItems> {
@@ -74,7 +76,7 @@ export function insertWish(
   userId: UserId,
   wish: WishFields & ShopFields & { label: string; imageAssetId?: string | null },
 ) {
-  const { category, pictureUrl, ...fields } = wish;
+  const { category, pictureUrl, shopProductId, ...fields } = wish;
   const values: Insertable<WishlistItems> = {
     ...(category ? { category } : {}),
     ...withTaxonomy(fields),
@@ -83,6 +85,7 @@ export function insertWish(
     imageAssetId: wish.imageAssetId ?? null,
     // Only an address on the catalogue's CDN is kept (`shopPicture`).
     pictureUrl: shopPicture(pictureUrl),
+    shopProductId: shopProductId ?? null,
     sourceType: wish.sourceUrl ? 'url' : 'photo',
   };
   return db

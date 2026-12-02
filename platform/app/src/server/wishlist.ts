@@ -36,6 +36,7 @@ export async function toWishes(userId: UserId, rows: WishRow[]): Promise<Wish[]>
         size: row.size,
         sourceUrl: row.sourceUrl,
         sourceLabel: row.sourceLabel,
+        shopProductId: row.shopProductId,
         // Her own photograph of it leads; a piece from the Shop shows the catalogue's picture.
         image: asset
           ? await toImage(mediaDelivery, userId, asset)

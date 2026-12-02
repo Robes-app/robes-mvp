@@ -34,6 +34,22 @@ export const shopDetail = (item: ShopItem): TileDetail => ({
 // What she last asked the Wardrobe's Shop, kept in memory (never the address) so the tab shows her
 // results again when she comes back from a piece's page or another tab.
 const askedKey = ['shop', 'asked'] as const;
+const fillKey = ['shop', 'fill'] as const;
+
+// Words handed to the Wardrobe's Shop from another screen (a wish's Find this piece): the box
+// opens filled with them and not sent. They ride in memory, never the address. Web twin:
+// useShopFill in app/src/components/shop/shop-parts.tsx.
+export function useShopFill(): [string | null, (next: string | null) => void] {
+  const queryClient = useQueryClient();
+  const { data = null } = useQuery<string | null>({
+    queryKey: fillKey,
+    queryFn: () => queryClient.getQueryData<string | null>(fillKey) ?? null,
+    initialData: null,
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: Number.POSITIVE_INFINITY,
+  });
+  return [data, (next) => queryClient.setQueryData<string | null>(fillKey, next)];
+}
 
 // Where a Shop search or heart happens: the Wardrobe's tab, or the picker on a swap or an add.
 export type ShopSurface = 'wardrobe' | 'swap' | 'add';

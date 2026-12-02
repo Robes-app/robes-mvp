@@ -240,3 +240,14 @@ export function shopSend(box: {
     ready: words.length >= box.min && words !== box.asked,
   };
 }
+
+// A wish's main action (Shop, Wardrobe & Wishlist PRD, 2 Dec, "When there's no retailer"): it
+// never dead-ends. With a shop link that still works she shops it; with none she finds the piece
+// in the Shop; with one that no longer works she finds something like it. While the Shop is shut
+// there is nothing to find in, so a wish with no link keeps Save to wardrobe as its one button.
+export type WishAction = 'shop' | 'find' | 'similar' | 'save';
+export function wishAction(wish: { link: boolean; gone: boolean; shopOpen: boolean }): WishAction {
+  if (wish.link && !(wish.gone && wish.shopOpen)) return 'shop';
+  if (!wish.shopOpen) return 'save';
+  return wish.link ? 'similar' : 'find';
+}

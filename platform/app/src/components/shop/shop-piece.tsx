@@ -1,7 +1,7 @@
 'use client';
 
 import { queryKeys, useApi } from '@robes/api-client/react';
-import type { ShopItem, ShopResults } from '@robes/contracts';
+import type { ShopResults } from '@robes/contracts';
 import { wardrobe } from '@robes/copy';
 import { formatPrice } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/web';
@@ -115,26 +115,41 @@ export function ShopPiece({ id }: { id: string }) {
           </button>
         }
       >
-        <ShopLink item={item} onOpen={() => track('shop_opened', { from: 'shop' })} />
+        <ShopLink
+          url={item.url}
+          retailer={item.retailer}
+          onOpen={() => track('shop_opened', { from: 'shop' })}
+          testId="shop-piece-link"
+        />
       </PieceFooter>
     </div>
   );
 }
 
-// The page's one ink button: out to the shop's own page, in a new tab, telling the shop nothing
-// about the page she came from.
-function ShopLink({ item, onOpen }: { item: ShopItem; onOpen: () => void }) {
+// A piece page's ink button out to the shop's own page, in a new tab, telling the shop nothing
+// about the page she came from. The Shop piece's and the wish's (wish-detail.tsx).
+export function ShopLink({
+  url,
+  retailer,
+  onOpen,
+  testId,
+}: {
+  url: string;
+  retailer: string | null;
+  onOpen: () => void;
+  testId: string;
+}) {
   return (
     <a
-      href={item.url}
+      href={url}
       target="_blank"
       rel="noopener noreferrer"
       referrerPolicy="no-referrer"
       onClick={onOpen}
-      data-testid="shop-piece-link"
+      data-testid={testId}
       className={buttonClasses({ variant: 'primary', block: true })}
     >
-      {copy.shopAt(item.retailer)}
+      {retailer ? copy.shopAt(retailer) : wardrobe.piece.openShop}
       <Icon name="external" size={12} />
     </a>
   );

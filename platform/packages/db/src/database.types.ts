@@ -767,6 +767,7 @@ export interface WishlistItems {
   price: Numeric | null;
   print: string | null;
   promotedItemId: string | null;
+  shopProductId: string | null;
   size: string | null;
   sourceLabel: string | null;
   sourceType: Generated<string>;

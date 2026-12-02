@@ -253,6 +253,9 @@ export const Wish = z.object({
   size: z.string().nullable(),
   sourceUrl: z.string().nullable(),
   sourceLabel: z.string().nullable(),
+  // The catalogue's id for a wish filed from the Shop: its page asks `shop.product` whether the
+  // shop still sells it. Absent from older servers and on a wish from anywhere else.
+  shopProductId: z.string().max(64).nullable().optional().catch(null),
   image: PieceImage.nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

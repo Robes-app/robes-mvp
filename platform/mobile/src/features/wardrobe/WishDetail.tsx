@@ -1,6 +1,7 @@
 import { queryKeys, useApi, useApiMutation } from '@robes/api-client/react';
 import type { UpdateWishInput, Wish } from '@robes/contracts';
 import { wardrobe as copy, ui } from '@robes/copy';
+import { shopAsk, wishAction } from '@robes/core/shop';
 import { shopName } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/native';
 import {
@@ -10,16 +11,17 @@ import {
   Image,
   Skeleton,
   Tabs,
-  Text,
   useColor,
   useToast,
 } from '@robes/ui-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Linking, Pressable, ScrollView, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Linking, ScrollView, View } from 'react-native';
+import { useShopFill } from '@/features/shop/ShopParts';
 import { nativeAnalytics } from '@/lib/analytics';
 import { errorMessage } from '@/lib/errors';
+import { useFeatures } from '@/lib/features';
 import { cutoutUri, renditionUri } from '@/lib/images';
 import { type FieldInput, type PieceField, PieceFieldSheet } from './PieceFieldSheet';
 import { BarToggle, PieceHeader } from './PieceHeader';
@@ -75,11 +77,11 @@ export function wishInput(input: FieldInput): UpdateWishInput {
 // A wish's page (Front Door canvas 3b, PRD rev 3 §7.3; piece pages design, 2 Dec): the piece's
 // anatomy — the bar with her name for it and the full rose heart, the photograph edge to edge,
 // PIECE · COLOUR · WEARING over the record's rows with Brand and Shop (the retailer) — and the
-// sticky footer: Save to wardrobe (the wish becomes her piece) with the sparkle that styles it
-// with her wardrobe (PieceStyle). The heart lets the wish go, behind Undo in the toast, and goes
+// sticky footer: the way to the shop (wishAction: Shop at {retailer}, Find this piece when there
+// is no link, Find similar when the link has gone) with the sparkle that styles it with her
+// wardrobe (PieceStyle); Save to wardrobe is the quiet outline at the end of the page. The heart lets the wish go, behind Undo in the toast, and goes
 // back; there is no Delete piece on a wish. A wish carries no wears yet ("New"), and its In looks,
-// Seasons and Wear it for are drawn but wait for their data (Annie, 9 Nov). `styling`: the style
-// box is up as the page opens (from a Shop piece's sparkle). Web twin:
+// Seasons and Wear it for are drawn but wait for their data (Annie, 9 Nov). Web twin:
 // app/src/components/wardrobe/wish-detail.tsx.
 export function WishDetail({ id }: { id: string }) {
   const router = useRouter();
@@ -111,6 +113,21 @@ export function WishDetail({ id }: { id: string }) {
     onError: (err) => toast.show({ message: errorMessage(err) }),
   });
   const remove = useRemoveWish();
+  const { features } = useFeatures();
+  const [, fillShop] = useShopFill();
+  // A wish from the Shop asks whether the shop still sells it; any other wish has nothing to ask.
+  const productId = query.data?.shopProductId ?? null;
+  const live = useApi(
+    'shop.product',
+    { params: { id: productId ?? '' } },
+    { enabled: features.shop && productId !== null, retry: false, staleTime: 5 * 60_000 },
+  );
+  const gone = live.error?.code === 'not_found';
+  const retailer = query.data ? wishValues(query.data).sourceLabel : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: said once, when it is found gone.
+  useEffect(() => {
+    if (gone) toast.show({ message: copy.wishlist.unavailable(retailer) });
+  }, [gone]);
   if (query.isPending) {
     return (
       <View className="gap-4 px-6">
@@ -132,6 +149,24 @@ export function WishDetail({ id }: { id: string }) {
   const cutout = cutoutUri(wish.image);
   const uri = cutout ?? renditionUri(wish.image, 400);
   const values = wishValues(wish);
+  const action = wishAction({ link: wish.sourceUrl !== null, gone, shopOpen: features.shop });
+  // The Shop opens with its box filled from the wish and not sent, as Shop this piece does.
+  const find = () => {
+    fillShop(
+      shopAsk({ name: wish.label, colour: wish.color, category: wish.category, brand: wish.brand }),
+    );
+    router.push('/wardrobe?segment=shop');
+  };
+  const toWardrobe = (variant: 'primary' | 'outline') => (
+    <Button
+      variant={variant}
+      loading={promote.isPending}
+      onPress={() => promote.mutate({ params: { id: wish.id } })}
+      testID="wish-to-wardrobe"
+    >
+      {copy.wishlist.toWardrobe}
+    </Button>
+  );
   return (
     <View className="flex-1" testID="wish-detail">
       <PieceHeader
@@ -183,24 +218,9 @@ export function WishDetail({ id }: { id: string }) {
             }
           />
           {update.isError ? <ErrorText>{errorMessage(update.error)}</ErrorText> : null}
-          {/* Her way to the shop stays on the wish (Annie, 2 Dec). */}
-          {wish.sourceUrl ? (
-            <View className="gap-0.5">
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => {
-                  nativeAnalytics.track('shop_opened', { from: 'wish' });
-                  void Linking.openURL(wish.sourceUrl ?? '');
-                }}
-                className="min-h-11 justify-center self-start"
-                testID="wish-shop-link"
-              >
-                <Text size="small" tone="muted" style={{ textDecorationLine: 'underline' }}>
-                  {values.sourceLabel ? copy.shop.shopAt(values.sourceLabel) : copy.piece.openShop}
-                </Text>
-              </Pressable>
-            </View>
-          ) : null}
+          {/* Save to wardrobe (PRD, 2 Dec): a quiet outline at the end of the page, as Delete piece
+              is on her own; the footer's button is the way to the shop. */}
+          {action === 'save' ? null : toWardrobe('outline')}
         </View>
       </ScrollView>
       <PieceFieldSheet
@@ -216,13 +236,24 @@ export function WishDetail({ id }: { id: string }) {
         wish
         hidden={field !== null}
         action={
-          <Button
-            loading={promote.isPending}
-            onPress={() => promote.mutate({ params: { id: wish.id } })}
-            testID="wish-to-wardrobe"
-          >
-            {copy.wishlist.toWardrobe}
-          </Button>
+          action === 'shop' && wish.sourceUrl ? (
+            <Button
+              icon="external"
+              onPress={() => {
+                nativeAnalytics.track('shop_opened', { from: 'wish' });
+                void Linking.openURL(wish.sourceUrl ?? '');
+              }}
+              testID="wish-shop-link"
+            >
+              {values.sourceLabel ? copy.shop.shopAt(values.sourceLabel) : copy.piece.openShop}
+            </Button>
+          ) : action === 'save' ? (
+            toWardrobe('primary')
+          ) : (
+            <Button onPress={find} testID="wish-find">
+              {action === 'similar' ? copy.wishlist.similar : copy.wishlist.find}
+            </Button>
+          )
         }
       />
     </View>

@@ -56,6 +56,21 @@ describe('wishlist repo', () => {
     ).rejects.toThrow(/check/);
   });
 
+  it('keeps the catalogue id of a piece from the Shop, and none for any other wish', async () => {
+    const shop = await wishlist.create(ann, { label: 'Flare jeans', shopProductId: '4PwlxxG' });
+    expect(shop.shopProductId).toBe('4PwlxxG');
+    expect((await wishlist.get(ann, shop.id))?.shopProductId).toBe('4PwlxxG');
+    expect((await wishlist.create(ann, { label: 'Wool coat' })).shopProductId).toBeNull();
+    // Hers alone, and her edits never touch it.
+    expect(await wishlist.get(bea, shop.id)).toBeUndefined();
+    expect((await wishlist.update(ann, shop.id, { label: 'Jeans' }))?.shopProductId).toBe(
+      '4PwlxxG',
+    );
+    await expect(
+      sql`update app.wishlist_items set shop_product_id = '' where id = ${shop.id}`.execute(db),
+    ).rejects.toThrow(/check/);
+  });
+
   it('pages newest first, and never skips or repeats rows created in the same instant', async () => {
     const user = await createTestUser(db);
     const labels = ['A', 'B', 'C', 'D', 'E'];

@@ -143,6 +143,7 @@ describe('wishFromShop', () => {
       sourceUrl: 'https://buy.trychannel3.com/cos-tee',
       sourceLabel: 'cos.com',
       pictureUrl: null,
+      shopProductId: 'cos-tee',
     });
   });
   it('files nothing above her level, or that the catalogue no longer holds', async () => {
