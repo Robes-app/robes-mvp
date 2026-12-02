@@ -224,9 +224,8 @@ test('an empty day: her model with Capture · Create · Pick; Pick opens the dra
   expect(screen.getByRole('button', { name: diary.discs.createLabel('Friday') })).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: diary.discs.pickLabel('Friday') }));
   expect(await screen.findByTestId('look-picker')).toBeTruthy();
-  // Done waits faint until her picks change the day (Front Door PRD rev 3 §4.5).
-  const done = await screen.findByRole('button', { name: diary.drawer.done });
-  expect(done.props.accessibilityState).toEqual({ disabled: true });
+  // No Done until her picks change the day (Annie, 2 Dec: a faint Done did nothing); × closes it.
+  expect(screen.queryByRole('button', { name: diary.drawer.done })).toBeNull();
   expect(screen.getByText(diary.drawer.eyebrow('Friday', 'Fri 2 Oct'))).toBeTruthy();
   // The question stands once her looks have loaded (the empty drawer has none to ask over).
   expect(await screen.findByRole('header', { name: diary.log.ahead })).toBeTruthy();

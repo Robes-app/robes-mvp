@@ -259,10 +259,9 @@ test('Pick opens the drawer, which schedules several looks at once', async () =>
   });
   await renderWithApi(<DayView date={today} />);
   await fireEvent.press(await screen.findByTestId('disc-pick'));
-  // Done waits faint until a pick (Front Door PRD rev 3 §4.5).
-  expect(
-    (await screen.findByRole('button', { name: diary.drawer.done })).props.accessibilityState,
-  ).toEqual({ disabled: true });
+  // No Done until a pick (Annie, 2 Dec: a faint Done did nothing); × closes the sheet.
+  expect(await screen.findByTestId('look-picker')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: diary.drawer.done })).toBeNull();
   await fireEvent.press(await screen.findByRole('button', { name: 'Weekend navy' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Gallery night' }));
   expect(screen.getAllByText(diary.drawer.adding)).toHaveLength(2);
