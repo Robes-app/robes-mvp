@@ -19,7 +19,7 @@ export interface LegalDoc {
   contactLead: string;
 }
 
-const lastUpdated = 'Last updated 16 November 2026.';
+const lastUpdated = 'Last updated 2 December 2026.';
 
 const terms: LegalDoc = {
   title: 'Terms of use',
@@ -34,7 +34,17 @@ const terms: LegalDoc = {
     {
       heading: 'What Robes is',
       body: [
-        'Robes is a styling service. You share pieces, photos and preferences; Robes creates styling suggestions, imagery and wardrobe notes using automated tools. Suggestions are creative guidance, not professional advice — trust your own eye first. When Robes names a piece you could buy, we are not the seller: the retailer’s own terms apply.',
+        'Robes is a styling service. You share pieces, photos and preferences; Robes creates styling suggestions, imagery and wardrobe notes using automated tools. Suggestions are creative guidance, not professional advice — trust your own eye first.',
+      ],
+    },
+    // Annie, 2 Dec: the line under each shop link went; commission is disclosed here instead.
+    // TODO(founders): Channel3's legal name and the commission terms, once the agreement is signed.
+    {
+      heading: 'Shopping and commission',
+      body: [
+        'The pieces you find in the Shop, and the new pieces Robes suggests for a look, come from the product catalogue of Channel3, a shopping service that partners with retailers. When you open a shop from Robes, the link goes through Channel3, which records the visit and any purchase you make. If you buy, Robes may earn a commission from the retailer. You pay the retailer’s own price: the commission is never added to it.',
+        'What Robes may earn never decides what it suggests or the order you see pieces in. Pieces are chosen for your style, your wardrobe and your budget, and a piece that would earn us nothing is shown just the same.',
+        'We are not the seller. Anything you buy is between you and the retailer, under the retailer’s own terms, including prices, delivery, returns and refunds.',
       ],
     },
     {
