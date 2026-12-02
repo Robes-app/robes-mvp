@@ -14,5 +14,6 @@ export function useSessionValue<T>(queryKey: QueryKey, initial: T): [T, (next: T
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: Number.POSITIVE_INFINITY,
   });
-  return [data, (next) => queryClient.setQueryData(queryKey, next)];
+  // `initialData` means there is always a value.
+  return [data as T, (next) => queryClient.setQueryData(queryKey, next)];
 }

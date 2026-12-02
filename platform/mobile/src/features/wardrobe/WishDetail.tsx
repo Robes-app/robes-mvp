@@ -10,14 +10,13 @@ import {
   Image,
   Skeleton,
   Tabs,
-  Text,
   useColor,
   useToast,
 } from '@robes/ui-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { nativeAnalytics } from '@/lib/analytics';
 import { errorMessage } from '@/lib/errors';
 import { cutoutUri, renditionUri } from '@/lib/images';
@@ -95,9 +94,12 @@ export function WishDetail({ id, styling = false }: { id: string; styling?: bool
       await queryClient.invalidateQueries({ queryKey: queryKeys.route('wishlist.list') });
     },
   });
-  // Save to wardrobe: the wish becomes a piece, and the page becomes the piece's.
+  // Save to wardrobe asks for nothing: the wish becomes a piece at once, said in a toast, and the
+  // page becomes the piece's.
   const promote = useApiMutation('wishlist.promote', {
     onSuccess: async (piece) => {
+      nativeAnalytics.track('wish_saved_to_wardrobe');
+      toast.show({ message: copy.wishlist.toWardrobeToast });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.route('wishlist.list') }),
         queryClient.invalidateQueries({ queryKey: queryKeys.route('wardrobe.list') }),
@@ -180,21 +182,6 @@ export function WishDetail({ id, styling = false }: { id: string; styling?: bool
             }
           />
           {update.isError ? <ErrorText>{errorMessage(update.error)}</ErrorText> : null}
-          {wish.sourceUrl ? (
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel={copy.piece.openShop}
-              onPress={() => {
-                nativeAnalytics.track('shop_opened', { from: 'wish' });
-                void Linking.openURL(wish.sourceUrl ?? '');
-              }}
-              className="min-h-11 justify-center self-start"
-            >
-              <Text size="small" tone="muted" style={{ textDecorationLine: 'underline' }}>
-                {wish.sourceLabel ?? copy.piece.openShop}
-              </Text>
-            </Pressable>
-          ) : null}
         </View>
       </ScrollView>
       <PieceFieldSheet

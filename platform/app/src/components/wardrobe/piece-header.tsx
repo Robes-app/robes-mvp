@@ -11,17 +11,20 @@ const focus =
 
 // A piece's page bar (Front Door canvas 3b, PRD §7.3): ‹ at the left, the piece's name centred in
 // the serif as the page's h1, and the page's one control at the right (the Hero Rack star on a
-// piece she owns). On a phone it stands in for the app's bar; the shell's back pill stands down.
+// piece she owns, the heart on a wish and a Shop piece). On a phone it stands in for the app's bar; the shell's back pill stands down.
 // Shared by the piece and the wish pages. Native twin: features/wardrobe/PieceHeader.tsx.
 export function PieceHeader({
   title,
   back,
+  backLabel = ui.back,
   faint = false,
   trailing,
 }: {
   title: string;
   // Where ‹ goes when there is no page behind (a deep link).
   back: string;
+  // What ‹ says when it leads somewhere particular ("Back to results").
+  backLabel?: string;
   // A name Robes hasn't read yet ("New piece"): a placeholder, not a fact.
   faint?: boolean;
   trailing?: ReactNode;
@@ -36,8 +39,8 @@ export function PieceHeader({
     >
       <button
         type="button"
-        aria-label={ui.back}
-        title={ui.back}
+        aria-label={backLabel}
+        title={backLabel}
         onClick={() => (window.history.length > 1 ? router.back() : router.push(back))}
         className={`relative z-10 inline-flex size-11 items-center justify-center rounded-pill text-ink hover:bg-surface ${focus}`}
       >

@@ -80,7 +80,13 @@ export type ShopSearch = ReturnType<typeof useShopSearch>;
 // there is no × and no search glyph. It lifts on the prompt's shadow on the Wardrobe only.
 // `swap`: the picker open for a swap asks what to swap the piece for. Native twin: ShopField in
 // mobile/src/features/shop/ShopParts.tsx.
-export function ShopField({ shop, variant = 'shop' }: { shop: ShopSearch; variant?: 'shop' | 'swap' }) {
+export function ShopField({
+  shop,
+  variant = 'shop',
+}: {
+  shop: ShopSearch;
+  variant?: 'shop' | 'swap';
+}) {
   const words = shop.words.trim();
   return (
     <div
@@ -171,7 +177,7 @@ export function ShopPicture({ item }: { item: Pick<ShopItem, 'image'> }) {
 // A Shop piece as the one tile (PieceCard artboard, Shop state): its brand, name and price, and
 // the heart beside them, outline until she saves it. On the Wardrobe the photo and text open the
 // piece's page; in the picker (`pick`) the photo is the pick, with the tick circle, and the heart
-// stays the save (note eng1). Native twin: ShopTile in mobile/src/features/shop/ShopParts.tsx.
+// stays the save (note eng1). Native twin: mobile/src/features/shop/ShopParts.tsx.
 export function ShopTile({
   item,
   wishes,
@@ -230,7 +236,7 @@ const SKELETONS = ['a', 'b', 'c', 'd'] as const;
 
 // What stands under the prompt once she has asked (ShopResults artboard): one line saying Robes
 // may earn, then the tiles, two across on a phone; one line when nothing was found; the error line
-// when it failed. No count. Nothing before a search. Native twin: ShopResults in
+// when it failed. No count. Nothing before a search. Native twin:
 // mobile/src/features/shop/ShopParts.tsx.
 export function ShopResults({
   shop,

@@ -20,6 +20,8 @@ test.each([
   [`/plan/${DAY}`, `/day/${DAY}`],
   ['/wardrobe/wishlist', '/wardrobe?segment=wishlist'],
   [`/wardrobe/wishlist/${ID}`, `/wish/${ID}`],
+  ['/wardrobe/shop', '/wardrobe?segment=shop'],
+  ['/wardrobe/shop/4PwlxxG', '/shop-piece/4PwlxxG'],
   [`/look/${ID}/piece/p-aaaa1111`, `/look-piece/${ID}/p-aaaa1111`],
   ['/soon/trips', '/soon'],
   ['/auth/sign-in', '/sign-in'],

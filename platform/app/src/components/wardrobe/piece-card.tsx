@@ -48,7 +48,7 @@ export function statusLine(status: CardStatus) {
 // A piece's one toggle (Shop tab design, 2 Dec, "Piece card" and the piece pages): the Hero Rack
 // star on a piece she owns, the heart on a wish and on a Shop piece. On a tile it is the bare 15px
 // glyph in a 34 × 44 target beside the text, never on the photo; in a piece page's bar a 44 round
-// white button on a hairline. On, it is filled in the deep rose. Native twin: PieceToggle in
+// white button on a hairline. On, it is filled in the deep rose. Native twin:
 // mobile/src/features/wardrobe/PieceCard.tsx.
 export function PieceToggle({
   icon,
@@ -439,8 +439,8 @@ export function CardTile({
 
 // A tile's photograph as the pick, in a picker (Shop tab design, 2 Dec, note eng1): the whole
 // photo is the button, carrying the 20px tick circle top right — warm fill on the warm ring once
-// ticked. The tile's own toggle stays a separate control beside the text. Native twin: PickPhoto
-// in mobile/src/features/wardrobe/PieceCard.tsx.
+// ticked. The tile's own toggle stays a separate control beside the text. Native twin:
+// mobile/src/features/wardrobe/PieceCard.tsx.
 export function PickPhoto({
   on,
   label,

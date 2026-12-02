@@ -13,14 +13,7 @@ import { errorMessage } from '@/lib/errors';
 import { usePullRefresh } from '@/lib/pull-refresh';
 import { AddPiecesSheet } from './add/AddPiecesSheet';
 import { useWardrobeLayout } from './layout';
-import {
-  CardRow,
-  CardTile,
-  HeartButton,
-  type RowMeta,
-  TileToggle,
-  wishDetail,
-} from './PieceCard';
+import { CardRow, CardTile, HeartButton, type RowMeta, TileToggle, wishDetail } from './PieceCard';
 import { SearchRow } from './WardrobeHeader';
 import { WardrobeFilterSheet } from './WardrobeView';
 import { useRemoveWish, useWishes } from './wishlist';

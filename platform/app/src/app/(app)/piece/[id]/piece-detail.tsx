@@ -15,10 +15,11 @@ import { SuggestedRail } from '@/components/looks/suggested-rail';
 import { DeletePieceDialog } from '@/components/wardrobe/delete-piece-dialog';
 import { StarButton } from '@/components/wardrobe/piece-card';
 import { type PieceField, PieceFieldSheet } from '@/components/wardrobe/piece-field-sheet';
+import { PieceFooter, pieceFooterRoom } from '@/components/wardrobe/piece-footer';
 import { PieceHeader } from '@/components/wardrobe/piece-header';
 import { PieceImage } from '@/components/wardrobe/piece-image';
 import { PieceRow, RecordRows, type RecordTab } from '@/components/wardrobe/piece-rows';
-import { PieceStyle } from '@/components/wardrobe/piece-style';
+import { PieceStyle, useStyleBox } from '@/components/wardrobe/piece-style';
 import { usePiecePhoto } from '@/components/wardrobe/use-piece-photo';
 import { useRemovePiece } from '@/components/wardrobe/use-remove-piece';
 import { useStarPiece } from '@/components/wardrobe/use-star-piece';
@@ -42,7 +43,9 @@ const TAB_OF: Record<TabLabel, RecordTab> = {
 // The record (legacy Piece_Sheet 01; Front Door PRD rev 3 §7.3): the photograph, her name for it
 // with the pencil on it, then PIECE · COLOUR · WEARING over the record's rows. Every fact is a row
 // that opens its own drawer — there is no form, so what the title says and what a row says can
-// never disagree. Delete piece closes the page, asked first (plan R14). Native twin:
+// never disagree. The favourite star is in the bar; Delete piece is a quiet outline pill at the end
+// of the page, asked first (plan R14); and the sticky footer is the page's one ink button, Style
+// this piece (OwnedPiece artboard, 2 Dec). Native twin:
 // mobile/src/features/wardrobe/PieceDetail.tsx.
 export function PieceDetail({ id }: { id: string }) {
   const router = useRouter();
@@ -53,6 +56,7 @@ export function PieceDetail({ id }: { id: string }) {
   const [tab, setTab] = useState<TabLabel>(TABS[0]);
   const [open, setOpen] = useState<'wears' | 'looks' | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const style = useStyleBox();
   const query = useApi(
     'wardrobe.get',
     { params: { id } },
@@ -84,8 +88,10 @@ export function PieceDetail({ id }: { id: string }) {
   const ready = piece.status === 'ready';
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col lg:max-w-none">
-      {/* The canvas's bar (3b): ‹, the name in the serif, the Hero Rack star at the right. Her
+    <div
+      className={`mx-auto flex w-full max-w-xl flex-col lg:max-w-none ${ready ? pieceFooterRoom : ''}`}
+    >
+      {/* The canvas's bar (3b): ‹, the name in the serif, the favourite star at the right. Her
           name for it is edited from the PIECE tab's Name row (✎). */}
       <PieceHeader
         title={ready ? piece.label : piece.status === 'reading' ? wardrobe.newPiece : piece.label}
@@ -154,10 +160,12 @@ export function PieceDetail({ id }: { id: string }) {
         <div className="flex min-w-0 flex-col gap-8">
           <SuggestedRail pieceId={id} />
 
-          {/* Delete piece (§7.3, R14): outline, asked first; the Undo toast still follows. */}
+          {/* Delete piece (§7.3, R14), the last thing on the page and never in its footer: a quiet
+              outline pill, asked first; the Undo toast still follows. */}
           <Button
             variant="outline"
             block
+            className="min-h-11"
             onClick={() => setConfirm(true)}
             data-testid="delete-piece"
           >
@@ -201,10 +209,17 @@ export function PieceDetail({ id }: { id: string }) {
           saving={update.isPending}
         />
         {/* Style a piece (handoff 24 Nov): once Robes has read it, and never over another sheet. */}
-        {ready ? (
-          <PieceStyle piece={piece} hidden={field !== null || open !== null || confirm} />
-        ) : null}
+        {ready ? <PieceStyle piece={piece} open={style.open} onClose={style.close} /> : null}
       </article>
+      {/* The style box stands where the footer does, so the footer steps aside for it. */}
+      {ready && !style.open ? (
+        <PieceFooter>
+          <Button variant="primary" block onClick={style.show} data-testid="piece-style">
+            <Icon name="looks" size={16} />
+            {copy.stylePiece}
+          </Button>
+        </PieceFooter>
+      ) : null}
     </div>
   );
 }

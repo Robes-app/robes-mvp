@@ -1,4 +1,5 @@
 import { errors, wardrobe } from '@robes/copy';
+import { Button } from '@robes/ui-native';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { PieceStyle } from '../src/features/wardrobe/PieceStyle';
 import { errorReply, mockFetch, renderWithApi } from './support/api';
@@ -59,10 +60,31 @@ test('a send that fails opens nothing', async () => {
   expect(mockRouter.push).not.toHaveBeenCalled();
 });
 
-test('stands down while another sheet of the page is open', async () => {
+// The footer is the page's (piece pages design, 2 Dec): it stays put under another sheet of the
+// page, and the box does not open over that sheet.
+test('while another sheet of the page is open the footer stands and the box stays down', async () => {
   mockFetch({});
   await renderWithApi(<PieceStyle piece={coat} hidden />);
-  expect(screen.queryByRole('button', { name: copy.stylePiece })).toBeNull();
+  expect(screen.getByRole('button', { name: copy.stylePiece })).toBeTruthy();
+  expect(screen.queryByTestId('piece-chip')).toBeNull();
+  expect(screen.queryByTestId('prompt-scrim')).toBeNull();
+});
+
+// A wish's footer is its own button with the sparkle beside it; opened to be styled, the box is up.
+test('with the page’s own button the sparkle stands beside it, and `startOpen` opens the box', async () => {
+  mockFetch({ 'GET /wardrobe/summary': { total: 4, categories: [] } });
+  await renderWithApi(
+    <PieceStyle
+      piece={coat}
+      wish
+      hidden={false}
+      startOpen
+      action={<Button onPress={jest.fn()}>{wardrobe.wishlist.toWardrobe}</Button>}
+    />,
+  );
+  expect(screen.getByRole('button', { name: wardrobe.wishlist.toWardrobe })).toBeTruthy();
+  expect(screen.getByRole('button', { name: copy.stylePiece })).toBeTruthy();
+  expect(screen.getByTestId('piece-chip')).toBeTruthy();
 });
 
 // Style a piece on a wish (Annie, 24 Nov): styled with her wardrobe, to see if it is worth buying.

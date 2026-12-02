@@ -1,5 +1,5 @@
 import { useApi } from '@robes/api-client/react';
-import { wardrobe, ui } from '@robes/copy';
+import { ui, wardrobe } from '@robes/copy';
 import { formatPrice } from '@robes/core/wardrobe';
 import { Button, EmptyState, fonts, Skeleton, Text } from '@robes/ui-native';
 import { useRouter } from 'expo-router';
@@ -119,10 +119,7 @@ export function ShopPiece({ id }: { id: string }) {
         >
           {copy.shopAt(item.retailer)}
         </Button>
-        <SparkleDisc
-          label={wardrobe.piece.stylePiece}
-          onPress={() => save(true)}
-        />
+        <SparkleDisc label={wardrobe.piece.stylePiece} onPress={() => save(true)} />
       </PieceFooter>
     </View>
   );

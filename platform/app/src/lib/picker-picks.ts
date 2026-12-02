@@ -59,7 +59,9 @@ export function pickWish<P extends { id: string }, W extends { id: string }>(
   wish: W,
   single: boolean,
 ): AnyPicks<P, W> {
-  return has(picks.wishes, wish.id) ? dropWish(picks, wish.id) : addWish(picks, wish, single, false);
+  return has(picks.wishes, wish.id)
+    ? dropWish(picks, wish.id)
+    : addWish(picks, wish, single, false);
 }
 
 // A Shop result reads ticked while its save is in flight and once its wish is among the picks.
@@ -67,7 +69,8 @@ export const shopTicked = <P extends { id: string }, W extends { id: string }>(
   picks: AnyPicks<P, W>,
   productId: string,
   wish: { id: string } | undefined,
-): boolean => picks.saving.includes(productId) || (wish !== undefined && has(picks.wishes, wish.id));
+): boolean =>
+  picks.saving.includes(productId) || (wish !== undefined && has(picks.wishes, wish.id));
 
 // A tap on a Shop result's photo. `wish`: the wish it already is, when she saved it before. A
 // piece not saved yet is ticked at once and waits in `saving` for `shopSaved`; the caller files

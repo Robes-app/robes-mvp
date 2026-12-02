@@ -48,6 +48,7 @@ import {
   stageInFront,
   toggleSource,
 } from '@robes/core/looks';
+import { shopAsk } from '@robes/core/shop';
 import type { WardrobeLayout } from '@robes/core/wardrobe';
 import { shortRange } from '@robes/core/weather';
 import { Icon } from '@robes/icons/web';
@@ -69,6 +70,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useAnalytics } from '@/components/analytics-provider';
+import { useFeatures } from '@/components/features';
 import { useHideBack, usePushedView } from '@/components/shell/app-shell';
 import { AddPiecesSheet } from '@/components/wardrobe/add/add-pieces-sheet';
 import { LayoutToggle } from '@/components/wardrobe/wardrobe-header';

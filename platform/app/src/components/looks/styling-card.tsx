@@ -39,7 +39,8 @@ export function useTurningPlaceholder(lines: readonly string[], on: boolean): st
 }
 
 // The white of the prompt box and of its closed bar lifts off the look on a soft ink shadow.
-export const promptLift = 'shadow-[0_16px_34px_-14px_color-mix(in_srgb,var(--color-ink)_42%,transparent)]';
+export const promptLift =
+  'shadow-[0_16px_34px_-14px_color-mix(in_srgb,var(--color-ink)_42%,transparent)]';
 
 // The prompt's send: the sparkle on a 32 ink disc in a 44 target (pin 8), at 35% when it can't
 // send; once she has typed, an arrow up, as a message app sends (testers, 1 Dec: the sparkle

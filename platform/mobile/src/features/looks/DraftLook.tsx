@@ -85,13 +85,14 @@ import { useWishOf } from '@/features/wardrobe/wishlist';
 import { nativeAnalytics } from '@/lib/analytics';
 import { useArrived, useLeaveSheetFor } from '@/lib/arrival';
 import { errorMessage } from '@/lib/errors';
+import { useFeatures } from '@/lib/features';
 import { renditionUri } from '@/lib/images';
 import { useKeyboardOverlap } from '@/lib/keyboard';
 import { localPhoto } from '@/lib/local-photos';
 import { pieceStart } from '@/lib/piece-start';
 import { Answers, Feedback, FeedbackTokens, ThreadLines, Thumbs } from './AdjustDock';
 import { type Adjust, useAdjust } from './adjust';
-import { CapturePieces, CaptureRow, FoundSheet } from './CaptureRack';
+import { CapturePieces, CaptureRow, FoundSheet, shopAskOf } from './CaptureRack';
 import { useCaptureRack } from './capture-rack';
 import { DayContext, DayMeta } from './DayContext';
 import { DiarySheet } from './DiarySheet';
@@ -1241,6 +1242,7 @@ function DraftBody({
   );
   const [tab, setTab] = useState<Tab>(TABS[0]);
   const [picker, setPicker] = useState<PickerMode | null>(null);
+  const { features } = useFeatures();
   const [subview, setSubview] = useState<'tags' | 'seasons' | 'worn' | null>(null);
   const diaryAfterWorn = useRef(false);
   // Asked for (`schedule`, Schedule look, Worn's Add a date), it rises once the screen is in.
@@ -1963,7 +1965,7 @@ function DraftBody({
         mode={dockYield.gate(picker !== null) ? picker : null}
         onRack={onRackIds(rows)}
         onClose={() => setPicker(null)}
-        onPick={(pieces, wishes, shop) => {
+        onPick={(pieces, wishes) => {
           if (!picker) return;
           if ('swap' in picker) {
             const [piece] = pieces;
@@ -1972,7 +1974,7 @@ function DraftBody({
             else if (wish) editor.swap(picker.swap.key, { wish });
             return;
           }
-          editor.addAll(pieces, wishes, shop);
+          editor.addAll(pieces, wishes);
         }}
         shop
         onSnap={() => {
@@ -1992,6 +1994,15 @@ function DraftBody({
         onClose={() => setNewPiece(null)}
         onWardrobe={(row) => void foundToWardrobe(row)}
         onWishlist={foundToWishlist}
+        {...(features.shop
+          ? {
+              onShop: (row: RackRow) =>
+                setPicker({
+                  swap: { key: row.key, name: row.name, category: row.category },
+                  shop: shopAskOf(row),
+                }),
+            }
+          : {})}
         onSwap={(row) =>
           setPicker({ swap: { key: row.key, name: row.name, category: row.category } })
         }

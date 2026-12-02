@@ -184,12 +184,13 @@ export function PiecePicker({
     if (!count || confirming) return;
     setConfirming(true);
     // A tick whose save is still on its way is waited for; one that fails is left out.
-    const filed = await Promise.all(
-      shopPicks.map((item) => saved.save(item).catch(() => null)),
-    );
+    const filed = await Promise.all(shopPicks.map((item) => saved.save(item).catch(() => null)));
     const fromShop = filed.filter((w): w is Wish => w !== null);
     setConfirming(false);
-    const wishesIn = [...wishPicks, ...fromShop.filter((w) => !wishPicks.some((x) => x.id === w.id))];
+    const wishesIn = [
+      ...wishPicks,
+      ...fromShop.filter((w) => !wishPicks.some((x) => x.id === w.id)),
+    ];
     if (picked.length + wishesIn.length === 0) return;
     onPick(picked, wishesIn);
     if (fromShop.length) nativeAnalytics.track('shop_pieces_added', { count: fromShop.length });
@@ -283,7 +284,9 @@ export function PiecePicker({
                     photo={<ShopPicture item={item} />}
                     pick={{
                       on: ticked,
-                      label: ticked ? wardrobe.shop.picked(item.name) : wardrobe.shop.pick(item.name),
+                      label: ticked
+                        ? wardrobe.shop.picked(item.name)
+                        : wardrobe.shop.pick(item.name),
                       onToggle: () => toggleShop(item),
                       testID: `shop-pick-${item.id}`,
                     }}
