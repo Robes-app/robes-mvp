@@ -117,7 +117,6 @@ export async function wishFromShop(
       sourceUrl: item.url,
       sourceLabel: item.retailer,
       pictureUrl: item.image,
-      shopProductId: item.id,
     }),
   );
 }

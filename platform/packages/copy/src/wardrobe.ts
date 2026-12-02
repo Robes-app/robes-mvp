@@ -204,11 +204,8 @@ export const wardrobe = {
     // A wish's one button (Shop tab design, 2 Dec): it is hers now.
     toWardrobe: 'Save to wardrobe',
     toWardrobeToast: 'Saved to your wardrobe',
-    // A wish's main action when its shop link is missing, or no longer works (PRD, 2 Dec).
+    // A wish's main action when it has no shop link (PRD, 2 Dec).
     find: 'Find this piece',
-    similar: 'Find similar',
-    unavailable: (retailer: string | null | undefined): string =>
-      retailer?.trim() ? `No longer available at ${retailer.trim()}` : 'No longer available',
     removed: 'Removed from your wishlist.',
     remove: (label: string): string => `Remove ${label}`,
     // The filled heart on a wish's photograph (PRD rev 3 §7.2) lets it go.

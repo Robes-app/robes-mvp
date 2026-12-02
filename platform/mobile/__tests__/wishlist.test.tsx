@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-
 import { Linking } from 'react-native';
 import { WishDetail } from '../src/features/wardrobe/WishDetail';
 import { WishlistView } from '../src/features/wardrobe/WishlistView';
-import { errorReply, mockFetch, renderWithApi } from './support/api';
+import { mockFetch, renderWithApi } from './support/api';
 import { PIECE_ID, piece } from './support/fixtures';
 import { mockRouter } from './support/router';
 
@@ -226,24 +226,6 @@ test('a wish with no shop link finds the piece: the Shop opens with its box fill
   expect(calls.some((c) => c.path.endsWith('/shop/search'))).toBe(false);
   // Save to wardrobe stands at the end of the page.
   expect(screen.getByRole('button', { name: wardrobe.wishlist.toWardrobe })).toBeTruthy();
-});
-
-test('a wish whose shop no longer sells it says so and finds similar', async () => {
-  mockFetch({
-    [`GET /wishlist/items/${WISH_ID}`]: {
-      ...wish,
-      sourceUrl: 'https://buy.trychannel3.com/a',
-      sourceLabel: 'toteme.com',
-      shopProductId: '4PwlxxG',
-    },
-    'GET /me/features': { trips: false, shop: true },
-    'GET /shop/products/4PwlxxG': () => errorReply(404, 'not_found'),
-  });
-  await renderWithApi(<WishDetail id={WISH_ID} />);
-  expect(await screen.findByText(wardrobe.wishlist.unavailable('toteme.com'))).toBeTruthy();
-  const foot = within(screen.getByTestId('piece-footer'));
-  expect(foot.getByRole('button', { name: wardrobe.wishlist.similar })).toBeTruthy();
-  expect(foot.queryByRole('button', { name: wardrobe.shop.shopAt('toteme.com') })).toBeNull();
 });
 
 test('with the Shop shut, a wish with no link keeps Save to wardrobe as its one button', async () => {

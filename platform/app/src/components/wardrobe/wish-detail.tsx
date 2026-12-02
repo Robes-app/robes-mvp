@@ -8,7 +8,7 @@ import { shopName } from '@robes/core/wardrobe';
 import { Button, ErrorText, Skeleton, Tabs, useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useAnalytics } from '@/components/analytics-provider';
 import { useFeatures } from '@/components/features';
 import { useShopFill } from '@/components/shop/shop-parts';
@@ -108,19 +108,6 @@ export function WishDetail({ id }: { id: string }) {
   const remove = useRemoveWish();
   const features = useFeatures();
   const [, fillShop] = useShopFill();
-  // A wish from the Shop asks whether the shop still sells it; any other wish has nothing to ask.
-  const productId = query.data?.shopProductId ?? null;
-  const live = useApi(
-    'shop.product',
-    { params: { id: productId ?? '' } },
-    { enabled: features.shop && productId !== null, retry: false, staleTime: 5 * 60_000 },
-  );
-  const gone = live.error?.code === 'not_found';
-  const retailer = query.data ? wishValues(query.data).sourceLabel : null;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: said once, when it is found gone.
-  useEffect(() => {
-    if (gone) toast({ message: copy.wishlist.unavailable(retailer) });
-  }, [gone]);
   if (query.isError) return <ErrorText>{errorCopy(query.error)}</ErrorText>;
   const wish = query.data;
   if (!wish) {
@@ -133,7 +120,7 @@ export function WishDetail({ id }: { id: string }) {
     );
   }
   const values = wishValues(wish);
-  const action = wishAction({ link: wish.sourceUrl !== null, gone, shopOpen: features.shop });
+  const action = wishAction({ link: wish.sourceUrl !== null, shopOpen: features.shop });
   // The Shop opens with its box filled from the wish and not sent, as Shop this piece does.
   const find = () => {
     fillShop(
@@ -224,7 +211,7 @@ export function WishDetail({ id }: { id: string }) {
             toWardrobe('primary')
           ) : (
             <Button variant="primary" block onClick={find} data-testid="wish-find">
-              {action === 'similar' ? copy.wishlist.similar : copy.wishlist.find}
+              {copy.wishlist.find}
             </Button>
           )}
         </PieceFooter>

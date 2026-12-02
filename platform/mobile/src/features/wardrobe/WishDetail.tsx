@@ -16,7 +16,7 @@ import {
 } from '@robes/ui-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Linking, ScrollView, View } from 'react-native';
 import { useShopFill } from '@/features/shop/ShopParts';
 import { nativeAnalytics } from '@/lib/analytics';
@@ -77,8 +77,8 @@ export function wishInput(input: FieldInput): UpdateWishInput {
 // A wish's page (Front Door canvas 3b, PRD rev 3 §7.3; piece pages design, 2 Dec): the piece's
 // anatomy — the bar with her name for it and the full rose heart, the photograph edge to edge,
 // PIECE · COLOUR · WEARING over the record's rows with Brand and Shop (the retailer) — and the
-// sticky footer: the way to the shop (wishAction: Shop at {retailer}, Find this piece when there
-// is no link, Find similar when the link has gone) with the sparkle that styles it with her
+// sticky footer: the way to the shop (wishAction: Shop at {retailer}, or Find this piece when
+// there is no link) with the sparkle that styles it with her
 // wardrobe (PieceStyle); Save to wardrobe is the quiet outline at the end of the page. The heart lets the wish go, behind Undo in the toast, and goes
 // back; there is no Delete piece on a wish. A wish carries no wears yet ("New"), and its In looks,
 // Seasons and Wear it for are drawn but wait for their data (Annie, 9 Nov). Web twin:
@@ -115,19 +115,6 @@ export function WishDetail({ id }: { id: string }) {
   const remove = useRemoveWish();
   const { features } = useFeatures();
   const [, fillShop] = useShopFill();
-  // A wish from the Shop asks whether the shop still sells it; any other wish has nothing to ask.
-  const productId = query.data?.shopProductId ?? null;
-  const live = useApi(
-    'shop.product',
-    { params: { id: productId ?? '' } },
-    { enabled: features.shop && productId !== null, retry: false, staleTime: 5 * 60_000 },
-  );
-  const gone = live.error?.code === 'not_found';
-  const retailer = query.data ? wishValues(query.data).sourceLabel : null;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: said once, when it is found gone.
-  useEffect(() => {
-    if (gone) toast.show({ message: copy.wishlist.unavailable(retailer) });
-  }, [gone]);
   if (query.isPending) {
     return (
       <View className="gap-4 px-6">
@@ -149,7 +136,7 @@ export function WishDetail({ id }: { id: string }) {
   const cutout = cutoutUri(wish.image);
   const uri = cutout ?? renditionUri(wish.image, 400);
   const values = wishValues(wish);
-  const action = wishAction({ link: wish.sourceUrl !== null, gone, shopOpen: features.shop });
+  const action = wishAction({ link: wish.sourceUrl !== null, shopOpen: features.shop });
   // The Shop opens with its box filled from the wish and not sent, as Shop this piece does.
   const find = () => {
     fillShop(
@@ -251,7 +238,7 @@ export function WishDetail({ id }: { id: string }) {
             toWardrobe('primary')
           ) : (
             <Button onPress={find} testID="wish-find">
-              {action === 'similar' ? copy.wishlist.similar : copy.wishlist.find}
+              {copy.wishlist.find}
             </Button>
           )
         }
