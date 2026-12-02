@@ -410,7 +410,9 @@ describe('key_piece handler (suggested looks)', () => {
   });
 
   // The prompt box (plan 2026-11-03): her words make one draft for the day, not three suggestions.
-  it('mints one draft for the day from the prompt box, its frame claimed with it', async () => {
+  // Annie, 2 Dec: a draft is drawn on her model as it opens, by Dress your model's draw, never
+  // framed: no claim, no picture from the job.
+  it('mints one draft for the day from the prompt box, no frame claimed or drawn', async () => {
     const { run, suggested, styling, writeStage, generateImage } = setup();
     await expect(
       run({ mode: 'prompt', draft: true, prompt: 'the office, then drinks', date: '2026-10-17' }),
@@ -418,7 +420,7 @@ describe('key_piece handler (suggested looks)', () => {
     const [, , specs, claim, opts] = suggested.mintSet.mock.calls[0] ?? [];
     expect((specs as unknown[]).length).toBe(1);
     expect((specs as ReturnType<typeof specFromWay>[])[0]?.dateHint).toBe('2026-10-17');
-    expect(claim).toMatchObject({ setIndex: 0, jobId: JOB });
+    expect(claim).toBeUndefined();
     expect(opts).toEqual({ status: 'draft' });
     expect((styling.createSet.mock.calls[0] as unknown[] | undefined)?.[1]).toMatchObject({
       data: {
@@ -428,10 +430,7 @@ describe('key_piece handler (suggested looks)', () => {
       },
     });
     expect(writeStage).toHaveBeenCalledWith('text', expect.objectContaining({ lookIds: ['l0'] }));
-    // Design 1b: her draft is dressed on her model in the studio, never set in a scene.
-    const prompt = generateImage.mock.calls[0]?.[0].prompt ?? '';
-    expect(prompt).toContain('clean warm-grey studio backdrop');
-    expect(prompt).not.toContain('real setting');
+    expect(generateImage).not.toHaveBeenCalled();
   });
 
   // Annie, 2 Dec: her draft's rows are named as Find the pieces names them, before the Shop and
@@ -605,7 +604,7 @@ describe('key_piece handler (suggested looks)', () => {
       USER,
       LOOK,
       expect.objectContaining({ anchorPieceId: PIECE }),
-      expect.anything(),
+      null,
     );
   });
 
@@ -714,7 +713,7 @@ describe('key_piece handler (suggested looks)', () => {
           expect.objectContaining({ anchor: true, wishlistItemId: WISH }),
         ]),
       }),
-      expect.anything(),
+      null,
     );
   });
 
@@ -762,12 +761,13 @@ describe('key_piece handler (suggested looks)', () => {
     const user = generateJson.mock.calls[0]?.[0].user ?? '';
     expect(user).toContain('Too formal — softer shoes');
     expect(user).not.toContain('A different look entirely');
-    expect(generateImage.mock.calls[0]?.[0].prompt).toContain('clean warm-grey studio backdrop');
+    // Re-written in place and left for her model to be dressed in it: no frame claimed or drawn.
+    expect(generateImage).not.toHaveBeenCalled();
     expect(suggested.rewrite).toHaveBeenCalledWith(
       USER,
       LOOK,
       expect.objectContaining({ dateHint: '2026-10-17', setIndex: 0 }),
-      expect.objectContaining({ jobId: JOB }),
+      null,
     );
     // A saved look is never re-written.
     suggested.look.mockResolvedValueOnce({

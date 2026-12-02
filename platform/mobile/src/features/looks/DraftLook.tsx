@@ -1119,7 +1119,16 @@ function DraftBody({
   // restyle it all, now Dress it again is gone (decision 12).
   // Made from her words, the draft opens while its picture is still drawn: Robes works under her
   // line, and asks once the picture lands (16 Nov).
-  const dressing = look.framePending || look.onModel === 'pending';
+  // A draft Robes made opens undressed and is dressed on her model at once (Annie, 2 Dec): Robes
+  // asks once that picture lands, as it did once a frame landed.
+  const robesUndressed =
+    mode === 'draft' &&
+    look.setId !== null &&
+    !look.frame &&
+    look.model === null &&
+    (look.onModel ?? null) === null &&
+    look.pieces.length + look.proposals.length > 0;
+  const dressing = look.framePending || look.onModel === 'pending' || robesUndressed;
   const toAsk = useRef<{ occasion?: string } | null>(null);
   useEffect(() => {
     if (toAsk.current && !dressing) {
@@ -1502,7 +1511,8 @@ function DraftBody({
   // biome-ignore lint/correctness/useExhaustiveDependencies: another pick restarts the wait
   useEffect(() => {
     if (!toDress) return;
-    const t = setTimeout(() => adjustRef.current?.dress(), DRESS_SETTLE_MS);
+    // A draft Robes made is dressed at once: nothing she picks is settling.
+    const t = setTimeout(() => adjustRef.current?.dress(), robesUndressed ? 0 : DRESS_SETTLE_MS);
     return () => clearTimeout(t);
   }, [toDress, adjust.badge]);
   const dialog: { title: string; message: string; actions: AlertDialogAction[] } | null =
@@ -1854,7 +1864,8 @@ function DraftBody({
           model={model.data}
           modelPending={model.isPending}
           stale={adjust.stale}
-          redressing={adjust.busy && !adjust.state.asking}
+          // Under the veil from the moment a draft Robes made opens, before its draw is asked for.
+          redressing={(adjust.busy && !adjust.state.asking) || (toDress && robesUndressed)}
           {...(captureDraft || look.frame || (look.status === 'draft' && look.setId !== null)
             ? { dressingTitle: d.dressingModel, dressingLine: dressingLine(rows) }
             : {})}
