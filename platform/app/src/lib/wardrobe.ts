@@ -1,6 +1,9 @@
 import { queryKeys } from '@robes/api-client/react';
-import type { Piece, PiecePage } from '@robes/contracts';
+import type { Piece, PiecePage, Wish } from '@robes/contracts';
+import { wardrobe } from '@robes/copy';
+import { formatPrice } from '@robes/core/wardrobe';
 import type { QueryClient } from '@tanstack/react-query';
+import type { TileDetail } from '@/components/wardrobe/piece-card';
 
 // A piece filed or changed: the grid and its counts (the summary) both move, so the shell's
 // consent ask and the category tabs see the new piece at once.
@@ -66,4 +69,24 @@ export function withPatch(id: string, patch: Partial<Piece>) {
     if (isPage(old)) return edit(old);
     return old;
   };
+}
+
+// A tile's last line (Shop tab design, 2 Dec, "Piece card"): on her own piece the calendar and its
+// wears, "New" before the first; while Robes reads it, or could not, that instead. Native twin:
+// pieceDetail in mobile/src/features/wardrobe/WardrobeView.tsx.
+export function pieceDetail(piece: Pick<Piece, 'status' | 'wearCount'>): TileDetail {
+  if (piece.status === 'reading') return { text: wardrobe.reading };
+  if (piece.status === 'failed') return { text: wardrobe.noPieceFound, error: true };
+  return piece.wearCount > 0
+    ? {
+        icon: 'calendar',
+        text: String(piece.wearCount),
+        label: wardrobe.card.worn(piece.wearCount),
+      }
+    : { text: wardrobe.card.new, label: wardrobe.card.neverWorn };
+}
+
+// A wish's tile says its price, or that it is not hers yet.
+export function wishDetail(wish: Pick<Wish, 'price' | 'currency'>): TileDetail {
+  return { text: formatPrice(wish.price, wish.currency) ?? wardrobe.card.notYours(null) };
 }

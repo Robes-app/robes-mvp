@@ -185,3 +185,40 @@ export function pricePoint(price: number | null, currency: string | null): strin
     currency === 'GBP' ? '£' : currency === 'USD' ? '$' : currency === 'AUD' ? 'A$' : '€';
   return `${sign}${price}`.slice(0, 20);
 }
+
+// The most the Shop's prompt takes (the contract's SHOP_QUERY_MAX; core imports no contracts).
+export const SHOP_ASK_MAX = 120;
+
+const askWord = (word: string): string =>
+  word
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '')
+    // "Dresses" is "dress", "shoes" is "shoe"; "dress" stays whole.
+    .replace(/(?<=ss|sh|ch|x)es$|(?<!s)s$/, '');
+
+// "Shop this piece" (Shop tab design, 2 Dec): what the Shop's prompt box is filled with for a
+// piece to find, from what the look knows about it — its colour, its name, its category and its
+// brand when there is one — never repeating a word the name already carries ("Dresses" after
+// "Tweed shift dress"), and never the catch-all "Other". Single-spaced, trimmed and held to what
+// the box takes; she sends it as it is or refines it first.
+export function shopAsk(piece: {
+  name: string;
+  colour?: string | null;
+  category?: string | null;
+  brand?: string | null;
+}): string {
+  const words = (text: string | null | undefined) => (text ?? '').split(/\s+/).filter(Boolean);
+  const name = words(piece.name);
+  const carried = new Set(name.map(askWord));
+  const fresh = (text: string | null | undefined) =>
+    words(text).filter((word) => {
+      const key = askWord(word);
+      if (!key || carried.has(key)) return false;
+      carried.add(key);
+      return true;
+    });
+  const colour = fresh(piece.colour);
+  const category = fresh(piece.category === 'Other' ? null : piece.category?.toLowerCase());
+  const brand = fresh(piece.brand);
+  return [...colour, ...name, ...category, ...brand].join(' ').slice(0, SHOP_ASK_MAX).trim();
+}

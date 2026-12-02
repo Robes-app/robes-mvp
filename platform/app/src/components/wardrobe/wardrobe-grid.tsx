@@ -6,6 +6,7 @@ import { pieceMatches, sheetCategoryOf, sheetChips } from '@robes/core/looks';
 import { Icon } from '@robes/icons/web';
 import { Pill, Skeleton, Text } from '@robes/ui';
 import { type ReactNode, type Ref, useRef } from 'react';
+import { CardTile, PickPhoto, type TileDetail } from '@/components/wardrobe/piece-card';
 import { PieceImage } from '@/components/wardrobe/piece-image';
 import { PHOTO_ACCEPT } from '@/lib/upload';
 
@@ -13,8 +14,7 @@ const copy = diary.flyout;
 const focus =
   'focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
 
-// What the grid draws: a piece of hers, or a wish (the Add Pieces picker's WISHLIST tab) with
-// its price as the line under the name.
+// What the grid draws: a piece of hers, or a wish (the Add Pieces picker's WISHLIST tab).
 export interface GridItem {
   id: string;
   label: string;
@@ -24,21 +24,25 @@ export interface GridItem {
   brand?: string | null;
   color?: string | null;
   image: PieceImageData | null;
-  meta?: string | null;
 }
 
 const inCategory = (p: GridItem, c: string) => sheetCategoryOf(p) === c || p.category === c;
 
 // The one wardrobe grid behind home's flyout (design 3k) and the draft's piece picker (Felix
 // WardrobePicker): the search pill, one row of category chips with counts (All leads, the active
-// one rose — Front Door PRD rev 3 §4.6), a 3-up grid with Photograph one first and a tick disc on
-// every piece. What is picked, searched and filtered is the parent's; the grid only draws it.
+// one rose — Front Door PRD rev 3 §4.6), then the shared tile two across (Shop, Wardrobe & Wishlist
+// PRD, 2 Dec: one card everywhere a piece is listed), Photograph one first. A tile's photograph is
+// the pick, with the tick circle; its toggle beside the text keeps the state's own act (the star
+// on her piece, the heart on a wish). What is picked, searched and filtered is the parent's; the
+// grid only draws it.
 // Native twin: mobile/src/features/wardrobe/WardrobeGrid.tsx.
 export function WardrobeGrid<T extends GridItem>({
   pieces,
   picked,
   onToggle,
   pickLabel = copy.pick,
+  detail,
+  toggle,
   query,
   onQuery,
   category,
@@ -53,6 +57,9 @@ export function WardrobeGrid<T extends GridItem>({
   onToggle: (piece: T) => void;
   // What a reader hears on a tile ("Include Silk scarf").
   pickLabel?: (label: string) => string;
+  // The tile's last line (her wears, a wish's price) and its toggle beside the text.
+  detail: (piece: T) => TileDetail;
+  toggle?: (piece: T) => ReactNode;
   query: string;
   onQuery: (q: string) => void;
   category: string | null;
@@ -118,7 +125,7 @@ export function WardrobeGrid<T extends GridItem>({
         ))}
       </div>
       {!pieces ? (
-        <div aria-busy className="grid grid-cols-3 gap-x-2.5 gap-y-3">
+        <div aria-busy className="grid grid-cols-2 gap-2">
           <Skeleton className="aspect-3/4" />
           <Skeleton className="aspect-3/4" />
           <Skeleton className="aspect-3/4" />
@@ -126,7 +133,7 @@ export function WardrobeGrid<T extends GridItem>({
       ) : (
         <>
           {shown.length === 0 && !onSnap ? empty : null}
-          <ul className="grid grid-cols-3 gap-x-2.5 gap-y-3" aria-label={copy.eyebrow}>
+          <ul className="grid grid-cols-2 gap-2" aria-label={copy.eyebrow}>
             {onSnap ? (
               <li className="flex flex-col">
                 <button
@@ -161,39 +168,29 @@ export function WardrobeGrid<T extends GridItem>({
             {shown.map((piece) => {
               const ticked = on(piece);
               return (
-                <li key={piece.id} className="flex flex-col">
-                  <button
-                    type="button"
-                    aria-pressed={ticked}
-                    aria-label={pickLabel(piece.label)}
-                    onClick={() => onToggle(piece)}
-                    data-testid={`flyout-piece-${piece.id}`}
-                    className={`relative flex w-full flex-col overflow-hidden rounded-input border text-left ${
-                      ticked ? 'border-selected-line' : 'border-hairline'
-                    } ${focus}`}
-                  >
-                    <PieceImage piece={piece} sizes="120px" mat />
-                    <span
-                      aria-hidden
-                      className={`absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-pill border text-ink ${
-                        ticked
-                          ? 'border-selected-line bg-selected'
-                          : 'border-surface-raised bg-surface-raised/70'
-                      }`}
-                    >
-                      {ticked ? <Icon name="check" size={11} /> : null}
-                    </span>
-                  </button>
-                  <span
-                    className={`mt-1.5 font-display text-ink text-sm leading-tight ${piece.meta ? 'truncate' : 'line-clamp-2'}`}
-                  >
-                    {piece.label}
-                  </span>
-                  {piece.meta ? (
-                    <span className="truncate font-sans text-[11px] text-ink-muted">
-                      {piece.meta}
-                    </span>
-                  ) : null}
+                <li key={piece.id} className="min-w-0">
+                  <CardTile
+                    piece={{
+                      id: piece.id,
+                      label: piece.label,
+                      category: piece.category,
+                      categoryL2: piece.categoryL2 ?? null,
+                      brand: piece.brand ?? null,
+                    }}
+                    detail={detail(piece)}
+                    selected={ticked}
+                    photo={
+                      <PickPhoto
+                        on={ticked}
+                        label={pickLabel(piece.label)}
+                        onToggle={() => onToggle(piece)}
+                        testId={`flyout-piece-${piece.id}`}
+                      >
+                        <PieceImage piece={piece} sizes="(min-width: 768px) 190px, 50vw" mat />
+                      </PickPhoto>
+                    }
+                    {...(toggle ? { toggle: toggle(piece) } : {})}
+                  />
                 </li>
               );
             })}

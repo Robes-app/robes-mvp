@@ -26,58 +26,65 @@ export interface CardStatus {
   error?: boolean;
 }
 
-// Eyebrow "BOTTOMS · M&S", the brand in rose (Front Door design 3b, plan 2026-11-03 §1.5), then the
-// Cormorant Light name and the status. Every piece row composes these (the wardrobe, the look's
-// rack). The native twin is mobile/src/features/wardrobe/PieceCard.tsx.
-export function cardLines({
-  piece,
-  href,
-  status,
-}: {
-  piece: Omit<CardPiece, 'id'>;
-  href?: string;
-  status?: CardStatus | null;
-}) {
-  const eye = pieceEyebrow(piece);
-  const name = nameWithoutBrand(piece.label, piece.brand);
-  return {
-    eyebrow: (
-      <p className="truncate font-normal font-sans text-[10px] tracking-[0.22em] text-ink-faint uppercase">
-        {eye.category}
-        {eye.brand ? <span className="text-accent-warm"> · {eye.brand}</span> : null}
-      </p>
-    ),
-    name: (
-      <h3 className="line-clamp-2 font-display text-[19px] leading-[1.15] font-light text-ink">
-        {href ? (
-          // The whole card opens the piece (a stretched link; the actions sit above it).
-          <Link href={href} draggable={false} className={`after:absolute after:inset-0 ${focus}`}>
-            {name}
-          </Link>
-        ) : (
-          name
-        )}
-      </h3>
-    ),
-    status: !status ? null : status.error ? (
-      <p className="flex items-center gap-1.5 font-sans text-danger text-xs">
-        <Icon name="alert" size={14} className="shrink-0" />
-        {status.text}
-      </p>
-    ) : (
-      <p
-        className={`font-normal font-sans text-[10px] tracking-[0.22em] uppercase ${
-          status.warm ? 'text-accent-warm' : 'text-ink-muted'
-        }`}
-      >
-        {status.text}
-      </p>
-    ),
-  };
+// A row's quiet status line under its name (a piece still being read, a failed read). Native twin:
+// mobile/src/features/wardrobe/PieceCard.tsx.
+export function statusLine(status: CardStatus) {
+  return status.error ? (
+    <p className="flex items-center gap-1.5 font-sans text-danger text-xs">
+      <Icon name="alert" size={14} className="shrink-0" />
+      {status.text}
+    </p>
+  ) : (
+    <p
+      className={`font-normal font-sans text-[10px] tracking-[0.22em] uppercase ${
+        status.warm ? 'text-accent-warm' : 'text-ink-muted'
+      }`}
+    >
+      {status.text}
+    </p>
+  );
 }
 
-// The hairline star circle (32pt on a tile, 40pt on a row; 44pt to the finger): on is raised on
-// the warm edge, never black.
+// A piece's one toggle (Shop tab design, 2 Dec, "Piece card" and the piece pages): the Hero Rack
+// star on a piece she owns, the heart on a wish and on a Shop piece. On a tile it is the bare 15px
+// glyph in a 34 × 44 target beside the text, never on the photo; in a piece page's bar a 44 round
+// white button on a hairline. On, it is filled in the deep rose. Native twin: PieceToggle in
+// mobile/src/features/wardrobe/PieceCard.tsx.
+export function PieceToggle({
+  icon,
+  on,
+  label,
+  onToggle,
+  place,
+  testId,
+}: {
+  icon: 'star' | 'heart';
+  on: boolean;
+  label: string;
+  onToggle: () => void;
+  place: 'tile' | 'bar';
+  testId?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={label}
+      title={label}
+      onClick={onToggle}
+      data-testid={testId}
+      className={`relative z-10 inline-flex shrink-0 items-center justify-center ${
+        place === 'tile'
+          ? '-mt-2 h-11 w-[34px]'
+          : 'size-11 rounded-pill border-[0.5px] border-rule-mid bg-surface-raised'
+      } ${on ? 'text-accent-warm' : 'text-ink'} ${focus}`}
+    >
+      <Icon name={icon} size={place === 'tile' ? 15 : 16} filled={on} />
+    </button>
+  );
+}
+
+// The Hero Rack star: on a tile, or in her piece's bar.
 export function StarButton({
   label,
   on,
@@ -90,22 +97,13 @@ export function StarButton({
   tile?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      aria-label={on ? copy.unstar(label) : copy.star(label)}
-      title={on ? copy.unstar(label) : copy.star(label)}
-      onClick={onToggle}
-      className={`relative z-10 inline-flex shrink-0 items-center justify-center rounded-pill border ${
-        tile ? 'size-8 after:absolute after:-inset-1.5' : 'size-10'
-      } ${
-        on
-          ? 'border-selected-line bg-selected text-ink'
-          : `border-hairline text-ink-muted ${tile ? 'bg-surface-raised/90' : 'bg-surface-raised'}`
-      } ${focus}`}
-    >
-      <Icon name="star" size={tile ? 14 : 15} filled={on} />
-    </button>
+    <PieceToggle
+      icon="star"
+      on={on}
+      label={on ? copy.unstar(label) : copy.star(label)}
+      onToggle={onToggle}
+      place={tile ? 'tile' : 'bar'}
+    />
   );
 }
 
@@ -355,86 +353,139 @@ export function CardRow({
   );
 }
 
-// A grid tile (beta's card): white on a hairline, the photograph on a 3:4 white mat, then the
-// same three lines; the action sits on the photograph's corner.
+// What a tile says on its last line: an owned piece's wears behind the calendar ("New" before the
+// first), a wish's or a Shop piece's price, or a piece's read failing. `label` is what a reader
+// hears where the text alone would not say it.
+export interface TileDetail {
+  text: string;
+  icon?: 'calendar';
+  label?: string;
+  error?: boolean;
+}
+
+// ONE tile for a piece in a grid (Shop tab design, 2 Dec, "Piece card"): Wardrobe › Owned, Wishlist
+// and Shop, and the picker's SHOP tab. A white card on a hairline; the photograph 3:4, inset 6;
+// under it the brand in the deep rose (left out when there is none), the serif name on one line
+// and one detail line; right of the text, off the photograph, the state's toggle — the star on
+// her own piece, the heart on a wish or a Shop piece. Photo and text open the piece through one
+// stretched link; in the picker the photograph is the pick instead (`photo` is then its button)
+// and `selected` turns the card's edge warm. Native twin: CardTile in
+// mobile/src/features/wardrobe/PieceCard.tsx.
 export function CardTile({
   piece,
   photo,
-  status,
+  detail,
   href,
-  action,
-  compact = false,
-  onImage,
+  openLabel,
+  toggle,
+  selected = false,
 }: {
   piece: CardPiece;
   photo: ReactNode;
-  status: CardStatus;
+  detail: TileDetail;
   href?: string;
-  action?: ReactNode;
-  // The Front Door's 3-up tile (PRD rev 3 §2.4): the photograph, the serif name on one line, the
-  // meta; no eyebrow.
-  compact?: boolean;
-  // On the photograph (a wish's heart), bottom right.
-  onImage?: ReactNode;
+  openLabel?: string;
+  toggle?: ReactNode;
+  selected?: boolean;
 }) {
-  const lines = cardLines({ piece, ...(href ? { href } : {}), status });
+  const name = nameWithoutBrand(piece.label, piece.brand);
+  const brand = pieceEyebrow(piece).brand;
   return (
-    <div className="relative flex min-w-0 flex-col overflow-hidden rounded-soft border border-hairline bg-surface-raised hover:border-border-control">
-      <div className={`relative bg-surface-raised ${compact ? 'p-1.5' : 'p-3.5'}`}>
-        <div className="overflow-hidden rounded-crisp">{photo}</div>
-        {onImage ? <div className="absolute right-2 bottom-2 z-10">{onImage}</div> : null}
-      </div>
-      {action ? <div className="absolute top-1.5 right-1.5 z-10">{action}</div> : null}
-      {compact ? (
-        <div className="flex flex-col gap-[2px] px-2 pt-1.5 pb-2.5">
-          <h3 className="truncate font-display font-normal text-[15px] text-ink leading-[19px]">
+    <div
+      className={`relative flex min-w-0 flex-col overflow-hidden rounded-soft border bg-surface-raised ${
+        selected ? 'border-selected-line' : 'border-hairline hover:border-border-control'
+      }`}
+    >
+      <div className="mx-1.5 mt-1.5 overflow-hidden rounded-crisp bg-surface-raised">{photo}</div>
+      <div className={`flex items-start pt-2 pb-2.5 pl-2.5 ${toggle ? '' : 'pr-2.5'}`}>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          {brand ? (
+            <p className="truncate font-medium font-sans text-[9px] text-accent-warm uppercase tracking-[0.18em]">
+              {brand}
+            </p>
+          ) : null}
+          <h3 className="truncate font-display font-normal text-[16px] text-ink leading-[19px]">
             {href ? (
               <Link
                 href={href}
                 draggable={false}
+                {...(openLabel ? { 'aria-label': openLabel } : {})}
                 className={`after:absolute after:inset-0 ${focus}`}
               >
-                {nameWithoutBrand(piece.label, piece.brand)}
+                {name}
               </Link>
             ) : (
-              nameWithoutBrand(piece.label, piece.brand)
+              name
             )}
           </h3>
-          {lines.status}
+          {detail.error ? (
+            <p className="flex items-center gap-1 truncate font-sans text-[11px] text-danger leading-[15px]">
+              <Icon name="alert" size={12} className="shrink-0" />
+              {detail.text}
+            </p>
+          ) : (
+            <p className="flex items-center gap-[5px] truncate font-sans text-[11px] text-ink-muted leading-[15px]">
+              {detail.icon ? <Icon name={detail.icon} size={11} className="shrink-0" /> : null}
+              <span aria-hidden={detail.label ? true : undefined}>{detail.text}</span>
+              {detail.label ? <span className="sr-only">{detail.label}</span> : null}
+            </p>
+          )}
         </div>
-      ) : (
-        <div className="flex flex-col gap-[3px] px-3 pt-2.5 pb-3">
-          {lines.eyebrow}
-          {lines.name}
-          {lines.status}
-        </div>
-      )}
+        {toggle}
+      </div>
     </div>
   );
 }
 
-// The filled heart on a wish (PRD rev 3 §7.2): a click lets the wish go. On a photograph it sits on
-// its own white disc; on a row it stands bare in the rose, after the price (canvas 3b).
-export function HeartButton({
+// A tile's photograph as the pick, in a picker (Shop tab design, 2 Dec, note eng1): the whole
+// photo is the button, carrying the 20px tick circle top right — warm fill on the warm ring once
+// ticked. The tile's own toggle stays a separate control beside the text. Native twin: PickPhoto
+// in mobile/src/features/wardrobe/PieceCard.tsx.
+export function PickPhoto({
+  on,
   label,
-  onClick,
-  onRow = false,
+  onToggle,
+  testId,
+  children,
 }: {
+  on: boolean;
   label: string;
-  onClick: () => void;
-  onRow?: boolean;
+  onToggle: () => void;
+  testId?: string;
+  children: ReactNode;
 }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={label}
+      onClick={onToggle}
+      data-testid={testId}
+      className="relative block w-full text-left focus-visible:outline-[1.5px] focus-visible:outline-focus-ring focus-visible:-outline-offset-2"
+    >
+      {children}
+      <span
+        aria-hidden
+        className={`absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-pill border text-ink ${
+          on ? 'border-selected-line bg-selected' : 'border-surface-raised bg-surface-raised/70'
+        }`}
+      >
+        {on ? <Icon name="check" size={11} /> : null}
+      </span>
+    </button>
+  );
+}
+
+// The filled heart on a wish's row (canvas 3b): bare in the rose after the price; a click lets the
+// wish go.
+export function HeartButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`relative z-10 inline-flex items-center justify-center rounded-pill after:absolute after:-inset-2 ${
-        onRow
-          ? 'size-6 text-accent-warm hover:text-ink'
-          : 'size-7 bg-surface-raised/90 text-ink hover:bg-surface'
-      } ${focus}`}
+      className={`relative z-10 inline-flex size-6 items-center justify-center rounded-pill text-accent-warm after:absolute after:-inset-2 hover:text-ink ${focus}`}
     >
       <Icon name="heart" size={14} filled />
     </button>

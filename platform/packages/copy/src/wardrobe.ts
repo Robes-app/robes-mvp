@@ -203,28 +203,54 @@ export const wardrobe = {
 
   wishlist: {
     bought: 'I bought this',
+    // A wish's one button (Shop tab design, 2 Dec): it is hers now.
+    toWardrobe: 'Save to wardrobe',
+    toWardrobeToast: 'Saved to your wardrobe',
+    // The heart in a wish's bar, filled: a tap lets the wish go.
+    saved: 'Saved to your wishlist',
     boughtToast: (label: string): string => `${label} is in your wardrobe now.`,
     removed: 'Removed from your wishlist.',
     remove: (label: string): string => `Remove ${label}`,
     // The filled heart on a wish's photograph (PRD rev 3 §7.2) lets it go.
     unwish: (label: string): string => `Remove ${label} from your wishlist`,
   },
-  // The Shop (look prompt PRD H): one line to search with, then pieces to buy.
+  // The Shop (look prompt PRD H; Shop tab design, 2 Dec): the prompt she describes a piece in,
+  // then pieces to buy.
   shop: {
-    placeholder: 'What are you searching for?',
-    search: 'Search',
-    clear: 'Clear the search',
+    placeholder: 'Describe what you’re after…',
+    label: 'Describe what to shop for',
+    // The same box on a swap, in the picker.
+    swapPlaceholder: 'Describe what to swap it for…',
+    swapLabel: 'Describe what to swap it for',
+    send: 'Send',
+    // The resting tab: four ways in, each a search at a tap.
+    startWith: 'Start with',
+    starters: ['A raincoat', 'A little black dress', 'Blue denim jeans', 'Everyday trainers'],
     results: 'Shop results',
     nothing: 'Nothing found. Try other words.',
-    // How the results are ordered, and that a purchase may pay Robes (said wherever they show).
-    note: 'Your brands first, within your investment level. Robes may earn when you buy.',
+    // That a purchase may pay Robes, said wherever the results show.
+    note: 'Robes may earn when you buy.',
     // "€89 · cos.com"
     meta: (price: string, retailer: string): string => `${price} · ${retailer}`,
+    view: (name: string): string => `View ${name}`,
     open: (name: string, retailer: string): string => `Open ${name} at ${retailer}`,
-    wish: (name: string): string => `Add ${name} to your wishlist`,
-    wished: (name: string): string => `${name} added to your wishlist`,
+    wish: (name: string): string => `Save ${name} to your wishlist`,
+    unwish: (name: string): string => `Remove ${name} from your wishlist`,
+    wished: 'Saved to your wishlist',
+    unwished: 'Removed from your wishlist',
+    // The tick on a result in the picker.
+    pick: (name: string): string => `Pick ${name}`,
+    picked: (name: string): string => `Picked: ${name}`,
+    // A Shop piece's page: "Dresses · Max Mara", and its one button.
+    back: 'Back to results',
+    eyebrow: (category: string, brand: string | null | undefined): string =>
+      brand?.trim() ? `${category} · ${brand.trim()}` : category,
+    shopAt: (retailer: string): string => `Shop at ${retailer}`,
+    gone: 'This piece is no longer in the Shop.',
+    // Kept until both Shop screens are on the new card.
+    search: 'Search',
+    clear: 'Clear the search',
     wishedAlready: (name: string): string => `${name} is on your wishlist`,
-    pick: (name: string): string => `Include ${name} from the shop`,
   },
   // The one header (legacy a268ef0/809b13e): track + circle, category tabs, the 32pt count row.
   header: {
@@ -247,10 +273,11 @@ export const wardrobe = {
     new: 'New',
     notYours: (price: string | null): string =>
       price ? `${price} · Not yours yet` : 'Not yours yet',
-    star: (label: string): string => `Feature ${label} in your Hero Rack`,
-    unstar: (label: string): string => `Remove ${label} from your Hero Rack`,
-    starred: 'Saved to your Hero Rack.',
-    unstarred: 'Removed from your Hero Rack.',
+    // The star (Shop, Wardrobe & Wishlist PRD, 2 Dec): a favourite. Her favourites are the Hero Rack.
+    star: (label: string): string => `Add ${label} to favourites`,
+    unstar: (label: string): string => `Remove ${label} from favourites`,
+    starred: 'Added to favourites',
+    unstarred: 'Removed from favourites',
     heroFull: 'The Hero Rack holds ten. Remove one first.',
     swipeRemove: 'Remove',
     swipeDelete: 'Delete',

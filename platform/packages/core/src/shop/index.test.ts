@@ -5,6 +5,8 @@ import {
   marketFor,
   onTopic,
   priceCeiling,
+  SHOP_ASK_MAX,
+  shopAsk,
   shopPicture,
   topCeiling,
 } from './index';
@@ -124,5 +126,34 @@ describe('shopPicture', () => {
     for (const bad of ['http://cdn.trychannel3.com/a', 'https://evil.example/a', 'nope', '', null])
       expect(shopPicture(bad)).toBeNull();
     expect(shopPicture('https://cdn.trychannel3.com/')).toBeNull();
+  });
+});
+
+describe('shopAsk', () => {
+  it('leads with the colour and never repeats a word the name carries', () => {
+    expect(shopAsk({ name: 'Red pointed slingback pumps', colour: 'Red' })).toBe(
+      'Red pointed slingback pumps',
+    );
+    expect(shopAsk({ name: 'Pointed slingback pumps', colour: 'red' })).toBe(
+      'red Pointed slingback pumps',
+    );
+    expect(shopAsk({ name: 'Tweed shift dress', colour: 'Navy blue', category: 'Dresses' })).toBe(
+      'Navy blue Tweed shift dress',
+    );
+  });
+  it('adds the category and the brand when the name does not say them', () => {
+    expect(shopAsk({ name: 'Slingback pumps', category: 'Shoes', brand: 'Max Mara' })).toBe(
+      'Slingback pumps shoes Max Mara',
+    );
+    expect(shopAsk({ name: 'Max Mara tweed coat', category: 'Other', brand: 'Max Mara' })).toBe(
+      'Max Mara tweed coat',
+    );
+  });
+  it('is single-spaced, trimmed and held to what the box takes', () => {
+    expect(shopAsk({ name: '  Linen   camp shirt ', colour: null, brand: ' ' })).toBe(
+      'Linen camp shirt',
+    );
+    expect(shopAsk({ name: 'a'.repeat(200) })).toHaveLength(SHOP_ASK_MAX);
+    expect(shopAsk({ name: '' })).toBe('');
   });
 });

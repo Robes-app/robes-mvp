@@ -1,6 +1,6 @@
-import type { PieceImage } from '@robes/contracts';
+import type { Piece, PieceImage, Wish } from '@robes/contracts';
 import { wardrobe as copy } from '@robes/copy';
-import { nameWithoutBrand, pieceEyebrow } from '@robes/core/wardrobe';
+import { formatPrice, nameWithoutBrand, pieceEyebrow } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/native';
 import {
   FINE_EDGE,
@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { SwipeRow } from '@/components/SwipeRow';
 import { cutoutUri, renditionUri } from '@/lib/images';
+import { useStarPiece } from './pieces';
 
 export interface CardPiece {
   id: string;
@@ -27,41 +28,8 @@ export interface CardPiece {
 
 export interface CardStatus {
   text: string;
-  // "Never worn" and a wish's "Not yours yet" read in the warm rose.
-  warm: boolean;
   // A failed read is an error, not a label: sentence case, in danger, with its icon.
   error?: boolean;
-}
-
-// The card's lines, composed by every piece row (the wardrobe, the look's rack; web twin
-// cardLines in app/src/components/wardrobe/piece-card.tsx).
-type LinePiece = Pick<CardPiece, 'label' | 'category' | 'categoryL2' | 'brand'>;
-
-// "BOTTOMS · M&S", the brand in rose (Front Door design 3b, plan 2026-11-03 §1.5).
-export function Eyebrow({ piece }: { piece: LinePiece }) {
-  const eye = pieceEyebrow(piece);
-  return (
-    <Text
-      numberOfLines={1}
-      className="text-[10px] text-ink-faint uppercase"
-      style={{ fontFamily: fonts.sansRegular, letterSpacing: 2.2 }}
-    >
-      {eye.category}
-      {eye.brand ? <Text className="text-accent-warm"> · {eye.brand}</Text> : null}
-    </Text>
-  );
-}
-
-export function Name({ piece }: { piece: LinePiece }) {
-  return (
-    <Text
-      numberOfLines={2}
-      className="text-ink"
-      style={{ fontFamily: fonts.display, fontSize: 19, lineHeight: 22 }}
-    >
-      {nameWithoutBrand(piece.label, piece.brand)}
-    </Text>
-  );
 }
 
 export function Status({ status }: { status: CardStatus }) {
@@ -78,7 +46,7 @@ export function Status({ status }: { status: CardStatus }) {
   }
   return (
     <Text
-      className={`text-[10px] uppercase ${status.warm ? 'text-accent-warm' : 'text-ink-muted'}`}
+      className="text-[10px] text-ink-muted uppercase"
       style={{ fontFamily: fonts.sansRegular, letterSpacing: 2.2 }}
     >
       {status.text}
@@ -145,39 +113,6 @@ export function Photo({
       blurhash={piece.image?.blurhash}
       recyclingKey={piece.id}
     />
-  );
-}
-
-// The hairline star circle (32pt on a tile, 40pt on a row; 44pt to the finger): on is raised on
-// the warm edge, never black.
-export function StarButton({
-  label,
-  on,
-  onToggle,
-  tile = false,
-}: {
-  label: string;
-  on: boolean;
-  onToggle: () => void;
-  tile?: boolean;
-}) {
-  const ink = useColor('ink');
-  const muted = useColor('ink-muted');
-  const size = tile ? 32 : 40;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={on ? copy.card.unstar(label) : copy.card.star(label)}
-      accessibilityState={{ selected: on }}
-      onPress={onToggle}
-      hitSlop={(44 - size) / 2}
-      style={{ width: size, height: size }}
-      className={`items-center justify-center rounded-pill border ${
-        on ? 'border-selected-line bg-selected' : 'border-hairline bg-surface-raised'
-      }`}
-    >
-      <Icon name="star" size={tile ? 14 : 15} color={on ? ink : muted} filled={on} />
-    </Pressable>
   );
 }
 
@@ -379,136 +314,288 @@ export function CardRows({ children, testID }: { children: ReactNode; testID?: s
   );
 }
 
-// A grid tile (beta's card): white on a hairline, the photograph on a 3:4 white mat, then the
-// same three lines; the action sits on the photograph's corner.
-export function CardTile({
-  piece,
-  status,
-  action,
-  onOpen,
-  compact = false,
-  onImage,
-  photo,
-  openLabel,
+// A tile's last line: an owned piece's wears behind the calendar ("New" before the first), a wish's
+// or a Shop piece's price. `label` is what a reader hears where the text is a bare number.
+export interface TileDetail {
+  icon?: 'calendar';
+  text: string;
+  label?: string;
+  // A failed read is an error, not a label: in danger, with its icon.
+  error?: boolean;
+}
+
+// Her piece's last line: the calendar and its wears, "New" before the first, or how its read
+// stands.
+export function pieceDetail(piece: Piece): TileDetail {
+  if (piece.status === 'reading') return { text: copy.reading };
+  if (piece.status === 'failed') return { text: copy.noPieceFound, error: true };
+  return piece.wearCount > 0
+    ? { icon: 'calendar', text: String(piece.wearCount), label: copy.card.worn(piece.wearCount) }
+    : { text: copy.card.new, label: copy.card.neverWorn };
+}
+
+// A wish's last line: its price, or that it is not hers yet.
+export function wishDetail(wish: Pick<Wish, 'price' | 'currency'>): TileDetail {
+  return { text: formatPrice(wish.price, wish.currency) ?? copy.card.notYours(null) };
+}
+
+// The toggle's hit area, right of the tile's text and clear of the photograph.
+const TOGGLE_WIDTH = 34;
+const TOGGLE_HEIGHT = 44;
+
+// The tile's one toggle (Piece card design, 2 Dec): a 15pt glyph in a 34 × 44 target beside the
+// text, never on the photograph. The star is the Hero Rack; the heart is her wishlist, full in the
+// rose once the piece is on it. Web twin: TileToggle in app/src/components/wardrobe/piece-card.tsx.
+export function TileToggle({
+  icon,
+  on,
+  label,
+  onPress,
+  testID,
 }: {
-  piece: CardPiece;
-  status: CardStatus;
-  action?: ReactNode;
-  onOpen?: () => void;
-  // The Shop's tile: a picture that is not hers (the catalogue's own), and what its tap opens.
-  photo?: ReactNode;
-  openLabel?: string;
-  // The Front Door's 3-up tile (PRD rev 3 §2.4): the photograph, the serif name on one line, the
-  // meta; no eyebrow.
-  compact?: boolean;
-  // On the photograph (a wish's heart), bottom right.
-  onImage?: ReactNode;
+  icon: 'heart' | 'star';
+  on: boolean;
+  label: string;
+  onPress: () => void;
+  testID?: string;
 }) {
+  const ink = useColor('ink');
+  const rose = useColor('accent-warm');
   return (
-    <View className="flex-1 overflow-hidden rounded-soft border border-hairline bg-surface-raised">
-      <Pressable
-        accessibilityRole={onOpen ? 'button' : undefined}
-        accessibilityLabel={openLabel ?? piece.label}
-        onPress={onOpen}
-        disabled={!onOpen}
-      >
-        <View className={compact ? 'bg-surface-raised p-1.5' : 'bg-surface-raised p-3.5'}>
-          <View className="overflow-hidden rounded-crisp">
-            {photo ?? (
-              <Photo piece={piece} width={compact ? 120 : 180} aspect="3:4" fit="contain" />
-            )}
-          </View>
-          {onImage ? <View className="absolute right-2 bottom-2">{onImage}</View> : null}
-        </View>
-        {compact ? (
-          <View className="gap-[2px] px-2 pt-1.5 pb-2.5">
-            <Text
-              numberOfLines={1}
-              className="text-ink"
-              style={{ fontFamily: fonts.displayRegular, fontSize: 15, lineHeight: 19 }}
-            >
-              {nameWithoutBrand(piece.label, piece.brand)}
-            </Text>
-            <Status status={status} />
-          </View>
-        ) : (
-          <View className="gap-[3px] px-3 pt-2.5 pb-3">
-            <Eyebrow piece={piece} />
-            <Name piece={piece} />
-            <Status status={status} />
-          </View>
-        )}
-      </Pressable>
-      {action ? <View className="absolute top-1.5 right-1.5">{action}</View> : null}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      testID={testID}
+      className="items-center justify-center"
+      style={{ width: TOGGLE_WIDTH, height: TOGGLE_HEIGHT }}
+    >
+      <Icon name={icon} size={15} color={on && icon === 'heart' ? rose : ink} filled={on} />
+    </Pressable>
+  );
+}
+
+// The star on her piece's tile: a favourite, said in its toast (useStarPiece).
+export function PieceStar({ piece }: { piece: Piece }) {
+  const star = useStarPiece();
+  const on = piece.heroPosition !== null;
+  return (
+    <TileToggle
+      icon="star"
+      on={on}
+      label={on ? copy.card.unstar(piece.label) : copy.card.star(piece.label)}
+      onPress={() => star(piece)}
+    />
+  );
+}
+
+// The picker's tick on a tile's photograph: a 20pt circle top right, the warm fill on the warm
+// edge once ticked.
+function TileTick({ on }: { on: boolean }) {
+  const ink = useColor('ink');
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      className={`absolute size-5 items-center justify-center rounded-pill border ${
+        on ? 'border-selected-line bg-selected' : 'border-surface-raised bg-surface-raised/70'
+      }`}
+      style={{ top: 6, right: 6 }}
+    >
+      {on ? <Icon name="check" size={11} color={ink} /> : null}
     </View>
   );
 }
 
-// The filled heart on a wish (PRD rev 3 §7.2): a tap lets the wish go. On a photograph it sits on
-// its own white disc; on a row it stands bare in the rose, after the price (canvas 3b).
-export function HeartButton({
-  label,
-  onPress,
-  onRow = false,
+// ONE tile for every grid of pieces (Piece card design, 2 Dec): the Wardrobe's Owned, the Wishlist,
+// the Shop and the picker's SHOP tab, two across on a phone. White on a hairline, radius 12; the
+// photograph 3:4 on white, inset 6; then the brand in the rose, the serif name on one line and one
+// detail line, with the toggle at their right, outside the photograph. The photograph and the text
+// open the piece; the toggle acts. In a picker (`pick`) the photograph is the pick instead and
+// carries the tick. The tile is its own cell: half the row, 4 from its neighbours. Web twin:
+// CardTile in app/src/components/wardrobe/piece-card.tsx.
+export function CardTile({
+  piece,
+  detail,
+  toggle,
+  onOpen,
+  openLabel,
+  photo,
+  pick,
+  frame,
 }: {
-  label: string;
-  onPress: () => void;
-  onRow?: boolean;
+  piece: CardPiece;
+  detail: TileDetail;
+  toggle?: ReactNode;
+  onOpen?: () => void;
+  openLabel?: string;
+  // A picture that is not hers (the catalogue's own), in the photograph's place.
+  photo?: ReactNode;
+  // The picker's tile: the photograph ticks the piece and nothing opens.
+  pick?: { on: boolean; label: string; onToggle: () => void; testID?: string };
+  // The photograph's own pressable, where the tile's tap is the system's (HeldTile's preview).
+  frame?: (picture: ReactNode) => ReactNode;
 }) {
-  const ink = useColor(onRow ? 'accent-warm' : 'ink');
+  const danger = useColor('danger');
+  const muted = useColor('ink-muted');
+  const brand = piece.brand?.trim();
+  const picture = (
+    <View className="overflow-hidden rounded-crisp bg-surface-raised">
+      {photo ?? <Photo piece={piece} width={180} aspect="3:4" fit="contain" />}
+      {pick ? <TileTick on={pick.on} /> : null}
+    </View>
+  );
+  return (
+    <View style={{ width: '50%', padding: 4 }}>
+      <View
+        className={`flex-1 overflow-hidden rounded-xl border bg-surface-raised ${
+          pick?.on ? 'border-selected-line' : 'border-hairline'
+        }`}
+      >
+        <View style={{ paddingHorizontal: 6, paddingTop: 6 }}>
+          {frame ? (
+            frame(picture)
+          ) : pick ? (
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityLabel={pick.label}
+              accessibilityState={{ checked: pick.on }}
+              onPress={pick.onToggle}
+              testID={pick.testID}
+            >
+              {picture}
+            </Pressable>
+          ) : (
+            <Pressable
+              accessibilityRole={onOpen ? 'button' : undefined}
+              accessibilityLabel={openLabel ?? piece.label}
+              onPress={onOpen}
+              disabled={!onOpen}
+            >
+              {picture}
+            </Pressable>
+          )}
+        </View>
+        <View className="flex-row items-start" style={{ paddingLeft: 10 }}>
+          {/* The words open the piece as the photograph does; a reader has the photograph's button. */}
+          <Pressable
+            accessible={false}
+            onPress={pick ? undefined : onOpen}
+            disabled={!!pick || !onOpen}
+            className="min-w-0 flex-1"
+            style={{ paddingTop: 8, paddingBottom: 10, gap: 2, paddingRight: toggle ? 0 : 10 }}
+          >
+            {brand ? (
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={maxFontSizeMultiplier.label}
+                className="text-accent-warm uppercase"
+                style={{ fontFamily: fonts.sansMedium, fontSize: 9, letterSpacing: 1.6 }}
+              >
+                {brand}
+              </Text>
+            ) : null}
+            <Text
+              numberOfLines={1}
+              className="text-ink"
+              style={{ fontFamily: fonts.displayRegular, fontSize: 16, lineHeight: 19 }}
+            >
+              {nameWithoutBrand(piece.label, piece.brand)}
+            </Text>
+            <View
+              accessible
+              accessibilityLabel={detail.label ?? detail.text}
+              className="flex-row items-center"
+              style={{ gap: 5 }}
+            >
+              {detail.error ? (
+                <Icon name="alert" size={11} color={danger} />
+              ) : detail.icon ? (
+                <Icon name={detail.icon} size={11} color={muted} />
+              ) : null}
+              <Text
+                numberOfLines={1}
+                className={`shrink ${detail.error ? 'text-danger' : 'text-ink-muted'}`}
+                style={{ fontFamily: fonts.sansRegular, fontSize: 11, lineHeight: 15 }}
+              >
+                {detail.text}
+              </Text>
+            </View>
+          </Pressable>
+          {toggle}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+// The filled heart on a wish's row (canvas 3b): bare in the rose, after the price; a tap lets the
+// wish go. A tile's heart is TileToggle.
+export function HeartButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const rose = useColor('accent-warm');
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      hitSlop={onRow ? 10 : 8}
-      style={{ width: onRow ? 24 : 28, height: onRow ? 24 : 28 }}
-      className={`items-center justify-center rounded-pill ${onRow ? '' : 'bg-surface-raised/90'}`}
+      hitSlop={10}
+      style={{ width: 24, height: 24 }}
+      className="items-center justify-center rounded-pill"
     >
-      <Icon name="heart" size={14} color={ink} filled />
+      <Icon name="heart" size={14} color={rose} filled />
     </Pressable>
   );
 }
 
-// The Wardrobe grid's tile on iOS: a tap opens the piece, a long press peeks at it with the system
-// menu (Delete piece, asked first), as the Lookbook's saved card does (Annie, 17 Nov). Elsewhere it
-// is the plain tile: the list's rows swipe to Delete. The web has no long press: its piece page
-// keeps Delete piece.
+// The Wardrobe grid's tile: its photograph and words open the piece and its star is the Hero Rack.
+// On iOS a long press on the photograph peeks at the piece with the system menu (Delete piece,
+// asked first), as the Lookbook's saved card does (Annie, 17 Nov). Elsewhere it is the plain tile:
+// the list's rows swipe to Delete. The web has no long press: its piece page keeps Delete piece.
 export function HeldTile({
   piece,
-  status,
+  detail,
+  toggle,
   onOpen,
   onDelete,
 }: {
   piece: CardPiece;
-  status: CardStatus;
+  detail: TileDetail;
+  toggle?: ReactNode;
   onOpen: () => void;
   onDelete: () => void;
 }) {
   if (Platform.OS !== 'ios')
-    return <CardTile piece={piece} status={status} onOpen={onOpen} compact />;
+    return <CardTile piece={piece} detail={detail} toggle={toggle} onOpen={onOpen} />;
   return (
-    <Link href={`/piece/${piece.id}`} asChild>
-      <Link.Trigger>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={piece.label}
-          accessibilityActions={[{ name: 'delete', label: copy.card.menu.delete }]}
-          onAccessibilityAction={(e) => {
-            if (e.nativeEvent.actionName === 'delete') onDelete();
-          }}
-          className="flex-1"
-          testID={`piece-tile-${piece.id}`}
-        >
-          <CardTile piece={piece} status={status} compact />
-        </Pressable>
-      </Link.Trigger>
-      <Link.Preview />
-      <Link.Menu>
-        <Link.MenuAction icon="trash" destructive onPress={onDelete}>
-          {copy.card.menu.delete}
-        </Link.MenuAction>
-      </Link.Menu>
-    </Link>
+    <CardTile
+      piece={piece}
+      detail={detail}
+      toggle={toggle}
+      onOpen={onOpen}
+      frame={(picture) => (
+        <Link href={`/piece/${piece.id}`} asChild>
+          <Link.Trigger>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={piece.label}
+              accessibilityActions={[{ name: 'delete', label: copy.card.menu.delete }]}
+              onAccessibilityAction={(e) => {
+                if (e.nativeEvent.actionName === 'delete') onDelete();
+              }}
+              testID={`piece-tile-${piece.id}`}
+            >
+              {picture}
+            </Pressable>
+          </Link.Trigger>
+          <Link.Preview />
+          <Link.Menu>
+            <Link.MenuAction icon="trash" destructive onPress={onDelete}>
+              {copy.card.menu.delete}
+            </Link.MenuAction>
+          </Link.Menu>
+        </Link>
+      )}
+    />
   );
 }
