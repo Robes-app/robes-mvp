@@ -12,6 +12,7 @@ import {
   TEMPERATURE,
 } from '@robes/ai/prompts/look-ask';
 import { LookAskJobInput, type LookAskResult } from '@robes/contracts';
+import { type RackItem, sameItem, slotOf } from '@robes/core/looks';
 import type { SystemRepositories } from '@robes/db';
 import { JobError, type JobHandler } from '../runtime';
 import type { Found, ShopFinder } from '../shop/find';
@@ -21,6 +22,65 @@ function priceOf(price: number | null, currency: string | null): string {
   if (price === null || !(price > 0)) return '';
   const sign = currency === 'GBP' ? '£' : currency === 'USD' ? '$' : '€';
   return `${sign}${Number.isInteger(price) ? price : price.toFixed(2)}`;
+}
+
+type AskChange = Pick<LookAskResult, 'swaps' | 'adds'>;
+type AskTo = LookAskResult['adds'][number];
+const itemOf = (to: AskTo): RackItem =>
+  'pieceId' in to
+    ? { pieceId: to.pieceId, name: to.name, category: to.category, brand: to.brand }
+    : {
+        pieceId: null,
+        name: to.proposal.name,
+        category: to.proposal.category,
+        brand: to.proposal.brand,
+        url: to.proposal.url ?? null,
+        wishlistItemId: to.proposal.wishlistItemId ?? null,
+      };
+
+// The answer as it lands on her rack, one of each (`oneOfEach`'s rule; tester, 1 Dec: two of the
+// same bag): a swap or an add that repeats a piece already there is dropped, and so is a swap that
+// would wear a second bag, pair of shoes, bottom or dress. An add for a slot the look already
+// wears replaces the row there, as the prompt asks ("only when the look already has a row doing
+// that same job swap that row instead"), unless that row is held or already changed.
+export function oneOfEachAnswer(
+  rack: readonly { key: string; item: RackItem; held: boolean }[],
+  change: AskChange,
+): AskChange {
+  const now = new Map(rack.map((r) => [r.key, r.item]));
+  const held = new Set(rack.filter((r) => r.held).map((r) => r.key));
+  const changed = new Set<string>();
+  const swaps: AskChange['swaps'] = [];
+  const adds: AskChange['adds'] = [];
+  for (const s of change.swaps) {
+    const was = now.get(s.key);
+    if (!was || changed.has(s.key)) continue;
+    const to = itemOf(s.to);
+    const slot = slotOf(to);
+    const others = [...now].filter(([k]) => k !== s.key).map(([, it]) => it);
+    if (others.some((it) => sameItem(it, to))) continue;
+    if (slot && slot !== slotOf(was) && others.some((it) => slotOf(it) === slot)) continue;
+    now.set(s.key, to);
+    changed.add(s.key);
+    swaps.push(s);
+  }
+  change.adds.forEach((a, n) => {
+    const to = itemOf(a);
+    if ([...now.values()].some((it) => sameItem(it, to))) return;
+    const slot = slotOf(to);
+    const there = slot ? [...now].find(([, it]) => slotOf(it) === slot) : undefined;
+    if (!there) {
+      now.set(`add:${n}`, to);
+      adds.push(a);
+      return;
+    }
+    const [key] = there;
+    if (key.startsWith('add:') || held.has(key) || changed.has(key)) return;
+    now.set(key, to);
+    changed.add(key);
+    swaps.push({ key, to: a });
+  });
+  return { swaps, adds };
 }
 
 export interface LookAskDeps {
@@ -249,15 +309,34 @@ export function createLookAskHandler(deps: LookAskDeps): JobHandler {
           brand: piece.brand,
         };
       };
+      const { swaps, adds } = oneOfEachAnswer(
+        rows.map((r) => ({
+          key: r.key,
+          item: {
+            pieceId: r.pieceId,
+            name: r.row.name,
+            category: r.row.category,
+            brand: r.pieceId
+              ? (byId.get(r.pieceId)?.brand ?? null)
+              : (input.rack.find((x) => x.key === r.key)?.proposal?.brand ?? null),
+            anchor: heldKeys.has(r.key),
+          },
+          held: r.row.keep,
+        })),
+        {
+          swaps: answer.swaps.flatMap((s): LookAskResult['swaps'] => {
+            const key = keyAt(s.i);
+            const to = key ? target(s.to) : null;
+            return key && to ? [{ key, to }] : [];
+          }),
+          adds: answer.adds.flatMap((a) => target(a) ?? []),
+        },
+      );
       const result: LookAskResult = {
         intent: answer.intent,
         reply: answer.reply,
-        swaps: answer.swaps.flatMap((s): LookAskResult['swaps'] => {
-          const key = keyAt(s.i);
-          const to = key ? target(s.to) : null;
-          return key && to ? [{ key, to }] : [];
-        }),
-        adds: answer.adds.flatMap((a) => target(a) ?? []),
+        swaps,
+        adds,
         back: answer.back.flatMap((i) => keyAt(i) ?? []),
         backAll: answer.intent === 'back' && answer.back.length === 0,
         styled: answer.styled.flatMap((s) => {

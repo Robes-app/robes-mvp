@@ -170,6 +170,8 @@ export async function drawSuggestedFrame(
     fallback: boolean;
     pieceLabel: string | null;
     piecePhoto: Uint8Array | null;
+    // The key piece's photo's asset, when it is her piece: its rack row carries the photo.
+    pieceAssetId?: string | null;
     model: InlineImage | null;
     // Beside her twin: her close-up (IMAGE 2) and her figure in words.
     face?: InlineImage | null;
@@ -189,22 +191,28 @@ export async function drawSuggestedFrame(
   if (opts.model) references.push(opts.model);
   const face = opts.model ? (opts.face ?? null) : null;
   if (face) references.push(face);
-  if (opts.piecePhoto && !opts.fallback)
-    references.push({ mimeType: 'image/jpeg', data: opts.piecePhoto });
+  // Each photograph is sent once (1 Dec: the key piece went as "the key piece" and again as its
+  // rack row). The key piece on the rack is drawn from its row, with its shape and detail; the
+  // photo leads alone only when the rack does not hold it.
+  const keyOnRack = Boolean(
+    opts.pieceAssetId && opts.rack.some((p) => p.imageAssetId === opts.pieceAssetId),
+  );
+  const keyPhoto = opts.piecePhoto && !opts.fallback ? opts.piecePhoto : null;
+  const leads = keyPhoto !== null && !keyOnRack;
+  if (leads) references.push({ mimeType: 'image/jpeg', data: keyPhoto });
   const pieces: FramePiece[] = [];
-  const cap = references.length + MAX_REFERENCES;
-  const seen = new Map<string, Uint8Array | null>();
+  const cap = references.length + (keyPhoto && keyOnRack ? 1 : 0) + MAX_REFERENCES;
+  const drawn = new Set<string>();
   for (const p of opts.rack) {
+    // The same piece twice on the rack is drawn once.
+    if (p.imageAssetId && drawn.has(p.imageAssetId)) continue;
     let photo: Uint8Array | null = null;
-    if (p.imageAssetId && references.length < cap) {
-      if (!seen.has(p.imageAssetId)) {
-        seen.set(
-          p.imageAssetId,
-          await pieceReference(deps.storage, ctx.userId, p.imageAssetId).catch(() => null),
-        );
-      }
-      photo = seen.get(p.imageAssetId) ?? null;
+    if (p.imageAssetId && keyPhoto && keyOnRack && p.imageAssetId === opts.pieceAssetId) {
+      photo = keyPhoto;
+    } else if (p.imageAssetId && references.length < cap) {
+      photo = await pieceReference(deps.storage, ctx.userId, p.imageAssetId).catch(() => null);
     }
+    if (p.imageAssetId) drawn.add(p.imageAssetId);
     if (photo) references.push({ mimeType: 'image/jpeg', data: photo });
     pieces.push({
       name: p.name,
@@ -227,7 +235,7 @@ export async function drawSuggestedFrame(
       hasModel: Boolean(opts.model),
       hasFace: face !== null,
       figure: opts.model ? (opts.figure ?? '') : '',
-      hasPiecePhoto: Boolean(opts.piecePhoto),
+      hasPiecePhoto: leads,
       styleIcons: opts.styleIcons,
       brief: opts.brief,
       way: opts.way,
