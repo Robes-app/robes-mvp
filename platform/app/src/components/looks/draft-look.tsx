@@ -38,7 +38,6 @@ import {
   nameNoBrand,
   pictureLanding,
   type RackRow,
-  rackLayoutFor,
   type Source,
   type Sources,
   type StageCard,
@@ -1025,7 +1024,8 @@ function DraftBody({
   const hasWardrobe = owned !== null && owned > 0;
   const src = useSources(owned, brief?.sources ?? null);
   const [emptyWardrobe, setEmptyWardrobe] = useState(false);
-  // Her pick on the toggle; until she makes one the Rack opens as `rackLayoutFor` says.
+  // Her pick on the toggle; until she makes one every look's Rack opens on the list, which
+  // carries more than the tiles (Annie, 2 Dec).
   const [pickedLayout, setRackLayout] = useState<WardrobeLayout | null>(null);
   const [adding, setAdding] = useState(false);
   // Left out on New look, the weather stays out of the draft it made (look prompt improvements B4).
@@ -1225,7 +1225,7 @@ function DraftBody({
   // Robes' look opens on the tiles and hers on the list; either opens on the list once more than
   // two in five of its pieces have no photograph to tile (Annie, 18 Nov). Read on every render, so
   // wishes that load after the look still count. Native twin: DraftLook.tsx.
-  const rackLayout = pickedLayout ?? rackLayoutFor(look, rows.map(imageOf));
+  const rackLayout = pickedLayout ?? 'list';
   // A wish on the rack opens its own page (Annie, 15 Nov); a piece Robes picked that the look
   // holds opens as a piece to find until she adds it (ProposalDetail, Annie 24 Nov).
   const hrefOf = (row: RackRow) =>
