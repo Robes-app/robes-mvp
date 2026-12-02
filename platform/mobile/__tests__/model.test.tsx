@@ -248,6 +248,30 @@ test('a skin or hair she never chose is never named under her model', async () =
   expect(screen.queryByText(/Tan/)).toBeNull();
 });
 
+test('the facts: Done on a wheel she never moved keeps what it rests on (tester, 1 Dec)', async () => {
+  const calls = mockFetch({
+    ...TWIN,
+    'GET /me/model': model({ filed: true }),
+    'PATCH /me/dna': (init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      return styleDna({ facts: { ...styleDna().facts, ...(body.facts ?? {}) } });
+    },
+    'GET /today': {},
+  });
+  await renderWithApi(<BodyShape />);
+  const f = twin.facts;
+  await fireEvent.press(await screen.findByRole('button', { name: f.rowLabel(f.size, '') }));
+  // The bust opens on 34B; she reads it as hers and taps Done without scrolling.
+  await fireEvent.press(await screen.findByTestId('fact-bust'));
+  await screen.findByTestId(`wheel-${f.band}`);
+  await fireEvent.press(screen.getByTestId('facts-done'));
+  await waitFor(() =>
+    expect(calls.find((c) => c.method === 'PATCH' && c.path.endsWith('/me/dna'))?.body).toEqual({
+      facts: { bustBand: 34, bustCup: 'B', bustCm: null },
+    }),
+  );
+});
+
 test('body shape: the facts rows, a wheel and a unit, a scale by hand, Reset, a redraw on leaving', async () => {
   const calls = mockFetch({
     ...TWIN,

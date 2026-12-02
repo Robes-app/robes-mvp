@@ -218,6 +218,45 @@ test('a suggested look is the saved look’s page, signed by Robes; Save look fi
   });
 });
 
+// Annie, 1 Dec (Q16–Q18): a look Robes framed carries Dress your model; tapped, it is drawn on
+// her, never as a new frame. Once dressed, her model leads and the pill is gone.
+test('a suggestion offers Dress your model, drawn on her model; dressed, the pill is gone', async () => {
+  const shown = suggestion({ pieces: [{ piece: piece(), slot: null, role: 'anchor' }] });
+  const calls = mockFetch({
+    'GET /me': ME,
+    [`GET /looks/${LOOK_ID}`]: shown,
+    [`POST /looks/${LOOK_ID}/render`]: { jobId: JOB_ID, status: 'queued' },
+    'GET /wardrobe/items': { items: [piece()], nextCursor: null },
+    'GET /looks': byStatus({}),
+    'GET /plan': { from: localDate(), to: localDate(), days: [] },
+  });
+  await renderWithApi(<LookScreen id={LOOK_ID} />);
+  await fireEvent.press(await screen.findByTestId('model-pill-dress'));
+  await waitFor(() =>
+    expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/render'))).toBe(true),
+  );
+  expect(calls.some((c) => c.path.endsWith('/frame'))).toBe(false);
+});
+
+test('a look dressed on her model carries no pill', async () => {
+  mockFetch({
+    'GET /me': ME,
+    [`GET /looks/${LOOK_ID}`]: suggestion({
+      pieces: [{ piece: piece(), slot: null, role: 'anchor' }],
+      frame: false,
+      shot: frame,
+      model: frame,
+      onModel: 'ready',
+    }),
+    'GET /wardrobe/items': { items: [piece()], nextCursor: null },
+    'GET /looks': byStatus({}),
+    'GET /plan': { from: localDate(), to: localDate(), days: [] },
+  });
+  await renderWithApi(<LookScreen id={LOOK_ID} />);
+  await screen.findByTestId('draft-tabs');
+  expect(screen.queryByTestId('model-pill-dress')).toBeNull();
+});
+
 test('a swap on a suggestion waits for Save look, which keeps it suggested until it saves', async () => {
   const COAT = '99999999-9999-4999-8999-999999999999';
   const coat = piece({ id: COAT, label: 'Navy wool coat' });
@@ -247,10 +286,6 @@ test('a swap on a suggestion waits for Save look, which keeps it suggested until
     pathname: '/look-piece/[id]/[key]',
     params: { id: LOOK_ID, key: mules.key },
   });
-  await fireEvent.press(screen.getByTestId('rack-pencil'));
-  expect(
-    screen.queryByRole('button', { name: lookbook.rack.save('Black pointed mules') }),
-  ).toBeNull();
   await fireEvent.press(
     screen.getByRole('button', { name: lookbook.rack.swap('Camel wool coat') }),
   );
@@ -307,7 +342,7 @@ test('a swap can take a wish: the WISHLIST tab stays open, and the wish lands as
     'GET /plan': { from: localDate(), to: localDate(), days: [] },
   });
   await renderWithApi(<LookScreen id={LOOK_ID} />);
-  await fireEvent.press(await screen.findByTestId('rack-pencil'));
+  await screen.findByTestId('draft-tabs');
   await fireEvent.press(
     screen.getByRole('button', { name: lookbook.rack.swap('Camel wool coat') }),
   );
@@ -548,9 +583,13 @@ test('the look prompt lands a swap on a draft and remembers what it replaced', a
   expect(patch.edits).toEqual({
     [JEAN]: { was: expect.objectContaining({ name: 'Black pointed mules' }) },
   });
-  // The swapped row carries the Swapped pill, its full line the label (docked prompt T3).
-  expect(screen.getByLabelText(lookbook.rack.swappedFor('the black pointed mules'))).toBeTruthy();
-  expect(screen.getByTestId('swapped-pill')).toHaveTextContent(lookbook.rack.swapped);
+  // A row Robes swapped carries the swapped card's second line (Annie, 1 Dec): Swapped in for and
+  // the piece it replaced, with Undo.
+  expect(await screen.findByTestId('swapped-for', {}, { timeout: 8000 })).toBeTruthy();
+  expect(screen.getByText(lookbook.rack.swappedIn)).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: lookbook.rack.putBack('Black pointed mules') }),
+  ).toBeTruthy();
   // Sent from the drawer, the picture is drawn once the rack is answered and written (D14).
   await waitFor(() =>
     expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/render'))).toBe(true),

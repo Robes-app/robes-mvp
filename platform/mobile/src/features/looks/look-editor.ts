@@ -7,6 +7,8 @@ import {
   pieceRow,
   rackFromLook,
   rackUpdate,
+  type ShopItem,
+  shopRow,
   swapForWish,
   type Wish,
   wishRow,
@@ -18,15 +20,14 @@ import {
   filesOnly,
   type RackRow,
   type RackState,
-  rowNote,
+  withoutTrace,
 } from '@robes/core/looks';
 import { useToast } from '@robes/ui-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { nativeAnalytics } from '@/lib/analytics';
 import { isDraftsFull, useInvalidateLooks } from './look-states';
-import type { RowMark } from './RackRow';
 
 // One look's rack while she works on it. A draft writes through on every change; a saved look
 // edits in place until Update, and a suggestion until Save look, staying suggested as it is kept
@@ -59,7 +60,6 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
   // The rack as it stands now, for an Undo that fires after later renders.
   const current = useRef(rack);
   current.current = rack;
-  const original = useMemo(() => new Set(rackFromLook(look).rows.map((r) => r.key)), [look]);
   // A fresh look from the server replaces the local rack unless she has unsaved edits.
   const [seen, setSeen] = useState(look.updatedAt);
   if (seen !== look.updatedAt && !dirty) {
@@ -152,19 +152,12 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     });
   };
 
-  const mark = (key: string): RowMark | null => {
-    const note = rowNote(rack, key);
-    if (note) return note;
-    return !live && editing && !original.has(key) ? { kind: 'added' } : null;
-  };
-
   return {
     rack,
     editing,
     dirty,
     saving: write.isPending,
     changed: changedKeys(rack).length > 0,
-    mark,
     startEditing: () => setEditing(true),
     rename: (name: string) => write.mutate({ params: { id: look.id }, input: { name } }),
     // The picture drawn again for the rack as it stands: Robes' frame, else her model.
@@ -174,14 +167,24 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     redraw: async (note?: string): Promise<boolean> => {
       await inFlight.current;
       const input = note === undefined ? {} : { note };
+      // A look Robes framed redraws its frame, until she dresses it on her model (`shot`): from
+      // then on the picture in front is hers, and only it is redrawn (Annie, 1 Dec).
       const { status } =
-        look.frame || look.setId
+        look.frame || (look.setId && !look.shot)
           ? await api.call('looks.frame', { params: { id: look.id }, input })
           : await api.call('looks.renderOnModel', { params: { id: look.id }, input });
       await queryClient.invalidateQueries({
         queryKey: queryKeys.call('looks.get', { params: { id: look.id } }),
       });
       return status === 'queued' || status === 'running';
+    },
+    // Dress your model on a look Robes framed (Annie, 1 Dec): drawn on her, Robes' shot kept.
+    dressOnHer: async (): Promise<void> => {
+      await inFlight.current;
+      await api.call('looks.renderOnModel', { params: { id: look.id }, input: {} });
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.call('looks.get', { params: { id: look.id } }),
+      });
     },
     answer: (result: LookAskResult) => {
       if (askChanges(result)) change(applyAsk(rack, result));
@@ -194,7 +197,9 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       const piece = 'piece' in into ? into.piece : into.wish;
       const before = rack;
       const wasDirty = dirty;
-      const next = swapped(key, into);
+      // A swap by her hand leaves no trace on the card (Annie, 1 Dec: "if it's swapped, it's
+      // swapped"); only Robes' swaps from the prompt carry Swapped in for · Undo.
+      const next = withoutTrace(rack, swapped(key, into), key);
       nativeAnalytics.track('piece_swapped', { surface: look.status, cat: piece.category });
       change(next);
       toast.show({
@@ -244,7 +249,11 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     // one, each add rebuilt the rack she opened the picker on and the last pick replaced the
     // others (21 Nov: three pieces picked, one on the look). A wish from the WISHLIST tab (PRD
     // rev 3 §4.6) is a proposal row already hers to find, so Save files nothing twice.
-    addAll: (pieces: readonly Piece[], wishes: readonly Wish[] = []) => {
+    addAll: (
+      pieces: readonly Piece[],
+      wishes: readonly Wish[] = [],
+      shop: readonly ShopItem[] = [],
+    ) => {
       const rows = [...rack.rows];
       for (const piece of pieces) {
         if (rows.some((r) => r.pieceId === piece.id)) continue;
@@ -256,12 +265,45 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
         nativeAnalytics.track('look_piece_added', { surface: look.status, cat: wish.category });
         rows.push(wishRow(wish));
       }
+      // A Shop piece (look prompt PRD H7) is a piece to find; one already on the rack, by its
+      // shop's page, is not added twice.
+      for (const item of shop) {
+        if (rows.some((r) => r.proposal?.url === item.url)) continue;
+        nativeAnalytics.track('look_piece_added', { surface: look.status, cat: item.category });
+        rows.push(shopRow(item));
+      }
       if (rows.length !== rack.rows.length) change({ ...rack, rows });
     },
+    // Undo on a row Robes swapped (Annie, 1 Dec, the swapped card): the piece it replaced goes
+    // back in its place, at once and with no toast.
+    undoSwap: (key: string) => {
+      if (!rack.edits[key]?.was) return;
+      change(applyAsk(rack, { swaps: [], back: [key], styled: [] }));
+    },
+    // A swipe takes the piece off this look only, behind Undo in the toast (Edit look redesign,
+    // D5): Undo puts the rack back as it stood, unless she has changed it again since.
     remove: (key: string) => {
       nativeAnalytics.track('look_piece_removed', { surface: look.status });
+      const before = rack;
+      const wasDirty = dirty;
       const { [key]: _gone, ...edits } = rack.edits;
-      change({ ...rack, rows: rack.rows.filter((r) => r.key !== key), edits });
+      const next = { ...rack, rows: rack.rows.filter((r) => r.key !== key), edits };
+      change(next);
+      toast.show({
+        message: lookbook.rack.removed,
+        action: {
+          label: ui.undo,
+          onPress: () => {
+            if (current.current !== next) return;
+            if (live) {
+              change(before);
+              return;
+            }
+            setRack(before);
+            setDirty(wasDirty);
+          },
+        },
+      });
     },
     // ♡ a proposal: it joins her wishlist and the row reads Wishlist.
     wish: (key: string) => {

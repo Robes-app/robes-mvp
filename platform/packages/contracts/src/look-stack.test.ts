@@ -13,6 +13,7 @@ describe('lookStack (D19)', () => {
   it('reads Robes’ picture as the cover until her photograph leads', () => {
     expect(lookStack({ ...base, images: [img('p1')] })).toEqual({
       robes: true,
+      shot: false,
       robesHidden: false,
       photos: ['p1'],
       cover: { kind: 'robes' },
@@ -35,5 +36,11 @@ describe('lookStack (D19)', () => {
     const bare = lookStack({ ...base, model: null, images: [img('p1')] });
     expect(bare.robes).toBe(false);
     expect(bare.cover).toEqual({ kind: 'photo', id: 'p1' });
+  });
+
+  // Annie, 1 Dec: a look Robes framed, dressed on her model — Robes' shot is kept in the stack.
+  it('keeps Robes’ shot in the stack once she dresses a framed look on her model', () => {
+    expect(lookStack({ ...base, shot: model }).shot).toBe(true);
+    expect(lookStack(base).shot).toBe(false);
   });
 });

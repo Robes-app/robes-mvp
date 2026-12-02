@@ -136,6 +136,8 @@ test('compose a look, wear it today with undo, plan it, then unpin and undo', as
     timeZone: 'UTC',
   }).format(new Date(`${tomorrow}T00:00:00Z`));
   await page.getByRole('button', { name: 'Schedule look' }).click();
+  // The diary opens on this month: on its last day, tomorrow is a month on.
+  if (tomorrow.endsWith('-01')) await diary.getByRole('button', { name: 'Next month' }).click();
   await diary.getByRole('button', { name: longTomorrow }).click();
   await diary.getByRole('button', { name: 'Put it in the diary' }).click();
   await expect(page.getByRole('listitem').getByText(/is in your diary for/)).toBeVisible();
@@ -355,7 +357,7 @@ test('Details: the caption keeps on blur, Seasons picks the four seasons, Tags p
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-test('a saved look edits in place (3e): a swap behind Undo, Discard asks, Update look applies', async ({
+test('a saved look edits in place (3e): a swap behind Undo, back asks to update, Update look applies', async ({
   page,
 }) => {
   await signIn(page);
@@ -379,13 +381,8 @@ test('a saved look edits in place (3e): a swap behind Undo, Discard asks, Update
   await expect(page.getByRole('button', { name: 'Edit look' })).toHaveCount(0);
   await expect(look3e.getByTestId('update-look')).toHaveCount(0);
   const picker = page.getByTestId('piece-picker');
-  // At rest the rows open their pieces; the pencil shows the swap and × (plan R2).
-  await expect(look3e.getByRole('button', { name: /^Swap / })).toHaveCount(0);
-  // Edit mode rocks the cards (Robes MVP 2b), and Playwright only clicks what holds still: this
-  // test is about the swap, so it runs as a browser with Reduce Motion (no rocking) would.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await look3e.getByRole('button', { name: 'Edit pieces' }).click();
-  // Edit mode (Robes MVP 2b): × on the card's corner and the swap disc; the wears step aside.
+  // No pencil (Edit look redesign, 1 Dec): at rest each row carries its swap hanger, and its ×
+  // shows on hover (the phone's swipe).
   await expect(look3e.getByRole('button', { name: /^Remove / })).toHaveCount(1);
   await look3e.getByRole('button', { name: /^Swap / }).click();
   await picker.getByRole('button', { name: 'Include Navy coat' }).click();
@@ -398,9 +395,10 @@ test('a saved look edits in place (3e): a swap behind Undo, Discard asks, Update
   await look3e.getByRole('button', { name: /^Swap / }).click();
   await picker.getByRole('button', { name: 'Include Navy coat' }).click();
   await picker.getByRole('button', { name: 'Swap it in' }).click();
-  // Leaving with the change unapplied asks first; Keep editing stays.
+  // Leaving with the change unapplied asks first (Update look · Discard changes · Keep
+  // editing, Annie 1 Dec); Keep editing stays.
   await page.getByTestId('saved-look-back').click();
-  const ask = page.getByRole('alertdialog', { name: 'Discard your changes?' });
+  const ask = page.getByRole('alertdialog', { name: 'Update this look?' });
   await ask.getByRole('button', { name: 'Keep editing' }).click();
   await expect(look3e.getByTestId(`rack-row-${navy}`)).toBeVisible();
   // Update look holds the foot in Schedule look's place while the change waits (PRD §6.1); it

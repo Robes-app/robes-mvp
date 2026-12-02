@@ -28,7 +28,10 @@ test('trips are hidden by default: no door, no page, no API', async ({ page }) =
   await page.setViewportSize({ width: 1280, height: 800 });
   await signIn(page);
   await declineConsent(page);
-  expect(await (await page.request.get('/api/v1/me/features')).json()).toEqual({ trips: false });
+  expect(await (await page.request.get('/api/v1/me/features')).json()).toEqual({
+    trips: false,
+    shop: false,
+  });
   // No door to a trip: ⌘K's Create group offers New look and no Plan a trip (the desktop bar's
   // Create sheet is retired, Annie 15 Nov).
   await page.keyboard.press('ControlOrMeta+k');
@@ -57,7 +60,10 @@ test.describe('with trips on', () => {
     const api = page.request;
     await api.post('/api/v1/wardrobe/items', { data: { label: 'Linen shirt' } });
 
-    expect(await (await api.get('/api/v1/me/features')).json()).toEqual({ trips: true });
+    expect(await (await api.get('/api/v1/me/features')).json()).toEqual({
+      trips: true,
+      shop: false,
+    });
     // Pages hold their own flag cache (≤30 s, docs/DEVELOPING.md → Admin), so the page may lag.
     await expect
       .poll(async () => (await page.goto('/trip/new'))?.status(), {

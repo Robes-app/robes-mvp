@@ -1,5 +1,5 @@
 import type { Look } from '@robes/contracts';
-import { lookbook, looks, tags as tagsCopy } from '@robes/copy';
+import { lookbook, looks, tags as tagsCopy, ui } from '@robes/copy';
 import { longDate, monthOf, shiftMonth } from '@robes/core/calendar';
 import { WEAR_FOR_ALL } from '@robes/core/filters';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
@@ -65,6 +65,13 @@ test('an emptied caption is refused: the look keeps its name and nothing is sent
   expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
 });
 
+// The diary opens on this month: on its last day, tomorrow is a month on (30 Nov: these tests
+// looked for 1 December in November).
+async function toMonthOf(date: string) {
+  if (monthOf(date) === monthOf(localDate())) return;
+  await fireEvent.press(await screen.findByRole('button', { name: lookbook.diary.nextMonth }));
+}
+
 test('the diary on the picture opens the one diary drawer and pins the chosen local date', async () => {
   mockFetch({
     [`GET /looks/${LOOK_ID}`]: look(),
@@ -75,6 +82,7 @@ test('the diary on the picture opens the one diary drawer and pins the chosen lo
   await renderWithApi(<LookScreen id={LOOK_ID} />);
   await fireEvent.press(await screen.findByRole('button', { name: lookbook.savedLook.schedule }));
   const [, tomorrow] = nextDays(2);
+  await toMonthOf(tomorrow ?? '');
   await fireEvent.press(await screen.findByLabelText(longDate(tomorrow ?? '')));
   await fireEvent.press(screen.getByRole('button', { name: lookbook.diary.put }));
   const pin = (globalThis.fetch as jest.Mock).mock.calls.find(([url]) =>
@@ -111,6 +119,7 @@ test('a day already carrying the look opens that day from the drawer (L7)', asyn
   });
   await renderWithApi(<LookScreen id={LOOK_ID} />);
   await fireEvent.press(await screen.findByRole('button', { name: lookbook.savedLook.schedule }));
+  await toMonthOf(tomorrow);
   await fireEvent.press(await screen.findByLabelText(longDate(tomorrow)));
   await act(async () => {
     await fireEvent.press(await screen.findByRole('button', { name: lookbook.diary.already }));
@@ -262,17 +271,20 @@ const editRoutes = (mine: Look) => ({
   [`POST /looks/${LOOK_ID}/render`]: { jobId: ASK_JOB, status: 'queued' },
 });
 
-test('3e edits in place: no Edit chip, the pencil reveals swap and ×, and no styling control on the photo', async () => {
+test('3e edits in place: no pencil, each row its one action and a swipe, and no styling control on the photo', async () => {
   mockFetch(editRoutes(twoPieces()));
   await renderWithApi(<LookScreen id={LOOK_ID} />);
-  // At rest a row opens its piece (PRD §6.1, plan R2); the pencil shows the swap and ×.
-  // The rack's controls sit on the Pieces · Details line (Annie, 16 Nov); each row's wears behind a
-  // calendar, and the small + hanger chip under the list.
-  expect(await screen.findByTestId('rack-pencil')).toBeTruthy();
-  expect(within(screen.getByTestId('draft-tabs')).getByTestId('rack-pencil')).toBeTruthy();
-  expect(screen.getAllByLabelText(/^\d+ wears?$/)).toHaveLength(2);
+  // Edit look redesign (Annie, 1 Dec): no pencil. At rest a row opens its piece, her piece carries
+  // the swap hanger and the sage tick, and a swipe takes it off the look (its Remove is the row's
+  // own action). The grid | list toggle sits on the Pieces · Details line; the small + hanger chip
+  // under the list; no wears on a look's row.
+  await screen.findByTestId('draft-tabs');
+  expect(screen.queryByTestId('rack-pencil')).toBeNull();
+  expect(screen.queryAllByLabelText(/^\d+ wears?$/)).toHaveLength(0);
   expect(screen.getByTestId('rack-add')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: lookbook.rack.swap('Camel wool coat') })).toBeNull();
+  expect(screen.getAllByTestId('card-owned', { includeHiddenElements: true })).toHaveLength(2);
+  expect(screen.getByRole('button', { name: lookbook.rack.swap('Camel wool coat') })).toBeTruthy();
+  expect(screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') })).toBeTruthy();
   await fireEvent.press(
     screen.getByRole('button', { name: lookbook.rack.open('Camel wool coat') }),
   );
@@ -281,14 +293,6 @@ test('3e edits in place: no Edit chip, the pencil reveals swap and ×, and no st
     params: { id: PIECE_ID },
   });
   mockRouter.push.mockClear();
-  await fireEvent.press(screen.getByTestId('rack-pencil'));
-  expect(screen.getByTestId('rack-pencil').props.accessibilityState.selected).toBe(true);
-  expect(screen.getByRole('button', { name: lookbook.rack.swap('Camel wool coat') })).toBeTruthy();
-  expect(screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') })).toBeTruthy();
-  // Robes MVP 2b (Annie, 15 Nov): in edit mode the wears step aside (swap and the chevron only) and
-  // × sits on each card's top-left corner.
-  expect(screen.queryAllByLabelText(/^\d+ wears?$/)).toHaveLength(0);
-  expect(screen.getAllByTestId(/^rack-remove-/)).toHaveLength(2);
   expect(screen.queryByRole('button', { name: lookbook.savedLook.edit })).toBeNull();
   // No header: the back disc rides the photo, Schedule look holds the foot.
   expect(screen.queryByTestId('draft-close')).toBeNull();
@@ -329,10 +333,10 @@ test('3e edits in place: no Edit chip, the pencil reveals swap and ×, and no st
   expect(mockRouter.push).not.toHaveBeenCalled();
 });
 
-test('a change turns the foot to Update look: back asks Discard your changes?, Update applies it in place', async () => {
+test('a change turns the foot to Update look: back asks Update this look?, Update applies it in place', async () => {
   const calls = mockFetch(editRoutes(twoPieces()));
   await renderWithApi(<LookScreen id={LOOK_ID} />);
-  await fireEvent.press(await screen.findByTestId('rack-pencil'));
+  await screen.findByTestId('draft-tabs');
   await fireEvent.press(
     screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') }),
   );
@@ -343,8 +347,8 @@ test('a change turns the foot to Update look: back asks Discard your changes?, U
   expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
   // Leaving with the change unapplied asks first; Keep editing stays.
   await fireEvent.press(screen.getByTestId('saved-look-back'));
-  expect(await screen.findByText(lookbook.draftLook.discardEdit.title)).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: lookbook.draftLook.discard.keep }));
+  expect(await screen.findByText(lookbook.draftLook.leaveEdit.title)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: lookbook.draftLook.leaveEdit.keep }));
   expect(mockRouter.back).not.toHaveBeenCalled();
   // Update writes the rack, then draws the picture for it; she stays on the look.
   await fireEvent.press(screen.getByTestId('update-look'));
@@ -368,18 +372,53 @@ test('a change turns the foot to Update look: back asks Discard your changes?, U
 test('Discard drops the unapplied change and leaves; nothing is written', async () => {
   const calls = mockFetch(editRoutes(twoPieces()));
   await renderWithApi(<LookScreen id={LOOK_ID} />);
-  await fireEvent.press(await screen.findByTestId('rack-pencil'));
+  await screen.findByTestId('draft-tabs');
   await fireEvent.press(
     screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') }),
   );
   await fireEvent.press(screen.getByTestId('saved-look-back'));
   await fireEvent.press(
-    await screen.findByRole('button', { name: lookbook.draftLook.discard.discard }),
+    await screen.findByRole('button', { name: lookbook.draftLook.leaveEdit.discard }),
   );
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
   // The rack stands as it was saved.
   expect(screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') })).toBeTruthy();
   expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+});
+
+test('Update look in the leave question keeps the change, draws it, then leaves', async () => {
+  const calls = mockFetch(editRoutes(twoPieces()));
+  await renderWithApi(<LookScreen id={LOOK_ID} />);
+  await screen.findByTestId('draft-tabs');
+  await fireEvent.press(
+    screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') }),
+  );
+  await fireEvent.press(screen.getByTestId('saved-look-back'));
+  expect(await screen.findByText(lookbook.draftLook.leaveEdit.title)).toBeTruthy();
+  // The question's own Update look: the first of the two (the foot's comes after it).
+  const [ask] = screen.getAllByRole('button', { name: lookbook.draftLook.leaveEdit.update });
+  await fireEvent.press(ask as never);
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+  const patch = calls.find((c) => c.method === 'PATCH')?.body as { pieces: unknown[] };
+  expect(patch.pieces).toEqual([{ pieceId: PIECE_ID, role: null }]);
+  await waitFor(() =>
+    expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/render'))).toBe(true),
+  );
+});
+
+// D5 (Edit look redesign, 1 Dec): a swipe takes a piece off this look only; Undo lives in the toast.
+test('a swipe off the look says Removed from this look, and Undo puts it back', async () => {
+  mockFetch(editRoutes(twoPieces()));
+  await renderWithApi(<LookScreen id={LOOK_ID} />);
+  await fireEvent.press(
+    await screen.findByRole('button', { name: lookbook.rack.remove('Straight jeans') }),
+  );
+  expect(await screen.findByText(lookbook.rack.removed)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: lookbook.rack.open('Straight jeans') })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: ui.undo }));
+  expect(
+    await screen.findByRole('button', { name: lookbook.rack.open('Straight jeans') }),
+  ).toBeTruthy();
 });
 
 test('words sent from a saved look’s prompt are answered on the rack and kept, with no Update look', async () => {

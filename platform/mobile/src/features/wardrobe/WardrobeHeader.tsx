@@ -12,13 +12,18 @@ import {
 } from '@robes/ui-native';
 import { TextInput, View } from 'react-native';
 
-// Owned · Wishlist · Shop: Shop stands disabled until the Shop PRD lands (plan R10). Waiting
-// receipts are announced by the bell, not on the page.
-export type Segment = 'pieces' | 'wishlist';
+// Owned · Wishlist · Shop: Shop stands disabled while its flag is off (look prompt PRD H1).
+// Waiting receipts are announced by the bell, not on the page.
+export type Segment = 'pieces' | 'wishlist' | 'shop';
 const TABS = [copy.segments.owned, copy.segments.wishlist, copy.segments.shop] as const;
 type TabLabel = (typeof TABS)[number];
-const labelOf = (s: Segment): TabLabel =>
-  s === 'pieces' ? copy.segments.owned : copy.segments.wishlist;
+const LABELS: Record<Segment, TabLabel> = {
+  pieces: copy.segments.owned,
+  wishlist: copy.segments.wishlist,
+  shop: copy.segments.shop,
+};
+const segmentOf = (label: TabLabel): Segment =>
+  label === copy.segments.shop ? 'shop' : label === copy.segments.wishlist ? 'wishlist' : 'pieces';
 
 // The tab's pinned toolbar (Front Door PRD rev 3 §7.1): underline tabs with their glyphs and the
 // framed + at the right. Web twin: WardrobeHeader in app/src/components/wardrobe/wardrobe-header.tsx.
@@ -27,23 +32,26 @@ export function HeaderRow({
   onSegment,
   addLabel,
   onAdd,
+  shop = false,
 }: {
   segment: Segment;
   onSegment: (s: Segment) => void;
   addLabel: string;
   onAdd: () => void;
+  // The Shop is open (its flag, GET /me/features).
+  shop?: boolean;
 }) {
   return (
     <Tabs
       items={TABS}
-      value={labelOf(segment)}
-      onChange={(label) => onSegment(label === copy.segments.wishlist ? 'wishlist' : 'pieces')}
+      value={LABELS[segment]}
+      onChange={(label) => onSegment(segmentOf(label))}
       icons={{
         [copy.segments.owned]: 'wardrobe',
         [copy.segments.wishlist]: 'heart',
         [copy.segments.shop]: 'shop',
       }}
-      disabled={[copy.segments.shop]}
+      disabled={shop ? [] : [copy.segments.shop]}
       trailing={
         <IconButton icon="plus" label={addLabel} onPress={onAdd} framed testID="wardrobe-add" />
       }

@@ -2,7 +2,6 @@ import type { PieceImage } from '@robes/contracts';
 import { wardrobe as copy } from '@robes/copy';
 import { nameWithoutBrand, pieceEyebrow } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/native';
-import { shadowNative } from '@robes/tokens';
 import {
   FINE_EDGE,
   fonts,
@@ -191,9 +190,12 @@ export interface RowMeta {
   label: string;
 }
 
-// The row's photo, 52 wide and the row's height, flush left (a piece to find on a dashed edge).
+// The row's photo, 52 × 64 on a radius 8, inset 6 from the card's left edge (Edit look redesign,
+// Piece row states, 1 Dec). The card is white on a fine edge, radius 12, at least 76 tall.
 const THUMB = 52;
-const ROW_HEIGHT = 65;
+const THUMB_HEIGHT = 64;
+const ROW_HEIGHT = 76;
+const TICK = 16;
 
 // ONE piece row for every list of pieces (Front Door canvas 3b, PRD §6.1/§7.2): the Wardrobe's
 // Owned and Wishlist, a look's Rack, the Shop to come. Its own lifted white card (`shadow-row`),
@@ -212,6 +214,7 @@ export function CardRow({
   onOpen,
   openLabel,
   highlight = false,
+  owned = false,
   swipe,
   testID,
 }: {
@@ -231,10 +234,14 @@ export function CardRow({
   openLabel?: string;
   // A row the prompt changed: the warm fill and an ink dot at its edge.
   highlight?: boolean;
+  // Hers, on a look: the sage tick on the thumbnail (Edit look redesign 1 Dec). The Wardrobe's own
+  // rows are all hers and carry none.
+  owned?: boolean;
   swipe?: { text?: string; label: string; onRemove: () => void };
   testID?: string;
 }) {
   const faint = useColor('ink-faint');
+  const onSage = useColor('surface-raised');
   const name = nameWithoutBrand(piece.label, piece.brand);
   const eye = pieceEyebrow({ ...piece, brand: null });
   const eyebrow = [eye.category, role ?? ''].filter(Boolean).join(' · ');
@@ -248,21 +255,33 @@ export function CardRow({
         disabled={!onOpen}
         testID={testID}
         className="flex-row items-center gap-3 pr-3"
-        style={{ minHeight: ROW_HEIGHT }}
+        style={{ minHeight: ROW_HEIGHT, paddingVertical: 6, paddingLeft: 6 }}
       >
-        <View
-          className={`justify-center self-stretch overflow-hidden bg-surface-sunk ${dashed ? 'border border-dashed border-selected-line' : ''}`}
-          style={{ width: THUMB }}
-        >
-          {piece.image ? (
-            <Photo piece={piece} width={THUMB} />
-          ) : (
-            <View className="items-center justify-center" style={{ aspectRatio: 4 / 5 }}>
-              <Text className="text-xs text-ink-muted" style={{ fontFamily: fonts.sans }}>
-                {name.charAt(0)}
-              </Text>
+        <View>
+          <View
+            className="justify-center overflow-hidden rounded-lg bg-surface-sunk"
+            style={{ width: THUMB, height: THUMB_HEIGHT }}
+          >
+            {piece.image ? (
+              <Photo piece={piece} width={THUMB} />
+            ) : (
+              <View className="flex-1 items-center justify-center">
+                <Text className="text-xs text-ink-muted" style={{ fontFamily: fonts.sans }}>
+                  {name.charAt(0)}
+                </Text>
+              </View>
+            )}
+          </View>
+          {owned ? (
+            <View
+              accessibilityElementsHidden
+              testID="card-owned"
+              className="absolute items-center justify-center rounded-pill bg-sage"
+              style={{ width: TICK, height: TICK, right: -4, bottom: -4 }}
+            >
+              <Icon name="check" size={10} color={onSage} />
             </View>
-          )}
+          ) : null}
         </View>
         <View className="flex-1 py-2.5">
           <Text
@@ -309,7 +328,10 @@ export function CardRow({
     </View>
   );
   return (
-    <View className="rounded-[3px] bg-surface-raised" style={shadowNative.row}>
+    <View
+      className={`rounded-xl bg-surface-raised ${dashed ? 'border border-dashed border-warm-line' : 'border-rule-mid'}`}
+      style={dashed ? undefined : { borderWidth: FINE_EDGE }}
+    >
       {highlight ? (
         <View
           accessibilityElementsHidden
@@ -317,12 +339,13 @@ export function CardRow({
           style={{ left: -4, top: '50%', marginTop: -4 }}
         />
       ) : null}
-      <View className="overflow-hidden rounded-[3px]">
+      <View className="overflow-hidden rounded-xl">
         {swipe ? (
           <SwipeRow
             text={swipe.text ?? copy.card.swipeRemove}
             label={swipe.label}
             onAct={swipe.onRemove}
+            className="rounded-xl"
           >
             {face}
           </SwipeRow>
@@ -333,8 +356,7 @@ export function CardRow({
           <View
             className="border-hairline"
             style={{
-              marginLeft: 64,
-              marginRight: 12,
+              paddingHorizontal: 12,
               paddingTop: 9,
               paddingBottom: 10,
               borderTopWidth: FINE_EDGE,
@@ -348,10 +370,10 @@ export function CardRow({
   );
 }
 
-// The list of rows: 3 apart (the canvas's PieceList).
+// The list of rows: 6 apart (Edit look redesign, Piece row states, 1 Dec).
 export function CardRows({ children, testID }: { children: ReactNode; testID?: string }) {
   return (
-    <View style={{ gap: 3 }} {...(testID ? { testID } : {})}>
+    <View style={{ gap: 6 }} {...(testID ? { testID } : {})}>
       {children}
     </View>
   );
@@ -366,11 +388,16 @@ export function CardTile({
   onOpen,
   compact = false,
   onImage,
+  photo,
+  openLabel,
 }: {
   piece: CardPiece;
   status: CardStatus;
   action?: ReactNode;
   onOpen?: () => void;
+  // The Shop's tile: a picture that is not hers (the catalogue's own), and what its tap opens.
+  photo?: ReactNode;
+  openLabel?: string;
   // The Front Door's 3-up tile (PRD rev 3 §2.4): the photograph, the serif name on one line, the
   // meta; no eyebrow.
   compact?: boolean;
@@ -381,13 +408,15 @@ export function CardTile({
     <View className="flex-1 overflow-hidden rounded-soft border border-hairline bg-surface-raised">
       <Pressable
         accessibilityRole={onOpen ? 'button' : undefined}
-        accessibilityLabel={piece.label}
+        accessibilityLabel={openLabel ?? piece.label}
         onPress={onOpen}
         disabled={!onOpen}
       >
         <View className={compact ? 'bg-surface-raised p-1.5' : 'bg-surface-raised p-3.5'}>
           <View className="overflow-hidden rounded-crisp">
-            <Photo piece={piece} width={compact ? 120 : 180} aspect="3:4" fit="contain" />
+            {photo ?? (
+              <Photo piece={piece} width={compact ? 120 : 180} aspect="3:4" fit="contain" />
+            )}
           </View>
           {onImage ? <View className="absolute right-2 bottom-2">{onImage}</View> : null}
         </View>

@@ -10,6 +10,7 @@ import {
 } from '@robes/db';
 import {
   createAnchorRenderer,
+  createChannel3,
   createDayForecast,
   createDestinationWeather,
   createExpoPushSender,
@@ -17,6 +18,7 @@ import {
   createInlineTransport,
   createJobAi,
   createJobBatch,
+  createShopFinder,
   createSqsTransport,
   createTripWeather,
   createWeather,
@@ -78,6 +80,11 @@ async function resolveDatabaseUrl(env: WorkerEnv): Promise<string> {
 async function resolveGeminiKey(env: WorkerEnv): Promise<string | undefined> {
   if (env.GEMINI_API_KEY) return env.GEMINI_API_KEY;
   return env.GEMINI_API_KEY_SECRET_ARN ? readSecret(env.GEMINI_API_KEY_SECRET_ARN) : undefined;
+}
+
+async function resolveChannel3Key(env: WorkerEnv): Promise<string | undefined> {
+  if (env.CHANNEL3_API_KEY) return env.CHANNEL3_API_KEY;
+  return env.CHANNEL3_API_KEY_SECRET_ARN ? readSecret(env.CHANNEL3_API_KEY_SECRET_ARN) : undefined;
 }
 
 async function resolveUnsubKey(env: WorkerEnv): Promise<string | undefined> {
@@ -149,6 +156,16 @@ async function createWorkerContext(): Promise<WorkerContext> {
     storage && (geminiApiKey || env.APP_ENV === 'dev')
       ? createJobAi({ appEnv: env.APP_ENV, geminiApiKey })
       : null;
+  // Real pieces for the ones a styling job proposes (Shop on): only where the catalogue's key is
+  // granted, and only while the `shop` flag is on, read as each job asks.
+  const channel3Key = await resolveChannel3Key(env);
+  const shop = channel3Key
+    ? createShopFinder(
+        createChannel3(channel3Key),
+        () => createRepositories(db).flags.isEnabled('shop'),
+        logger,
+      )
+    : undefined;
   // A product photo (a receipt line's or a pasted link's) goes to the isolated fetcher (SEC-40)
   // with a form presigned for its one key, so the fetcher uploads it holding no rights of its
   // own; in dev the same guarded fetch uploads it here, and it is rendered and read in-process.
@@ -213,6 +230,7 @@ async function createWorkerContext(): Promise<WorkerContext> {
             forecast: createDayForecast(),
             destination: createDestinationWeather(),
             ledger,
+            ...(shop ? { shop } : {}),
           },
           lookRender: {
             ai,
@@ -230,6 +248,7 @@ async function createWorkerContext(): Promise<WorkerContext> {
             suggested: system.suggested,
             lookPrompt: system.lookPrompt,
             ledger,
+            ...(shop ? { shop } : {}),
           },
           receiptRead: {
             ai,

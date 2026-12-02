@@ -2,6 +2,7 @@ import 'server-only';
 import type { Features } from '@robes/contracts';
 import type { FeatureFlag } from '@robes/core';
 import { repos } from './db';
+import { env } from './env';
 
 const TTL_MS = 30_000;
 // Flag values only (no user data), so a short per-instance cache is allowed (SEC-33).
@@ -22,5 +23,7 @@ export function invalidateFlag(key: string): void {
 
 // What GET /me/features answers; server pages read it directly.
 export async function clientFeatures(): Promise<Features> {
-  return { trips: await isFlagEnabled('trips') };
+  const [trips, shop] = await Promise.all([isFlagEnabled('trips'), isFlagEnabled('shop')]);
+  // The Shop needs its catalogue's key as well as its flag: without one its door stays shut.
+  return { trips, shop: shop && env.CHANNEL3_API_KEY !== undefined };
 }

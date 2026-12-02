@@ -85,7 +85,9 @@ describe('cspSources', () => {
     expect(csp).toContain(
       "connect-src 'self' https://media.byrobes.com https://robes-prod-media.s3.eu-west-1.amazonaws.com https://eu.i.posthog.com;",
     );
-    expect(csp).toContain("img-src 'self' data: blob: https://media.byrobes.com;");
+    expect(csp).toContain(
+      "img-src 'self' data: blob: https://media.byrobes.com https://cdn.trychannel3.com;",
+    );
     expect(csp).toContain("script-src 'self' 'nonce-n' 'strict-dynamic';");
   });
 });

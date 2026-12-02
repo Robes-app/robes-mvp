@@ -117,6 +117,60 @@ describe('cutOut', () => {
     expect(out.value.shared).toBe(false);
   });
 
+  it('keeps the piece its own shape, row for row', async () => {
+    // Wide at the top, one narrow leg below: a mask read out of order lets the surface beside
+    // the leg through (1 Dec: a boot cut out as stripes and a ghost of itself).
+    const band: Block = {
+      left: 200,
+      top: 100,
+      width: 300,
+      height: 100,
+      colour: '#404040',
+      item: 1,
+    };
+    const leg: Block = { ...band, top: 200, width: 80, height: 300 };
+    const { photo, lift } = await scene(800, 600, [band, leg]);
+    const out = await cutOut(photo, lift, {
+      route: 'on-device',
+      index: 0,
+      boxes: [{ x: 200 / 800, y: 100 / 600, w: 300 / 800, h: 400 / 600 }],
+    });
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    const meta = await sharp(out.value.cutout).metadata();
+    expect([meta.width, meta.height]).toEqual([300, 400]);
+    for (let y = 120; y < 400; y += 7) {
+      expect((await pixel(out.value.cutout, 40, y))[3]).toBe(255);
+      expect((await pixel(out.value.cutout, 240, y))[3]).toBe(0);
+    }
+    for (let y = 5; y < 95; y += 7) {
+      expect((await pixel(out.value.cutout, 240, y))[3]).toBe(255);
+    }
+  });
+
+  it('cuts a photograph that has its own alpha, as a screenshot does', async () => {
+    const band: Block = {
+      left: 200,
+      top: 100,
+      width: 300,
+      height: 100,
+      colour: '#404040',
+      item: 1,
+    };
+    const leg: Block = { ...band, top: 200, width: 80, height: 300 };
+    const { photo, lift } = await scene(800, 600, [band, leg]);
+    const png = await sharp(photo).ensureAlpha().png().toBuffer();
+    const out = await cutOut(png, lift, {
+      route: 'on-device',
+      index: 0,
+      boxes: [{ x: 200 / 800, y: 100 / 600, w: 300 / 800, h: 400 / 600 }],
+    });
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect((await pixel(out.value.cutout, 40, 300))[3]).toBe(255);
+    expect((await pixel(out.value.cutout, 240, 300))[3]).toBe(0);
+  });
+
   it('gives the drawing step the same piece on white, with no transparency', async () => {
     const { photo, lift } = await scene(800, 600, [TOP]);
     const out = await cutOut(photo, lift, {

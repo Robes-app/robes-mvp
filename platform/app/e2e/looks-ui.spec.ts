@@ -144,9 +144,10 @@ test('a new look is a draft; the look prompt swaps a piece and names what it rep
   // about the change it made (kept over the fixed list, Annie 18 Nov).
   await expect(page.getByText(/^How does (it|the change) look/)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Done.', { exact: false })).toHaveCount(0);
-  // The Swapped pill, its full line the label (docked prompt T3).
+  // A row Robes swapped carries the swapped card's second line, with Undo (Annie, 1 Dec).
+  await expect(page.getByTestId('swapped-for')).toContainText('White wide-leg trouser');
   await expect(
-    page.getByRole('img', { name: 'Swapped in for the white wide-leg trouser' }),
+    page.getByRole('button', { name: 'Undo: put White wide-leg trouser back' }),
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open Dark straight jean' })).toBeVisible();
 
@@ -290,12 +291,8 @@ test('the draft: a swap lands behind Undo, and her photograph joins its image st
   // The old address of a draft still opens it: the one DraftLook, on its page (D14).
   await page.goto(`/look/${draft.id}`);
   await expect(page.getByText('Draft look')).toBeVisible();
-  // L10: the pencil shows the hanger (plan R2); it opens the picker on the row; Swap it in lands
-  // at once; Undo (6 s) puts it back.
-  // Edit mode rocks the cards (Robes MVP 2b), and Playwright only clicks what holds still: this
-  // test is about the swap, so it runs as a browser with Reduce Motion (no rocking) would.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.getByRole('button', { name: 'Edit pieces' }).click();
+  // L10: the row's hanger (no pencil, Edit look redesign 1 Dec) opens the picker on the row; Swap
+  // it in lands at once; Undo (6 s) puts it back.
   await page.getByRole('button', { name: 'Swap White wide-leg trouser' }).click();
   const picker = page.getByTestId('piece-picker');
   await picker.getByRole('button', { name: 'Include Dark straight jean' }).click();

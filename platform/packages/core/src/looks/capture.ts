@@ -19,7 +19,14 @@ export interface FoundPiece {
   material: string | null;
   cropAssetId: string;
   match: { pieceId: string; confidence: number } | null;
+  // Her other pieces it may be, likeliest first (absent on a read from before they were kept).
+  alsoMatches?: readonly string[];
 }
+
+// Her piece a found piece very likely is: a match at or above the threshold, else none (and then
+// her other pieces are none either).
+const suggestedOf = (p: FoundPiece): string | null =>
+  p.match && p.match.confidence >= MATCH_THRESHOLD ? p.match.pieceId : null;
 
 // The read's pieces as rack rows, in the read's order. A match below the threshold is no
 // suggestion: the row reads "No close match in your wardrobe" instead.
@@ -58,8 +65,10 @@ export function captureRows(
             index: p.index,
             cropAssetId: p.cropAssetId,
             material: p.material,
-            suggestedPieceId:
-              p.match && p.match.confidence >= MATCH_THRESHOLD ? p.match.pieceId : null,
+            suggestedPieceId: suggestedOf(p),
+            alsoSuggestedIds: suggestedOf(p)
+              ? [...new Set(p.alsoMatches ?? [])].filter((id) => id !== suggestedOf(p)).slice(0, 4)
+              : [],
           },
         },
       };
@@ -222,4 +231,80 @@ export function captureImage<I extends CropImage>(
   return assetId
     ? { assetId, status: 'pending', width: null, height: null, blurhash: null, renditions: [] }
     : null;
+}
+
+// The pill on a photo draft's image (Edit look redesign, 1 Dec): her model is drawn only when she
+// asks. Dress your model once pieces are found and before the first picture; Update model once a
+// piece is removed, swapped or added after it (filing a found piece keeps the picture current, so
+// it raises nothing); nothing while a picture is being drawn. A hand-built draft dresses as she
+// builds it and a saved look carries Update look at its foot, so neither has a pill.
+export type CapturePill = 'dress' | 'update' | null;
+
+export function capturePill(s: {
+  rows: number;
+  // A picture has been drawn, or asked for, at least once.
+  drawn: boolean;
+  drawing: boolean;
+  stale: boolean;
+}): CapturePill {
+  if (s.rows === 0 || s.drawing) return null;
+  if (!s.drawn) return 'dress';
+  return s.stale ? 'update' : null;
+}
+
+// What her model is being dressed in, one line under "Dressing your model" (design 04): each
+// piece by the last word of its name ("Cream fringe knit" → knit), the first capitalised.
+export function dressingLine(rows: readonly Pick<RackRow, 'name'>[]): string {
+  const words = rows
+    .map((r) => r.name.trim().split(/\s+/).pop()?.toLowerCase() ?? '')
+    .filter(Boolean);
+  const line = words.join(' · ');
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
+// The pieces a read has found so far (its first step, Edit look redesign 02), each with a stable
+// key for its loading row: its category and name, and how many of that name came before it.
+export function foundKeys<P extends { label: string; category: string }>(
+  pieces: readonly P[],
+): { key: string; piece: P }[] {
+  const seen = new Map<string, number>();
+  return pieces.map((piece) => {
+    const id = `${piece.category}:${piece.label}`;
+    const n = seen.get(id) ?? 0;
+    seen.set(id, n + 1);
+    return { key: `${id}:${n}`, piece };
+  });
+}
+
+// Her pieces a found row may be, likeliest first (Looks like your…).
+export function suggestedIds(row: RackRow): string[] {
+  const capture = row.proposal?.capture;
+  return capture?.suggestedPieceId
+    ? [capture.suggestedPieceId, ...(capture.alsoSuggestedIds ?? [])]
+    : [];
+}
+
+// × on Looks like your… (not mine): the piece the strip named goes, and the next likeliest, when
+// the read kept one, stands in its place (Annie, 27 Nov). `shown`: the piece the strip named, when
+// it was not the likeliest (that one is on the rack already, or gone from her wardrobe); it goes
+// with every piece before it.
+export function dismissSuggestion(
+  rows: readonly RackRow[],
+  key: string,
+  shown?: string,
+): RackRow[] {
+  return rows.map((r) => {
+    const capture = r.proposal?.capture;
+    if (r.key !== key || !r.proposal || !capture) return r;
+    const ids = suggestedIds(r);
+    const from = shown ? Math.max(ids.indexOf(shown), 0) : 0;
+    const [next = null, ...rest] = ids.slice(from + 1);
+    return {
+      ...r,
+      proposal: {
+        ...r.proposal,
+        capture: { ...capture, suggestedPieceId: next, alsoSuggestedIds: rest },
+      },
+    };
+  });
 }

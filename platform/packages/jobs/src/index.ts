@@ -87,6 +87,13 @@ export {
   runJob,
 } from './runtime';
 export {
+  type Catalogue,
+  CatalogueError,
+  type CatalogueItem,
+  createChannel3,
+} from './shop/channel3';
+export { createShopFinder, type ShopFinder, type ShopFor } from './shop/find';
+export {
   STALE_UPLOAD_HOURS,
   STALE_UPLOAD_WITHIN_DAYS,
   type StaleUploadsDeps,

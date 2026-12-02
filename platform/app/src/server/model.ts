@@ -381,10 +381,12 @@ export async function renderOnModel(
   const state = await repos.looks.renderState(userId, lookId);
   if (!state) throw new ApiError('not_found');
   // A saved look renders on her model, and so does a draft while she builds it (the composer
-  // dresses the model as pieces land, legacy 2026-09-03); Robes' frame is a look's picture and her
-  // model never replaces it (legacy 2026-10-07).
+  // dresses the model as pieces land, legacy 2026-09-03). A look Robes framed — a suggestion, saved
+  // or not, or a draft Robes made — renders on her too when she asks (Dress your model, Annie
+  // 1 Dec; supersedes legacy 2026-10-07's "her model never replaces it"): Robes' shot is kept and
+  // her model leads once it lands (looks-entity `shot`).
   const look = await repos.looks.get(userId, lookId);
-  if (!look || !['saved', 'draft'].includes(look.status) || look.frameAssetId) {
+  if (!look || !['saved', 'draft', 'suggested'].includes(look.status)) {
     throw new ApiError('conflict');
   }
   const row = await repos.model.get(userId);

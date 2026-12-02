@@ -5,7 +5,9 @@ import {
   type RackRow,
   type RackState,
 } from '@robes/core/looks';
+import { pricePoint } from '@robes/core/shop';
 import type { Look, LookAskInput, LookAskResult, Proposal, UpdateLookInput } from './looks';
+import type { ShopItem } from './shop';
 import type { Piece, Wish } from './wardrobe';
 
 // A look's rack as the clients edit it: her pieces then the proposals, in the formula's order,
@@ -27,6 +29,27 @@ export function pieceRow(
   };
 }
 
+// A piece from the Add Pieces picker's SHOP tab (look prompt PRD H7): on the rack as a piece to
+// find, with its brand, shop, price and the shop's page. Nothing is written until the look is
+// saved, which files it to her wishlist as any proposal (H12).
+export function shopRow(item: ShopItem, key: string = newProposalKey()): RackRow {
+  return proposalRow({
+    key,
+    name: item.name.slice(0, 120),
+    category: item.category,
+    color: '',
+    brand: (item.brand ?? '').slice(0, 60),
+    retailerHint: item.retailer.slice(0, 60),
+    pricePoint: pricePoint(item.price, item.currency),
+    role: null,
+    wishlisted: false,
+    wishlistItemId: null,
+    capture: null,
+    url: item.url,
+    picture: item.image,
+  });
+}
+
 // A wish from the Add Pieces picker's WISHLIST tab (Front Door PRD rev 3 §4.6): on the rack as a
 // proposal that already reads Wishlist, its price along; the look then carries a piece to find.
 export function wishRow(
@@ -36,10 +59,6 @@ export function wishRow(
   >,
   key: string = newProposalKey(),
 ): RackRow {
-  const pricePoint =
-    wish.price !== null && wish.price > 0
-      ? `${wish.currency === 'GBP' ? '£' : wish.currency === 'USD' ? '$' : '€'}${wish.price}`
-      : '';
   return proposalRow({
     key,
     name: wish.label,
@@ -47,7 +66,7 @@ export function wishRow(
     color: wish.color ?? '',
     brand: wish.brand ?? '',
     retailerHint: wish.sourceLabel ?? '',
-    pricePoint: pricePoint.slice(0, 20),
+    pricePoint: pricePoint(wish.price, wish.currency),
     role: null,
     wishlisted: true,
     wishlistItemId: wish.id,

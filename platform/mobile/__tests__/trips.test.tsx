@@ -171,7 +171,7 @@ test('the plan switches to a month and a day opens its page', async () => {
   const dateFrom = `${month0}-14`;
   const dateTo = `${month0}-16`;
   mockFetch({
-    'GET /me/features': { trips: true },
+    'GET /me/features': { trips: true, shop: false },
     'GET /trips': {
       items: [
         {

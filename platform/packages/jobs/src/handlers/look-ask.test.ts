@@ -11,7 +11,11 @@ const JEAN = '33333333-3333-4333-8333-333333333333';
 const NOT_HERS = '44444444-4444-4444-8444-444444444444';
 const CAMI = '55555555-5555-4555-8555-555555555555';
 
-function setup(anchorPieceId: string | null = null, proposals: unknown[] = []) {
+function setup(
+  anchorPieceId: string | null = null,
+  proposals: unknown[] = [],
+  shop?: (...args: unknown[]) => Promise<unknown[]>,
+) {
   const ai = createFakeProvider({ [FEATURE]: (req) => fakeOutput(req.system, req.user) });
   const generateJson = vi.spyOn(ai, 'generateJson');
   const lookPrompt = { notice: vi.fn(async () => true), remember: vi.fn(async () => {}) };
@@ -40,7 +44,8 @@ function setup(anchorPieceId: string | null = null, proposals: unknown[] = []) {
     styling: {
       context: vi.fn(async () => ({
         gender: 'woman',
-        styleDna: {},
+        styleDna: { brands: ['COS'] },
+        shop: { currency: 'EUR', timezone: 'Europe/Dublin', investmentLevel: 'under_500' },
         styleIcons: [],
         closet,
         wishes: [
@@ -68,6 +73,7 @@ function setup(anchorPieceId: string | null = null, proposals: unknown[] = []) {
     } as never,
     lookPrompt,
     ledger,
+    ...(shop ? { shop: shop as never } : {}),
   });
   const writeStage = vi.fn(async () => {});
   const run = (text: string, extra: Record<string, unknown> = {}) =>
@@ -297,6 +303,67 @@ describe('look_ask handler (the look prompt)', () => {
         },
       ],
     });
+  });
+
+  it('with Shop on, a new piece Robes proposes becomes a real one from the catalogue', async () => {
+    const heels = {
+      name: 'Slingback pumps',
+      brand: 'Mango',
+      retailerHint: 'mango.com',
+      pricePoint: '€60',
+      url: 'https://buy.trychannel3.com/heels',
+    };
+    const shop = vi.fn(async (_her: unknown, wanted: unknown) =>
+      (wanted as unknown[]).map(() => heels),
+    );
+    const blank = { name: '', brand: '', retailer_hint: '', price_point: '', category: '' };
+    const said = {
+      data: {
+        intent: 'swap',
+        reply: '',
+        swaps: [],
+        back: [],
+        styled: [],
+        draft: '',
+        rule: '',
+        adds: [
+          { pool_index: 0, ...blank },
+          {
+            pool_index: -1,
+            name: 'Black slingback heels',
+            brand: 'Aeyde',
+            retailer_hint: 'aeyde.com',
+            price_point: '€295',
+            category: 'Shoes',
+          },
+        ],
+      },
+      usage: {},
+    } as never;
+    const on = setup(null, [], shop);
+    on.generateJson.mockResolvedValueOnce(said);
+    await on.run('add high heels', { balance: 'mix' });
+    // Only the new piece is looked for, with what her profile says of her.
+    expect(shop).toHaveBeenCalledWith(
+      {
+        currency: 'EUR',
+        timezone: 'Europe/Dublin',
+        investmentLevel: 'under_500',
+        gender: 'woman',
+        brands: ['COS'],
+      },
+      [expect.objectContaining({ name: 'Black slingback heels', category: 'Shoes' })],
+    );
+    expect(on.answer()).toMatchObject({
+      adds: [{ pieceId: JEAN }, { proposal: { ...heels, category: 'Shoes' } }],
+    });
+
+    // Shop off: nothing is asked of the catalogue.
+    shop.mockClear();
+    const off = setup(null, [], shop);
+    off.generateJson.mockResolvedValueOnce(said);
+    await off.run('add high heels', { balance: 'owned' });
+    expect(shop).not.toHaveBeenCalled();
   });
 
   it('refuses a look that isn’t hers and bad input', async () => {

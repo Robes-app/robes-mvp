@@ -1,6 +1,7 @@
 'use client';
 
 import { queryKeys, useApi, useApiMutation } from '@robes/api-client/react';
+import { shopPictureImage } from '@robes/contracts';
 import { wardrobe as copy, lookbook } from '@robes/copy';
 import { shopName } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/web';
@@ -51,7 +52,7 @@ export function ProposalDetail({ lookId, pieceKey }: { lookId: string; pieceKey:
     );
   }
   if (!proposal) return <Text tone="muted">{lookbook.pieceToFind.gone}</Text>;
-  const image = look.proposalImages?.[pieceKey] ?? null;
+  const image = look.proposalImages?.[pieceKey] ?? shopPictureImage(proposal.picture);
   const shop = proposal.retailerHint || shopName(proposal.url);
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col lg:max-w-none">

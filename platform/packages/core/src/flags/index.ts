@@ -38,10 +38,13 @@ export const ADDED_FEATURE_FLAGS = {
     enabled: false,
     description: 'Retired: home as the OOTD diary ships to every client',
   },
+  // 20261130120000_shop_flag: the Shop's search (look prompt PRD H), off until its catalogue key
+  // is set in an environment and an admin opens it.
+  shop: { enabled: false, description: 'The Shop: search pieces to buy (GET /shop/search)' },
 } as const;
 
 export type FeatureFlag = keyof typeof FEATURE_FLAGS | keyof typeof ADDED_FEATURE_FLAGS;
 
 // Flags the clients read to show or hide doors (GET /me/features).
-export const CLIENT_FLAGS = ['trips'] as const satisfies readonly FeatureFlag[];
+export const CLIENT_FLAGS = ['trips', 'shop'] as const satisfies readonly FeatureFlag[];
 export type ClientFlag = (typeof CLIENT_FLAGS)[number];

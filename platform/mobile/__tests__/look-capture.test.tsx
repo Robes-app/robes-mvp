@@ -1,8 +1,9 @@
-import { lookbook, wardrobe } from '@robes/copy';
+import { lookbook, ui } from '@robes/copy';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { LookCapture } from '../src/features/capture/LookCapture';
 import { DraftLook } from '../src/features/looks/DraftLook';
+import { handFoundWish } from '../src/features/looks/found-wish';
 import { errorReply, mockFetch, renderWithApi } from './support/api';
 import { ASSET_ID, JOB_ID, LOOK_ID, look, piece } from './support/fixtures';
 import { mockRouter } from './support/router';
@@ -238,38 +239,37 @@ test('a refused camera says how to allow it; her photos still work', async () =>
   expect(await screen.findByTestId('capture-review')).toBeTruthy();
 });
 
-test('a draft from her photo: the Find the pieces card, and Skip keeps just the photo', async () => {
+// 01 (Edit look redesign, 1 Dec): one dashed card under the tabs, optional; she can leave at any
+// time and the look keeps her photo.
+test('a draft from her photo: the Find the pieces card, optional, and no Skip', async () => {
   const calls = mockFetch(draftRoutes(captured({ photo: PHOTO, image: PHOTO })));
   await renderWithApi(
     <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
   );
   expect(await screen.findByTestId('capture-rack-ask')).toBeTruthy();
   expect(screen.getByText(copy.card.title)).toBeTruthy();
-  expect(screen.getByText(copy.card.sub)).toBeTruthy();
+  expect(screen.getByText(copy.card.eyebrow)).toBeTruthy();
+  expect(screen.getByText(copy.card.later)).toBeTruthy();
+  expect(screen.queryByTestId('capture-skip')).toBeNull();
   // The photograph and its rack: no prompt card, no Generate.
   expect(screen.queryByTestId('styling-card')).toBeNull();
   expect(screen.queryByTestId('prompt-send')).toBeNull();
-  await fireEvent.press(screen.getByTestId('capture-skip'));
-  expect(await screen.findByTestId('capture-rack-photo')).toBeTruthy();
-  expect(screen.getByText(copy.card.later)).toBeTruthy();
-  expect(screen.queryByTestId('capture-skip')).toBeNull();
   expect(calls.some((c) => c.path.endsWith('/pieces/find'))).toBe(false);
 });
 
-test('an untouched photo closes without a question and is let go', async () => {
+test('an untouched photo closes without a question and keeps the look', async () => {
+  const onClose = jest.fn();
   const calls = mockFetch({ ...draftRoutes(), [`DELETE /looks/${LOOK_ID}`]: { ok: true } });
-  await renderWithApi(
-    <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
-  );
+  await renderWithApi(<DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={onClose} />);
   await screen.findByTestId('capture-rack-ask');
   await fireEvent.press(screen.getByTestId('draft-close'));
-  await act(async () => {
-    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
-  });
+  expect(onClose).toHaveBeenCalledTimes(1);
   expect(screen.queryByText(copy.discard.title)).toBeNull();
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
 });
 
-test('Find the pieces: a row per piece; the suggestion matches in one tap; Remove has Undo', async () => {
+// in the toast.
+test('Find the pieces: a row per piece, each its hanger +; Looks like your… links in one tap; a swipe has Undo', async () => {
   const calls = mockFetch(draftRoutes());
   await renderWithApi(
     <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
@@ -279,11 +279,10 @@ test('Find the pieces: a row per piece; the suggestion matches in one tap; Remov
   expect(screen.getByText('Cropped sweatshirt')).toBeTruthy();
   expect(screen.getByText('Leggings')).toBeTruthy();
   expect(screen.getByText('Running trainers')).toBeTruthy();
-  // Two rows have no close match; the trainers look like hers.
-  expect(screen.getAllByText(copy.row.noMatch)).toHaveLength(2);
+  // No brand known: "From your photo". One hanger + per row; the trainers look like hers.
+  expect(screen.getAllByText(copy.row.fromPhoto)).toHaveLength(3);
+  expect(screen.getAllByTestId(/^capture-file-/)).toHaveLength(3);
   expect(screen.getByText(copy.row.looksLike)).toBeTruthy();
-  expect(screen.getAllByRole('button', { name: copy.row.match })).toHaveLength(3);
-  expect(screen.getAllByRole('button', { name: copy.row.add })).toHaveLength(3);
   const written = () =>
     calls.filter((c) => c.method === 'PATCH').at(-1)?.body as {
       pieces: Array<{ pieceId: string }>;
@@ -292,37 +291,132 @@ test('Find the pieces: a row per piece; the suggestion matches in one tap; Remov
   await waitFor(() => expect(written()?.proposals).toHaveLength(3));
   expect(written().proposals[2]?.capture).toMatchObject({ readId: JOB_ID, index: 2 });
 
-  // One tap on the suggestion files the row as her piece.
-  await fireEvent.press(screen.getByRole('button', { name: copy.row.quick }));
+  // The tick on Looks like your… files the row as her piece.
+  await fireEvent.press(
+    screen.getByRole('button', { name: copy.row.isMine('White running shoes') }),
+  );
   await waitFor(() => expect(written().pieces).toEqual([{ pieceId: SHOES, role: null }]));
   expect(written().proposals.map((p) => p.name)).toEqual(['Cropped sweatshirt', 'Leggings']);
   expect(await screen.findByText('White running shoes')).toBeTruthy();
   expect(screen.queryByText('Running trainers')).toBeNull();
 
-  // Remove hides a row behind Undo, which puts it back.
-  const [removeTop] = screen.getAllByRole('button', { name: copy.row.remove });
-  await fireEvent.press(removeTop as never);
-  expect(await screen.findByText(copy.removed(1))).toBeTruthy();
+  // A swipe takes a row off the look; Undo in the toast puts it back.
+  await fireEvent.press(
+    screen.getByRole('button', { name: lookbook.rack.remove('Cropped sweatshirt') }),
+  );
+  expect(await screen.findByText(copy.sheet.removed)).toBeTruthy();
   expect(screen.queryByText('Cropped sweatshirt')).toBeNull();
-  await fireEvent.press(screen.getByTestId('capture-undo'));
+  await fireEvent.press(screen.getByRole('button', { name: ui.undo }));
   expect(await screen.findByText('Cropped sweatshirt')).toBeTruthy();
-  expect(screen.queryByText(copy.removed(1))).toBeNull();
   await waitFor(() => expect(written().proposals).toHaveLength(2));
 });
 
-// D1 (Annie, 26 Nov): finding the pieces draws her model wearing all of them, nothing filed.
+// Annie, 1 Dec: the read takes up to a minute, so the photo says what Robes is doing (design 02).
+test('while the pieces are found, the photo says Finding the pieces and the rows name them', async () => {
+  mockFetch({
+    ...draftRoutes(),
+    [`GET /jobs/${JOB_ID}`]: {
+      id: JOB_ID,
+      kind: 'wardrobe_pieces',
+      status: 'running',
+      stage: 'text',
+      output: { foundPieces: [{ label: 'Cream fringe knit', category: 'Tops' }] },
+      error: null,
+      cancelRequested: false,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+      finishedAt: null,
+    },
+  });
+  await renderWithApi(
+    <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
+  );
+  await fireEvent.press(await screen.findByTestId('capture-find'));
+  expect(await screen.findByText(lookbook.draft.findingPieces)).toBeTruthy();
+  // Edit look redesign 02: a row names its piece as soon as the read does.
+  expect(await screen.findByText('Cream fringe knit')).toBeTruthy();
+  expect(screen.getAllByTestId('capture-finding-named')).toHaveLength(1);
+});
+
+// Annie, 27 Nov (ported from PR 281): × says it isn't that one, and her next likeliest piece, when
+// the read kept one, takes its place.
+test('× on Looks like your… offers her next likeliest piece', async () => {
+  const BOOTS = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const boots = piece({ id: BOOTS, label: 'Grey trail runners', category: 'Shoes', image: null });
+  const routes = draftRoutes();
+  const job = routes[`GET /jobs/${JOB_ID}`] as { output: { readPieces: unknown[] } };
+  mockFetch({
+    ...routes,
+    'GET /wardrobe/items': { items: [shoes, boots], nextCursor: null },
+    [`GET /jobs/${JOB_ID}`]: {
+      ...job,
+      output: {
+        ...job.output,
+        readPieces: [
+          READ[0],
+          READ[1],
+          readPiece(2, 'Running trainers', 'Shoes', {
+            match: { pieceId: SHOES, confidence: 0.8 },
+            alsoMatches: [BOOTS],
+          }),
+        ],
+      },
+    },
+  });
+  await renderWithApi(
+    <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
+  );
+  await fireEvent.press(await screen.findByTestId('capture-find'));
+  await screen.findByTestId('capture-rack-rack');
+  await fireEvent.press(
+    await screen.findByRole('button', { name: copy.row.notMine('White running shoes') }),
+  );
+  expect(await screen.findByText('Grey trail runners')).toBeTruthy();
+  expect(screen.getByRole('button', { name: copy.row.isMine('Grey trail runners') })).toBeTruthy();
+});
+
+test('× on Looks like your… hides the suggestion and files nothing', async () => {
+  const calls = mockFetch(draftRoutes());
+  await renderWithApi(
+    <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
+  );
+  await fireEvent.press(await screen.findByTestId('capture-find'));
+  await screen.findByTestId('capture-rack-rack');
+  await fireEvent.press(
+    screen.getByRole('button', { name: copy.row.notMine('White running shoes') }),
+  );
+  expect(screen.queryByText(copy.row.looksLike)).toBeNull();
+  expect(screen.getByText('Running trainers')).toBeTruthy();
+  expect(
+    calls.some(
+      (c) => c.method === 'PATCH' && ((c.body as { pieces?: unknown[] }).pieces?.length ?? 0) > 0,
+    ),
+  ).toBe(false);
+});
+
+// D1 (Annie, 26 Nov): her model wears every piece found, nothing filed. Edit look redesign
+// (1 Dec): it is drawn only when she taps the pill on the image.
 const RENDER = { [`POST /looks/${LOOK_ID}/render`]: { jobId: JOB_ID, status: 'queued' } };
 const renders = (calls: ReturnType<typeof mockFetch>) =>
   calls.filter((c) => c.method === 'POST' && c.path.endsWith(`/looks/${LOOK_ID}/render`));
 
-test('the pieces found on a captured draft dress her model once, written first, nothing filed', async () => {
+test('the pieces found on a captured draft wait for Dress your model, then dress her once, nothing filed', async () => {
   const calls = mockFetch({ ...draftRoutes(), ...RENDER });
   await renderWithApi(
     <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
   );
   await fireEvent.press(await screen.findByTestId('capture-find'));
   await screen.findByTestId('capture-rack-rack');
+  await act(() => new Promise((r) => setTimeout(r, 1500)));
+  expect(renders(calls)).toHaveLength(0);
+  await fireEvent.press(await screen.findByTestId('model-pill-dress'));
   await waitFor(() => expect(renders(calls)).toHaveLength(1));
+  // Her model takes the frame as it lands: it becomes the record (Annie, 1 Dec).
+  await waitFor(() =>
+    expect(
+      calls.some((c) => c.method === 'PATCH' && (c.body as { record?: string }).record === 'model'),
+    ).toBe(true),
+  );
   // The rack holding every found piece was written before the picture was asked for.
   const draw = calls.indexOf(renders(calls)[0] as never);
   const write = calls.findIndex(
@@ -335,7 +429,7 @@ test('the pieces found on a captured draft dress her model once, written first, 
 
 // Annie, 26 Nov: filing a found piece keeps the picture current (the server carries it), and any
 // other change after the first picture dresses her model exactly as on a draft built by hand.
-test('after its first picture a captured draft is dressed as a hand-built one; filing draws nothing', async () => {
+test('after its first picture a change raises Update model; filing raises nothing', async () => {
   const routes = draftRoutes();
   const patch = routes[`PATCH /looks/${LOOK_ID}`] as (init: RequestInit) => ReturnType<typeof look>;
   let drawn = false;
@@ -363,6 +457,7 @@ test('after its first picture a captured draft is dressed as a hand-built one; f
   );
   await fireEvent.press(await screen.findByTestId('capture-find'));
   await screen.findByTestId('capture-rack-rack');
+  await fireEvent.press(await screen.findByTestId('model-pill-dress'));
   await waitFor(() => expect(renders(calls)).toHaveLength(1));
   const found = calls.find(
     (c) => c.method === 'PATCH' && (c.body as { proposals?: unknown[] }).proposals?.length === 3,
@@ -370,7 +465,9 @@ test('after its first picture a captured draft is dressed as a hand-built one; f
   const trainers = found.proposals.find((p) => p.name === 'Running trainers')?.key;
 
   // Matched to her shoes: the write says what was filed, and the model is not drawn again.
-  await fireEvent.press(screen.getByRole('button', { name: copy.row.quick }));
+  await fireEvent.press(
+    screen.getByRole('button', { name: copy.row.isMine('White running shoes') }),
+  );
   await waitFor(() =>
     expect(calls.filter((c) => c.method === 'PATCH').at(-1)?.body).toMatchObject({
       pieces: [{ pieceId: SHOES, role: null }],
@@ -379,10 +476,13 @@ test('after its first picture a captured draft is dressed as a hand-built one; f
   );
   await act(() => new Promise((r) => setTimeout(r, 1500)));
   expect(renders(calls)).toHaveLength(1);
+  expect(screen.queryByTestId('model-pill-update')).toBeNull();
 
-  // A found piece taken off is a change: the model is dressed again, with no Save.
-  const [removeTop] = screen.getAllByRole('button', { name: copy.row.remove });
-  await fireEvent.press(removeTop as never);
+  // A found piece taken off is a change: Update model shows, and draws only when she taps it.
+  await fireEvent.press(
+    screen.getByRole('button', { name: lookbook.rack.remove('Cropped sweatshirt') }),
+  );
+  await fireEvent.press(await screen.findByTestId('model-pill-update'));
   await waitFor(() => expect(renders(calls)).toHaveLength(2), { timeout: 4000 });
 });
 
@@ -395,14 +495,13 @@ test('a captured photo whose pieces are never found is never drawn', async () =>
   await renderWithApi(
     <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
   );
-  await fireEvent.press(await screen.findByTestId('capture-skip'));
-  await screen.findByTestId('capture-rack-photo');
+  await screen.findByTestId('capture-rack-ask');
   await fireEvent.press(screen.getByTestId('draft-done'));
   await waitFor(() => expect(calls.some((c) => c.path.endsWith('/save'))).toBe(true));
   expect(renders(calls)).toHaveLength(0);
 });
 
-test('the pieces found on a saved look are kept and drawn at once, with no Update look', async () => {
+test('the pieces found on a saved look are kept at once and drawn only when she asks', async () => {
   const saved = captured({ status: 'saved', photo: PHOTO, image: PHOTO });
   const routes = draftRoutes(saved);
   const calls = mockFetch({
@@ -417,34 +516,65 @@ test('the pieces found on a saved look are kept and drawn at once, with no Updat
   await fireEvent.press(await screen.findByTestId('capture-find'));
   // On a saved look the found pieces join its own rack.
   expect(await screen.findByText('Cropped sweatshirt')).toBeTruthy();
-  await waitFor(() => expect(renders(calls)).toHaveLength(1));
-  expect(
-    (calls.find((c) => c.method === 'PATCH')?.body as { proposals?: unknown[] } | undefined)
-      ?.proposals,
-  ).toHaveLength(3);
-  expect(screen.queryByText(lookbook.draftLook.update)).toBeNull();
+  await waitFor(() =>
+    expect(
+      (calls.find((c) => c.method === 'PATCH')?.body as { proposals?: unknown[] } | undefined)
+        ?.proposals,
+    ).toHaveLength(3),
+  );
+  await act(() => new Promise((r) => setTimeout(r, 1500)));
+  expect(renders(calls)).toHaveLength(0);
+  // A saved look carries no pill on its image.
+  expect(screen.queryByTestId('model-pill-dress')).toBeNull();
 });
 
-test('Match to piece opens the picker as Match to your wardrobe, the suggestion ticked', async () => {
-  const calls = mockFetch(draftRoutes());
+// 03a, the found-piece sheet (Edit look redesign, 1 Dec): the hanger + opens it on the piece.
+const openSheet = async (name: string) => {
+  await fireEvent.press(await screen.findByRole('button', { name: copy.row.file(name) }));
+  expect(await screen.findByTestId('found-sheet')).toBeTruthy();
+};
+
+test('Add to wardrobe files the found piece at once; Undo puts the row back and lets it go', async () => {
+  const leggings = piece({ id: SHOES, label: 'Leggings', category: 'Bottoms' });
+  const calls = mockFetch({
+    ...draftRoutes(),
+    [`POST /wardrobe/photo-reads/${JOB_ID}/pieces`]: leggings,
+    [`DELETE /wardrobe/items/${SHOES}`]: { id: SHOES, deleted: true },
+  });
   await renderWithApi(
     <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
   );
   await fireEvent.press(await screen.findByTestId('capture-find'));
   await screen.findByTestId('capture-rack-rack');
-  const match = screen.getAllByRole('button', { name: copy.row.match });
-  await fireEvent.press(match[2] as never);
-  expect(await screen.findByText(copy.match.title)).toBeTruthy();
-  const confirm = await screen.findByTestId('picker-confirm');
-  expect(screen.getByText(copy.match.cta)).toBeTruthy();
-  await waitFor(() => expect(confirm).toBeEnabled());
-  await fireEvent.press(confirm);
+  await openSheet('Leggings');
+  await fireEvent.press(screen.getByTestId('found-wardrobe'));
+  await waitFor(() =>
+    expect(calls.find((c) => c.path.endsWith('/pieces'))?.body).toEqual({ index: 1 }),
+  );
+  expect(await screen.findByText(copy.sheet.added)).toBeTruthy();
   await waitFor(() =>
     expect(
       (calls.filter((c) => c.method === 'PATCH').at(-1)?.body as { pieces?: unknown[] } | undefined)
         ?.pieces,
     ).toEqual([{ pieceId: SHOES, role: null }]),
   );
+  await fireEvent.press(screen.getByRole('button', { name: ui.undo }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
+  await waitFor(() => expect(screen.getAllByTestId(/^capture-row-/)).toHaveLength(3));
+});
+
+test('Swap for one of mine opens the swap picker on the row', async () => {
+  mockFetch(draftRoutes());
+  await renderWithApi(
+    <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
+  );
+  await fireEvent.press(await screen.findByTestId('capture-find'));
+  await screen.findByTestId('capture-rack-rack');
+  await openSheet('Leggings');
+  await fireEvent.press(screen.getByTestId('found-swap'));
+  expect(
+    await screen.findByText(lookbook.draftLook.picker.swapTitle('Leggings'.toLowerCase())),
+  ).toBeTruthy();
 });
 
 const WISH = '88888888-8888-4888-8888-888888888888';
@@ -474,76 +604,39 @@ const lastProposals = (calls: ReturnType<typeof mockFetch>) =>
       | undefined
   )?.proposals;
 
-test('Match to your wardrobe takes a wish from WISHLIST: it stands in the row as a piece to find', async () => {
+// 03b–03c (Edit look redesign, 1 Dec): Add to wishlist runs Review piece on the found piece,
+// which files the wish and hands it back; the look files the row as that wish, behind Undo.
+test('Add to wishlist opens Review piece on the found piece; the wish it hands back takes the row', async () => {
   const calls = mockFetch({
     ...draftRoutes(),
-    'GET /wishlist/items': { items: [wishOf()], nextCursor: null },
+    [`DELETE /wishlist/items/${WISH}`]: { id: WISH, deleted: true },
   });
   await renderWithApi(
     <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
   );
   await fireEvent.press(await screen.findByTestId('capture-find'));
   await screen.findByTestId('capture-rack-rack');
-  const [matchTop] = screen.getAllByRole('button', { name: copy.row.match });
-  await fireEvent.press(matchTop as never);
-  // WISHLIST is open while matching (TestFlight 20 Nov).
-  const tab = await screen.findByRole('tab', { name: wardrobe.segments.wishlist });
-  expect(tab.props.accessibilityState?.disabled).not.toBe(true);
-  await fireEvent.press(tab);
-  await fireEvent.press(
-    await screen.findByRole('checkbox', {
-      name: lookbook.draftLook.picker.pickWish('Black leather biker jacket'),
-    }),
-  );
-  await fireEvent.press(screen.getByTestId('picker-confirm'));
-  await waitFor(() =>
-    expect(lastProposals(calls)?.[0]).toMatchObject({
-      name: 'Black leather biker jacket',
-      wishlistItemId: WISH,
-    }),
-  );
-  expect(lastProposals(calls)?.map((p) => p.name)).toEqual([
-    'Black leather biker jacket',
-    'Leggings',
-    'Running trainers',
-  ]);
-});
-
-test('the + on WISHLIST while matching saves the found piece as a new wish, on the rack', async () => {
-  const calls = mockFetch({
-    ...draftRoutes(),
-    [`POST /wardrobe/photo-reads/${JOB_ID}/wishes`]: wishOf({ label: 'Leggings' }),
+  const found = calls.find(
+    (c) => c.method === 'PATCH' && (c.body as { proposals?: unknown[] }).proposals?.length === 3,
+  )?.body as { proposals: Array<{ key: string; name: string }> };
+  const leggings = found.proposals.find((p) => p.name === 'Leggings')?.key as string;
+  await openSheet('Leggings');
+  await fireEvent.press(screen.getByTestId('found-wishlist'));
+  expect(mockRouter.push).toHaveBeenCalledWith({
+    pathname: '/wardrobe/review',
+    params: {
+      to: 'wishlist',
+      found: JSON.stringify({ readId: JOB_ID, index: 1, key: leggings, lookId: LOOK_ID }),
+    },
   });
-  await renderWithApi(
-    <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
-  );
-  await fireEvent.press(await screen.findByTestId('capture-find'));
-  await screen.findByTestId('capture-rack-rack');
-  const match = screen.getAllByRole('button', { name: copy.row.match });
-  await fireEvent.press(match[1] as never);
-  await fireEvent.press(await screen.findByRole('tab', { name: wardrobe.segments.wishlist }));
-  await fireEvent.press(
-    await screen.findByRole('button', { name: lookbook.draftLook.picker.addWish }),
-  );
-  await waitFor(() =>
-    expect(calls.find((c) => c.path.endsWith('/wishes'))?.body).toEqual({ index: 1 }),
-  );
+  // Back from Review piece with the wish: the row is the wish, and Undo lets it go.
+  handFoundWish(leggings, wishOf({ label: 'Leggings' }) as never);
+  await fireEvent.press(screen.getByRole('tab', { name: lookbook.savedLook.tabs.details }));
+  await fireEvent.press(screen.getByRole('tab', { name: lookbook.savedLook.tabs.pieces }));
   await waitFor(() => expect(lastProposals(calls)?.[1]?.wishlistItemId).toBe(WISH));
-});
-
-test('the + on OWNED while matching opens Add your pieces, not the found piece', async () => {
-  mockFetch({ ...draftRoutes(), 'GET /inbox': { items: [], count: 0 } });
-  await renderWithApi(
-    <DraftLook id={LOOK_ID} day={DAY} presentation="sheet" onClose={jest.fn()} />,
-  );
-  await fireEvent.press(await screen.findByTestId('capture-find'));
-  await screen.findByTestId('capture-rack-rack');
-  const [matchTop] = screen.getAllByRole('button', { name: copy.row.match });
-  await fireEvent.press(matchTop as never);
-  await fireEvent.press(await screen.findByTestId('picker-add-new'));
-  // A piece she owns and has not logged yet: Photo files it and it takes the found row.
-  expect(await screen.findByTestId('add-pieces-sheet')).toBeTruthy();
-  expect(screen.queryByTestId('capture-new-piece')).toBeNull();
+  expect(await screen.findByText(copy.sheet.wished)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: ui.undo }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
 });
 
 test('a read that fails says so with Retry, and the photo is kept', async () => {

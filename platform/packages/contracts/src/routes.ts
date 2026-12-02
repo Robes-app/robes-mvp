@@ -129,6 +129,7 @@ import {
   UpdatePlanEntryInput,
 } from './plan';
 import { CreateShareInput, Share, SharedLook, ShareParams } from './shares';
+import { ShopResults, ShopSearchInput, ShopWishInput } from './shop';
 import { TagList, TagParams } from './tags';
 import {
   DailyItemParams,
@@ -1127,6 +1128,22 @@ export const routes = {
     auth: 'user',
     input: PlaceSearchInput,
     output: PlaceHits,
+  },
+  // The Shop's search: pieces to buy for her words, within her investment level.
+  'shop.search': {
+    method: 'GET',
+    path: '/shop/search',
+    auth: 'user',
+    input: ShopSearchInput,
+    output: ShopResults,
+  },
+  // The heart on a Shop piece: filed to her wishlist from the catalogue's own record of it.
+  'shop.wish': {
+    method: 'POST',
+    path: '/shop/wishes',
+    auth: 'user',
+    input: ShopWishInput,
+    output: Wish,
   },
   // Naturally idempotent: sharing a look again returns its existing link.
   'shares.create': {

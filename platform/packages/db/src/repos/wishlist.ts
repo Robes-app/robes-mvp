@@ -1,5 +1,6 @@
 import { resolveTaxonomy } from '@robes/core';
 import { shade } from '@robes/core/colour';
+import { shopPicture } from '@robes/core/shop';
 import { type Insertable, sql, type Updateable } from 'kysely';
 import type { Db } from '../client';
 import type { WishlistItems } from '../database.types';
@@ -27,6 +28,7 @@ export const WISH_COLUMNS = [
   'sourceType',
   'sourceLabel',
   'sourceUrl',
+  'pictureUrl',
   'createdAt',
   'updatedAt',
 ] as const;
@@ -49,6 +51,9 @@ export interface WishFields {
   sourceLabel?: string | null;
 }
 
+// The catalogue's picture of a piece from the Shop: Robes' own to set, never part of her edits.
+type ShopFields = { category?: string; pictureUrl?: string | null };
+
 // Same rule as pieces: the taxonomy decides the legacy category.
 function withTaxonomy(fields: WishFields): Updateable<WishlistItems> {
   const out: Updateable<WishlistItems> = { ...fields };
@@ -67,15 +72,17 @@ function withTaxonomy(fields: WishFields): Updateable<WishlistItems> {
 export function insertWish(
   db: Db,
   userId: UserId,
-  wish: WishFields & { label: string; category?: string; imageAssetId?: string | null },
+  wish: WishFields & ShopFields & { label: string; imageAssetId?: string | null },
 ) {
-  const { category, ...fields } = wish;
+  const { category, pictureUrl, ...fields } = wish;
   const values: Insertable<WishlistItems> = {
     ...(category ? { category } : {}),
     ...withTaxonomy(fields),
     userId,
     label: wish.label,
     imageAssetId: wish.imageAssetId ?? null,
+    // Only an address on the catalogue's CDN is kept (`shopPicture`).
+    pictureUrl: shopPicture(pictureUrl),
     sourceType: wish.sourceUrl ? 'url' : 'photo',
   };
   return db
@@ -114,7 +121,11 @@ export function wishlistRepo(db: Db) {
         .executeTakeFirst();
     },
 
-    create(userId: UserId, wish: WishFields & { label: string; imageAssetId?: string | null }) {
+    // `category` is Robes' own (a piece from the Shop); her request never names one.
+    create(
+      userId: UserId,
+      wish: WishFields & ShopFields & { label: string; imageAssetId?: string | null },
+    ) {
       return insertWish(db, userId, wish);
     },
 

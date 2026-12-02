@@ -9,7 +9,8 @@
     "notify": "tsx --env-file-if-exists=../app/.env.local src/cli/notify.ts",
     "batch:tick": "tsx --env-file-if-exists=../app/.env.local src/cli/batch-tick.ts",
     "receipt:ingest": "tsx --env-file-if-exists=../app/.env.local src/cli/receipt-ingest.ts",
-    "detail:reread": "tsx --env-file-if-exists=../app/.env.local src/cli/detail-reread.ts"
+    "detail:reread": "tsx --env-file-if-exists=../app/.env.local src/cli/detail-reread.ts",
+    "cutout:recut": "tsx --env-file-if-exists=../app/.env.local src/cli/cutout-recut.ts"
   },
   "dependencies": {
     "@aws-sdk/client-secrets-manager": "3.1138.0",

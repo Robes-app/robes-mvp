@@ -2,17 +2,22 @@ import { describe, expect, it } from 'vitest';
 import {
   captureEyebrow,
   captureImage,
+  capturePill,
   captureRows,
   captureStage,
   cropReads,
   cropsLanding,
+  dismissSuggestion,
+  dressingLine,
   type FoundPiece,
   filedCount,
   fileRow,
   filesOnly,
+  foundKeys,
   isCaptureRow,
   removeRow,
   restoreRows,
+  suggestedIds,
 } from './capture';
 import type { RackRow } from './index';
 
@@ -228,5 +233,91 @@ describe('found rows and their crops', () => {
     });
     expect(captureImage(top, undefined, crop('failed'))).toBeNull();
     expect(captureImage(hers(), undefined, undefined)).toBeNull();
+  });
+});
+
+describe('capturePill', () => {
+  const base = { rows: 3, drawn: false, drawing: false, stale: false };
+  it('shows nothing before pieces are found', () => {
+    expect(capturePill({ ...base, rows: 0 })).toBeNull();
+  });
+  it('asks to dress her model before the first picture', () => {
+    expect(capturePill(base)).toBe('dress');
+  });
+  it('shows nothing while a picture is drawn', () => {
+    expect(capturePill({ ...base, drawing: true })).toBeNull();
+    expect(capturePill({ ...base, drawn: true, stale: true, drawing: true })).toBeNull();
+  });
+  it('offers Update model only once the picture is behind', () => {
+    expect(capturePill({ ...base, drawn: true })).toBeNull();
+    expect(capturePill({ ...base, drawn: true, stale: true })).toBe('update');
+  });
+});
+
+describe('dressingLine', () => {
+  it('names each piece by its last word', () => {
+    expect(
+      dressingLine([
+        { name: 'Cream fringe knit' },
+        { name: 'Black midi skirt' },
+        { name: 'Boots' },
+      ]),
+    ).toBe('Knit · skirt · boots');
+  });
+  it('is empty with no pieces', () => {
+    expect(dressingLine([])).toBe('');
+  });
+});
+
+describe('foundKeys', () => {
+  it('keys each piece found so far, two of one name apart', () => {
+    const keys = foundKeys([
+      { label: 'Gold hoop', category: 'Accessories' },
+      { label: 'Black boot', category: 'Shoes' },
+      { label: 'Gold hoop', category: 'Accessories' },
+    ]).map((k) => k.key);
+    expect(keys).toEqual([
+      'Accessories:Gold hoop:0',
+      'Shoes:Black boot:0',
+      'Accessories:Gold hoop:1',
+    ]);
+  });
+});
+
+describe('her next likeliest pieces (Looks like your…, Annie 27 Nov)', () => {
+  const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const close = { pieceId: A, confidence: 0.9 };
+
+  it('carries the read’s other matches behind the likeliest, once each, and none without a match', () => {
+    const [row] = captureRows(
+      READ,
+      [found(0, { match: close, alsoMatches: [B, A, B, C] })],
+      keys(),
+    );
+    expect(row?.proposal?.capture?.alsoSuggestedIds).toEqual([B, C]);
+    expect(suggestedIds(row as RackRow)).toEqual([A, B, C]);
+    const [none] = captureRows(
+      READ,
+      [found(0, { match: { pieceId: A, confidence: 0.2 }, alsoMatches: [B] })],
+      keys(),
+    );
+    expect(suggestedIds(none as RackRow)).toEqual([]);
+  });
+
+  it('× moves to the next likeliest, then to none', () => {
+    const rows = captureRows(READ, [found(0, { match: close, alsoMatches: [B] })], keys());
+    const key = rows[0]?.key as string;
+    const once = dismissSuggestion(rows, key);
+    expect(suggestedIds(once[0] as RackRow)).toEqual([B]);
+    const twice = dismissSuggestion(once, key);
+    expect(suggestedIds(twice[0] as RackRow)).toEqual([]);
+  });
+
+  it('× on a piece shown past the likeliest drops it and every one before it', () => {
+    const rows = captureRows(READ, [found(0, { match: close, alsoMatches: [B, C] })], keys());
+    const key = rows[0]?.key as string;
+    expect(suggestedIds(dismissSuggestion(rows, key, B)[0] as RackRow)).toEqual([C]);
   });
 });
