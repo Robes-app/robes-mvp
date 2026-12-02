@@ -799,6 +799,59 @@ test('a hand-built draft for a day: her first line carries the place and weather
   expect(await screen.findByTestId('her-meta')).toBeTruthy();
 });
 
+// An ask Robes could not read (an answer cut off mid-JSON, production 28 Nov) says so, and her
+// words go back in the box so she need not type them again.
+const failedAsk = {
+  id: ASK_JOB,
+  kind: 'look_ask',
+  status: 'failed',
+  stage: 'text',
+  output: {},
+  error: 'ai_invalid_output',
+  cancelRequested: false,
+  createdAt: '2026-11-06T09:00:00.000Z',
+  updatedAt: '2026-11-06T09:00:05.000Z',
+  finishedAt: '2026-11-06T09:00:05.000Z',
+};
+const withPieces = () =>
+  draftOf({ pieces: [{ piece: piece({ category: 'Tops' }), slot: null, role: null }] });
+
+test('an ask that fails puts her words back in the box', async () => {
+  const calls = mockFetch({
+    ...BASE,
+    [`GET /looks/${LOOK_ID}`]: withPieces(),
+    [`POST /looks/${LOOK_ID}/ask`]: { jobId: ASK_JOB, status: 'queued' },
+    [`GET /jobs/${ASK_JOB}`]: failedAsk,
+  });
+  await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
+  await fireEvent.changeText(await openPrompt(), 'make it warmer');
+  await fireEvent.press(dock().getByTestId('prompt-send'));
+  await waitFor(() =>
+    expect(calls.find((c) => c.path.endsWith('/ask'))?.body).toMatchObject({
+      text: 'make it warmer',
+    }),
+  );
+  expect(await screen.findByText(lookbook.prompt.failed)).toBeTruthy();
+  await openPrompt();
+  await waitFor(() =>
+    expect(screen.getByTestId('draft-prompt').props.value).toBe('make it warmer'),
+  );
+});
+
+test('an ask that cannot start puts her words back in the box too', async () => {
+  mockFetch({
+    ...BASE,
+    [`GET /looks/${LOOK_ID}`]: withPieces(),
+    [`POST /looks/${LOOK_ID}/ask`]: errorReply(503, 'unavailable'),
+  });
+  await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
+  await fireEvent.changeText(await openPrompt(), 'add a belt');
+  await fireEvent.press(dock().getByTestId('prompt-send'));
+  expect(await screen.findByText(lookbook.prompt.failed)).toBeTruthy();
+  await openPrompt();
+  await waitFor(() => expect(screen.getByTestId('draft-prompt').props.value).toBe('add a belt'));
+});
+
 test('the weather left out on New look stays out of the draft it makes', async () => {
   const calls = mockFetch({
     ...BASE,

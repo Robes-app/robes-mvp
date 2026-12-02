@@ -195,6 +195,38 @@ test('a new look is a draft; the look prompt swaps a piece and names what it rep
   await expect(page).toHaveURL(/\/looks$/);
 });
 
+// An ask that fails (production, 28 Nov: an answer cut off mid-JSON) says so, and her words go
+// back in the box so she need not type them again. Native twin: draft-look.test.tsx.
+test('an ask that fails puts her words back in the box', async ({ page }) => {
+  await signIn(page);
+  await declineConsent(page);
+  const api = page.request;
+  const piece = await (
+    await api.post('/api/v1/wardrobe/items', {
+      data: { label: 'White wide-leg trouser', categoryL2: 'Trousers' },
+    })
+  ).json();
+  const draft = await (
+    await api.post('/api/v1/looks', { data: { status: 'draft', pieces: [{ pieceId: piece.id }] } })
+  ).json();
+  await page.route(`**/api/v1/looks/${draft.id}/ask`, (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: { code: 'unavailable', message: 'unavailable' } }),
+    }),
+  );
+  await page.goto(`/looks/draft/${draft.id}`);
+  await page.getByTestId('prompt-spark').click();
+  const field = page.getByTestId('draft-prompt');
+  await field.fill('make it warmer');
+  await field.press('Enter');
+  await expect(
+    page.getByText('Robes couldn’t read that just now. Try again.').first(),
+  ).toBeVisible();
+  await expect(field).toHaveValue('make it warmer');
+});
+
 test('the draft look at 390: her model, the piece picker, and the done disc', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);

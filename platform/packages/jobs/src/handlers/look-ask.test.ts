@@ -1,4 +1,4 @@
-import { createFakeProvider } from '@robes/ai';
+import { AiError, type AiErrorCode, createFakeProvider } from '@robes/ai';
 import { FEATURE, fakeOutput } from '@robes/ai/prompts/look-ask';
 import { verifiedUserId } from '@robes/db';
 import { describe, expect, it, vi } from 'vitest';
@@ -401,5 +401,66 @@ describe('look_ask handler (the look prompt)', () => {
     const { run } = setup();
     await expect(run('')).rejects.toMatchObject({ code: 'invalid_input' });
     await expect(run('', { reasons: [] })).rejects.toMatchObject({ code: 'invalid_input' });
+  });
+
+  // A cut-off answer, as production's of 28 Nov: 3,846 in, 2,384 out, the JSON unfinished.
+  const cutOff = (code: AiErrorCode = 'invalid_output') =>
+    new AiError(code, {
+      model: 'gemini-3.1-flash-lite',
+      family: 'gemini-flash-lite',
+      tokensIn: 3846,
+      tokensOut: 2384,
+      images: 0,
+      costMicros: 4538,
+      latencyMs: 9000,
+    });
+
+  it('asks once more when the answer is cut off mid-JSON, and both calls are in the ledger', async () => {
+    const { run, answer, generateJson, ledger, lookPrompt } = setup();
+    generateJson.mockRejectedValueOnce(cutOff());
+    await expect(run('swap the trouser for the dark straight jean')).resolves.toEqual({
+      status: 'succeeded',
+    });
+    expect(generateJson).toHaveBeenCalledTimes(2);
+    // The same question both times.
+    expect(generateJson.mock.calls[1]?.[0].system).toBe(generateJson.mock.calls[0]?.[0].system);
+    expect(answer()).toMatchObject({ intent: 'swap', swaps: [{ key: TROUSER }] });
+    expect(ledger.record).toHaveBeenCalledTimes(2);
+    expect(ledger.record).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ feature: 'looks.ask', status: 'error', tokensOut: 2384 }),
+    );
+    expect(ledger.record).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ feature: 'looks.ask', status: 'ok' }),
+    );
+    // Her words land in memory once.
+    expect(lookPrompt.remember).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails as ai_invalid_output when the second answer is cut off too, never a third', async () => {
+    const { run, generateJson, ledger, lookPrompt } = setup();
+    generateJson.mockRejectedValueOnce(cutOff()).mockRejectedValueOnce(cutOff());
+    await expect(run('swap the trouser for the dark straight jean')).rejects.toMatchObject({
+      code: 'ai_invalid_output',
+    });
+    expect(generateJson).toHaveBeenCalledTimes(2);
+    expect(ledger.record).toHaveBeenCalledTimes(2);
+    expect(ledger.record).toHaveBeenCalledWith(expect.objectContaining({ status: 'error' }));
+    expect(lookPrompt.remember).not.toHaveBeenCalled();
+  });
+
+  it('never asks again after any other failure: cancelled, timed out or blocked', async () => {
+    const cancelled = setup();
+    cancelled.generateJson.mockRejectedValueOnce(new AiError('cancelled'));
+    await expect(cancelled.run('swap the trouser')).rejects.toMatchObject({ code: 'cancelled' });
+    expect(cancelled.generateJson).toHaveBeenCalledTimes(1);
+    for (const code of ['timeout', 'blocked'] as const) {
+      const s = setup();
+      s.generateJson.mockRejectedValueOnce(cutOff(code));
+      await expect(s.run('swap the trouser')).rejects.toMatchObject({ code: `ai_${code}` });
+      expect(s.generateJson).toHaveBeenCalledTimes(1);
+      expect(s.ledger.record).toHaveBeenCalledTimes(1);
+    }
   });
 });
