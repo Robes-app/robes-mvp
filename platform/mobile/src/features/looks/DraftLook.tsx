@@ -29,7 +29,6 @@ import {
   nameNoBrand,
   pictureLanding,
   type RackRow,
-  rackLayoutFor,
   type Source,
   type Sources,
   type StageCard,
@@ -1097,7 +1096,8 @@ function DraftBody({
   const [emptyWardrobe, setEmptyWardrobe] = useState(false);
   // The prompt was open when the empty-wardrobe sheet took its place: it comes back after (B7).
   const backToPrompt = useRef(false);
-  // Her pick on the toggle; until she makes one the Rack opens as `rackLayoutFor` says.
+  // Her pick on the toggle; until she makes one every look's Rack opens on the list, which
+  // carries more than the tiles (Annie, 2 Dec).
   const [pickedLayout, setRackLayout] = useState<WardrobeLayout | null>(null);
   const [adding, setAdding] = useState(false);
   // Left out on New look, the weather stays out of the draft it made (look prompt improvements B4).
@@ -1294,7 +1294,7 @@ function DraftBody({
   // Robes' look opens on the tiles and hers on the list; either opens on the list once more than
   // two in five of its pieces have no photograph to tile (Annie, 18 Nov). Read on every render, so
   // wishes that load after the look still count. Web twin: draft-look.tsx.
-  const rackLayout = pickedLayout ?? rackLayoutFor(look.composedByRobes, rows.map(imageOf));
+  const rackLayout = pickedLayout ?? 'list';
   // At rest a row opens its piece (PRD §6.1), a wish its wish; a proposal Robes made has no page.
   const heldProposal = (row: RackRow) =>
     !!row.proposal && look.proposals.some((p) => p.key === row.key);
