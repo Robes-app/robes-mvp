@@ -149,7 +149,7 @@ test('a wish opens its page: Brand and Shop, a note saves as the wish’s, Save 
     screen.getByRole('button', { name: `${wardrobe.piece.rows.shop}: toteme.com` }),
   ).toBeTruthy();
   expect(screen.queryByTestId('delete-piece')).toBeNull();
-  expect(screen.queryByText(wardrobe.wishlist.bought)).toBeNull();
+  expect(screen.queryByText('I bought this')).toBeNull();
   expect(screen.queryByRole('link')).toBeNull();
   // The bar's heart is full; the footer holds the one button and the sparkle.
   expect(screen.getByTestId('wish-heart').props.accessibilityState).toEqual(

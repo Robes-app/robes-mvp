@@ -43,7 +43,7 @@ appId: host.exp.Exponent
     id: 'piece-back'
 # The toast sits over the tab bar until it times out.
 - extendedWaitUntil:
-    notVisible: 'Silk scarf is in your wardrobe now.'
+    notVisible: 'Saved to your wardrobe'
     timeout: 20000
 - tapOn:
     id: 'looks-tab'

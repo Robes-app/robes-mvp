@@ -129,7 +129,6 @@ export const wardrobe = {
     delete: 'Delete piece',
     deleteTitle: 'Delete this piece?',
     deleteBody: 'It will be removed from your wardrobe and from any looks it’s in.',
-    deleteWishBody: 'It will be removed from your wishlist.',
     deleteConfirm: 'Delete',
     cancel: 'Cancel',
     // A wish's page (§7.3): the same anatomy, Bought and Delete piece at the foot.
@@ -202,13 +201,9 @@ export const wardrobe = {
   // The reveal after one photo (beta's step 3): her photo, then what Robes filed.
 
   wishlist: {
-    bought: 'I bought this',
     // A wish's one button (Shop tab design, 2 Dec): it is hers now.
     toWardrobe: 'Save to wardrobe',
     toWardrobeToast: 'Saved to your wardrobe',
-    // The heart in a wish's bar, filled: a tap lets the wish go.
-    saved: 'Saved to your wishlist',
-    boughtToast: (label: string): string => `${label} is in your wardrobe now.`,
     removed: 'Removed from your wishlist.',
     remove: (label: string): string => `Remove ${label}`,
     // The filled heart on a wish's photograph (PRD rev 3 §7.2) lets it go.
@@ -228,10 +223,9 @@ export const wardrobe = {
     starters: ['A raincoat', 'A little black dress', 'Blue denim jeans', 'Everyday trainers'],
     results: 'Shop results',
     nothing: 'Nothing found. Try other words.',
-    // That a purchase may pay Robes, said wherever the results show.
+    // That a purchase may pay Robes: said beside every link out to a shop (the Shop piece's page,
+    // a piece Robes picked), never over the results, which no longer leave the app (Annie, 2 Dec).
     note: 'Robes may earn when you buy.',
-    // "€89 · cos.com"
-    meta: (price: string, retailer: string): string => `${price} · ${retailer}`,
     view: (name: string): string => `View ${name}`,
     open: (name: string, retailer: string): string => `Open ${name} at ${retailer}`,
     wish: (name: string): string => `Save ${name} to your wishlist`,
@@ -247,10 +241,6 @@ export const wardrobe = {
       brand?.trim() ? `${category} · ${brand.trim()}` : category,
     shopAt: (retailer: string): string => `Shop at ${retailer}`,
     gone: 'This piece is no longer in the Shop.',
-    // Kept until both Shop screens are on the new card.
-    search: 'Search',
-    clear: 'Clear the search',
-    wishedAlready: (name: string): string => `${name} is on your wishlist`,
   },
   // The one header (legacy a268ef0/809b13e): track + circle, category tabs, the 32pt count row.
   header: {

@@ -102,6 +102,11 @@ export function ProposalDetail({ lookId, pieceKey }: { lookId: string; pieceKey:
               </Text>
             </Pressable>
           ) : null}
+          {proposal.url ? (
+            <Text size="caption" tone="muted">
+              {copy.shop.note}
+            </Text>
+          ) : null}
           {wish.isError ? <ErrorText>{errorMessage(wish.error)}</ErrorText> : null}
           <PrimaryScope>
             <Button

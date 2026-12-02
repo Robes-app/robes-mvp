@@ -269,7 +269,6 @@ export function ShopResults({
     );
   return (
     <div className="flex flex-col gap-4">
-      <p className="font-sans text-[10px] text-ink-faint leading-[1.4]">{copy.note}</p>
       <ul aria-label={copy.results} className={grid}>
         {items.map((item) => (
           <li key={item.id} className="min-w-0">

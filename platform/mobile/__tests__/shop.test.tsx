@@ -63,9 +63,9 @@ test('at rest: the prompt and the starters; a starter fills the box and searches
   expect(await screen.findByText('Flare jeans')).toBeTruthy();
   expect(screen.getByTestId('shop-field').props.value).toBe('A raincoat');
   expect(calls[0]?.url).toContain('/shop/search?q=A+raincoat');
-  // Searched: the starters give way to the one line; no count.
+  // Searched: the starters give way to the results; no count, and no line over them.
   expect(screen.queryByText(copy.startWith)).toBeNull();
-  expect(screen.getByText(copy.note)).toBeTruthy();
+  expect(screen.queryByText(copy.note)).toBeNull();
   expect(screen.queryByText(wardrobe.header.count(1))).toBeNull();
   // The tile: the brand, the name and the price.
   expect(screen.getByText('COS')).toBeTruthy();
@@ -194,6 +194,8 @@ test('a Shop piece’s page: its eyebrow and price, and the footer’s link to t
   expect(screen.getByText(/Bottoms ·/)).toBeTruthy();
   expect(screen.getByText('COS')).toBeTruthy();
   expect(screen.getByText('€89')).toBeTruthy();
+  // That Robes may earn is said here, by the link out, and nowhere on the results.
+  expect(screen.getByText(copy.note)).toBeTruthy();
   const foot = within(screen.getByTestId('piece-footer'));
   expect(foot.getByRole('button', { name: wardrobe.piece.stylePiece })).toBeTruthy();
   await fireEvent.press(foot.getByRole('button', { name: copy.shopAt('cos.com') }));

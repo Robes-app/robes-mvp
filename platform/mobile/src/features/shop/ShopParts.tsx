@@ -192,8 +192,8 @@ export function ShopPicture({ item }: { item: ShopItem }) {
 }
 
 // What stands over the grid (H3, H5, H9; Shop tab design, 2 Dec): nothing before a search; a
-// spinner while it is asked; then one line, that Robes may earn; one line when nothing was found;
-// the error line when it failed. No count. The grid itself is the caller's list.
+// spinner while it is asked; one line when nothing was found; the error line when it failed. No
+// count, and nothing over results. The grid itself is the caller's list.
 export function ShopStatus({ shop }: { shop: ShopSearch }): ReactNode {
   if (shop.asked === null) return null;
   if (shop.results.isError)
@@ -210,13 +210,5 @@ export function ShopStatus({ shop }: { shop: ShopSearch }): ReactNode {
         {copy.nothing}
       </Text>
     );
-  return (
-    <Text
-      className="pb-2 text-ink-faint"
-      style={{ fontFamily: fonts.sansRegular, fontSize: 10, lineHeight: 14 }}
-      accessibilityLiveRegion="polite"
-    >
-      {copy.note}
-    </Text>
-  );
+  return null;
 }
