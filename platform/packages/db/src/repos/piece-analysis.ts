@@ -1,6 +1,7 @@
 import { sql } from 'kysely';
 import type { Db } from '../client';
 import type { UserId } from '../ids';
+import { fillRead, type PieceFill } from './piece-fill';
 
 export interface PieceAnalysis {
   label: string;
@@ -35,10 +36,18 @@ function keepHerDetail(stored: unknown, readShape: unknown): Record<string, unkn
   };
 }
 
-// A piece whose photograph has not been asked for its defining detail: filed before the read
-// asked (wardrobe-analyse v6 stamps `detail_read`), not answered by her, and with a photograph
-// of hers in the bucket to read.
-const detailDue = (db: Db) =>
+// What an older piece lacks that the drawing prompts read from its photo: its defining detail
+// (never asked before wardrobe-analyse v6 stamped `detail_read`, and not answered by her), its
+// shape (structural_dna.silhouette_fit: a pasted link's read and the legacy app never filed one)
+// and any colour at all.
+const NEEDS_DETAIL = sql<boolean>`not (w.item_dna ?| array['detail_read', 'detail_hers'])`;
+const NEEDS_SHAPE = sql<boolean>`not (case when jsonb_typeof(w.item_dna -> 'structural_dna' -> 'silhouette_fit') = 'array' then jsonb_array_length(w.item_dna -> 'structural_dna' -> 'silhouette_fit') > 0 else false end)`;
+const NEEDS_COLOUR = sql<boolean>`(w.color is null and w.colour_shade is null)`;
+
+// A piece due the re-read: one of the three is missing, the re-read has not asked its photograph
+// yet (`fill_read`, so a photograph that cannot tell is asked once), and a photograph of hers is
+// in the bucket to read.
+const fillDue = (db: Db) =>
   db
     .selectFrom('wardrobeItems as w')
     .innerJoin('assets as a', (join) =>
@@ -49,14 +58,16 @@ const detailDue = (db: Db) =>
     .where('a.status', '=', 'ready')
     .where('a.provider', '=', 's3')
     .where('a.deletedAt', 'is', null)
-    .where(sql<boolean>`not (w.item_dna ?| array['detail_read', 'detail_hers'])`);
+    .where(sql<boolean>`not (w.item_dna ? 'fill_read')`)
+    .where(sql<boolean>`(${NEEDS_DETAIL} or ${NEEDS_SHAPE} or ${NEEDS_COLOUR})`);
 
-// The one-off re-read of existing wardrobes for the defining detail (cutout brief §8). System
-// work across users: it reads ids and labels, and writes one key through `addDetail` alone.
+// The one-off re-read of existing wardrobes (cutout brief §8; extended 2 Dec for shape and
+// colour). System work across users: it reads ids, labels and what each piece lacks, and writes
+// only through `fill`, which adds where a field is empty and never writes over anything.
 export function detailRereadRepo(db: Db) {
   return {
     async count(): Promise<{ pieces: number; users: number }> {
-      const row = await detailDue(db)
+      const row = await fillDue(db)
         .select(({ fn }) => [
           fn.countAll<string>().as('pieces'),
           fn.count<string>('w.userId').distinct().as('users'),
@@ -65,10 +76,19 @@ export function detailRereadRepo(db: Db) {
       return { pieces: Number(row?.pieces ?? 0), users: Number(row?.users ?? 0) };
     },
 
-    // Keyset-paged by piece id.
+    // Keyset-paged by piece id, each with what it lacks, so its photograph is asked only that.
     due(opts: { limit: number; afterId?: string | undefined }) {
-      let q = detailDue(db)
-        .select(['w.id', 'w.userId', 'w.label', 'w.category', 'w.imageAssetId'])
+      let q = fillDue(db)
+        .select([
+          'w.id',
+          'w.userId',
+          'w.label',
+          'w.category',
+          'w.imageAssetId',
+          NEEDS_DETAIL.as('needsDetail'),
+          NEEDS_SHAPE.as('needsShape'),
+          NEEDS_COLOUR.as('needsColour'),
+        ])
         .orderBy('w.id')
         .limit(opts.limit)
         .$narrowType<{ imageAssetId: string }>();
@@ -76,25 +96,16 @@ export function detailRereadRepo(db: Db) {
       return q.execute();
     },
 
-    // The narrow write: the detail, and that the photograph has now been asked. Nothing else on
-    // the piece is touched, and a piece she has answered (or that gained a detail meanwhile) is
-    // only marked as read. `null`: a plain piece, nothing to file.
-    async addDetail(userId: UserId, pieceId: string, detail: string | null): Promise<boolean> {
-      const filed =
-        detail === null
-          ? sql`'{}'::jsonb`
-          : sql`case when (item_dna -> 'structural_dna' ->> 'defining_detail') is null then jsonb_build_object('structural_dna', coalesce(item_dna -> 'structural_dna', '{}'::jsonb) || jsonb_build_object('defining_detail', ${detail}::text)) else '{}'::jsonb end`;
-      const res = await db
-        .updateTable('wardrobeItems')
-        .set({
-          itemDna: sql<string>`item_dna || jsonb_build_object('detail_read', true) || ${filed}`,
-        })
-        .where('userId', '=', userId)
-        .where('id', '=', pieceId)
-        .where('deletedAt', 'is', null)
-        .where(sql<boolean>`not (item_dna ? 'detail_hers')`)
-        .executeTakeFirst();
-      return res.numUpdatedRows > 0n;
+    // What the photograph said, added only where the piece has nothing (`fillRead`), and the
+    // piece marked as asked: `fill_read`, and `detail_read` when the detail was asked.
+    fill(userId: UserId, pieceId: string, fill: PieceFill, askedDetail: boolean): Promise<boolean> {
+      return fillRead(
+        db,
+        userId,
+        pieceId,
+        fill,
+        askedDetail ? ['detail_read', 'fill_read'] : ['fill_read'],
+      );
     },
   };
 }

@@ -2,12 +2,14 @@ import { estimateDetailReread, runDetailReread } from '@robes/jobs';
 import { workerContext } from '../context';
 
 // `pnpm --filter @robes/workers detail:reread`: the one-off re-read of existing wardrobes for
-// each piece's defining detail (cutout brief §8).
+// what each piece lacks of its defining detail, its shape and its colour (cutout brief §8;
+// extended 2 Dec 2026 for pieces pasted from a shop link or brought over from the legacy app). It
+// only adds where a field is empty, never over anything there or anything she answered.
 //
 // With no flags it only counts and prices: how many pieces are due, what one read costs in the
 // ledger, and the total against the ceiling. Nothing is read and nothing is written.
 //
-//   --run               read the photographs and file the details (after the owner's go-ahead)
+//   --run               read the photographs and file what they lack (after the owner's go-ahead)
 //   --ceiling-usd=<n>   stop before spending more than this (default 25, the owner's ceiling)
 //   --limit=<n>         stop after this many pieces (a first small batch to look at)
 const flags = new Map(
