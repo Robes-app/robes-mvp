@@ -84,7 +84,9 @@ test('with the page’s own button the sparkle stands beside it, and `startOpen`
   );
   expect(screen.getByRole('button', { name: wardrobe.wishlist.toWardrobe })).toBeTruthy();
   expect(screen.getByRole('button', { name: copy.stylePiece })).toBeTruthy();
-  expect(screen.getByTestId('piece-chip')).toBeTruthy();
+  // The box goes up once the page has arrived, never while it is still sliding in.
+  expect(screen.queryByTestId('piece-chip')).toBeNull();
+  expect(await screen.findByTestId('piece-chip', {}, { timeout: 3000 })).toBeTruthy();
 });
 
 // Style a piece on a wish (Annie, 24 Nov): styled with her wardrobe, to see if it is worth buying.
