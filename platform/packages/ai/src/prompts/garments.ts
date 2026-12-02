@@ -60,7 +60,7 @@ const FAITHFUL =
 const FROM_PHOTO =
   '— take ONLY this garment from that photograph, whoever wears it and whatever else it shows, and reproduce it faithfully: its true colour, cut, silhouette, fabric and details, never a generic version of it.';
 
-// From avatar v12 and style-piece v14 (a tester's look, Dec 2026): her "Black elasticated lounge
+// From avatar v13 and style-piece v14 (a tester's look, Dec 2026): her "Black elasticated lounge
 // pant", a generic name the old app gave it, was drawn as cuffed sweatpants though its photograph
 // was sent: the name steered the cut. Where a photo is sent, the photograph decides what the piece
 // looks like and its name only says which piece it is. A piece drawn from words alone keeps its

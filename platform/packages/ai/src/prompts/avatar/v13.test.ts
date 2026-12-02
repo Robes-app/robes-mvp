@@ -15,7 +15,7 @@ import {
   twinDescriptor,
   twinFigureLine,
   VERSION,
-} from './v12';
+} from './v13';
 
 const spec = (over: Partial<TwinSpec> = {}): TwinSpec => ({
   gender: 'woman',
@@ -32,9 +32,9 @@ const spec = (over: Partial<TwinSpec> = {}): TwinSpec => ({
   ...over,
 });
 
-describe('avatar v12 — height in bands (Dec 2026)', () => {
+describe('avatar v13 — height in bands (Dec 2026)', () => {
   it('is version 12', () => {
-    expect(VERSION).toBe(12);
+    expect(VERSION).toBe(13);
   });
 
   it.each([
@@ -115,7 +115,7 @@ describe('avatar v12 — height in bands (Dec 2026)', () => {
   });
 });
 
-describe('avatar v12 — the photograph leads, the name identifies', () => {
+describe('avatar v13 — the photograph leads, the name identifies', () => {
   const pant = {
     name: 'Black elasticated lounge pant',
     category: 'Bottoms',

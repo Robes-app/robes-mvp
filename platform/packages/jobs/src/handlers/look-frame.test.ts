@@ -252,7 +252,7 @@ describe('look_render: Robes’ frame of a look', () => {
         wornLine('tucked at the front'),
     );
     // Its shape as her photo read it, and only that garment taken from her photograph, which
-    // decides its cut over its name (21 Nov; avatar v12).
+    // decides its cut over its name (avatar v13).
     expect(req?.prompt).toContain(
       'its name only says which garment it is. Never draw a generic version of it. Its shape: Relaxed, Point collar.',
     );

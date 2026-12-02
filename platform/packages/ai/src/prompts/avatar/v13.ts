@@ -1,9 +1,9 @@
 import type { TwinSpec } from '@robes/core/avatar';
 import { photoLeads } from '../garments';
 import { twinDescriptor as v3Descriptor, buildTwinPrompt as v3TwinPrompt } from './v3';
-import * as v11 from './v11';
+import * as v12 from './v12';
 
-// v12 (testers, Dec 2026), two changes:
+// v13 (testers, Dec 2026), on v12's hems, two changes:
 //   1. Height in bands. v3 named it only at the extremes (petite at 158 cm or less, tall from
 //      175 cm, 186 cm for him), so every height between drew the same figure and a tester saw
 //      hers "did nothing". Her figure line now opens with her height band and the leg line it
@@ -14,11 +14,11 @@ import * as v11 from './v11';
 //   2. A photographed piece's photograph leads (garments.ts photoLeads): it decides the cut,
 //      length, hem, fabric and colour, and the name only says which piece it is. A piece drawn
 //      from words alone keeps v11's line.
-// Everything else is v11's.
-export * from './v11';
-export const VERSION = 12;
+// Everything else is v12's.
+export * from './v12';
+export const VERSION = 13;
 
-export type RenderPiece = v11.RenderPiece;
+export type RenderPiece = v12.RenderPiece;
 
 // A band: up to and including `upTo` cm, how her height reads beside the average, and the leg
 // line it gives. Proportions only, never a number to measure the drawing by.
@@ -63,7 +63,7 @@ export function heightLead(gender: TwinSpec['gender'], heightCm: number | null):
 
 // v9's line drawn without her height (so without v3's extremes), led by her band.
 export function twinFigureLine(s: TwinSpec): string {
-  const line = v11.twinFigureLine({ ...s, heightCm: null });
+  const line = v12.twinFigureLine({ ...s, heightCm: null });
   const lead = heightLead(s.gender, s.heightCm);
   return lead ? `${lead}, ${line}` : line;
 }
@@ -77,11 +77,11 @@ export function buildTwinPrompt(s: TwinSpec): string {
 }
 
 export function buildFrameRenderPrompt(
-  ...args: Parameters<typeof v11.buildFrameRenderPrompt>
+  ...args: Parameters<typeof v12.buildFrameRenderPrompt>
 ): string {
-  return photoLeads(v11.buildFrameRenderPrompt(...args));
+  return photoLeads(v12.buildFrameRenderPrompt(...args));
 }
 
-export function buildRenderPrompt(...args: Parameters<typeof v11.buildRenderPrompt>): string {
-  return photoLeads(v11.buildRenderPrompt(...args));
+export function buildRenderPrompt(...args: Parameters<typeof v12.buildRenderPrompt>): string {
+  return photoLeads(v12.buildRenderPrompt(...args));
 }
