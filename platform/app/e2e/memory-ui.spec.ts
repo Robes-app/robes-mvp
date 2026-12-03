@@ -90,12 +90,12 @@ test('Style DNA: her types, a brand, the investment level, a hard no and a fact'
   // Brands is onboarding's wordmark wall under one search that also adds her own house.
   await page.getByRole('button', { name: /^Brands/ }).click();
   const brands = page.getByRole('dialog', { name: 'Brands' });
-  // Her type's houses lead the wall (Minimalist: COS, Arket, Totême, then the rest of the pool).
-  await brands.getByRole('button', { name: 'Lemaire', exact: true }).click();
-  await expect(brands.getByRole('button', { name: 'Lemaire', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  // The design's eighteen, then her type's houses not already among them (Minimalist: Uniqlo U,
+  // Studio Nicholson).
+  await brands.getByRole('button', { name: 'Studio Nicholson', exact: true }).click();
+  await expect(
+    brands.getByRole('button', { name: 'Studio Nicholson', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await brands.getByLabel('Search or add a brand').fill('Atelier Nouveau');
   await brands.getByRole('button', { name: 'Add “Atelier Nouveau”' }).click();
   await expect(
@@ -103,7 +103,7 @@ test('Style DNA: her types, a brand, the investment level, a hard no and a fact'
   ).toHaveAttribute('aria-pressed', 'true');
   // The row reads the first name and a count, never a list cut mid-word.
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: /^Brands.*Lemaire \+1/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Brands.*Studio Nicholson \+1/ })).toBeVisible();
 
   await page.getByRole('button', { name: /^Investment level/ }).click();
   // One answer: the levels are radios, and the sheet closes on Done (every tap already saved).
@@ -163,7 +163,7 @@ test('Style DNA: her types, a brand, the investment level, a hard no and a fact'
   const dna = await (await page.request.get('/api/v1/me/dna')).json();
   expect(dna).toMatchObject({
     types: ['Minimalist'],
-    brands: ['Lemaire', 'Atelier Nouveau'],
+    brands: ['Studio Nicholson', 'Atelier Nouveau'],
     investment: '500_1500',
     facts: { sizeUk: 10, ageBand: '45_54' },
     units: { size: 'us' },
