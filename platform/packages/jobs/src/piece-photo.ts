@@ -72,3 +72,27 @@ export async function proposalReference(
     return null;
   }
 }
+
+// The picture of her own piece the drawing step is shown. A piece saved from the Shop is drawn
+// from the catalogue's picture of it, the most accurate picture of the piece (Annie, 3 Dec 2026);
+// failing that (none, or it cannot be read), her photograph, cut out where it can be. Null when
+// there is neither: the piece is drawn from its words.
+export async function ownedReference(
+  storage: Pick<MediaStorage, 'getObject'>,
+  userId: string,
+  piece: { imageAssetId: string | null; picture?: string | null },
+  fetcher: typeof fetch = fetch,
+): Promise<Reference | null> {
+  if (piece.picture) {
+    const shop = await proposalReference(
+      storage,
+      userId,
+      { assetId: null, catalogBase: null, picture: piece.picture },
+      fetcher,
+    );
+    if (shop) return shop;
+  }
+  if (!piece.imageAssetId) return null;
+  const data = await pieceReference(storage, userId, piece.imageAssetId).catch(() => null);
+  return data ? { mimeType: 'image/jpeg', data } : null;
+}

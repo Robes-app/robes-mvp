@@ -1,6 +1,6 @@
 import { mediaKeys } from '@robes/media';
 import { describe, expect, it, vi } from 'vitest';
-import { pieceReference, proposalReference } from './piece-photo';
+import { ownedReference, pieceReference, proposalReference } from './piece-photo';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const ASSET = '22222222-2222-4222-8222-222222222222';
@@ -90,5 +90,56 @@ describe('proposalReference', () => {
       }),
     ).toBeNull();
     expect(await proposalReference(s, USER, none)).toBeNull();
+  });
+});
+
+// Her piece saved from the Shop is drawn from the catalogue's picture of it (Annie, 3 Dec 2026).
+describe('ownedReference', () => {
+  const shop = 'https://cdn.trychannel3.com/p/penelope-pump.png';
+  const master = mediaKeys.master(USER, ASSET);
+  const png = () =>
+    vi.fn(
+      async () => new Response(new Uint8Array([9]), { headers: { 'content-type': 'image/png' } }),
+    );
+
+  it('draws a piece saved from the Shop from the catalogue picture', async () => {
+    const fetcher = png();
+    const got = await ownedReference(
+      storage({}),
+      USER,
+      { imageAssetId: null, picture: shop },
+      fetcher,
+    );
+    expect(got).toEqual({ mimeType: 'image/png', data: new Uint8Array([9]) });
+  });
+
+  it('takes the catalogue picture before her photograph when the piece has both', async () => {
+    const s = storage({ [master]: bytes('rectangle') });
+    const got = await ownedReference(s, USER, { imageAssetId: ASSET, picture: shop }, png());
+    expect(got?.mimeType).toBe('image/png');
+  });
+
+  it('falls back to her photograph when the catalogue picture cannot be read', async () => {
+    const s = storage({ [master]: bytes('rectangle') });
+    const failing = vi.fn(async () => {
+      throw new Error('offline');
+    });
+    expect(await ownedReference(s, USER, { imageAssetId: ASSET, picture: shop }, failing)).toEqual({
+      mimeType: 'image/jpeg',
+      data: bytes('rectangle'),
+    });
+  });
+
+  it('reads her photograph alone for a piece with no Shop picture, and never fetches', async () => {
+    const fetcher = png();
+    const s = storage({ [master]: bytes('rectangle') });
+    expect(await ownedReference(s, USER, { imageAssetId: ASSET }, fetcher)).toEqual({
+      mimeType: 'image/jpeg',
+      data: bytes('rectangle'),
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(
+      await ownedReference(s, USER, { imageAssetId: null, picture: null }, fetcher),
+    ).toBeNull();
   });
 });

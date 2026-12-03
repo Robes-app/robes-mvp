@@ -31,6 +31,8 @@ export const PIECE_COLUMNS = [
   'brand',
   'notes',
   'imageAssetId',
+  // A piece saved from a Shop wish: the catalogue's picture of it (never copied to our media).
+  'pictureUrl',
   'itemDna',
   'status',
   'heroPosition',

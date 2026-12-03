@@ -29,7 +29,7 @@ import type { StoredFrame, SystemRepositories, UserId } from '@robes/db';
 import { mediaKeys } from '@robes/media';
 import type { MediaStorage } from '@robes/media/storage';
 import { z } from 'zod';
-import { pieceReference, proposalReference, type Reference } from '../piece-photo';
+import { ownedReference, pieceReference, proposalReference, type Reference } from '../piece-photo';
 import { JobError, type JobHandler } from '../runtime';
 import { drawSuggestedFrame, type FrameRackPiece, frameAnchor, modelReference } from './look-frame';
 import { frameSetting, StoredSet } from './style-piece';
@@ -320,15 +320,13 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
     const proposals = renderProposals(found.look.proposals);
     const pieces = [];
     for (const p of found.pieces) {
-      let photo: Uint8Array | null = null;
-      if (
-        references.length <= MAX_PIECE_REFERENCES &&
-        p.imageAssetId &&
-        p.assetStatus === 'ready'
-      ) {
-        photo = await pieceReference(deps.storage, ctx.userId, p.imageAssetId);
-      }
-      if (photo) references.push({ mimeType: 'image/jpeg', data: photo });
+      const imageAssetId = p.assetStatus === 'ready' ? p.imageAssetId : null;
+      // A piece saved from the Shop is drawn from the catalogue's picture of it (Annie, 3 Dec).
+      const photo =
+        references.length <= MAX_PIECE_REFERENCES && (imageAssetId || p.pictureUrl)
+          ? await ownedReference(deps.storage, ctx.userId, { imageAssetId, picture: p.pictureUrl })
+          : null;
+      if (photo) references.push(photo);
       pieces.push({
         name: p.label,
         category: p.category,
@@ -442,6 +440,7 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
         color: p.color ?? '',
         brand: p.brand ?? '',
         imageAssetId: p.assetStatus === 'ready' ? p.imageAssetId : null,
+        picture: p.pictureUrl,
         styled: styling[p.id] ?? null,
         shape: shapeOf(p.shape),
         detail: detailOf(p.detail),
@@ -511,10 +510,9 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
       for (const { photo: proposed, ...p } of rack) {
         let photo: InlineImage | null = null;
         if (references.length <= MAX_PIECE_REFERENCES) {
-          const data = p.imageAssetId
-            ? await pieceReference(deps.storage, ctx.userId, p.imageAssetId).catch(() => null)
-            : null;
-          photo = data ? { mimeType: 'image/jpeg', data } : (proposed ?? null);
+          const owned =
+            p.imageAssetId || p.picture ? await ownedReference(deps.storage, ctx.userId, p) : null;
+          photo = owned ?? proposed ?? null;
         }
         if (photo) references.push(photo);
         pieces.push({ ...p, hasImage: Boolean(photo) });

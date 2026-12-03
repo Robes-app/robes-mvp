@@ -1,7 +1,8 @@
 import 'server-only';
 import { ApiError } from '@robes/api';
-import { type BatchPiecesOutput, Piece } from '@robes/contracts';
+import { type BatchPiecesOutput, Piece, type PieceImage, shopPictureImage } from '@robes/contracts';
 import { wardrobe as copy } from '@robes/copy';
+import { shopPicture } from '@robes/core/shop';
 import { detailOf } from '@robes/core/taxonomy';
 import type { UserId } from '@robes/db';
 import { mediaKeys } from '@robes/media';
@@ -13,6 +14,16 @@ import { mediaDelivery, mediaStorage } from './media';
 type PieceRow = NonNullable<Awaited<ReturnType<typeof repos.wardrobe.get>>>;
 type AssetRow = Awaited<ReturnType<typeof repos.assets.getManyForUser>>[number];
 
+// A piece's picture wherever it is shown: her own photograph of it leads; a piece saved from the
+// Shop shows the catalogue's picture, as its wish did (toWishes).
+export async function pieceImage(
+  userId: UserId,
+  asset: AssetRow | undefined,
+  pictureUrl: string | null,
+): Promise<PieceImage | null> {
+  return asset ? toImage(mediaDelivery, userId, asset) : shopPictureImage(shopPicture(pictureUrl));
+}
+
 async function toPiece(
   userId: UserId,
   row: PieceRow,
@@ -20,7 +31,7 @@ async function toPiece(
   wearCount: number,
   wearFor: string[],
 ): Promise<Piece> {
-  const image = asset ? await toImage(mediaDelivery, userId, asset) : null;
+  const image = await pieceImage(userId, asset, row.pictureUrl);
   // Rows never leave as-is (CLAUDE.md rule 8): parse through the contract.
   return Piece.parse({
     id: row.id,

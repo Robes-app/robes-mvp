@@ -99,6 +99,21 @@ describe('wishlist repo', () => {
     expect((await wishlist.restore(ann, wish.id))?.id).toBe(wish.id);
   });
 
+  // Annie, 3 Dec 2026: her heels from the Shop lost their picture on the way to her wardrobe.
+  it('keeps the catalogue picture of a wish from the Shop when it becomes a piece', async () => {
+    const picture = 'https://cdn.trychannel3.com/p/penelope-pump.png';
+    const wish = await wishlist.create(ann, {
+      label: 'Penelope High Pump',
+      category: 'Shoes',
+      sourceUrl: 'https://shop.test/penelope',
+      pictureUrl: picture,
+    });
+    expect(wish.pictureUrl).toBe(picture);
+    const piece = await wishlist.promote(ann, wish.id);
+    expect(piece).toMatchObject({ imageAssetId: null, pictureUrl: picture });
+    expect((await wardrobe.get(ann, piece?.id ?? ''))?.pictureUrl).toBe(picture);
+  });
+
   it('promotes a wish into one piece, once, and drops it from the list', async () => {
     const wish = await wishlist.create(ann, {
       label: 'Silk scarf',

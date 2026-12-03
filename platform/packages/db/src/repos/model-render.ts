@@ -32,6 +32,8 @@ export function modelRenderRepo(db: Db) {
           'w.color',
           'w.brand',
           'w.imageAssetId',
+          // The catalogue's picture of a piece saved from the Shop: drawn before her photo.
+          'w.pictureUrl',
           'a.status as assetStatus',
           // What defines it, as her photo read it (avatar v7, style-piece v11).
           sql<unknown>`w.item_dna -> 'structural_dna' -> 'silhouette_fit'`.as('shape'),
