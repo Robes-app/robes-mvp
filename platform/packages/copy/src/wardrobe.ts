@@ -228,6 +228,10 @@ export const wardrobe = {
     starters: ['A raincoat', 'A little black dress', 'Blue denim jeans', 'Everyday trainers'],
     results: 'Shop results',
     nothing: 'Nothing found. Try other words.',
+    // That a purchase may pay Robes: said beside every link out to a shop (the Shop piece's page,
+    // a wish's page, a piece Robes picked), never over the results, which no longer leave the app
+    // (Annie, 2 Dec; back on 3 Dec after a day without it).
+    note: 'Robes may earn when you buy.',
     view: (name: string): string => `View ${name}`,
     open: (name: string, retailer: string): string => `Open ${name} at ${retailer}`,
     wish: (name: string): string => `Save ${name} to your wishlist`,

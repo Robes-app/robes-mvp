@@ -11,6 +11,7 @@ import {
   Image,
   Skeleton,
   Tabs,
+  Text,
   useColor,
   useToast,
 } from '@robes/ui-native';
@@ -208,6 +209,12 @@ export function WishDetail({ id }: { id: string }) {
           {/* Save to wardrobe (PRD, 2 Dec): a quiet outline at the end of the page, as Delete piece
               is on her own; the footer's button is the way to the shop. */}
           {action === 'save' ? null : toWardrobe('outline')}
+          {/* What Robes may earn, beside the footer's link out to the shop (Annie, 3 Dec). */}
+          {action === 'shop' ? (
+            <Text size="caption" tone="muted" testID="wish-shop-note">
+              {copy.shop.note}
+            </Text>
+          ) : null}
         </View>
       </ScrollView>
       <PieceFieldSheet
