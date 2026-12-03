@@ -5,6 +5,7 @@ import {
   buildFrameRenderPrompt,
   buildRenderPrompt,
   buildTwinPrompt,
+  NOTED_EXPRESSION,
   SAME_EXPRESSION,
   VERSION,
 } from './v15';
@@ -58,6 +59,19 @@ describe('avatar v15 — the base layer is never clothing, her expression holds 
       expect(p.match(new RegExp(SAME_EXPRESSION, 'g'))).toHaveLength(1);
       expect(p.indexOf(SAME_EXPRESSION)).toBeLessThan(p.indexOf('FULL-LENGTH FRAMING'));
     }
+  });
+
+  // Annie, 3 Dec: a smile when she asks for one, never ad hoc.
+  it('draws the expression her note on the picture asks for, and only then', () => {
+    for (const p of [
+      buildRenderPrompt('woman', [blazer, shoes], twin, 'make her smile'),
+      buildFrameRenderPrompt('woman', [blazer, shoes], 'make her smile', twin),
+    ]) {
+      expect(p).toContain(NOTED_EXPRESSION);
+      expect(p).not.toContain(SAME_EXPRESSION);
+      expect(p).toContain('make her smile');
+    }
+    expect(buildRenderPrompt('woman', [blazer], twin, null)).not.toContain(NOTED_EXPRESSION);
   });
 
   it('changes nothing else: the v14 prompt with only these lines added', () => {

@@ -10,7 +10,8 @@ import * as v14 from './v14';
 //      jacket or neckline opens with no listed top beneath, her bare skin shows.
 //   2. Her expression holds. "Identical face" never named it, so a redraw for new shoes turned
 //      her calm portrait into a broad smile. Now each picture keeps her portrait's calm, relaxed
-//      expression.
+//      expression unless she asks for another in her note on the picture ("make her smile"):
+//      then her note decides it (Annie, 3 Dec: a smile when she asks, never ad hoc).
 export * from './v14';
 export const VERSION = 15;
 
@@ -21,6 +22,10 @@ export const BASE_LAYER_NOT_CLOTHING =
 
 export const SAME_EXPRESSION =
   'Her expression stays as in her reference portrait: calm and relaxed, lips together. Never a new smile, never a different mood.';
+// With her note on the picture: an expression she asks for there is drawn; nothing else changes it.
+export const NOTED_EXPRESSION =
+  'Her expression stays as in her reference portrait (calm and relaxed, lips together) unless her note on this photograph asks for another, such as a smile: then draw the expression her note asks for. Never a smile or mood she has not asked for.';
+const NOTE = 'HER NOTE ON THIS PHOTOGRAPH';
 
 const V14_ONE_PIECE =
   'this piece, worn over the plain fitted base layer from IMAGE 1 — nothing substituted, nothing extra';
@@ -33,7 +38,8 @@ function fixed(prompt: string): string {
   const outfit = prompt.includes(UNLISTED)
     ? prompt.replace(UNLISTED, `${UNLISTED} ${BASE_LAYER_NOT_CLOTHING}`)
     : prompt.replace(V14_ONE_PIECE, ONE_PIECE);
-  return outfit.replace(FRAMING, `${SAME_EXPRESSION} ${FRAMING}`);
+  const expression = prompt.includes(NOTE) ? NOTED_EXPRESSION : SAME_EXPRESSION;
+  return outfit.replace(FRAMING, `${expression} ${FRAMING}`);
 }
 
 export function buildRenderPrompt(...args: Parameters<typeof v14.buildRenderPrompt>): string {
