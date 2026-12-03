@@ -155,6 +155,19 @@ export const firstRun = {
     title: 'Which styles',
     titleEm: 'feel like you?',
     love: (style: string): string => `Love ${style}`,
+    // Her eight's cap (style archetypes v2): how many she holds, never as a fraction.
+    pick: (n: number): string => `Pick your top 3 · ${n === 0 ? 'none chosen yet' : `${n} chosen`}`,
+    // Each of her styles' line under its name (Liberty, 3 Dec).
+    line: {
+      Classic: 'Good tailoring. Nothing that dates.',
+      Minimalist: 'Fewer pieces, better lines.',
+      Magpie: 'Vintage, prints and finds from everywhere.',
+      Romantic: 'Softness, a print, a little lace.',
+      'Off Duty': 'Jeans, a great knit, trainers on purpose.',
+      'Avant-Garde': 'Shape first. Rules optional.',
+      Modern: 'Clean lines, playful texture, the right bag.',
+      Tomboy: 'Menswear, worn her way.',
+    } as Readonly<Record<string, string>>,
   },
   brands: { title: 'Any favourite', titleEm: 'brands?' },
   colours: {

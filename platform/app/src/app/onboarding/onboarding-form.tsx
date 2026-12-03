@@ -9,14 +9,14 @@ import {
   type FirstRunStep,
 } from '@robes/contracts';
 import { firstRun as copy, onboarding } from '@robes/copy';
-import { onboardingBrands, type StyleType } from '@robes/core/style-dna';
+import { onboardingBrands, type StyleType, styleTypesOf } from '@robes/core/style-dna';
 import { Button, ErrorText, Field, Wordmark } from '@robes/ui';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useAnalytics } from '@/components/analytics-provider';
 import { useDeviceTimeZone } from '@/components/shell/device-timezone';
 import { CaptureStep } from './capture-step';
-import { Frame } from './frame';
+import { Frame, QuietLink } from './frame';
 import { OutfitStep } from './outfit-step';
 import { BrandsStep, type Identity, IdentityStep, StylesStep } from './steps';
 
@@ -272,7 +272,14 @@ export function OnboardingForm({
           !identity,
         )}
       >
-        <IdentityStep value={identity} onChange={setIdentity} />
+        <IdentityStep
+          value={identity}
+          onChange={(next) => {
+            setIdentity(next);
+            // Her picks follow her into the other set (v2), never dropped by the switch.
+            setStyles((s) => styleTypesOf(s, next));
+          }}
+        />
       </Frame>
     );
   }
@@ -284,15 +291,38 @@ export function OnboardingForm({
         title={copy.styles.title}
         titleEm={copy.styles.titleEm}
         onBack={back}
-        footer={cta(copy.continue, () => {
-          answered('styles', styles.length === 0 ? 'skipped' : 'answered');
-          go('brands');
-        })}
+        footer={
+          <>
+            {cta(copy.continue, () => {
+              answered('styles', styles.length === 0 ? 'skipped' : 'answered');
+              go('brands');
+            })}
+            {/* Skip saves none (v2): what she hearted here is let go. */}
+            <QuietLink
+              label={copy.skip}
+              onClick={() => {
+                setStyles([]);
+                answered('styles', 'skipped');
+                go('brands');
+              }}
+            />
+          </>
+        }
       >
         <StylesStep
           identity={identity}
           value={styles}
-          onToggle={(t) => setStyles((s) => toggle(s, t))}
+          onToggle={(t) => {
+            const on = !styles.includes(t);
+            setStyles((s) => toggle(s, t));
+            track('style_type_toggled', {
+              surface: 'onboarding',
+              style: t,
+              on,
+              count: styles.length + (on ? 1 : -1),
+            });
+          }}
+          onCapHit={(t) => track('style_type_cap_hit', { surface: 'onboarding', style: t })}
         />
       </Frame>
     );

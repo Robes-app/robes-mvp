@@ -74,11 +74,14 @@ test('Style DNA: her types, a brand, the investment level, a hard no and a fact'
   await expect(page.getByRole('button', { name: /^Icons/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Hard nos/ })).toHaveCount(0);
 
-  // Style type is onboarding's photo cards: the heart keeps a type.
+  // Style type is onboarding's photo cards: the heart keeps a type. Hers are Liberty's eight
+  // (style archetypes v2), so Minimalist, never his Minimal.
   await page.getByRole('button', { name: /^Style type/ }).click();
   const types = page.getByRole('dialog', { name: 'Style type' });
-  await types.getByRole('button', { name: 'Love Minimal' }).click();
-  await expect(types.getByRole('button', { name: 'Love Minimal' })).toHaveAttribute(
+  await expect(types.getByRole('button', { name: /^Love / })).toHaveCount(8);
+  await expect(types.getByRole('button', { name: 'Love Minimal', exact: true })).toHaveCount(0);
+  await types.getByRole('button', { name: 'Love Minimalist' }).click();
+  await expect(types.getByRole('button', { name: 'Love Minimalist' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -87,7 +90,7 @@ test('Style DNA: her types, a brand, the investment level, a hard no and a fact'
   // Brands is onboarding's wordmark wall under one search that also adds her own house.
   await page.getByRole('button', { name: /^Brands/ }).click();
   const brands = page.getByRole('dialog', { name: 'Brands' });
-  // Her type's houses lead the wall (a woman's Minimal: COS, Lemaire, Studio Nicholson, Jil Sander).
+  // Her type's houses lead the wall (Minimalist: COS, Arket, Totême, then the rest of the pool).
   await brands.getByRole('button', { name: 'Lemaire', exact: true }).click();
   await expect(brands.getByRole('button', { name: 'Lemaire', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -159,7 +162,7 @@ test('Style DNA: her types, a brand, the investment level, a hard no and a fact'
 
   const dna = await (await page.request.get('/api/v1/me/dna')).json();
   expect(dna).toMatchObject({
-    types: ['Minimal'],
+    types: ['Minimalist'],
     brands: ['Lemaire', 'Atelier Nouveau'],
     investment: '500_1500',
     facts: { sizeUk: 10, ageBand: '45_54' },

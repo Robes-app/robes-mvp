@@ -34,6 +34,7 @@ describe('styling + ideas', () => {
       user_overrides: {},
       palette: {},
       style_archetypes: [],
+      presence: null,
       brief: { loves: [], avoids: [], rules: [], notes: '' },
       memory: { entries: [] },
       brands: [],

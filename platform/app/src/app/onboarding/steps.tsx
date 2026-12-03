@@ -1,7 +1,7 @@
 'use client';
 
 import { firstRun as copy, you } from '@robes/copy';
-import { brandMark, STYLE_TYPES, type StyleType } from '@robes/core/style-dna';
+import { brandMark, type StyleType, styleTypeMax, styleTypesFor } from '@robes/core/style-dna';
 import { Icon } from '@robes/icons/web';
 import { archetypeImages } from './archetype-images';
 
@@ -60,50 +60,85 @@ export function IdentityStep({
   );
 }
 
-// 03 Styles (twin: mobile app/onboarding/styles.tsx): eight archetypes, four photographs each.
+// 03 Styles (twin: mobile features/onboarding/Steps.tsx StylesStep): her wearer's eight, each a
+// card of its photographs (three for hers, four for his), its name, its line and the heart. Also
+// You › Style DNA › Style type's drawer. A tap past her cap does nothing (`onCapHit`).
 export function StylesStep({
   identity,
   value,
   onToggle,
+  onCapHit,
+  tuck = true,
 }: {
+  // Onboarding tucks the helper line under its title; a sheet shows it as its first line.
+  tuck?: boolean;
   identity: Identity | null;
   value: readonly StyleType[];
   onToggle: (t: StyleType) => void;
+  onCapHit?: (t: StyleType) => void;
 }) {
+  const max = styleTypeMax(identity);
+  const capped = max < styleTypesFor(identity).length;
   return (
-    <ul className="flex flex-col gap-2.5">
-      {STYLE_TYPES.map((type) => {
-        const on = value.includes(type);
-        return (
-          <li key={type}>
-            <button
-              type="button"
-              aria-pressed={on}
-              aria-label={copy.styles.love(type)}
-              onClick={() => onToggle(type)}
-              className={cn('flex w-full flex-col rounded-card p-[5px] text-left', choice(on))}
-            >
-              <span className="grid h-[164px] grid-cols-4 gap-[3px] overflow-hidden rounded-[10px]">
-                {archetypeImages(type, identity).map(({ key, src }) => (
-                  // biome-ignore lint/performance/noImgElement: small bundled stills, no optimiser needed
-                  <img
-                    key={key}
-                    src={src}
-                    alt=""
-                    loading="lazy"
-                    className="size-full bg-surface-sunk object-cover"
+    <div className="flex flex-col gap-2.5">
+      {capped ? (
+        <p className={cn('font-sans text-ink-muted text-xs leading-[1.4]', tuck && '-mt-3')}>
+          {copy.styles.pick(value.length)}
+        </p>
+      ) : null}
+      <ul className="flex flex-col gap-2.5">
+        {styleTypesFor(identity).map((type) => {
+          const on = value.includes(type);
+          const images = archetypeImages(type, identity);
+          const line = copy.styles.line[type];
+          return (
+            <li key={type}>
+              <button
+                type="button"
+                aria-pressed={on}
+                aria-label={copy.styles.love(type)}
+                onClick={() => (!on && value.length >= max ? onCapHit?.(type) : onToggle(type))}
+                className={cn('flex w-full flex-col rounded-card p-[5px] text-left', choice(on))}
+              >
+                <span
+                  className={cn(
+                    'grid h-[164px] gap-[3px] overflow-hidden rounded-[10px]',
+                    images.length === 3 ? 'grid-cols-3' : 'grid-cols-4',
+                  )}
+                >
+                  {images.map(({ key, src }) => (
+                    // biome-ignore lint/performance/noImgElement: small bundled stills, no optimiser needed
+                    <img
+                      key={key}
+                      src={src}
+                      alt=""
+                      loading="lazy"
+                      className="size-full bg-surface-sunk object-cover object-[50%_20%]"
+                    />
+                  ))}
+                </span>
+                <span className="flex min-h-9 items-center justify-between gap-3 px-1.5 pt-2 pb-1">
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="font-display text-ink text-xl leading-6">{type}</span>
+                    {line ? (
+                      <span className="font-display text-[15px] text-ink-muted italic leading-[19px]">
+                        {line}
+                      </span>
+                    ) : null}
+                  </span>
+                  <Icon
+                    name="heart"
+                    size={18}
+                    filled={on}
+                    className="shrink-0 text-accent-inspire"
                   />
-                ))}
-              </span>
-              <span className="flex min-h-9 items-center justify-between px-1.5 pt-1.5 pb-0.5">
-                <span className="font-display text-ink text-xl">{type}</span>
-                <Icon name="heart" size={18} filled={on} className="text-accent-inspire" />
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

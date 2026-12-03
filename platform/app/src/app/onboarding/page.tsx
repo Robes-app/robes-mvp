@@ -5,7 +5,7 @@ import {
   firstRunResume,
 } from '@robes/contracts';
 import { GENDER_IDENTITIES } from '@robes/core/avatar';
-import { STYLE_TYPES, type StyleType } from '@robes/core/style-dna';
+import { styleTypesOf } from '@robes/core/style-dna';
 import { redirect } from 'next/navigation';
 import { requireProfile } from '@/server/session';
 import { OnboardingForm } from './onboarding-form';
@@ -30,11 +30,8 @@ export default async function OnboardingPage() {
         step,
         skipped: profile.firstRunSkipped.flatMap((s) => FirstRunCapture.safeParse(s).data ?? []),
         identity: answered ? identity : null,
-        styles: answered
-          ? (profile.styleArchetypes ?? []).filter((t): t is StyleType =>
-              (STYLE_TYPES as readonly string[]).includes(t),
-            )
-          : [],
+        // In her wearer's set (v2): a stored name from the other set reads as its nearest.
+        styles: answered ? styleTypesOf(profile.styleArchetypes ?? [], identity) : [],
         brands: answered ? (profile.styleBrands ?? []) : [],
       }}
     />

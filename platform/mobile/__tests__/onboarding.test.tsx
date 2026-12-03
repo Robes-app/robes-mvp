@@ -2,7 +2,7 @@ import { queryKeys } from '@robes/api-client/react';
 import type { Consents, Me } from '@robes/contracts';
 import { firstRun as copy, onboarding } from '@robes/copy';
 import { dayMonth, weekdayShort } from '@robes/core/calendar';
-import { SEED_WEARERS, STYLE_TYPES } from '@robes/core/style-dna';
+import { SEED_WEARERS, styleTypesFor } from '@robes/core/style-dna';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import Onboarding from '../src/app/onboarding/index';
 import { localDate } from '../src/features/looks/saved-looks';
@@ -223,9 +223,52 @@ test('an account onboarded before walks the new flow once, its answers prefilled
   });
 }, 20_000);
 
-test('every archetype carries its four bundled photographs for each wearer', () => {
-  for (const type of STYLE_TYPES)
-    for (const wearer of [...SEED_WEARERS, 'unspecified'])
+// Style archetypes v2: a woman's eight, her top three, Skip saves none.
+test('a woman picks up to three of Liberty’s eight, and a fourth tap is blocked', async () => {
+  const calls = mockFetch({ ...STEPS, 'GET /me': NEW });
+  await renderWithApi(<Onboarding />);
+  await fireEvent.press(screen.getByTestId('splash'));
+  await fireEvent.changeText(screen.getByLabelText(copy.name.label), 'Annie');
+  await fireEvent.press(next());
+  await waitFor(() => expect(title(copy.identity.title, copy.identity.titleEm)).toBeTruthy());
+  await fireEvent.press(screen.getByRole('radio', { name: 'Woman' }));
+  await fireEvent.press(next());
+  expect(
+    screen.getAllByRole('button', { name: /^Love / }).map((b) => b.props.accessibilityLabel),
+  ).toEqual(styleTypesFor('woman').map((t) => copy.styles.love(t)));
+  expect(screen.getByText(copy.styles.pick(0))).toBeTruthy();
+  expect(screen.getByText(copy.styles.line.Magpie as string)).toBeTruthy();
+  for (const t of ['Magpie', 'Tomboy', 'Off Duty'])
+    await fireEvent.press(screen.getByRole('button', { name: copy.styles.love(t) }));
+  expect(screen.getByText(copy.styles.pick(3))).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Love Classic' }));
+  expect(
+    screen.getByRole('button', { name: 'Love Classic' }).props.accessibilityState,
+  ).toMatchObject({ selected: false });
+  expect(track).toHaveBeenCalledWith('style_type_cap_hit', {
+    surface: 'onboarding',
+    style: 'Classic',
+  });
+  expect(track).toHaveBeenCalledWith('style_type_toggled', {
+    surface: 'onboarding',
+    style: 'Off Duty',
+    on: true,
+    count: 3,
+  });
+  // Skip lets her picks go: Brands saves none.
+  await fireEvent.press(screen.getByTestId('onboarding-styles-skip'));
+  await waitFor(() => expect(title(copy.brands.title, copy.brands.titleEm)).toBeTruthy());
+  await act(async () => {
+    await fireEvent.press(next());
+  });
+  await waitFor(() =>
+    expect(saves(calls)).toContainEqual(expect.objectContaining({ identity: 'woman', styles: [] })),
+  );
+}, 20_000);
+
+test('every style carries its bundled photographs for each wearer', () => {
+  for (const wearer of [...SEED_WEARERS, 'unspecified'])
+    for (const type of styleTypesFor(wearer))
       for (const { key, src } of archetypeImages(type, wearer))
         expect({ key, filed: src !== null }).toEqual({ key, filed: true });
 });

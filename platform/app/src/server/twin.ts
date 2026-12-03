@@ -27,6 +27,7 @@ import { startJob } from './jobs';
 import { mediaDelivery } from './media';
 import { WARDROBE_READ } from './observations-flag';
 import { toStyleProfile } from './style-profile';
+import { clientStyleTypes, storedStyleTypes } from './style-types';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 // A read that failed isn't retried on every visit (each spends quota): the next waits this long.
@@ -95,7 +96,8 @@ async function toStyleDna(userId: UserId, snap: Snapshot, last: LastRead): Promi
   );
   const readAt = style?.briefReadAt ?? null;
   return StyleDna.parse({
-    types: profile?.styleArchetypes ?? [],
+    // In her wearer's set (v2); an older build reads them in today's names (forClient).
+    types: clientStyleTypes(profile?.styleArchetypes ?? [], profile?.genderIdentity, true),
     brands: profile?.styleBrands ?? [],
     icons: (profile?.styleIcons ?? []).map((name) => ({ name, tag: iconTag(name) })),
     investment: profile?.investmentLevel ?? null,
@@ -142,15 +144,28 @@ export async function loadStyleDna(userId: UserId): Promise<StyleDna> {
   return toStyleDna(userId, snap, last);
 }
 
+// `current`: the client knows the v2 style sets (knowsStylesV2); an older build's extra picks are
+// dropped rather than refused.
 export async function updateStyleDna(
   userId: UserId,
   input: UpdateStyleDnaInput,
+  current = true,
 ): Promise<StyleDna> {
   // Deduped by name, her order kept.
   const unique = (a: string[] | undefined) =>
     a?.filter((n, i) => a.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i);
+  // Her types in her wearer's set, capped for her (v2).
+  const profile = input.types ? await repos.profiles.get(userId) : undefined;
+  const types = input.types
+    ? storedStyleTypes(
+        input.types,
+        profile?.genderIdentity,
+        current,
+        profile?.styleArchetypes ?? [],
+      )
+    : undefined;
   await repos.styleDna.updateTaste(userId, {
-    styleArchetypes: unique(input.types),
+    styleArchetypes: types,
     styleBrands: unique(input.brands),
     styleIcons: unique(input.icons),
     investmentLevel: input.investment,

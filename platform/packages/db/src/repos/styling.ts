@@ -149,8 +149,10 @@ export function stylingRepo(db: Db) {
           user_overrides: dna?.userOverrides ?? {},
           // Her colours and prints (avoid is soft, love weighted up).
           palette: dna?.palette ?? {},
-          // Her "very me" style types; the prompt block reads them as a register (legacy 2026-09-25).
+          // Her "very me" style types; the prompt block reads them as a register (legacy 2026-09-25),
+          // in her wearer's set (v2).
           style_archetypes: profile?.styleArchetypes ?? [],
+          presence: profile?.genderIdentity ?? null,
           // Her brief, the memory and Style DNA (legacy 2026-09-30 / 10-07), in the block's shape.
           brief: {
             loves: listOf('loves'),

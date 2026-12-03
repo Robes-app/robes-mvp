@@ -8,6 +8,7 @@ import {
   type HomeStep,
   styleConfirmed,
 } from '@robes/core/home';
+import { styleTypesOf } from '@robes/core/style-dna';
 import type { UserId } from '@robes/db';
 import { toImage } from './asset-urls';
 import { repos } from './db';
@@ -47,7 +48,7 @@ export async function loadHome(userId: UserId, profile: Profile, savedCount: num
   const rows = {
     brands: chips(profile.styleBrands),
     icons: chips(profile.styleIcons),
-    styles: chips(profile.styleArchetypes),
+    styles: chips(styleTypesOf(profile.styleArchetypes ?? [], profile.genderIdentity)),
   };
 
   const wears = await repos.wardrobe.wearCounts(

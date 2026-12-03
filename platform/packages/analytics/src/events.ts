@@ -2,6 +2,7 @@ import { JOB_KINDS, LEGACY_CATEGORIES } from '@robes/core';
 import { ADD_DESTINATIONS } from '@robes/core/add-flow';
 import { HOME_STEPS } from '@robes/core/home';
 import { ASK_REASONS, DOCK_STATES, LOOK_STATUSES } from '@robes/core/looks';
+import { STYLE_TYPE_NAMES } from '@robes/core/style-dna';
 import { z } from 'zod';
 
 // One catalogue for web, native and server (infrastructure.md §9). Props are ids, counts, booleans
@@ -23,6 +24,9 @@ const askIntent = z.enum(['swap', 'back', 'rule', 'styled', 'clarify', 'draft', 
 // has sent on the look this session (0 for the first look).
 const dockState = z.enum(DOCK_STATES);
 const changeN = count;
+// A style type by its stored name (an enum of both sets, never free text), and where she picked it.
+const styleType = z.enum(STYLE_TYPE_NAMES as [string, ...string[]]);
+const styleSurface = z.enum(['onboarding', 'style_dna']);
 
 export const EVENTS = {
   // A page is shown (web, after consent).
@@ -56,8 +60,15 @@ export const EVENTS = {
   onboarding_captured: z
     .object({ step: z.enum(['looks', 'pieces', 'twin', 'outfit']), n: count })
     .strict(),
-  // Get started: how many styles, brands and colours she marked; never which.
+  // Get started: how many styles, brands and colours she marked; never which (which styles she
+  // holds is read from style_type_toggled).
   onboarding_answered: z.object({ styles: count, brands: count, colours: count }).strict(),
+  // A heart on a style card: which style, on or off, and how many she holds after the tap.
+  style_type_toggled: z
+    .object({ surface: styleSurface, style: styleType, on: z.boolean(), count })
+    .strict(),
+  // A fourth style tapped while she holds three: blocked.
+  style_type_cap_hit: z.object({ surface: styleSurface, style: styleType }).strict(),
 
   // Add pieces: the in-app camera opens.
   camera_opened: none,
