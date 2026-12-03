@@ -239,6 +239,8 @@ export function wishlistRepo(db: Db) {
             brand: wish.brand,
             notes: wish.note,
             imageAssetId: wish.imageAssetId,
+            // A wish from the Shop keeps the catalogue's picture as a piece (Annie, 3 Dec).
+            pictureUrl: wish.pictureUrl,
             price: wish.price,
             currency: wish.currency,
             size: wish.size,

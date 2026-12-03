@@ -692,6 +692,7 @@ export interface WardrobeItems {
   label: string;
   material: string | null;
   notes: string | null;
+  pictureUrl: string | null;
   price: Numeric | null;
   print: string | null;
   seasonBand: Generated<string>;

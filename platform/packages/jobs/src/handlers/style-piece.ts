@@ -563,6 +563,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
     closet: {
       id: string;
       imageAssetId?: string | null;
+      pictureUrl?: string | null;
       shape?: readonly string[] | null;
       detail?: string | null;
     }[],
@@ -588,6 +589,8 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           color: p.color,
           brand: p.brand,
           imageAssetId: hers?.imageAssetId ?? null,
+          // Her piece saved from the Shop: drawn from the catalogue's picture (Annie, 3 Dec).
+          picture: hers?.pictureUrl ?? null,
           ...(photo ? { photo } : {}),
           shape: hers?.shape ?? [],
           detail: hers?.detail ?? null,

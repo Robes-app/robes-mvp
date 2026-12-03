@@ -21,13 +21,12 @@ import {
 } from '@robes/core/style-dna';
 import { BriefListFull, type UserId } from '@robes/db';
 import { z } from 'zod';
-import { toImage } from './asset-urls';
 import { repos } from './db';
 import { startJob } from './jobs';
-import { mediaDelivery } from './media';
 import { WARDROBE_READ } from './observations-flag';
 import { toStyleProfile } from './style-profile';
 import { clientStyleTypes, storedStyleTypes } from './style-types';
+import { pieceImage } from './wardrobe';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 // A read that failed isn't retried on every visit (each spends quota): the next waits this long.
@@ -90,7 +89,7 @@ async function toStyleDna(userId: UserId, snap: Snapshot, last: LastRead): Promi
         label: h.label,
         category: h.category,
         brand: h.brand,
-        image: asset ? await toImage(mediaDelivery, userId, asset) : null,
+        image: await pieceImage(userId, asset, h.pictureUrl),
       };
     }),
   );

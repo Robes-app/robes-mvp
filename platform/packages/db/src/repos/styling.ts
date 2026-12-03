@@ -72,6 +72,7 @@ export function stylingRepo(db: Db) {
           'w.color',
           'w.brand',
           'w.imageAssetId',
+          'w.pictureUrl',
           'w.heroPosition',
           'w.seasonBand',
           's.timesWorn',
@@ -197,6 +198,8 @@ export function stylingRepo(db: Db) {
           color: c.color,
           brand: c.brand,
           imageAssetId: c.imageAssetId,
+          // A piece saved from the Shop: the catalogue's picture, drawn before her photo.
+          pictureUrl: c.pictureUrl,
           timesWorn: c.timesWorn ?? 0,
           hero: c.heroPosition !== null,
           seasonBand: c.seasonBand,
