@@ -11,7 +11,7 @@
     "./prompts/travel": "./src/prompts/travel/v3.ts",
     "./prompts/receipt-read": "./src/prompts/receipt-read/v2.ts",
     "./prompts/receipt-photo": "./src/prompts/receipt-photo/v3.ts",
-    "./prompts/avatar": "./src/prompts/avatar/v14.ts",
+    "./prompts/avatar": "./src/prompts/avatar/v15.ts",
     "./prompts/style-brief": "./src/prompts/style-brief/v2.ts",
     "./prompts/wardrobe-pieces": "./src/prompts/wardrobe-pieces/v5.ts",
     "./prompts/wardrobe-detail": "./src/prompts/wardrobe-detail/v2.ts",
