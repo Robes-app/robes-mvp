@@ -38,9 +38,9 @@ test('compose a look, wear it today with undo, plan it, then unpin and undo', as
   await picker.getByRole('button', { name: 'Add 1 piece' }).click();
   await expect(page.getByRole('list', { name: 'The rack · 2 pieces' })).toBeVisible();
   await page.getByTestId('draft-done').click();
-  // Beta's save toast names the look.
+  // Beta's save toast names the look: the name Robes gave it from its first piece (Annie, 3 Dec).
   await expect(
-    page.getByText(/^[A-Z][a-z]+day \d{1,2} [A-Z][a-z]{2} saved to your Lookbook ✓$/),
+    page.getByText('Camel coat, styled saved to your Lookbook ✓', { exact: true }),
   ).toBeVisible({ timeout: 15_000 });
 
   // The saved look opens on its page with the diary closed: it waits for Schedule look
@@ -48,11 +48,9 @@ test('compose a look, wear it today with undo, plan it, then unpin and undo', as
   await expect(page).toHaveURL(/\/look\/[0-9a-f-]{36}$/);
   await expect(page.getByText('Put in the diary', { exact: true })).toHaveCount(0);
   await expect(page.getByTestId('draft-look')).toHaveCount(0);
-  // Unnamed, a hand-built look saves as her today ("Wednesday 28 Oct"), the month from the table.
+  // A hand-built look keeps the name Robes gave it, never the date (Annie, 3 Dec).
   const heading = page.getByRole('heading', { level: 1 });
-  await expect(heading).toHaveText(
-    /^[A-Z][a-z]+day \d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/,
-  );
+  await expect(heading).toHaveText('Camel coat, styled');
   const name = (await heading.textContent())?.trim() ?? '';
   // Felix 3e keeps the photo bare: no eyebrow, no "Robes’ suggestion · Keep this name" (27 Oct);
   // the back disc on the photo says where she is.

@@ -1,6 +1,7 @@
 import 'server-only';
 import { ApiError } from '@robes/api';
 import { type GenerateLookInput, Idea, IdeaWay, type StartJobOutput } from '@robes/contracts';
+import { robesLookName } from '@robes/core/looks';
 import type { UserId } from '@robes/db';
 import { z } from 'zod';
 import { toImage } from './asset-urls';
@@ -105,7 +106,7 @@ export async function saveWayAsLook(userId: UserId, ideaId: string, wayIdx: numb
       ? await repos.wardrobe.get(userId, data.anchor.pieceId)
       : undefined;
   const look = await repos.looks.create(userId, {
-    name: way.title,
+    name: robesLookName(way.title) || 'A look',
     nameProvisional: true,
     note: [way.outfit, way.details, way.accessories].filter(Boolean).join('\n\n').slice(0, 2000),
     pieces: anchor ? [{ pieceId: anchor.id, role: 'anchor' }] : [],

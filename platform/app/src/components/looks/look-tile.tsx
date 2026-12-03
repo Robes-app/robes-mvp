@@ -155,7 +155,7 @@ export function LookTile({
                 </div>
               ) : null}
               <h3
-                className={`truncate font-display font-light text-ink ${dashed ? 'text-lg leading-[22px]' : 'text-xl leading-[23px]'}`}
+                className={`truncate font-display font-light text-ink ${dashed ? 'text-[15px] leading-[19px]' : 'text-base leading-5'}`}
               >
                 {heading}
               </h3>
