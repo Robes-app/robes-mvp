@@ -21,7 +21,7 @@ After a change ships, add a dated entry at the top of the history's dated sectio
 ## Product invariants
 Breaking one of these has been the bug every time.
 - **A look is one entity with a state — suggested · draft · saved.** Nothing is written to the Lookbook or a day until she saves. A look reaches a day only once saved; from inside a day she adds a saved look.
-- **A look is named, then saved.** Robes names what it generates (an offer, `name_provisional`); an unnamed hand-built look saves as today's date.
+- **A look is named, then saved.** Robes names what it generates (an offer, `name_provisional`), short enough to read whole on a Lookbook tile (`robesLookName`, 22 characters; her own names are verbatim). A hand-built look keeps the name Robes gave it ("Graphic tee, styled"); only one Robes could not name ("A new look") saves as today's date (Annie, 3 Dec 2026).
 - **Wears are history.** A wear snapshots the pieces worn; it is never edited, only deleted and recreated.
 - **She is in control of her Style DNA.** What Robes observes is pending until she keeps it; a rule typed in a look prompt waits under Observations. Prompt order is the hierarchy: her hard nos (the only absolutes) → her brief → memory → taste → photo reads (guidance). A colour she avoids is soft: never proposed new, still styled when she owns it.
 - **The place she names decides the weather; a landscape is practical, never a style.** It shapes fabric, footwear and layers; her own style decides the rest (Liberty, 28 Oct — `landscapes.js`).

@@ -9,6 +9,7 @@ import {
   type RestyleLookInput,
   type StartJobOutput,
 } from '@robes/contracts';
+import { looks as copy } from '@robes/copy';
 import { lookDateName } from '@robes/core/calendar';
 import { frameKey } from '@robes/core/looks';
 import { DraftsFull, type UserId } from '@robes/db';
@@ -42,8 +43,10 @@ export async function draftsFull<T>(write: () => Promise<T>): Promise<T> {
   }
 }
 
-// A hand-built draft she never named saves as her today ("Wednesday 28 Oct"), provisional (beta
-// rule, legacy history 2026-10-05). Robes' looks keep Robes' name. With `date` (the diary home's
+// A hand-built draft keeps the name Robes gave it ("Graphic tee, styled"; Annie, 3 Dec: the date
+// replaced a good name on save). Only one Robes could not name ("A new look": no piece to name it
+// by) saves as her today ("Wednesday 28 Oct"), provisional (legacy history 2026-10-05). Robes'
+// looks keep Robes' name. With `date` (the diary home's
 // draft, plan 2026-11-03 D5) the saved look is pinned to that day in the same act.
 export async function saveLook(
   userId: UserId,
@@ -66,6 +69,7 @@ export async function saveLook(
 
 export function isUnnamedHandBuilt(look: {
   status: string;
+  name: string;
   nameProvisional: boolean;
   source: string;
   setId: string | null;
@@ -73,6 +77,7 @@ export function isUnnamedHandBuilt(look: {
   return (
     look.status === 'draft' &&
     look.nameProvisional &&
+    look.name === copy.suggestedName(null) &&
     // Built by hand, or started from her photograph (Capture PRD 1c): both save as today's date.
     (look.source === 'manual' || look.source === 'capture') &&
     !look.setId
