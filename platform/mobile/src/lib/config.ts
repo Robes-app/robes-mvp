@@ -1,3 +1,4 @@
+import { compareVersions } from '@robes/contracts';
 import Constants from 'expo-constants';
 
 // EXPO_PUBLIC_* values are inlined at build time; they are public config, never secrets.
@@ -21,7 +22,15 @@ export const POSTHOG = posthogKey
 const scheme = Constants.expoConfig?.scheme;
 export const APP_SCHEME = (Array.isArray(scheme) ? scheme[0] : scheme) ?? 'robes';
 
-// Where "Update" goes when the server needs a newer app (426): TestFlight, where every build comes
-// from until the App Store release. The store page (apps.apple.com/app/id6831989422) answers 404
-// until then; the 1.0.0 store build points there.
-export const UPDATE_URL = 'itms-beta://';
+// Where "Update" goes when the server needs a newer app (426). A 0.x build came from TestFlight,
+// and the store page answers 404 until the App Store release, so it opens TestFlight; a
+// production build from 1.0.0 on is the store's, and opens its page (an App Store user may have
+// no TestFlight: the 426 screen would be a dead end). Staging and dev builds stay on TestFlight.
+export const APP_STORE_URL = 'itms-apps://apps.apple.com/app/id6831989422';
+export const TESTFLIGHT_URL = 'itms-beta://';
+export function updateUrl(env: string, version: string): string {
+  return env === 'production' && compareVersions(version, '1.0.0') >= 0
+    ? APP_STORE_URL
+    : TESTFLIGHT_URL;
+}
+export const UPDATE_URL = updateUrl(APP_ENV, APP_VERSION);
