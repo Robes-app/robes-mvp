@@ -39,7 +39,7 @@ export {
   type PushMessage,
   type PushSender,
 } from './notify/push';
-export { type ReceiptMailDeps, sendReceiptMail } from './notify/receipt';
+export { type ReceiptMailDeps, sendReceiptMail, sendUnreadReceiptMail } from './notify/receipt';
 export { composeEmail, type NotifyDeps, notifyTick } from './notify/tick';
 export { enqueueJob, SWEEP_AFTER_SECONDS, sweep } from './outbox';
 export {

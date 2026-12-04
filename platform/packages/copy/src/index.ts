@@ -996,6 +996,14 @@ export const notify = {
     cta: (count: number): string => (count === 1 ? 'Review it' : 'Review them'),
     notice: 'You’re getting this because you forwarded a receipt to your Robes address.',
   },
+  // A receipt forwarded before her yes to Google Gemini reading it (App Store 5.1.2(i)): left
+  // unread, and she is told why and where to say yes.
+  receiptUnread: {
+    subject: 'Robes hasn’t read your receipt.',
+    heading: 'Your receipt is unread.',
+    body: 'Robes reads receipts with Google Gemini, and only once you agree. Agree in Robes, then forward it again.',
+    cta: 'Agree in Robes',
+  },
   lookWaiting: {
     subject: 'She’d wear it.',
     body: (look: string): string =>

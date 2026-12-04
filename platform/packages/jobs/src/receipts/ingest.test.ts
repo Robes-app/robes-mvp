@@ -120,17 +120,24 @@ describe('ingestReceipt', () => {
     expect(await ingestReceipt(dup.deps, notification())).toMatchObject({ reason: 'duplicate' });
   });
 
-  it('drops a receipt unread before her yes to Google Gemini reading it', async () => {
-    const { deps, intake } = setup();
+  it('drops a receipt unread before her yes to Google Gemini reading it, and tells her', async () => {
+    const { deps, intake } = setup({ onUnread: vi.fn(async () => {}) });
     intake.readsAllowed.mockResolvedValue(false);
     expect(await ingestReceipt(deps, notification())).toEqual({
       status: 'dropped',
       reason: 'no_consent',
     });
     expect(intake.readsAllowed).toHaveBeenCalledWith(NIALL);
+    expect(deps.onUnread).toHaveBeenCalledWith({ userId: NIALL, providerId: 'ses:ses-message-1' });
     expect(deps.storage.getObject).not.toHaveBeenCalled();
     expect(deps.ledger.record).not.toHaveBeenCalled();
     expect(intake.fromReceipt).not.toHaveBeenCalled();
+    // A note that fails to send still leaves the receipt dropped, never retried.
+    const failing = setup({ onUnread: vi.fn(async () => Promise.reject(new Error('down'))) });
+    failing.intake.readsAllowed.mockResolvedValue(false);
+    expect(await ingestReceipt(failing.deps, notification())).toMatchObject({
+      reason: 'no_consent',
+    });
   });
 
   it('drops a mail that is not a receipt, and one past her quota', async () => {

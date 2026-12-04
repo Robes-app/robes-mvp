@@ -20,6 +20,12 @@ export interface HeldReceipt {
   count: number;
 }
 
+// A receipt left unread for want of her yes to Google Gemini reading it.
+export interface UnreadReceipt {
+  userId: UserId;
+  providerId: string;
+}
+
 export interface ReceiptDeps {
   ai: AiProvider;
   storage: Pick<MediaStorage, 'getObject'>;
@@ -30,6 +36,8 @@ export interface ReceiptDeps {
   logger: JobLogger;
   // The "Robes read your receipt" email; a failure here never undoes the held row.
   onHeld?(receipt: HeldReceipt): Promise<void>;
+  // "Robes hasn't read your receipt": why, and where to say yes. A failure still drops it.
+  onUnread?(receipt: UnreadReceipt): Promise<void>;
   // Asks the isolated fetcher (SEC-40) for one line's product photo, for its receipt_read job.
   // Unset, the lines keep what the receipt printed.
   requestPhoto?: RequestPhoto;
@@ -85,8 +93,19 @@ export async function ingestReceipt(deps: ReceiptDeps, n: SesNotification): Prom
     if (userId) break;
   }
   if (!userId) return drop('unknown_address');
-  // Nothing she forwards reaches Google Gemini before her yes to it (App Store 5.1.2(i)).
-  if (!(await deps.intake.readsAllowed(userId))) return drop('no_consent');
+  // Nothing she forwards reaches Google Gemini before her yes to it (App Store 5.1.2(i)); she is
+  // told, so the receipt never just vanishes.
+  if (!(await deps.intake.readsAllowed(userId))) {
+    try {
+      await deps.onUnread?.({ userId, providerId: `ses:${n.mail.messageId}` });
+    } catch (err) {
+      deps.logger.warn(
+        { reason: err instanceof Error ? err.message : 'unknown' },
+        'receipt_unread_mail_failed',
+      );
+    }
+    return drop('no_consent');
+  }
 
   const providerId = `ses:${n.mail.messageId}`;
   if (await deps.intake.hasProvider(providerId)) return drop('duplicate');
