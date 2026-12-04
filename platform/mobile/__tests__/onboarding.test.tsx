@@ -1,6 +1,6 @@
 import { queryKeys } from '@robes/api-client/react';
 import type { Consents, Me } from '@robes/contracts';
-import { firstRun as copy, onboarding } from '@robes/copy';
+import { consent, firstRun as copy, onboarding } from '@robes/copy';
 import { dayMonth, weekdayShort } from '@robes/core/calendar';
 import { SEED_WEARERS, styleTypesFor } from '@robes/core/style-dna';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
@@ -38,6 +38,7 @@ const CONSENTS: Consents = {
   photo_analysis: null,
   look_sharing: null,
   recordings: null,
+  ai_processing: null,
 };
 // What the capture steps read; each test adds its /me.
 const STEPS: Routes = {
@@ -107,8 +108,10 @@ test('seven steps: answers saved on Brands without onboarding her, each capture 
   });
   expect(calls.some((c) => c.path.endsWith('/me/onboarding/complete'))).toBe(false);
   expect(screen.getByLabelText(copy.progress(5, 7))).toBeTruthy();
-  // Each photo step names who reads her photos before she chooses one (App Store 5.1.2(i)).
-  expect(screen.getByText(copy.photosNote)).toBeTruthy();
+  // Until her yes is on her account, a photo step asks for it, and its action waits for the tick
+  // (App Store 5.1.2(i)).
+  await waitFor(() => expect(screen.getByTestId('ai-consent-step')).toBeTruthy());
+  expect(screen.getByTestId('onboarding-capture').props.accessibilityState?.disabled).toBe(true);
 
   // Each capture step skips on to the next.
   await fireEvent.press(skip());
@@ -118,7 +121,7 @@ test('seven steps: answers saved on Brands without onboarding her, each capture 
   await waitFor(() => expect(title(copy.outfit.title, copy.outfit.titleEm)).toBeTruthy());
   const today = localDate();
   expect(screen.getByLabelText(copy.progress(7, 7))).toBeTruthy();
-  expect(screen.getByText(copy.photosNote)).toBeTruthy();
+  expect(screen.getByTestId('ai-consent-step')).toBeTruthy();
   expect(
     screen.getByText(copy.outfit.today(`${weekdayShort(today)} ${dayMonth(today)}`)),
   ).toBeTruthy();
@@ -185,6 +188,45 @@ test('leaving and returning resumes at the step on her profile (R-S3)', async ()
   await renderWithApi(<Onboarding />);
   await waitFor(() => expect(screen.getByText(copy.pieces.titleEm, { exact: false })).toBeTruthy());
   expect(screen.getByLabelText(copy.progress(6, 7))).toBeTruthy();
+});
+
+test('her tick on a photo step saves her yes before the camera opens', async () => {
+  let agreed = false;
+  const calls = mockFetch({
+    ...STEPS,
+    'GET /me': { ...NEW, firstRun: { version: null, step: 'looks', skipped: [] } },
+    'GET /me/dna': styleDna({ gender: 'woman', types: ['Minimal'], brands: ['COS'] }),
+    'GET /me/consents': () => ({ ...CONSENTS, ai_processing: agreed ? true : null }),
+    'POST /me/consents': () => {
+      agreed = true;
+      return { ...CONSENTS, ai_processing: true };
+    },
+  });
+  await renderWithApi(<Onboarding />);
+  await waitFor(() => expect(screen.getByTestId('ai-consent-step')).toBeTruthy());
+  await fireEvent.press(screen.getByRole('checkbox', { name: consent.aiAgree }));
+  await act(async () => {
+    await fireEvent.press(screen.getByTestId('onboarding-capture'));
+  });
+  await waitFor(() =>
+    expect(calls.find((c) => c.method === 'POST' && c.path.endsWith('/me/consents'))?.body).toEqual(
+      { source: 'ios', consents: { ai_processing: true } },
+    ),
+  );
+});
+
+test('a photo step asks nothing once her yes is on her account', async () => {
+  mockFetch({
+    ...STEPS,
+    'GET /me': { ...NEW, firstRun: { version: null, step: 'pieces', skipped: ['looks'] } },
+    'GET /me/dna': styleDna({ gender: 'woman', types: ['Minimal'], brands: ['COS'] }),
+    'GET /me/consents': { ...CONSENTS, ai_processing: true },
+  });
+  await renderWithApi(<Onboarding />);
+  await waitFor(() =>
+    expect(screen.getByTestId('onboarding-capture').props.accessibilityState?.disabled).toBe(false),
+  );
+  expect(screen.queryByTestId('ai-consent-step')).toBeNull();
 });
 
 test('a profile left on the digital twin, since dropped, resumes on Today’s outfit', async () => {

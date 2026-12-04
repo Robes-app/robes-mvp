@@ -345,9 +345,12 @@ export function PiecePicker({
             onCategory={setCategory}
             {...(onSnap
               ? {
+                  // The camera (or the Agree sheet before it) once the picker has gone: iOS
+                  // presents nothing over a sheet still leaving.
                   onSnap: () => {
                     onClose();
-                    onSnap();
+                    if (Platform.OS === 'ios') afterClose.current = onSnap;
+                    else onSnap();
                   },
                 }
               : {})}

@@ -308,6 +308,16 @@ export const consent = {
   sharingLabel: 'Share my looks with Robes',
   sharingHint:
     'What you ask for and what Robes styles, with your facts, so the looks keep improving.',
+  // Her yes to Google Gemini reading what she adds (App Store 5.1.2(i), 4 Dec 2026): a box she
+  // ticks herself, asked once before her first photo goes up (an onboarding photo step, else the
+  // first photo door she opens), kept on her account and its own switch in You › Your data.
+  aiAgree: 'I agree to Robes using Google Gemini to read my photos, receipts and sizes.',
+  aiPrivacy: 'Privacy',
+  aiAskTitle: 'Before your first photo.',
+  aiAskGo: 'Agree',
+  aiLabel: 'Read by Google Gemini',
+  aiHint:
+    'Your photos, receipts and sizes, so Robes can file and style them. Off, nothing new is read.',
   saving: 'Saving…',
   saved: 'Saved.',
   back: 'Back to Today',
@@ -985,6 +995,14 @@ export const notify = {
       `Robes read ${count === 1 ? 'one piece' : `${count} pieces`} out of it. Untick anything that went back and the rest file straight to your wardrobe.`,
     cta: (count: number): string => (count === 1 ? 'Review it' : 'Review them'),
     notice: 'You’re getting this because you forwarded a receipt to your Robes address.',
+  },
+  // A receipt forwarded before her yes to Google Gemini reading it (App Store 5.1.2(i)): left
+  // unread, and she is told why and where to say yes.
+  receiptUnread: {
+    subject: 'Robes hasn’t read your receipt.',
+    heading: 'Your receipt is unread.',
+    body: 'Robes reads receipts with Google Gemini, and only once you agree. Agree in Robes, then forward it again.',
+    cta: 'Agree in Robes',
   },
   lookWaiting: {
     subject: 'She’d wear it.',

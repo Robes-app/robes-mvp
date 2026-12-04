@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { shell } from '@robes/copy';
-import { declineConsent, isolateClientIp, seriousViolations, signIn } from './helpers';
+import { agreeToAi, declineConsent, isolateClientIp, seriousViolations, signIn } from './helpers';
 
 const ROOTS = ['Home', 'Lookbook', 'Diary', 'Wardrobe'];
 // A tab's text can lead with its badge (the Wardrobe's count, a red 0 when empty): match the
@@ -233,6 +233,13 @@ test('P0 routes have no serious accessibility violations', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     expect(await seriousViolations(page), path).toEqual([]);
   }
+  // Before her yes to Gemini, the camera's address holds the ask in its place (App Store 5.1.2(i)).
+  await page.goto('/wardrobe/camera');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Before your first photo.' }),
+  ).toBeVisible();
+  expect(await seriousViolations(page), '/wardrobe/camera, the ask').toEqual([]);
+  await agreeToAi(page.request);
   // The wardrobe camera is a full-screen dialog of its own, with no page heading under it.
   await page.goto('/wardrobe/camera');
   await expect(page.getByTestId('piece-camera')).toBeVisible();

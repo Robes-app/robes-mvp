@@ -6,6 +6,7 @@ import { pieceMatches, sheetCategoryOf, sheetChips } from '@robes/core/looks';
 import { Icon } from '@robes/icons/web';
 import { Pill, Skeleton, Text } from '@robes/ui';
 import { type ReactNode, type Ref, useRef } from 'react';
+import { useAiConsentGate } from '@/components/consent/ai-consent';
 import { CardTile, PickPhoto, type TileDetail } from '@/components/wardrobe/piece-card';
 import { PieceImage } from '@/components/wardrobe/piece-image';
 import { PHOTO_ACCEPT } from '@/lib/upload';
@@ -72,6 +73,8 @@ export function WardrobeGrid<T extends GridItem>({
   const all = pieces ?? [];
   const chips = sheetChips(all.map(sheetCategoryOf));
   const camera = useRef<HTMLInputElement>(null);
+  // Her yes to Gemini comes before the camera opens on her first photo (App Store 5.1.2(i)).
+  const consent = useAiConsentGate();
   const searching = query.trim().length > 0;
   const shown = searching
     ? all.filter((p) => pieceMatches(p, query))
@@ -138,7 +141,7 @@ export function WardrobeGrid<T extends GridItem>({
               <li className="flex flex-col">
                 <button
                   type="button"
-                  onClick={() => camera.current?.click()}
+                  onClick={() => consent.gate(() => camera.current?.click())}
                   className={`flex aspect-3/4 w-full flex-col items-center justify-center gap-2.5 rounded-input border border-dashed border-selected-line bg-surface text-ink ${focus}`}
                 >
                   <Icon name="camera" size={18} className="text-ink-muted" />
@@ -163,6 +166,7 @@ export function WardrobeGrid<T extends GridItem>({
                     if (f) onSnap(f);
                   }}
                 />
+                {consent.ask}
               </li>
             ) : null}
             {shown.map((piece) => {

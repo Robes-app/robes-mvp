@@ -171,6 +171,7 @@ test('turning usage counts off also withdraws recordings', async () => {
       photo_analysis: null,
       look_sharing: null,
       recordings: true,
+      ai_processing: null,
     },
     'POST /me/consents': {
       analytics: false,
@@ -179,6 +180,7 @@ test('turning usage counts off also withdraws recordings', async () => {
       photo_analysis: null,
       look_sharing: null,
       recordings: false,
+      ai_processing: null,
     },
   });
   await renderWithApi(<Privacy />);
@@ -199,6 +201,7 @@ test('Screen recordings asks afresh: a yes to masked recordings leaves the switc
     photo_analysis: null,
     look_sharing: null,
     recordings: null,
+    ai_processing: null,
   };
   const calls = mockFetch({
     'GET /me/consents': before,
@@ -223,6 +226,7 @@ test('sharing her looks is its own yes, with no usage counts needed', async () =
     photo_analysis: null,
     look_sharing: null,
     recordings: null,
+    ai_processing: null,
   };
   const calls = mockFetch({
     'GET /me/consents': unanswered,
@@ -256,6 +260,7 @@ test('Download your data: prepare, then the ready file opens to download (SEC-81
       photo_analysis: null,
       look_sharing: null,
       recordings: null,
+      ai_processing: null,
     },
     'GET /me/exports': () => ({
       export: ready ? exp({ status: 'ready', downloadUrl: 'https://files.test/robes.zip' }) : null,

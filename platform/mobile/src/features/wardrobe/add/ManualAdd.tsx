@@ -21,6 +21,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView } from 'react-native';
 import { PinnedAction } from '@/components/PinnedAction';
+import { useAiConsentGate } from '@/features/consent/AiConsent';
 import { nativeAnalytics } from '@/lib/analytics';
 import { PICKER_OPTIONS, uploadPhoto } from '../add-pieces';
 import { type PieceField, PieceFieldSheet } from '../PieceFieldSheet';
@@ -54,6 +55,8 @@ export function ManualAdd({ to, photo: initial }: { to: AddDestination; photo?: 
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const [done, setDone] = useState(false);
+  // The photo library waits for her yes to Google Gemini.
+  const consent = useAiConsentGate();
   const values = { ...EMPTY, ...changes } as PieceValues;
 
   const attached = useRef(false);
@@ -113,53 +116,57 @@ export function ManualAdd({ to, photo: initial }: { to: AddDestination; photo?: 
     suggestPieceName({ ...values, colourName: shade(values.colourShade)?.name ?? null }) ?? '';
   const ready = !!values.categoryL2 && !uploading;
   return (
-    <PrimaryScope>
-      <ScrollView contentContainerClassName="gap-5 px-6 pb-12">
-        <Heading size="md" style={{ fontSize: 26 }}>
-          {copy.title} <Em>{copy.wink}</Em>
-        </Heading>
-        <RecordRows
-          values={values}
-          onField={setField}
-          withName
-          onName={(label) => setChanges((c) => ({ ...c, label }))}
+    <>
+      <PrimaryScope>
+        <ScrollView contentContainerClassName="gap-5 px-6 pb-12">
+          <Heading size="md" style={{ fontSize: 26 }}>
+            {copy.title} <Em>{copy.wink}</Em>
+          </Heading>
+          <RecordRows
+            values={values}
+            onField={setField}
+            withName
+            onName={(label) => setChanges((c) => ({ ...c, label }))}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={photo ? copy.changePhoto : copy.addPhoto}
+            onPress={() => consent.gate(() => void addPhoto())}
+            disabled={uploading}
+            style={{ minHeight: 64 }}
+            className="flex-row items-center gap-4 overflow-hidden rounded-soft border border-dashed border-border-control px-4"
+          >
+            {photo ? (
+              <ExpoImage
+                source={{ uri: photo.uri }}
+                contentFit="cover"
+                style={{ width: 48, height: 48, borderRadius: 4 }}
+              />
+            ) : (
+              <Icon name="camera" size={20} color={muted} />
+            )}
+            <Text tone="muted" className="flex-1">
+              {photo ? copy.changePhoto : copy.addPhoto}
+            </Text>
+            {uploading ? <ActivityIndicator accessibilityLabel={copy.uploading} /> : null}
+          </Pressable>
+          {failed ? <ErrorText>{copy.failed}</ErrorText> : null}
+        </ScrollView>
+        <PinnedAction>
+          <Button loading={saving} disabled={!ready} onPress={() => void file()}>
+            {wardrobe.add.file(to)}
+          </Button>
+        </PinnedAction>
+        <PieceFieldSheet
+          piece={values}
+          field={field}
+          onClose={() => setField(null)}
+          onSave={(input: UpdatePieceInput) => setChanges((c) => ({ ...c, ...rowChanges(input) }))}
+          saving={false}
         />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={photo ? copy.changePhoto : copy.addPhoto}
-          onPress={() => void addPhoto()}
-          disabled={uploading}
-          style={{ minHeight: 64 }}
-          className="flex-row items-center gap-4 overflow-hidden rounded-soft border border-dashed border-border-control px-4"
-        >
-          {photo ? (
-            <ExpoImage
-              source={{ uri: photo.uri }}
-              contentFit="cover"
-              style={{ width: 48, height: 48, borderRadius: 4 }}
-            />
-          ) : (
-            <Icon name="camera" size={20} color={muted} />
-          )}
-          <Text tone="muted" className="flex-1">
-            {photo ? copy.changePhoto : copy.addPhoto}
-          </Text>
-          {uploading ? <ActivityIndicator accessibilityLabel={copy.uploading} /> : null}
-        </Pressable>
-        {failed ? <ErrorText>{copy.failed}</ErrorText> : null}
-      </ScrollView>
-      <PinnedAction>
-        <Button loading={saving} disabled={!ready} onPress={() => void file()}>
-          {wardrobe.add.file(to)}
-        </Button>
-      </PinnedAction>
-      <PieceFieldSheet
-        piece={values}
-        field={field}
-        onClose={() => setField(null)}
-        onSave={(input: UpdatePieceInput) => setChanges((c) => ({ ...c, ...rowChanges(input) }))}
-        saving={false}
-      />
-    </PrimaryScope>
+      </PrimaryScope>
+      {/* Beside the page's one primary, never inside its scope: the Agree sheet has its own. */}
+      {consent.ask}
+    </>
   );
 }

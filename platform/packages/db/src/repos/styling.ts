@@ -125,6 +125,15 @@ export function stylingRepo(db: Db) {
         .orderBy('createdAt', 'desc')
         .limit(40)
         .execute();
+      // Her sizes reach Google Gemini only on her yes to it (`ai_processing`; App Store 5.1.2(i)).
+      const sizesRead = await db
+        .selectFrom('consents')
+        .select('granted')
+        .where('userId', '=', userId)
+        .where('kind', '=', 'ai_processing')
+        .orderBy('createdAt', 'desc')
+        .limit(1)
+        .executeTakeFirst();
       // Only the facts her rows show reach the prompt: after a switch of gender the other's are
       // kept (switching back finds them) but never style him or her (25 Nov).
       const facts = factsFor(
@@ -142,6 +151,7 @@ export function stylingRepo(db: Db) {
           shoulderWidthCm: profile?.shoulderWidthCm ?? null,
         },
         measurePresenceOf(profile?.genderIdentity),
+        sizesRead?.granted === true,
       );
       return {
         styleDna: {

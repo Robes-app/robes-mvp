@@ -313,6 +313,20 @@ export function inboxIntakeRepo(db: Db) {
       return row?.userId as UserId | undefined;
     },
 
+    // Her latest answer to Google Gemini reading what she sends (`ai_processing`): a receipt is read
+    // only on a yes (App Store 5.1.2(i)).
+    async readsAllowed(userId: UserId): Promise<boolean> {
+      const row = await db
+        .selectFrom('consents')
+        .select('granted')
+        .where('userId', '=', userId)
+        .where('kind', '=', 'ai_processing')
+        .orderBy('createdAt', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return row?.granted === true;
+    },
+
     async hasProvider(providerId: string): Promise<boolean> {
       const row = await db
         .selectFrom('wardrobeInbox')

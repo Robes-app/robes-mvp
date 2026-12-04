@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { type BrowserContext, expect, type Page } from '@playwright/test';
+import { type APIRequestContext, type BrowserContext, expect, type Page } from '@playwright/test';
 import { E2E_DATABASE_URL } from './env';
 import { latestCodeFor } from './mailpit';
 
@@ -86,9 +86,31 @@ export async function signIn(
 
 const BYTES = readFileSync(PHOTO);
 
+// Her yes to Google Gemini reading her photos and receipts (`ai_processing`; App Store 5.1.2(i)),
+// which every upload but the twin's waits on. Specs that send a photo through the API say it here;
+// the photo doors' own ask is walked in photo-pieces.spec.ts and looks-saved-ui.spec.ts.
+export async function agreeToAi(api: APIRequestContext): Promise<void> {
+  const res = await api.post('/api/v1/me/consents', {
+    data: { source: 'web', consents: { ai_processing: true } },
+  });
+  expect(res.ok(), 'her yes to Gemini was not saved').toBe(true);
+}
+
+// The ask a photo door shows before her first photo while her yes to Gemini is not on her account:
+// she ticks the box herself, then Agree, and the door opens.
+export async function answerAiAsk(page: Page): Promise<void> {
+  const ask = page.getByTestId('ai-consent');
+  await expect(ask).toBeVisible();
+  await expect(ask.getByRole('button', { name: 'Agree' })).toBeDisabled();
+  await ask.getByRole('checkbox', { name: /Google Gemini/ }).check();
+  await ask.getByRole('button', { name: 'Agree' }).click();
+  await expect(ask).toBeHidden();
+}
+
 // A photographed piece filed straight through the API.
 export async function photographedPiece(page: Page, label: string): Promise<string> {
   const api = page.request;
+  await agreeToAi(api);
   const { assetId, upload } = await (
     await api.post('/api/v1/uploads', {
       data: { kind: 'wardrobe', contentType: 'image/jpeg', bytes: BYTES.length },

@@ -1,10 +1,10 @@
-import { diary, lookbook, ui, wardrobe } from '@robes/copy';
+import { consent, diary, lookbook, ui, wardrobe } from '@robes/copy';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { DraftLook } from '../src/features/looks/DraftLook';
 import { handPieceStart } from '../src/lib/piece-start';
 import { errorReply, mockFetch, renderWithApi } from './support/api';
-import { ASSET_ID, LOOK_ID, look, PIECE_ID, piece } from './support/fixtures';
+import { AGREED, ASSET_ID, LOOK_ID, look, PIECE_ID, piece } from './support/fixtures';
 import { openPrompt } from './support/prompt';
 import { mockNavigation, mockRouter } from './support/router';
 
@@ -1506,6 +1506,7 @@ test('add a photo to a look: camera, Retake or Another, Add to look, then the st
   const calls = mockFetch({
     ...BASE,
     ...UPLOAD,
+    'GET /me/consents': AGREED,
     [`GET /looks/${LOOK_ID}`]: saved,
     [`POST /looks/${LOOK_ID}/images`]: withPhoto,
     [`POST /looks/${LOOK_ID}/images/cover`]: withPhoto,
@@ -1556,4 +1557,28 @@ test('add a photo to a look: camera, Retake or Another, Add to look, then the st
   atRest();
   // Adding a photograph never reads its pieces.
   expect(calls.some((c) => /photo-reads|pieces\/find/.test(c.path))).toBe(false);
+});
+
+// App Store 5.1.2(i): Add a photo asks for her yes to Google Gemini before the camera opens.
+test('Add a photo asks for her yes first, and the camera opens once it is saved', async () => {
+  const saved = look({ model: piece().image, onModel: 'ready' });
+  const calls = mockFetch({
+    ...BASE,
+    'GET /me/consents': { ...AGREED, ai_processing: null },
+    'POST /me/consents': AGREED,
+    [`GET /looks/${LOOK_ID}`]: saved,
+  });
+  await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
+  await fireEvent.press(await screen.findByTestId('image-card-add'));
+  expect(await screen.findByTestId('ai-consent')).toBeTruthy();
+  expect(screen.queryByText(cam.hint)).toBeNull();
+  await fireEvent.press(screen.getByRole('checkbox', { name: consent.aiAgree }));
+  await act(async () => {
+    await fireEvent.press(screen.getByTestId('ai-consent-agree'));
+  });
+  expect(calls.find((c) => c.method === 'POST' && c.path.endsWith('/me/consents'))?.body).toEqual({
+    source: 'ios',
+    consents: { ai_processing: true },
+  });
+  expect(await screen.findByText(cam.hint)).toBeTruthy();
 });

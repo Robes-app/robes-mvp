@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
-import { declineConsent, isolateClientIp, signIn } from './helpers';
+import { agreeToAi, answerAiAsk, declineConsent, isolateClientIp, signIn } from './helpers';
 
 // Capture a look (Capture PRD 1c, 10 Nov 2026; canvas frame 1c). The offline fake reads the
 // fixture as a cream tee and black leggings she doesn't own, and white running shoes matched to
@@ -37,10 +37,13 @@ test('capture → use photo → save: the look is in the Lookbook and on today, 
   // A photograph whose pieces she never finds is never drawn on her model (D1, 26 Nov).
   const draws = drawsOf(page);
 
+  // Her first photo: the yes to Gemini comes before the camera opens (App Store 5.1.2(i)).
   await page
     .getByTestId('add-page')
     .getByRole('button', { name: 'Photograph a look for today' })
     .click();
+  await expect(page.getByTestId('capture-camera')).toHaveCount(0);
+  await answerAiAsk(page);
   const camera = page.getByTestId('capture-camera');
   await expect(camera.getByText('Step back from the mirror · Head to toe')).toBeVisible();
   // Camera denied: the line says how to allow it, and her photos are a tap away.
@@ -87,6 +90,8 @@ test('the rack: find the pieces, match in one tap, add one, remove one, save wit
   page,
 }) => {
   await signIn(page);
+  // Seeded before the reload, so the page reads her yes (her first photo's ask is walked above).
+  await agreeToAi(page.request);
   await declineConsent(page);
   const shoes = await ownShoes(page.request);
 
@@ -166,6 +171,8 @@ test('a draft from a photograph she never touched closes without a question and 
   page,
 }) => {
   await signIn(page);
+  // Seeded before the reload, so the page reads her yes (her first photo's ask is walked above).
+  await agreeToAi(page.request);
   await declineConsent(page);
   await page
     .getByTestId('add-page')
@@ -201,6 +208,7 @@ test('a draft from her photograph, its read and its pieces are hers alone', asyn
 }) => {
   await signIn(page);
   const api = page.request;
+  await agreeToAi(api);
   const { readFileSync } = await import('node:fs');
   const photo = readFileSync(PHOTO_PATH);
   const upload = await api.post('/api/v1/uploads', {

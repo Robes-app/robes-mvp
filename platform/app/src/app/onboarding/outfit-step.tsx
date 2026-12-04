@@ -7,6 +7,7 @@ import { Icon } from '@robes/icons/web';
 import { Button, ErrorText } from '@robes/ui';
 import { useState } from 'react';
 import { CaptureCamera } from '@/components/capture/capture-camera';
+import { useAiConsentStep } from '@/components/consent/ai-consent';
 import { localToday } from '@/lib/dates';
 import { uploadPhoto } from '@/lib/upload';
 import { Frame, QuietLink } from './frame';
@@ -36,10 +37,12 @@ export function OutfitStep({
   const [camera, setCamera] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const capture = () => {
-    setFailed(null);
-    setCamera(true);
-  };
+  const ai = useAiConsentStep();
+  const capture = () =>
+    ai.start(() => {
+      setFailed(null);
+      setCamera(true);
+    });
 
   // Her photograph → a saved look on today (Home's Capture saves the same look to the same day).
   async function use(file: File) {
@@ -81,7 +84,13 @@ export function OutfitStep({
       footer={
         <>
           {error ? <ErrorText>{error}</ErrorText> : null}
-          <Button variant="primary" loading={busy} onClick={capture}>
+          {ai.box}
+          <Button
+            variant="primary"
+            loading={busy || ai.saving}
+            disabled={ai.blocked}
+            onClick={capture}
+          >
             {copy.outfit.capture}
           </Button>
           <QuietLink label={copy.skip} onClick={onSkip} />
@@ -93,7 +102,7 @@ export function OutfitStep({
       <button
         type="button"
         aria-label={copy.outfit.capture}
-        disabled={busy}
+        disabled={busy || ai.blocked}
         onClick={capture}
         className="relative flex min-h-[300px] w-full flex-1 items-center justify-center overflow-hidden rounded-card border border-selected-line border-dashed bg-selected focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
       >

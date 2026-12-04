@@ -175,7 +175,9 @@ test('onboarding: four answers saved on Brands, a saved look, the rest skipped, 
   await expect(title('Saved looks on your phone?')).toBeVisible();
   expect((await (await page.request.get('/api/v1/me')).json()).onboarded).toBe(false);
   expect(await seriousViolations(page), 'onboarding, saved looks').toEqual([]);
-  // Choose saved looks opens her photos at once; Save 1 makes one look.
+  // Choose saved looks opens her photos at once, once she has ticked her yes to Gemini (App Store
+  // 5.1.2(i)); Save 1 makes one look.
+  await page.getByRole('checkbox', { name: /Google Gemini/ }).check();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose saved looks' }).click();
   await (await chooser).setFiles(PHOTO);

@@ -3,7 +3,7 @@ import { notify as copy } from '@robes/copy';
 import type { SystemRepositories } from '@robes/db';
 import { renderEmail, signUnsub } from '@robes/emails';
 import type { Mailer } from '@robes/mailer';
-import type { HeldReceipt } from '../receipts/ingest';
+import type { HeldReceipt, UnreadReceipt } from '../receipts/ingest';
 
 export interface ReceiptMailDeps {
   notifier: Pick<SystemRepositories['notifier'], 'recipient' | 'claim' | 'release'>;
@@ -14,22 +14,48 @@ export interface ReceiptMailDeps {
 
 // "Robes read your Zara receipt." Once per held row (ledger kind 'receipt', ref = inbox id);
 // skipped when she turned receipts off or her address is suppressed.
-export async function sendReceiptMail(deps: ReceiptMailDeps, held: HeldReceipt): Promise<boolean> {
-  const user = await deps.notifier.recipient(held.userId);
-  if (!user) return false;
-  if (!NotificationPrefs.parse(user.notificationPrefs ?? {}).receipts) return false;
-  if (!(await deps.notifier.claim(held.userId, 'receipt', held.inboxId))) return false;
-  const token = signUnsub(deps.unsubSecret, held.userId, 'receipts');
-  const unsubPage = new URL(`/unsubscribe?t=${encodeURIComponent(token)}`, deps.appUrl).toString();
-  const oneClick = new URL(`/api/v1/public/unsub/${encodeURIComponent(token)}`, deps.appUrl);
-  const subject = copy.receipt.subject(held.retailer);
-  const { html, text } = renderEmail({
+export function sendReceiptMail(deps: ReceiptMailDeps, held: HeldReceipt): Promise<boolean> {
+  return sendReceiptNote(deps, held.userId, held.inboxId, {
+    subject: copy.receipt.subject(held.retailer),
     heading: copy.receipt.heading(held.retailer),
     body: copy.receipt.body(held.count),
-    cta: {
-      label: copy.receipt.cta(held.count),
-      url: new URL('/wardrobe/inbox?from=email', deps.appUrl).toString(),
-    },
+    cta: { label: copy.receipt.cta(held.count), path: '/wardrobe/inbox?from=email' },
+  });
+}
+
+// "Robes hasn't read your receipt." when one arrives before her yes to Google Gemini reading it:
+// once per forwarded message (ledger kind 'receipt', ref `unread:` + its provider id), its link to
+// You › Receipts, where the box and Agree stand in place of her address.
+export function sendUnreadReceiptMail(
+  deps: ReceiptMailDeps,
+  unread: UnreadReceipt,
+): Promise<boolean> {
+  return sendReceiptNote(deps, unread.userId, `unread:${unread.providerId}`, {
+    subject: copy.receiptUnread.subject,
+    heading: copy.receiptUnread.heading,
+    body: copy.receiptUnread.body,
+    cta: { label: copy.receiptUnread.cta, path: '/you/receipts?from=email' },
+  });
+}
+
+async function sendReceiptNote(
+  deps: ReceiptMailDeps,
+  userId: string,
+  ref: string,
+  note: { subject: string; heading: string; body: string; cta: { label: string; path: string } },
+): Promise<boolean> {
+  const user = await deps.notifier.recipient(userId);
+  if (!user) return false;
+  if (!NotificationPrefs.parse(user.notificationPrefs ?? {}).receipts) return false;
+  if (!(await deps.notifier.claim(userId, 'receipt', ref))) return false;
+  const token = signUnsub(deps.unsubSecret, userId, 'receipts');
+  const unsubPage = new URL(`/unsubscribe?t=${encodeURIComponent(token)}`, deps.appUrl).toString();
+  const oneClick = new URL(`/api/v1/public/unsub/${encodeURIComponent(token)}`, deps.appUrl);
+  const subject = note.subject;
+  const { html, text } = renderEmail({
+    heading: note.heading,
+    body: note.body,
+    cta: { label: note.cta.label, url: new URL(note.cta.path, deps.appUrl).toString() },
     notice: copy.receipt.notice,
     unsubUrl: unsubPage,
     unsubLabel: copy.unsubLabel,
@@ -48,7 +74,7 @@ export async function sendReceiptMail(deps: ReceiptMailDeps, held: HeldReceipt):
       },
     });
   } catch (err) {
-    await deps.notifier.release(held.userId, 'receipt', held.inboxId);
+    await deps.notifier.release(userId, 'receipt', ref);
     throw err;
   }
   return true;

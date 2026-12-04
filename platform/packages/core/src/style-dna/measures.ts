@@ -496,9 +496,18 @@ export const PRESENCE_FACTS: Record<MeasurePresence, readonly (keyof MeasureFact
   woman: ['heightCm', 'sizeUk', 'bustBand', 'bustCup', 'bustCm', 'waistCm', 'shoeUk'],
   man: ['heightCm', 'chestCm', 'waistCm', 'inseamCm', 'collarCm', 'shoeUk', 'shoulderWidthCm'],
 };
-export function factsFor<T extends Partial<MeasureFacts>>(facts: T, presence: MeasurePresence): T {
+// `sizesRead`: her yes to Google Gemini reading her sizes (`ai_processing`); without it no fact
+// reaches a styling prompt.
+export function factsFor<T extends Partial<MeasureFacts>>(
+  facts: T,
+  presence: MeasurePresence,
+  sizesRead = true,
+): T {
   const keep = PRESENCE_FACTS[presence] as readonly string[];
   return Object.fromEntries(
-    Object.entries(facts).map(([k, v]) => [k, k in CLEARED_FACTS && !keep.includes(k) ? null : v]),
+    Object.entries(facts).map(([k, v]) => [
+      k,
+      k in CLEARED_FACTS && (!sizesRead || !keep.includes(k)) ? null : v,
+    ]),
   ) as T;
 }

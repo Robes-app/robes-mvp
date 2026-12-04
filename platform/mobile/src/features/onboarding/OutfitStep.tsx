@@ -7,11 +7,12 @@ import { Button, ErrorText, fonts, maxFontSizeMultiplier, useColor } from '@robe
 import { useState } from 'react';
 import { Pressable, Text as RNText, View } from 'react-native';
 import { CaptureCamera } from '@/features/capture/CaptureCamera';
+import { useAiConsentStep } from '@/features/consent/AiConsent';
 import { FirstRunFrame } from '@/features/home/FirstRunFrame';
 import { useInvalidateLooks } from '@/features/looks/look-states';
 import { localDate } from '@/features/looks/saved-looks';
 import { type PickedPhoto, uploadPhoto } from '@/features/wardrobe/add-pieces';
-import { PhotosNote, QuietLink } from './CaptureStep';
+import { QuietLink } from './CaptureStep';
 
 // 08 Today's outfit (onboarding PRD R-8; design Q6): the intro, then Home's capture camera (the
 // mirror, "Whole outfit in frame?"). Use photo saves it as a look, its picture her photograph, on
@@ -41,10 +42,12 @@ export function OutfitStep({
   const [camera, setCamera] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const capture = () => {
-    setFailed(null);
-    setCamera(true);
-  };
+  const ai = useAiConsentStep();
+  const capture = () =>
+    ai.start(() => {
+      setFailed(null);
+      setCamera(true);
+    });
 
   // Her photograph → a saved look on today (Home's Capture saves the same look to the same day).
   async function use(photo: PickedPhoto) {
@@ -87,8 +90,14 @@ export function OutfitStep({
       footer={
         <>
           {error ? <ErrorText>{error}</ErrorText> : null}
-          <PhotosNote />
-          <Button variant="primary" loading={busy} onPress={capture} testID="onboarding-capture">
+          {ai.box}
+          <Button
+            variant="primary"
+            loading={busy || ai.saving}
+            disabled={ai.blocked}
+            onPress={capture}
+            testID="onboarding-capture"
+          >
             {copy.outfit.capture}
           </Button>
           <QuietLink label={copy.skip} onPress={onSkip} testID="onboarding-skip" />
@@ -100,7 +109,7 @@ export function OutfitStep({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={copy.outfit.capture}
-        disabled={busy}
+        disabled={busy || ai.blocked}
         onPress={capture}
         className="min-h-[300px] flex-1 items-center justify-center overflow-hidden rounded-card border border-selected-line border-dashed bg-selected"
       >
