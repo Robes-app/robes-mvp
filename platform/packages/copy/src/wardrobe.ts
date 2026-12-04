@@ -295,6 +295,7 @@ export const wardrobe = {
   },
   edit: 'Edit',
   addFailed: 'Robes couldn’t add those photos. Try again in a moment.',
+  deleteFailed: 'Robes couldn’t remove that piece. Try again in a moment.',
   cameraDenied: 'Allow Robes to use the camera in Settings to photograph pieces.',
   category: 'Category',
   // Wardrobe › Inbox: one forwarded receipt at a time, every piece ticked until she unticks what

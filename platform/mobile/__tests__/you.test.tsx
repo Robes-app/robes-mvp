@@ -318,3 +318,17 @@ test('the Robes noticed card keeps the first waiting line', async () => {
   );
   expect(await screen.findByText(twin.noticed.kept)).toBeTruthy();
 });
+
+// Launch audit, 4 Dec: with no signal Sign out did nothing at all.
+test('with no connection, Sign out still clears her data and goes to sign-in', async () => {
+  mockSignOut.mockRejectedValueOnce(new TypeError('Network request failed'));
+  mockFetch({
+    'GET /me': ME,
+    'GET /me/dna': styleDna(),
+    'GET /me/notifications': { items: [], cards: [] },
+  });
+  const { queryClient } = await renderWithApi(<YouMenu initialTab="account" />);
+  await fireEvent.press(await screen.findByRole('button', { name: you.signOut }));
+  await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/sign-in'));
+  expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+});

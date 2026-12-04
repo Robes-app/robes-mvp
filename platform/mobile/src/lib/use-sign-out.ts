@@ -12,7 +12,13 @@ export function useSignOut(): () => Promise<void> {
   return useCallback(async () => {
     // While the session still exists, so the server knows whose device this was.
     await unregisterPush(api);
-    await authClient.signOut();
+    // Offline, the request throws; Better Auth's Expo client has already wiped the stored session
+    // before sending it, so she is signed out on this phone either way and must still leave
+    // (launch audit, 4 Dec: Sign out did nothing with no signal). The server's session row
+    // lapses on its own.
+    try {
+      await authClient.signOut();
+    } catch {}
     // Forget the analytics identity with the session.
     nativeAnalytics.stop();
     // Cached responses belong to the previous user.
