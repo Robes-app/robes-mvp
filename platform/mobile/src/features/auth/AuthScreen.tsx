@@ -1,6 +1,6 @@
 import { queryKeys, useApi, useApiClient } from '@robes/api-client/react';
 import { auth as copy, you } from '@robes/copy';
-import { signUpFirstName } from '@robes/core/auth';
+import { CODE_RESENT_MS, codeRefusal, signUpFirstName } from '@robes/core/auth';
 import {
   Button,
   ErrorText,
@@ -15,7 +15,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Keyboard, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Unrecorded } from '@/components/Unrecorded';
@@ -42,6 +42,14 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [socialError, setSocialError] = useState(false);
+  // A new code asked for from the code step: said so, and the link rests until it has had time
+  // to land (codeRefusal, CODE_RESENT_MS in @robes/core/auth).
+  const [resent, setResent] = useState(false);
+  useEffect(() => {
+    if (!resent) return;
+    const timer = setTimeout(() => setResent(false), CODE_RESENT_MS);
+    return () => clearTimeout(timer);
+  }, [resent]);
   // The server says which providers it runs; until it answers (or if it can't), email only.
   const { data: providers } = useApi(
     'public.authProviders',
@@ -64,7 +72,10 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         type: 'sign-in',
       });
       if (res.error) return setError(copy.sendFailed);
-      setStep('code');
+      if (step === 'code') {
+        setCode('');
+        setResent(true);
+      } else setStep('code');
     } catch {
       setError(copy.unreachable);
     } finally {
@@ -95,7 +106,15 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     }
     if (res.error) {
       setBusy(false);
-      return setError(copy.invalidCode);
+      const refusal = codeRefusal(res.error.code);
+      if (refusal !== 'wrong') setCode('');
+      return setError(
+        refusal === 'expired'
+          ? copy.codeExpired
+          : refusal === 'too-many'
+            ? copy.codeTooManyTries
+            : copy.invalidCode,
+      );
     }
     if (mode === 'sign-up' && name.trim()) {
       try {
@@ -129,6 +148,7 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   }
 
   function changeEmail() {
+    setResent(false);
     setStep('email');
     setCode('');
     setError(null);
@@ -275,18 +295,29 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
                   {copy.verify}
                 </Button>
               </View>
-              <Text size="small" tone="muted" className="text-center">
-                {copy.notArrived.lead}{' '}
+              {resent ? (
                 <Text
                   size="small"
-                  accessibilityRole="link"
-                  className="underline"
-                  onPress={() => void sendCode()}
+                  tone="muted"
+                  className="text-center"
+                  accessibilityLiveRegion="polite"
                 >
-                  {copy.notArrived.link}
+                  {copy.codeResent}
                 </Text>
-                {copy.notArrived.end}
-              </Text>
+              ) : (
+                <Text size="small" tone="muted" className="text-center">
+                  {copy.notArrived.lead}{' '}
+                  <Text
+                    size="small"
+                    accessibilityRole="link"
+                    className="underline"
+                    onPress={() => void sendCode()}
+                  >
+                    {copy.notArrived.link}
+                  </Text>
+                  {copy.notArrived.end}
+                </Text>
+              )}
               <Text size="small" tone="muted" className="text-center">
                 {copy.wrongEmail.lead}{' '}
                 <Text

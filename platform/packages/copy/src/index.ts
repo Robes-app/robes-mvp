@@ -61,6 +61,9 @@ export const auth = {
   socialFailed: 'Robes couldn’t sign you in. Try again.',
   invalidEmail: 'That email doesn’t look quite right.',
   invalidCode: 'That code didn’t match. Check it and try again.',
+  codeExpired: 'That code has expired. Send a new one below.',
+  codeTooManyTries: 'Too many tries with that code. Send a new one below.',
+  codeResent: 'A new code is on its way.',
   sendFailed: 'Robes couldn’t send a code just now. Try again in a moment.',
   // The request never reached Robes (no signal, a dropped connection).
   unreachable: 'Robes couldn’t connect. Check your connection and try again.',

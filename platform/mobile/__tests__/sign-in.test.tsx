@@ -275,3 +275,29 @@ test('with no connection, checking the code says so and can be tried again', asy
   await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
   await waitFor(() => expect(mockSignInEmailOtp).toHaveBeenCalledTimes(2));
 });
+
+// Launch audit, 4 Dec: an expired or spent code said "didn't match", even typed right.
+test.each([
+  ['OTP_EXPIRED', auth.codeExpired],
+  ['TOO_MANY_ATTEMPTS', auth.codeTooManyTries],
+])('a code refused as %s says to send a new one and clears the field', async (code, line) => {
+  mockFetch(EMAIL_ONLY);
+  mockSignInEmailOtp.mockResolvedValueOnce({ error: { message: 'no', code } } as never);
+  await renderWithApi(<SignIn />);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'niall@test.dev');
+  await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));
+  await fireEvent.changeText(await screen.findByLabelText('Code'), '123456');
+  expect(await screen.findByText(line)).toBeTruthy();
+  expect(screen.getByLabelText('Code').props.value).toBe('');
+});
+
+test('a new code asked for says it is on its way, and the link rests', async () => {
+  mockFetch(EMAIL_ONLY);
+  await renderWithApi(<SignIn />);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'niall@test.dev');
+  await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));
+  await fireEvent.press(await screen.findByText(auth.notArrived.link));
+  expect(await screen.findByText(auth.codeResent)).toBeTruthy();
+  expect(screen.queryByText(auth.notArrived.link)).toBeNull();
+  expect(mockSendVerificationOtp).toHaveBeenCalledTimes(2);
+});

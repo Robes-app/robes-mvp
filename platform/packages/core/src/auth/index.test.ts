@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { signUpFirstName } from './index';
+import { describe, expect, it, test } from 'vitest';
+import { codeRefusal, signUpFirstName } from './index';
 
 describe('signUpFirstName', () => {
   it('keeps the first word she typed', () => {
@@ -13,5 +13,16 @@ describe('signUpFirstName', () => {
   });
   it('names an account whose name is blank', () => {
     expect(signUpFirstName('Isabel', ' ')).toBe('Isabel');
+  });
+});
+
+describe('codeRefusal', () => {
+  test.each([
+    ['OTP_EXPIRED', 'expired'],
+    ['TOO_MANY_ATTEMPTS', 'too-many'],
+    ['INVALID_OTP', 'wrong'],
+    [undefined, 'wrong'],
+  ] as const)('%s is %s', (code, refusal) => {
+    expect(codeRefusal(code)).toBe(refusal);
   });
 });
