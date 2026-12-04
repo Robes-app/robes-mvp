@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { DetentSheet } from '@/components/DetentSheet';
 import { CaptureCamera } from '@/features/capture/CaptureCamera';
+import { useAiConsentGate } from '@/features/consent/AiConsent';
 import { SavedTile } from '@/features/looks/LookTiles';
 import { SuggestedRail } from '@/features/looks/SuggestedRail';
 import { errorMessage } from '@/lib/errors';
@@ -79,6 +80,8 @@ export function PieceDetail({ id }: { id: string }) {
     },
   );
   const [camera, setCamera] = useState(false);
+  // The piece camera waits for her yes to Google Gemini.
+  const consent = useAiConsentGate();
   const [photoFailed, setPhotoFailed] = useState(false);
   const reread = useReread();
   const remove = useDeletePiece();
@@ -153,7 +156,7 @@ export function PieceDetail({ id }: { id: string }) {
           <ChangePhoto
             hasPhoto={piece.image !== null}
             busy={photo.busy}
-            onPress={() => setCamera(true)}
+            onPress={() => consent.gate(() => setCamera(true))}
           />
         </View>
         <View className="gap-5 px-5">
@@ -266,10 +269,14 @@ export function PieceDetail({ id }: { id: string }) {
           />
         ) : null}
       </Modal>
+      {consent.ask}
       {/* Style a piece (handoff 24 Nov): the footer's button, once Robes has read it; its box never
           opens over another sheet. */}
       {ready ? (
-        <PieceStyle piece={piece} hidden={field !== null || open !== null || confirm || camera} />
+        <PieceStyle
+          piece={piece}
+          hidden={field !== null || open !== null || confirm || camera || consent.asking}
+        />
       ) : null}
     </View>
   );

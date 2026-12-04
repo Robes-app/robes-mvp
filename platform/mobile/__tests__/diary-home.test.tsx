@@ -1,5 +1,6 @@
+import { queryKeys } from '@robes/api-client/react';
 import type { DiaryDay, PlanEntry, Today } from '@robes/contracts';
-import { diary, filters, today as todayCopy, ui } from '@robes/copy';
+import { consent, diary, filters, today as todayCopy, ui } from '@robes/copy';
 import { diaryWindow } from '@robes/core/calendar';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { DiaryHome } from '../src/features/home/DiaryHome';
@@ -12,7 +13,7 @@ import {
   whenWord,
 } from '../src/features/home/diary';
 import { mockFetch, renderWithApi } from './support/api';
-import { LOOK_ID, look, modelData } from './support/fixtures';
+import { AGREED, LOOK_ID, look, modelData } from './support/fixtures';
 import { mockRouter } from './support/router';
 
 jest.mock('expo-router', () => jest.requireActual('./support/router').mockRouterModule);
@@ -284,14 +285,51 @@ test('Home measures the room under the strip and the empty day’s page fits it'
   await waitFor(() => expect(screen.getByTestId('add-page').props.style.width).toBe(316));
 });
 
-test('Capture opens the camera for the day', async () => {
-  mockFetch(ROUTES);
-  await renderWithApi(<DiaryHome day={EMPTY} />);
+test('Capture opens the camera for the day once her yes to Google Gemini is given', async () => {
+  mockFetch({ ...ROUTES, 'GET /me/consents': AGREED });
+  const { queryClient } = await renderWithApi(<DiaryHome day={EMPTY} />);
+  await waitFor(() =>
+    expect(queryClient.getQueryData(queryKeys.call('me.consents.get'))).toBeDefined(),
+  );
   await fireEvent.press(await screen.findByTestId('disc-capture'));
+  expect(screen.queryByTestId('ai-consent')).toBeNull();
   expect(mockRouter.push).toHaveBeenCalledWith({
     pathname: '/looks/photo',
     params: { day: EMPTY },
   });
+});
+
+// App Store 5.1.2(i): nothing of hers goes to Google Gemini before her yes, so Capture asks first.
+test('Capture asks for her yes before the camera, saves it, then opens the camera', async () => {
+  const calls = mockFetch({
+    ...ROUTES,
+    'GET /me/consents': { ...AGREED, ai_processing: null },
+    'POST /me/consents': AGREED,
+  });
+  const { queryClient } = await renderWithApi(<DiaryHome day={EMPTY} />);
+  await waitFor(() =>
+    expect(queryClient.getQueryData(queryKeys.call('me.consents.get'))).toBeDefined(),
+  );
+  await fireEvent.press(await screen.findByTestId('disc-capture'));
+  expect(await screen.findByTestId('ai-consent')).toBeTruthy();
+  expect(mockRouter.push).not.toHaveBeenCalled();
+  // Agree waits for her own tick.
+  await fireEvent.press(screen.getByTestId('ai-consent-agree'));
+  expect(calls.some((c) => c.method === 'POST')).toBe(false);
+  await fireEvent.press(screen.getByRole('checkbox', { name: consent.aiAgree }));
+  await act(async () => {
+    await fireEvent.press(screen.getByTestId('ai-consent-agree'));
+  });
+  expect(calls.find((c) => c.method === 'POST' && c.path.endsWith('/me/consents'))?.body).toEqual({
+    source: 'ios',
+    consents: { ai_processing: true },
+  });
+  await waitFor(() =>
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/looks/photo',
+      params: { day: EMPTY },
+    }),
+  );
 });
 
 test('a day gone by: the worn look is the card, no prompt box; × takes the wear back', async () => {

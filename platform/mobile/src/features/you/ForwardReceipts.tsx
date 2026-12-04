@@ -7,6 +7,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import { AiConsentInline } from '@/features/consent/AiConsent';
 import { errorMessage } from '@/lib/errors';
 
 const copy = you.receipts;
@@ -66,17 +67,21 @@ export function ForwardReceipts({ door = false }: { door?: boolean }) {
             >
               {copy.addressLabel}
             </Text>
-            <AddressLines address={value} />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={copied ? copy.copied : copy.copy}
-              onPress={() => void copyAddress(value)}
-              testID="inbox-address-copy"
-              hitSlop={(MIN_TOUCH - 36) / 2}
-              className="h-9 flex-row items-center self-start rounded-pill border border-rule-mid bg-surface-raised px-4"
-            >
-              <Text size="caption">{copied ? copy.copied : copy.copy}</Text>
-            </Pressable>
+            {/* Shown once her yes to Google Gemini is on her account: a receipt forwarded before
+                it is dropped unread. */}
+            <AiConsentInline>
+              <AddressLines address={value} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={copied ? copy.copied : copy.copy}
+                onPress={() => void copyAddress(value)}
+                testID="inbox-address-copy"
+                hitSlop={(MIN_TOUCH - 36) / 2}
+                className="h-9 flex-row items-center self-start rounded-pill border border-rule-mid bg-surface-raised px-4"
+              >
+                <Text size="caption">{copied ? copy.copied : copy.copy}</Text>
+              </Pressable>
+            </AiConsentInline>
           </View>
           <View className="gap-2">
             {copy.steps.map((step, i) => (

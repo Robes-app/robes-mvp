@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { ApiError } from '@robes/api';
-import { QuotaExceeded, type UserId, verifiedUserId } from '@robes/db';
+import { type ConsentAnswers, QuotaExceeded, type UserId, verifiedUserId } from '@robes/db';
 import { mediaKeys } from '@robes/media';
 import { createCloudFrontDelivery, type SessionCookie } from '@robes/media/delivery';
 import { describe, expect, it, vi } from 'vitest';
@@ -38,8 +38,11 @@ function row(overrides: Partial<Row> = {}): Row {
   };
 }
 
-function fakes(owned: Row | undefined = row(), stored = true) {
+const AGREED = { ai_processing: true, photo_analysis: true };
+
+function fakes(owned: Row | undefined = row(), stored = true, consents: ConsentAnswers = AGREED) {
   const deps = {
+    consents: { current: vi.fn(async () => consents) },
     assets: {
       createPending: vi.fn(async () => ({ id: ASSET, kind: 'wardrobe', status: 'pending' })),
       getForUser: vi.fn(async (userId: UserId) => (userId === ALICE ? owned : undefined)),
@@ -113,6 +116,38 @@ describe('createUpload', () => {
     expect(err.code).toBe('quota_exceeded');
     expect(err.extra.retryAfterSeconds).toBeGreaterThan(3500);
     expect(deps.storage.presignPut).not.toHaveBeenCalled();
+  });
+
+  it('refuses a photo before her yes to Google Gemini reading it, naming the yes it needs', async () => {
+    for (const [kind, consent] of [
+      ['wardrobe', 'ai_processing'],
+      ['wishlist', 'ai_processing'],
+      ['look_photo', 'ai_processing'],
+      ['headshot', 'photo_analysis'],
+      ['full_length', 'photo_analysis'],
+    ] as const) {
+      const deps = fakes(row(), true, {
+        ai_processing: consent !== 'ai_processing',
+        photo_analysis: consent !== 'photo_analysis',
+      });
+      const err = await apiError(
+        createUpload(deps, ALICE, { kind, contentType: 'image/jpeg', bytes: 5 }),
+      );
+      expect(err.code).toBe('forbidden');
+      expect(err.extra.details).toEqual({ reason: 'consent_required', consent });
+      expect(deps.assets.createPending).not.toHaveBeenCalled();
+    }
+  });
+
+  it('refuses after she withdraws the yes, and serves an older phone that never asks', async () => {
+    const withdrawn = fakes(row(), true, { ai_processing: false });
+    const input = { kind: 'wardrobe', contentType: 'image/jpeg', bytes: 5 } as const;
+    expect((await apiError(createUpload(withdrawn, ALICE, input))).code).toBe('forbidden');
+    const older = fakes(row(), true, {});
+    await expect(createUpload(older, ALICE, input, false)).resolves.toMatchObject({
+      assetId: ASSET,
+    });
+    expect(older.consents.current).not.toHaveBeenCalled();
   });
 });
 

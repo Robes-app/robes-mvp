@@ -1,6 +1,6 @@
 import 'server-only';
-import { ApiError } from '@robes/api';
-import type { Consents, UpdateConsentsInput } from '@robes/contracts';
+import { APP_VERSION_HEADER, ApiError } from '@robes/api';
+import { type Consents, compareVersions, type UpdateConsentsInput } from '@robes/contracts';
 import { CONSENT_KINDS } from '@robes/core';
 import type { ConsentAnswers, Repositories, UserId } from '@robes/db';
 
@@ -44,4 +44,14 @@ export async function updateConsents(
 
 export async function hasAnalyticsConsent(deps: ConsentDeps, userId: UserId): Promise<boolean> {
   return (await deps.consents.current(userId)).analytics === true;
+}
+
+// Her yes to Google Gemini reading her photos (`ai_processing`) is asked by phones from this build.
+// Below it a phone never asks, so nothing it sends waits on the yes; the web and any build without
+// the header ask. Retired with the two-step change once the minimum app version reaches it.
+export const AI_CONSENT_APP_VERSION = '0.10.0';
+
+export function asksAiConsent(req: Request): boolean {
+  const version = req.headers.get(APP_VERSION_HEADER);
+  return !version || compareVersions(version, AI_CONSENT_APP_VERSION) >= 0;
 }

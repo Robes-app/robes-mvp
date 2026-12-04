@@ -8,6 +8,7 @@ import { Button, Eyebrow, Heading, Text, useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
+import { AiConsentInline, useAiConsent } from '@/components/consent/ai-consent';
 import { errorCopy } from '@/lib/error-copy';
 
 const copy = you.receipts;
@@ -23,8 +24,12 @@ export function ForwardReceipts({ door = false }: { door?: boolean }) {
   const queryClient = useQueryClient();
   const [off, setOff] = useState(false);
   const [copied, setCopied] = useState(false);
-  const address = useApi('me.inboxAddress.get', undefined, { enabled: !off });
-  const held = useApi('inbox.list', undefined, { enabled: !off });
+  // Robes reads what she forwards with Gemini, so the address is minted and shown only once her
+  // yes is on her account (App Store 5.1.2(i)); before it, the box and Agree stand in its place.
+  const ai = useAiConsent();
+  const on = !off && ai.agreed;
+  const address = useApi('me.inboxAddress.get', undefined, { enabled: on });
+  const held = useApi('inbox.list', undefined, { enabled: on });
   const key = queryKeys.call('me.inboxAddress.get');
   const regenerate = useApiMutation('me.inboxAddress.regenerate', {
     onSuccess: (data) => {
@@ -41,8 +46,8 @@ export function ForwardReceipts({ door = false }: { door?: boolean }) {
     },
     onError: (err) => toast({ message: errorCopy(err) }),
   });
-  const value = off ? null : (address.data?.address ?? null);
-  const waiting = off ? 0 : (held.data?.count ?? 0);
+  const value = on ? (address.data?.address ?? null) : null;
+  const waiting = on ? (held.data?.count ?? 0) : 0;
 
   async function copyAddress(text: string) {
     try {
@@ -116,6 +121,8 @@ export function ForwardReceipts({ door = false }: { door?: boolean }) {
         <Button variant="outline" className="self-start" onClick={() => setOff(false)}>
           {copy.turnOn}
         </Button>
+      ) : ai.known && !ai.agreed ? (
+        <AiConsentInline />
       ) : (
         <Text size="small" tone="muted">
           {copy.settingUp}

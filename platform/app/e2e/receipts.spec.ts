@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, test } from '@playwright/test';
 import { CLI_ENV } from './env';
-import { declineConsent, isolateClientIp, signIn } from './helpers';
+import { agreeToAi, declineConsent, isolateClientIp, signIn } from './helpers';
 
 const run = promisify(execFile);
 const PLATFORM = fileURLToPath(new URL('../..', import.meta.url));
@@ -27,6 +27,8 @@ test.beforeEach(async ({ context }) => isolateClientIp(context));
 test('a forwarded receipt lands in her Inbox and files into the wardrobe', async ({ page }) => {
   await signIn(page);
   const api = page.request;
+  // Robes reads what she forwards only once her yes to Gemini is on her account.
+  await agreeToAi(api);
   const { address } = await (await api.get('/api/v1/me/inbox-address')).json();
   expect(address).toMatch(/^[a-z0-9]{20}@in\.robes\.local$/);
   expect((await (await api.get('/api/v1/me/inbox-address')).json()).address).toBe(address);
@@ -69,6 +71,12 @@ test('You shows the address with copy, new address and turn off', async ({ page 
   await page.goto('/you/receipts');
   const section = page.getByRole('region', { name: 'Your own address.' });
   const address = section.getByTestId('inbox-address');
+  // No address before her yes to Gemini (App Store 5.1.2(i)): the box and Agree stand in its place.
+  await expect(address).toHaveCount(0);
+  const agree = section.getByRole('button', { name: 'Agree' });
+  await expect(agree).toBeDisabled();
+  await section.getByRole('checkbox', { name: /Google Gemini/ }).check();
+  await agree.click();
   await expect(address).toHaveText(/@in\.robes\.local$/);
   const first = await address.textContent();
   await section.getByRole('button', { name: 'New address' }).click();
@@ -81,6 +89,7 @@ test('Receipts: no notice on the Wardrobe; each piece is added or discarded on i
   page,
 }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   const { address } = await (await page.request.get('/api/v1/me/inbox-address')).json();
   expect(await forward(address)).toMatchObject({ status: 'held', items: 2 });

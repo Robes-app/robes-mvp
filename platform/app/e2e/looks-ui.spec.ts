@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import {
+  agreeToAi,
   declineConsent,
   explainError,
   isolateClientIp,
@@ -300,6 +301,8 @@ test('the draft: a swap lands behind Undo, and her photograph joins its image st
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
+  // Her yes to Gemini, seeded before the reload (the ask itself is walked in looks-saved-ui).
+  await agreeToAi(page.request);
   await declineConsent(page);
   const api = page.request;
   const ids: string[] = [];

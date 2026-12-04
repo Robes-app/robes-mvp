@@ -46,6 +46,7 @@ export type IngestOutcome =
         | 'missing'
         | 'unreadable'
         | 'not_a_receipt'
+        | 'no_consent'
         | 'quota';
     };
 
@@ -84,6 +85,8 @@ export async function ingestReceipt(deps: ReceiptDeps, n: SesNotification): Prom
     if (userId) break;
   }
   if (!userId) return drop('unknown_address');
+  // Nothing she forwards reaches Google Gemini before her yes to it (App Store 5.1.2(i)).
+  if (!(await deps.intake.readsAllowed(userId))) return drop('no_consent');
 
   const providerId = `ses:${n.mail.messageId}`;
   if (await deps.intake.hasProvider(providerId)) return drop('duplicate');

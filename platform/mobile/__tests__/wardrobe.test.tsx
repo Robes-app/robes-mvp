@@ -1,9 +1,12 @@
-import { filters, lookbook, tags as tagsCopy, ui, wardrobe, you } from '@robes/copy';
+import { queryKeys } from '@robes/api-client/react';
+import { consent, filters, lookbook, tags as tagsCopy, ui, wardrobe, you } from '@robes/copy';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { useState } from 'react';
+import { AddPiecesSheet } from '../src/features/wardrobe/add/AddPiecesSheet';
 import { PieceDetail } from '../src/features/wardrobe/PieceDetail';
 import { WardrobeView } from '../src/features/wardrobe/WardrobeView';
 import { errorReply, ME, mockFetch, renderWithApi } from './support/api';
-import { PIECE_ID, piece } from './support/fixtures';
+import { AGREED, PIECE_ID, piece } from './support/fixtures';
 import { mockParams, mockRouter } from './support/router';
 
 jest.mock('expo-router', () => jest.requireActual('./support/router').mockRouterModule);
@@ -880,10 +883,69 @@ test("the photo's disc opens the piece camera", async () => {
     [`GET /wardrobe/items/${PIECE_ID}`]: piece(),
     [`GET /wardrobe/items/${PIECE_ID}/wears`]: { items: [], undated: 0 },
     'GET /wardrobe/items': { items: [], nextCursor: null },
+    'GET /me/consents': AGREED,
   });
-  await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  const { queryClient } = await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  await waitFor(() =>
+    expect(queryClient.getQueryData(queryKeys.call('me.consents.get'))).toBeDefined(),
+  );
   await fireEvent.press(await screen.findByRole('button', { name: wardrobe.piece.changePhoto }));
   expect(await screen.findByText(wardrobe.piece.camera.hint)).toBeTruthy();
   expect(screen.getByLabelText(wardrobe.piece.camera.photos)).toBeTruthy();
   expect(screen.queryByText(wardrobe.add.doors.cameraRoll)).toBeNull();
+});
+
+// The Add pieces sheet over the Wardrobe, closing as its own parent would close it.
+function AddSheet() {
+  const [open, setOpen] = useState(true);
+  return <AddPiecesSheet open={open} onClose={() => setOpen(false)} />;
+}
+
+// App Store 5.1.2(i): Photo asks for her yes to Google Gemini once the sheet has gone, then the
+// camera opens.
+test('Add pieces: Photo asks for her yes before the camera, then opens it', async () => {
+  const calls = mockFetch({
+    'GET /me/consents': { ...AGREED, ai_processing: null },
+    'POST /me/consents': AGREED,
+    'GET /inbox': { items: [], count: 0, counts: { inbox: 0, added: 0, discarded: 0 } },
+  });
+  const { queryClient } = await renderWithApi(<AddSheet />);
+  await waitFor(() =>
+    expect(queryClient.getQueryData(queryKeys.call('me.consents.get'))).toBeDefined(),
+  );
+  await fireEvent.press(screen.getByTestId('add-sheet-photo'));
+  expect(await screen.findByTestId('ai-consent')).toBeTruthy();
+  expect(mockRouter.push).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('checkbox', { name: consent.aiAgree }));
+  await act(async () => {
+    await fireEvent.press(screen.getByTestId('ai-consent-agree'));
+  });
+  expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+    source: 'ios',
+    consents: { ai_processing: true },
+  });
+  // Two sheets go before the camera: Add pieces, then the Agree sheet.
+  await waitFor(
+    () =>
+      expect(mockRouter.push).toHaveBeenCalledWith({
+        pathname: '/wardrobe/camera',
+        params: { to: 'wardrobe' },
+      }),
+    { timeout: 3000 },
+  );
+});
+
+test('Add pieces: with her yes given, From receipt opens the Receipts at once', async () => {
+  mockFetch({
+    'GET /me/consents': AGREED,
+    'GET /inbox': { items: [], count: 0, counts: { inbox: 0, added: 0, discarded: 0 } },
+  });
+  const { queryClient } = await renderWithApi(<AddSheet />);
+  await waitFor(() =>
+    expect(queryClient.getQueryData(queryKeys.call('me.consents.get'))).toBeDefined(),
+  );
+  await fireEvent.press(screen.getByTestId('add-sheet-receipt'));
+  // The tile sheet goes first, then the door opens: no Agree sheet on the way.
+  await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/wardrobe/inbox'));
+  expect(screen.queryByTestId('ai-consent')).toBeNull();
 });

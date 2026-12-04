@@ -10,6 +10,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { useAiConsentGate } from '@/components/consent/ai-consent';
 import { SavedTile } from '@/components/looks/look-tiles';
 import { SuggestedRail } from '@/components/looks/suggested-rail';
 import { DeletePieceDialog } from '@/components/wardrobe/delete-piece-dialog';
@@ -231,12 +232,14 @@ export function PieceDetail({ id }: { id: string }) {
 function ChangePhoto({ id, hasPhoto }: { id: string; hasPhoto: boolean }) {
   const file = useRef<HTMLInputElement>(null);
   const photo = usePiecePhoto(id);
+  // Her yes to Gemini comes before the file picker opens on her first photo (App Store 5.1.2(i)).
+  const consent = useAiConsentGate();
   const label = hasPhoto ? copy.changePhoto : copy.addPhoto;
   return (
     <>
       <button
         type="button"
-        onClick={() => file.current?.click()}
+        onClick={() => consent.gate(() => file.current?.click())}
         disabled={photo.busy}
         aria-busy={photo.busy}
         aria-label={label}
@@ -259,6 +262,7 @@ function ChangePhoto({ id, hasPhoto }: { id: string; hasPhoto: boolean }) {
           e.target.value = '';
         }}
       />
+      {consent.ask}
     </>
   );
 }

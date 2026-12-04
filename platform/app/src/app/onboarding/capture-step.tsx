@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useAnalytics } from '@/components/analytics-provider';
 import { type CameraShot, ShotCamera, type ShotCameraCopy } from '@/components/capture/shot-camera';
+import { useAiConsentStep } from '@/components/consent/ai-consent';
 import { REVIEW_MAX } from '@/lib/add-flow';
 import { uploadState, useUploadSitting } from '@/lib/use-upload-sitting';
 import { Frame, QuietLink } from './frame';
@@ -81,6 +82,7 @@ export function CaptureStep({
   // save every look twice.
   const savingNow = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const ai = useAiConsentStep();
   const c = copy[mode];
 
   // Save N: nothing is a look or a piece before this click. A failure keeps nothing.
@@ -183,7 +185,13 @@ export function CaptureStep({
       footer={
         <>
           {error ? <ErrorText>{error}</ErrorText> : null}
-          <Button variant="primary" loading={saving} onClick={() => setView('camera')}>
+          {ai.box}
+          <Button
+            variant="primary"
+            loading={saving || ai.saving}
+            disabled={ai.blocked}
+            onClick={() => ai.start(() => setView('camera'))}
+          >
             {mode === 'looks' ? copy.looks.choose : copy.pieces.add}
           </Button>
           <QuietLink label={copy.skip} onClick={onSkip} />

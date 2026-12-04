@@ -1,8 +1,9 @@
-import { you } from '@robes/copy';
+import { consent, you } from '@robes/copy';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 import { ForwardReceipts } from '../src/features/you/ForwardReceipts';
 import { mockFetch, renderWithApi } from './support/api';
+import { AGREED } from './support/fixtures';
 import { mockRouter } from './support/router';
 
 jest.mock('expo-router', () => jest.requireActual('./support/router').mockRouterModule);
@@ -19,7 +20,7 @@ const ADDRESS = {
 const SPLIT = 'abcdefghij0123456789\n@in.robes.local';
 
 test('shows her forwarding address broken at the @, and the pill copies it', async () => {
-  mockFetch({ 'GET /me/inbox-address': ADDRESS });
+  mockFetch({ 'GET /me/consents': AGREED, 'GET /me/inbox-address': ADDRESS });
   await renderWithApi(<ForwardReceipts />);
   expect(await screen.findByText(SPLIT)).toBeTruthy();
   expect(screen.getByTestId('inbox-address').props.accessibilityLabel).toBe(ADDRESS.address);
@@ -30,6 +31,7 @@ test('shows her forwarding address broken at the @, and the pill copies it', asy
 
 test('pieces waiting read in the singular or plural, and open the Inbox', async () => {
   mockFetch({
+    'GET /me/consents': AGREED,
     'GET /me/inbox-address': ADDRESS,
     'GET /inbox': { items: [], count: 1 },
   });
@@ -41,7 +43,7 @@ test('pieces waiting read in the singular or plural, and open the Inbox', async 
 });
 
 test('as the add flow’s door it is the card and the steps alone', async () => {
-  mockFetch({ 'GET /me/inbox-address': ADDRESS });
+  mockFetch({ 'GET /me/consents': AGREED, 'GET /me/inbox-address': ADDRESS });
   await renderWithApi(<ForwardReceipts door />);
   expect(await screen.findByText(SPLIT)).toBeTruthy();
   expect(screen.getByText(copy.steps[0])).toBeTruthy();
@@ -52,6 +54,7 @@ test('as the add flow’s door it is the card and the steps alone', async () => 
 test('a new address replaces the old one; turning off hides it', async () => {
   const fresh = { ...ADDRESS, address: 'zzzzzzzzzz0123456789@in.robes.local' };
   const calls = mockFetch({
+    'GET /me/consents': AGREED,
     'GET /me/inbox-address': ADDRESS,
     'POST /me/inbox-address/regenerate': fresh,
     'DELETE /me/inbox-address': { address: null },
@@ -64,4 +67,27 @@ test('a new address replaces the old one; turning off hides it', async () => {
   expect(await screen.findByRole('button', { name: copy.turnOn })).toBeTruthy();
   await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
   expect(screen.queryByTestId('inbox-address')).toBeNull();
+});
+
+// A receipt forwarded before her yes to Google Gemini is dropped unread: until it is on her
+// account the box and Agree stand where the address would, and her tick shows it.
+test('her address waits for her yes to Google Gemini, and shows once it is saved', async () => {
+  const calls = mockFetch({
+    'GET /me/consents': { ...AGREED, ai_processing: null },
+    'POST /me/consents': AGREED,
+    'GET /me/inbox-address': ADDRESS,
+  });
+  await renderWithApi(<ForwardReceipts />);
+  expect(await screen.findByTestId('ai-consent-inline')).toBeTruthy();
+  expect(screen.queryByText(SPLIT)).toBeNull();
+  expect(screen.getByTestId('ai-consent-inline-agree').props.accessibilityState?.disabled).toBe(
+    true,
+  );
+  await fireEvent.press(screen.getByRole('checkbox', { name: consent.aiAgree }));
+  await fireEvent.press(screen.getByTestId('ai-consent-inline-agree'));
+  expect(await screen.findByText(SPLIT)).toBeTruthy();
+  expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+    source: 'ios',
+    consents: { ai_processing: true },
+  });
 });

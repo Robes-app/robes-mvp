@@ -1,7 +1,14 @@
 import { ApiError } from '@robes/api';
 import { type ConsentAnswers, type UserId, verifiedUserId } from '@robes/db';
 import { describe, expect, it } from 'vitest';
-import { type ConsentDeps, getConsents, hasAnalyticsConsent, updateConsents } from './consents';
+import {
+  AI_CONSENT_APP_VERSION,
+  asksAiConsent,
+  type ConsentDeps,
+  getConsents,
+  hasAnalyticsConsent,
+  updateConsents,
+} from './consents';
 
 const ALICE = verifiedUserId('11111111-1111-4111-8111-111111111111');
 const BOB = verifiedUserId('22222222-2222-4222-8222-222222222222');
@@ -33,6 +40,7 @@ describe('consents', () => {
       photo_analysis: null,
       look_sharing: null,
       recordings: null,
+      ai_processing: null,
     });
   });
 
@@ -110,5 +118,24 @@ describe('consents', () => {
     expect(out).toMatchObject({ analytics: false, replay: false });
     expect(rows.at(-1)?.answers).toEqual({ analytics: false, replay: false });
     expect(await hasAnalyticsConsent(deps, ALICE)).toBe(false);
+  });
+
+  it('keeps her yes to Google Gemini apart from the twin and from analytics', async () => {
+    const { deps } = fakes();
+    const out = await updateConsents(deps, ALICE, {
+      source: 'ios',
+      consents: { ai_processing: true },
+    });
+    expect(out).toMatchObject({ ai_processing: true, photo_analysis: null, analytics: null });
+  });
+});
+
+describe('asksAiConsent', () => {
+  const req = (version?: string) =>
+    new Request('http://x.test', version ? { headers: { 'x-robes-app-version': version } } : {});
+  it('is the web and phones from the build that asks; older phones never ask', () => {
+    expect(asksAiConsent(req())).toBe(true);
+    expect(asksAiConsent(req(AI_CONSENT_APP_VERSION))).toBe(true);
+    expect(asksAiConsent(req('0.9.0'))).toBe(false);
   });
 });

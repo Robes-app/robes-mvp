@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
-import { declineConsent, isolateClientIp, seriousViolations, signIn } from './helpers';
+import { answerAiAsk, declineConsent, isolateClientIp, seriousViolations, signIn } from './helpers';
 
 const PHOTO = fileURLToPath(new URL('./fixtures/photo.jpg', import.meta.url));
 
@@ -238,7 +238,9 @@ test('the image stack (D19, D20): a photograph lands in focus and the strip’s 
   await expect(manager.getByRole('button', { name: /^Remove this image/ })).toHaveCount(0);
   // Add a photo opens the camera that only adds an image (Capture PRD flow 3). The test browser
   // has none, so her photos answer; a library photo reads Another, and ADD TO LOOK brings it back.
+  // Her first photo: the yes to Gemini comes before the camera opens (App Store 5.1.2(i)).
   await manager.getByTestId('image-card-add').click();
+  await answerAiAsk(page);
   const camera = page.getByTestId('capture-camera');
   await expect(camera.getByText('Wearing this look? Step back · Head to toe')).toBeVisible();
   await page.getByTestId('capture-photos-input').setInputFiles(PHOTO);

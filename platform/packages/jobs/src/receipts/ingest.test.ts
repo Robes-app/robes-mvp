@@ -15,6 +15,7 @@ function setup(over: Partial<ReceiptDeps> & { output?: object; owner?: boolean }
     userForAddress: vi.fn(async (a: string) =>
       over.owner === false || a !== 'abcdefghij0123456789' ? undefined : NIALL,
     ),
+    readsAllowed: vi.fn(async () => true),
     hasProvider: vi.fn(async () => false),
     fromReceipt: vi.fn(async () => ({ id: 'inbox-1', created: true })),
     queuePhotoReads: vi.fn(async () => [
@@ -117,6 +118,19 @@ describe('ingestReceipt', () => {
     const dup = setup();
     dup.intake.hasProvider.mockResolvedValue(true);
     expect(await ingestReceipt(dup.deps, notification())).toMatchObject({ reason: 'duplicate' });
+  });
+
+  it('drops a receipt unread before her yes to Google Gemini reading it', async () => {
+    const { deps, intake } = setup();
+    intake.readsAllowed.mockResolvedValue(false);
+    expect(await ingestReceipt(deps, notification())).toEqual({
+      status: 'dropped',
+      reason: 'no_consent',
+    });
+    expect(intake.readsAllowed).toHaveBeenCalledWith(NIALL);
+    expect(deps.storage.getObject).not.toHaveBeenCalled();
+    expect(deps.ledger.record).not.toHaveBeenCalled();
+    expect(intake.fromReceipt).not.toHaveBeenCalled();
   });
 
   it('drops a mail that is not a receipt, and one past her quota', async () => {
