@@ -604,6 +604,20 @@ test('removing a piece goes back and offers Undo, which restores it', async () =
   await waitFor(() => expect(calls.some((c) => c.path.endsWith('/restore'))).toBe(true));
 });
 
+// Launch audit, 4 Dec: a delete that failed said "Robes couldn't add those photos."
+test('a piece that could not be removed says so', async () => {
+  mockFetch({
+    [`GET /wardrobe/items/${PIECE_ID}`]: piece(),
+    [`DELETE /wardrobe/items/${PIECE_ID}`]: errorReply(500, 'internal'),
+    'GET /wardrobe/items': { items: [piece()], nextCursor: null },
+  });
+  await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  await fireEvent.press(await screen.findByTestId('delete-piece'));
+  await fireEvent.press(await screen.findByRole('button', { name: wardrobe.piece.deleteConfirm }));
+  expect(await screen.findByText(wardrobe.deleteFailed)).toBeTruthy();
+  expect(screen.queryByText(wardrobe.addFailed)).toBeNull();
+});
+
 const SCARF_ID = '77777777-7777-4777-8777-777777777777';
 
 test('the list is the shared piece row: its wears or New, the brand beneath, and its search', async () => {
