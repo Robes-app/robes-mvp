@@ -22,6 +22,7 @@ import { View } from 'react-native';
 import { Uniwind } from 'uniwind';
 import { DRAFT_SHEET } from '@/components/FormSheetScreen';
 import { api } from '@/lib/api';
+import { followAppFocus } from '@/lib/app-focus';
 import { noteApiError } from '@/lib/session-events';
 import { SessionGate } from '@/lib/session-gate';
 import { TimeZoneSync } from '@/lib/timezone';
@@ -29,6 +30,7 @@ import { TimeZoneSync } from '@/lib/timezone';
 // Light only, as beta: a dark-mode phone still sees cream (dark waits for a setting). Expo Go
 // may ignore app.json's userInterfaceStyle, so the theme is pinned here too. Twin of web layout.tsx.
 Uniwind.setTheme('light');
+followAppFocus();
 
 export default function RootLayout() {
   const [loaded, fontError] = useFonts({
