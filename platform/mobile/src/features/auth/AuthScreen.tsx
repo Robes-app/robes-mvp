@@ -16,7 +16,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Platform, ScrollView, View } from 'react-native';
+import { Keyboard, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Unrecorded } from '@/components/Unrecorded';
 import { authClient } from '@/lib/auth-client';
@@ -52,23 +52,47 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   );
   const google = Platform.OS !== 'ios' && providers?.google === true;
 
+  // Better Auth's client throws when a request gets no answer (no signal): every call is caught,
+  // so the button never turns for ever (launch audit, 4 Dec). Web twin: auth-form.tsx.
   async function sendCode() {
     if (!EMAIL.test(email.trim())) return setError(copy.invalidEmail);
     setBusy(true);
     setError(null);
-    const res = await authClient.emailOtp.sendVerificationOtp({
-      email: email.trim(),
-      type: 'sign-in',
-    });
-    setBusy(false);
-    if (res.error) return setError(copy.sendFailed);
-    setStep('code');
+    try {
+      const res = await authClient.emailOtp.sendVerificationOtp({
+        email: email.trim(),
+        type: 'sign-in',
+      });
+      if (res.error) return setError(copy.sendFailed);
+      setStep('code');
+    } catch {
+      setError(copy.unreachable);
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function verify() {
+  // The code is sent as its sixth digit lands (typed or filled from Mail): the number pad has no
+  // return key and stands over Continue (launch audit, 4 Dec). The keyboard goes, so her answer
+  // under the field is never behind it.
+  function enterCode(value: string) {
+    const digits = value.replace(/\D/g, '');
+    setCode(digits);
+    if (digits.length === 6) void verify(digits);
+  }
+
+  async function verify(otp = code) {
+    if (busy || otp.length !== 6) return;
+    Keyboard.dismiss();
     setBusy(true);
     setError(null);
-    const res = await authClient.signIn.emailOtp({ email: email.trim(), otp: code.trim() });
+    let res: Awaited<ReturnType<typeof authClient.signIn.emailOtp>>;
+    try {
+      res = await authClient.signIn.emailOtp({ email: email.trim(), otp });
+    } catch {
+      setBusy(false);
+      return setError(copy.unreachable);
+    }
     if (res.error) {
       setBusy(false);
       return setError(copy.invalidCode);
@@ -94,10 +118,14 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   // SecureStore; a cancelled sheet resolves without a session and leaves her here.
   async function signInWithGoogle() {
     setSocialError(false);
-    const res = await authClient.signIn.social({ provider: 'google', callbackURL: '/' });
-    if (res.error) return setSocialError(true);
-    const session = await authClient.getSession();
-    if (session.data) router.replace(afterSignIn(next) as never);
+    try {
+      const res = await authClient.signIn.social({ provider: 'google', callbackURL: '/' });
+      if (res.error) return setSocialError(true);
+      const session = await authClient.getSession();
+      if (session.data) router.replace(afterSignIn(next) as never);
+    } catch {
+      setSocialError(true);
+    }
   }
 
   function changeEmail() {
@@ -113,7 +141,9 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
 
   return (
     <PrimaryScope>
-      <View className="flex-1 bg-bg">
+      {/* The top inset pads the screen, not the scroll: lifted by the keyboard, the scroll's top
+          once slid the wordmark under the clock (launch audit, 4 Dec). */}
+      <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
         <WarmGround />
         {/* A scroll, its form at the foot while it fits: on a small iPhone with the keyboard up,
             the legal line and the links scroll into reach instead of standing under it (audit,
@@ -125,7 +155,7 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
           keyboardShouldPersistTaps="handled"
           contentInsetAdjustmentBehavior="never"
           contentContainerClassName="grow justify-between gap-10 px-6"
-          contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }}
+          contentContainerStyle={{ paddingTop: 16, paddingBottom: insets.bottom + 24 }}
         >
           <Wordmark />
           {step === 'email' ? (
@@ -156,7 +186,6 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
                 {mode === 'sign-up' ? (
                   <Field
                     label={copy.firstNameLabel}
-                    placeholder={copy.firstNamePlaceholder}
                     autoComplete="given-name"
                     textContentType="givenName"
                     autoCapitalize="words"
@@ -232,13 +261,13 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
                     autoComplete="one-time-code"
                     maxLength={6}
                     value={code}
-                    onChangeText={(v) => setCode(v.replace(/\D/g, ''))}
-                    onSubmitEditing={verify}
+                    onChangeText={enterCode}
+                    onSubmitEditing={() => void verify()}
                     error={error}
                   />
                 </Unrecorded>
                 <Button
-                  onPress={verify}
+                  onPress={() => void verify()}
                   disabled={code.length !== 6}
                   loading={busy}
                   loadingLabel={copy.verifying}

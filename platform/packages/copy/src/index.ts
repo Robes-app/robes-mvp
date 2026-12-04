@@ -44,7 +44,6 @@ export const auth = {
   // Sign in and sign up (design "Sign in and sign up", 18 Nov): two screens, one email code.
   signUpTitle: 'Create your account.',
   firstNameLabel: 'First name (optional)',
-  firstNamePlaceholder: 'Isabel',
   toSignUp: { lead: 'New to Robes?', link: 'Create an account' },
   toSignIn: { lead: 'Already have an account?', link: 'Sign in' },
   // The code screen's two ways out, as sentences with a link each.
@@ -63,6 +62,8 @@ export const auth = {
   invalidEmail: 'That email doesn’t look quite right.',
   invalidCode: 'That code didn’t match. Check it and try again.',
   sendFailed: 'Robes couldn’t send a code just now. Try again in a moment.',
+  // The request never reached Robes (no signal, a dropped connection).
+  unreachable: 'Robes couldn’t connect. Check your connection and try again.',
   signOut: 'Sign out',
   legal: {
     lead: 'By continuing you agree to the',

@@ -43,23 +43,36 @@ export function AuthForm({
     if (!EMAIL.test(email.trim())) return setError(copy.invalidEmail);
     setBusy(true);
     setError(null);
-    const { error: sendError } = await authClient.emailOtp.sendVerificationOtp({
-      email: email.trim(),
-      type: 'sign-in',
-    });
-    setBusy(false);
-    if (sendError) return setError(copy.sendFailed);
-    setStep('code');
+    // Better Auth's client throws when a request gets no answer (offline): caught, so the button
+    // never turns for ever (launch audit, 4 Dec). Native twin: features/auth/AuthScreen.tsx.
+    try {
+      const { error: sendError } = await authClient.emailOtp.sendVerificationOtp({
+        email: email.trim(),
+        type: 'sign-in',
+      });
+      if (sendError) return setError(copy.sendFailed);
+      setStep('code');
+    } catch {
+      setError(copy.unreachable);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function verify(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
-    const { error: signInError } = await authClient.signIn.emailOtp({
-      email: email.trim(),
-      otp: code.trim(),
-    });
+    let signInError: unknown;
+    try {
+      ({ error: signInError } = await authClient.signIn.emailOtp({
+        email: email.trim(),
+        otp: code.trim(),
+      }));
+    } catch {
+      setBusy(false);
+      return setError(copy.unreachable);
+    }
     if (signInError) {
       setBusy(false);
       return setError(copy.invalidCode);
@@ -169,7 +182,6 @@ export function AuthForm({
             label={copy.firstNameLabel}
             name="firstName"
             autoComplete="given-name"
-            placeholder={copy.firstNamePlaceholder}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />

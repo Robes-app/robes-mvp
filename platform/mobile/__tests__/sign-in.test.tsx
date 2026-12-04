@@ -1,4 +1,5 @@
 import { UNRECORDED } from '@robes/analytics';
+import { auth } from '@robes/copy';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import SignIn from '../src/app/(auth)/sign-in';
@@ -233,4 +234,44 @@ describe('sign up', () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
   });
+});
+
+// Launch audit, 4 Dec: the number pad has no return key and stands over Continue.
+test('the sixth digit sends the code without Continue', async () => {
+  mockFetch(EMAIL_ONLY);
+  await renderWithApi(<SignIn />);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'niall@test.dev');
+  await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));
+  await fireEvent.changeText(await screen.findByLabelText('Code'), '12345');
+  expect(mockSignInEmailOtp).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByLabelText('Code'), '123456');
+  await waitFor(() =>
+    expect(mockSignInEmailOtp).toHaveBeenCalledWith({ email: 'niall@test.dev', otp: '123456' }),
+  );
+  expect(mockSignInEmailOtp).toHaveBeenCalledTimes(1);
+  expect(await screen.findByText(auth.invalidCode)).toBeTruthy();
+});
+
+// Launch audit, 4 Dec: with no signal Better Auth's client throws, and the button turned for ever.
+test('with no connection, sending the code says so and can be tried again', async () => {
+  mockFetch(EMAIL_ONLY);
+  mockSendVerificationOtp.mockRejectedValueOnce(new TypeError('Network request failed'));
+  await renderWithApi(<SignIn />);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'niall@test.dev');
+  await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));
+  expect(await screen.findByText(auth.unreachable)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));
+  expect(await screen.findByText('Check your email.')).toBeTruthy();
+});
+
+test('with no connection, checking the code says so and can be tried again', async () => {
+  mockFetch(EMAIL_ONLY);
+  mockSignInEmailOtp.mockRejectedValueOnce(new TypeError('Network request failed'));
+  await renderWithApi(<SignIn />);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'niall@test.dev');
+  await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));
+  await fireEvent.changeText(await screen.findByLabelText('Code'), '123456');
+  expect(await screen.findByText(auth.unreachable)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  await waitFor(() => expect(mockSignInEmailOtp).toHaveBeenCalledTimes(2));
 });
