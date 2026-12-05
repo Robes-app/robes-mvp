@@ -7,7 +7,7 @@ import { waitingSeed } from '@robes/core/seeds';
 import { Icon } from '@robes/icons/web';
 import { Button, CardSkeleton, EmptyState, ErrorText, Eyebrow, IconButton, Tabs } from '@robes/ui';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FilterRow } from '@/components/filters/filter-row';
 import { FilterSheet } from '@/components/filters/filter-sheet';
 import { useLookFilters } from '@/components/filters/use-look-filters';
@@ -51,21 +51,10 @@ export function Lookbook({ tab }: { tab: LookbookTab }) {
   const filters = useLookFilters(all);
   const items = filters.filtered;
   const draftItems = drafts.data?.items ?? [];
-  // A seeded drop waiting in Suggested (the Christmas trial): the Lookbook opens there once, on
-  // arrival; a tap on Saved then stays on Saved.
+  // A seeded drop waiting in Suggested (the Christmas trial) heads that tab. The Lookbook itself
+  // always opens on Saved from the menu (staging, 2 Dec 2026); only a door naming the tab opens it.
   const seed = waitingSeed(suggested.data?.items ?? []);
   const drop = seed ? copy.seedDrops[seed] : undefined;
-  const landed = useRef(false);
-  useEffect(() => {
-    if (landed.current || !suggested.data) return;
-    landed.current = true;
-    // Only while she is still on the Lookbook with no tab chosen: never pull her back from a
-    // screen she tapped through to while the looks were loading.
-    const here = window.location;
-    if (tab === 'saved' && seed && here.pathname === '/looks' && !here.search.includes('tab=')) {
-      router.replace('/looks?tab=suggested');
-    }
-  }, [suggested.data, seed, tab, router]);
   return (
     <div className="flex flex-col gap-5">
       {/* The dock names the place; the page title is read to assistive tech (as Diary, Wardrobe). */}

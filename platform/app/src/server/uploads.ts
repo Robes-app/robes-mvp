@@ -7,7 +7,9 @@ import type {
   CreateUploadInput,
   CreateUploadOutput,
   MediaSession,
+  UploadKind,
 } from '@robes/contracts';
+import type { ConsentKind } from '@robes/core';
 import { LIFT_CONTENT_TYPE } from '@robes/core/cutout';
 import { QuotaExceeded, type Repositories, type UserId } from '@robes/db';
 import { mediaKeys } from '@robes/media';
@@ -17,6 +19,7 @@ import { signedRenditions } from './asset-urls';
 
 export interface UploadDeps {
   assets: Pick<Repositories['assets'], 'createPending' | 'getForUser' | 'discardUpload'>;
+  consents: Pick<Repositories['consents'], 'current'>;
   storage: Pick<MediaStorage, 'presignPut' | 'head'>;
   delivery: Pick<MediaDelivery, 'mode' | 'url' | 'sessionCookies'>;
   // Called once the original is in the bucket; dev renders in-process, AWS relies on the S3 event.
@@ -25,11 +28,29 @@ export interface UploadDeps {
 
 type AssetRow = NonNullable<Awaited<ReturnType<UploadDeps['assets']['getForUser']>>>;
 
+// The yes a photo needs before it is stored to be read by Google Gemini (App Store 5.1.2(i)): her
+// close-up and full-length photo the twin's, every other photo the one asked before her first upload.
+export const UPLOAD_CONSENT: Record<UploadKind, ConsentKind> = {
+  wardrobe: 'ai_processing',
+  wishlist: 'ai_processing',
+  look_photo: 'ai_processing',
+  headshot: 'photo_analysis',
+  full_length: 'photo_analysis',
+};
+
+// `asks`: the client asks for the yes before an upload (the web, and phone builds from
+// AI_CONSENT_APP_VERSION). An older build never asks, so it is served as before until the minimum
+// app version passes it.
 export async function createUpload(
   deps: UploadDeps,
   userId: UserId,
   input: CreateUploadInput,
+  asks = true,
 ): Promise<CreateUploadOutput> {
+  const consent = UPLOAD_CONSENT[input.kind];
+  if (asks && (await deps.consents.current(userId))[consent] !== true) {
+    throw new ApiError('forbidden', { details: { reason: 'consent_required', consent } });
+  }
   let asset: { id: string };
   try {
     asset = await deps.assets.createPending(userId, input, {

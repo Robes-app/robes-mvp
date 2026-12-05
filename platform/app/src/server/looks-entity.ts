@@ -3,7 +3,7 @@ import { ApiError } from '@robes/api';
 import { Edits, Look, LookRole, LookStatus, Styling } from '@robes/contracts';
 import { looks as copy } from '@robes/copy';
 import { renderModelOf, standKey, stoodOnOf } from '@robes/core/avatar';
-import { frameKey } from '@robes/core/looks';
+import { frameKey, robesLookName } from '@robes/core/looks';
 import { LookPiecesNotFound, type UserId } from '@robes/db';
 import { toImage } from './asset-urls';
 import { repos } from './db';
@@ -238,5 +238,6 @@ export async function withOwnedPieces<T>(write: () => Promise<T>): Promise<T> {
 
 export async function suggestedName(userId: UserId, firstPieceId: string | undefined) {
   const first = firstPieceId ? await repos.wardrobe.get(userId, firstPieceId) : undefined;
-  return copy.suggestedName(first?.label ?? null);
+  // Short enough to read whole on a Lookbook tile (Annie, 3 Dec).
+  return robesLookName(copy.suggestedName(first?.label ?? null));
 }

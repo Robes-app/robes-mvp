@@ -1,6 +1,6 @@
 import 'server-only';
 import { ApiError } from '@robes/api';
-import type { ShopResults, Wish } from '@robes/contracts';
+import type { ShopItem, ShopResults, Wish } from '@robes/contracts';
 import { presenceOf } from '@robes/core/avatar';
 import { arrangeShop, marketFor, onTopic, priceCeiling, topCeiling } from '@robes/core/shop';
 import type { UserId } from '@robes/db';
@@ -65,11 +65,14 @@ export async function searchShop(
 // filed only while it is still within her level.
 // shortcut: a wish keeps the link read now; the catalogue's links are good for a while, not for
 // ever, and nothing refreshes a saved one yet.
-export async function wishFromShop(
+// One piece as the catalogue holds it now, in her market and only while it is within her level:
+// a piece above her ceiling is not found, on its page as in her search.
+async function readProduct(
   userId: UserId,
   productId: string,
-  from: Catalogue | null = catalogue,
-): Promise<Wish> {
+  from: Catalogue | null,
+  failed: string,
+): Promise<ShopItem> {
   if (!from) throw new ApiError('disabled');
   const profile = await repos.profiles.get(userId);
   if (!profile) throw new ApiError('not_found');
@@ -79,11 +82,30 @@ export async function wishFromShop(
     item = await from.product(productId, market);
   } catch (err) {
     if (!(err instanceof CatalogueError)) throw err;
-    logger.warn({ reason: err.message }, 'shop_wish_failed');
+    logger.warn({ reason: err.message }, failed);
     throw new ApiError('capacity');
   }
-  if (!item || item.price > priceCeiling(profile.investmentLevel, item.category, market.currency))
+  if (!item || item.price > priceCeiling(profile.investmentLevel, item.category, market.currency)) {
+    // Which of the two it was, for whoever reads the log; she reads one line either way.
+    logger.info({ reason: item ? 'over_ceiling' : 'gone' }, 'shop_product_not_found');
     throw new ApiError('not_found');
+  }
+  return item;
+}
+
+// A Shop piece's page (Shop tab design, 2 Dec): the piece read again by its id, never stored.
+export const shopProduct = (
+  userId: UserId,
+  productId: string,
+  from: Catalogue | null = catalogue,
+): Promise<ShopItem> => readProduct(userId, productId, from, 'shop_product_failed');
+
+export async function wishFromShop(
+  userId: UserId,
+  productId: string,
+  from: Catalogue | null = catalogue,
+): Promise<Wish> {
+  const item = await readProduct(userId, productId, from, 'shop_wish_failed');
   return toWish(
     userId,
     await repos.wishlist.create(userId, {

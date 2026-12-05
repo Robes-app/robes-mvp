@@ -9,8 +9,9 @@ import { suggestPieceName } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/web';
 import { Button, ErrorText, Eyebrow, Heading, useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAnalytics } from '@/components/analytics-provider';
+import { useAiConsentGate } from '@/components/consent/ai-consent';
 import { PinnedAction } from '@/components/pinned-action';
 import type { AddDestination } from '@/lib/add-flow';
 import { PHOTO_ACCEPT, uploadPhoto } from '@/lib/upload';
@@ -39,7 +40,9 @@ export function ManualAdd({ to, photo: initial }: { to: AddDestination; photo?: 
   const { track } = useAnalytics().analytics;
   const queryClient = useQueryClient();
   const toast = useToast();
-  const inputId = useId();
+  const picker = useRef<HTMLInputElement>(null);
+  // Her yes to Gemini comes before the file picker opens on her first photo (App Store 5.1.2(i)).
+  const consent = useAiConsentGate();
   const [changes, setChanges] = useState<RowChanges>({});
   const [field, setField] = useState<PieceField | null>(null);
   const [photo, setPhoto] = useState<{ url: string; assetId: string | null } | null>(null);
@@ -117,10 +120,12 @@ export function ManualAdd({ to, photo: initial }: { to: AddDestination; photo?: 
         withName
         onName={(label) => setChanges((c) => ({ ...c, label }))}
       />
-      <label
-        htmlFor={inputId}
+      <button
+        type="button"
+        onClick={() => consent.gate(() => picker.current?.click())}
+        disabled={uploading}
         aria-busy={uploading}
-        className="relative flex min-h-16 cursor-pointer items-center gap-4 overflow-hidden rounded-soft border border-border-control border-dashed px-4 text-ink-muted focus-within:outline-[1.5px] focus-within:outline-focus-ring focus-within:outline-offset-2"
+        className="relative flex min-h-16 cursor-pointer items-center gap-4 overflow-hidden rounded-soft border border-border-control border-dashed px-4 text-left text-ink-muted focus-visible:outline-[1.5px] focus-visible:outline-focus-ring focus-visible:outline-offset-2"
       >
         {photo ? (
           // biome-ignore lint/performance/noImgElement: a local object URL of her own photo
@@ -131,19 +136,21 @@ export function ManualAdd({ to, photo: initial }: { to: AddDestination; photo?: 
         <span className="font-sans text-base">
           {uploading ? copy.uploading : photo ? copy.changePhoto : copy.addPhoto}
         </span>
-        <input
-          id={inputId}
-          type="file"
-          accept={PHOTO_ACCEPT}
-          disabled={uploading}
-          className="sr-only"
-          onChange={(event) => {
-            const picked = event.target.files?.[0];
-            event.target.value = '';
-            void addPhoto(picked);
-          }}
-        />
-      </label>
+      </button>
+      <input
+        ref={picker}
+        type="file"
+        accept={PHOTO_ACCEPT}
+        // The row is the door; the input itself is hidden from assistive tech.
+        aria-hidden
+        tabIndex={-1}
+        className="sr-only"
+        onChange={(event) => {
+          const picked = event.target.files?.[0];
+          event.target.value = '';
+          void addPhoto(picked);
+        }}
+      />
       {failed ? <ErrorText>{copy.failed}</ErrorText> : null}
       <PinnedAction>
         <Button
@@ -163,6 +170,7 @@ export function ManualAdd({ to, photo: initial }: { to: AddDestination; photo?: 
         onSave={(input: UpdatePieceInput) => setChanges((c) => ({ ...c, ...rowChanges(input) }))}
         saving={false}
       />
+      {consent.ask}
     </div>
   );
 }

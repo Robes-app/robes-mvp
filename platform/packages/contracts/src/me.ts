@@ -1,6 +1,6 @@
 import { GENDER_IDENTITIES, HAIR_SWATCHES } from '@robes/core/avatar';
 import { COLOUR_FAMILY_IDS, PATTERNS, SHADE_IDS } from '@robes/core/colour';
-import { STYLE_TYPES } from '@robes/core/style-dna';
+import { STYLE_TYPE_NAMES } from '@robes/core/style-dna';
 import { isTimeZone, TIMEZONE_MAX } from '@robes/core/timezone';
 import { z } from 'zod';
 
@@ -146,6 +146,7 @@ export type StyleOverrides = z.infer<typeof StyleOverrides>;
 // she set overrides its family.
 const ids = (list: readonly string[]) => z.enum(list as [string, ...string[]]);
 const pref = z.union([z.literal(-1), z.literal(1)]);
+const styleName = z.enum(STYLE_TYPE_NAMES as [string, ...string[]]);
 export const Palette = z.object({
   fam: z.partialRecord(ids(COLOUR_FAMILY_IDS), pref),
   // A shade may say No view (0) under a family she loves or avoids.
@@ -158,8 +159,8 @@ export const Palette = z.object({
 export const CompleteOnboardingInput = z
   .object({
     identity: z.enum(GENDER_IDENTITIES),
-    // Archetype names, in tap order.
-    styles: z.array(z.enum(STYLE_TYPES)).max(STYLE_TYPES.length),
+    // Style names, in tap order: either set's, mapped into her wearer's set by the server (v2).
+    styles: z.array(styleName).max(8),
     brands: z.array(z.string().trim().min(1).max(80)).max(40),
     // Love (1) or avoid (-1) by colour family; a missing family is no view.
     colours: z.partialRecord(ids(COLOUR_FAMILY_IDS), pref),
@@ -179,7 +180,7 @@ export const SaveOnboardingInput = z
     step: FirstRunStep,
     skipped: z.array(FirstRunCapture).max(FIRST_RUN_CAPTURES.length),
     identity: z.enum(GENDER_IDENTITIES),
-    styles: z.array(z.enum(STYLE_TYPES)).max(STYLE_TYPES.length),
+    styles: z.array(styleName).max(8),
     brands: z.array(z.string().trim().min(1).max(80)).max(40),
   })
   .partial()

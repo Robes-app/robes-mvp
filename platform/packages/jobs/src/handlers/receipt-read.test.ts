@@ -153,12 +153,25 @@ describe('receipt_read handler', () => {
       color: null,
       description: '100% cashmere',
     };
-    const { run, generate } = setup({ source: 'link', page });
+    const { run, generate, intake } = setup({ source: 'link', page });
     await expect(run()).resolves.toEqual({ status: 'succeeded' });
     const sent = (g: typeof generate) => String((g.mock.calls[0]?.[0] as { user?: string })?.user);
     const user = sent(generate);
     expect(user).toContain("WHAT THE SHOP'S PAGE SAYS OF THIS PIECE:");
     expect(user).toContain('Medium / 100% Cashmere / Vibrant Pink');
+    // The photo is asked its shape and defining detail, and both are filed with the read.
+    expect(String((generate.mock.calls[0]?.[0] as { system?: string })?.system)).toContain(
+      '"silhouette_fit"',
+    );
+    expect(intake.applyPhotoRead).toHaveBeenCalledWith(
+      USER,
+      INBOX,
+      2,
+      expect.objectContaining({
+        shape: ['Zip-through', 'Relaxed'],
+        detail: 'Contrast white piping',
+      }),
+    );
     // A receipt line never sends a page, even if one were stored.
     const receipt = setup({ source: 'receipt', page });
     await receipt.run();

@@ -12,8 +12,8 @@ import {
   MUST_CHIPS,
   normName,
   onboardingBrands,
-  STYLE_TYPES,
   type StyleType,
+  styleTypesOf,
   wallPool,
 } from '@robes/core/style-dna';
 import { Icon } from '@robes/icons/web';
@@ -21,6 +21,7 @@ import { ErrorText, IconButton, Image, Pill, Sheet, Skeleton, Tabs, Text } from 
 import Link from 'next/link';
 import { type KeyboardEvent, useState } from 'react';
 import { BrandsStep, StylesStep } from '@/app/onboarding/steps';
+import { useAnalytics } from '@/components/analytics-provider';
 import { SettingsGroup, SettingsRow } from '@/components/settings/settings-chrome';
 import { errorCopy } from '@/lib/error-copy';
 import { pieceSources } from '@/lib/image';
@@ -204,15 +205,27 @@ function Option({
   );
 }
 
-// Style type is onboarding's styles step: four photographs per archetype, a heart to keep it.
+// Style type is onboarding's styles step in the drawer: her wearer's cards, a heart to keep one.
+// Every tap saves; Done only closes (v2).
 function TypesBody({ dna, presence }: { dna: StyleDna; presence: Presence | undefined }) {
   const { update } = useDnaMutations();
-  const current = dna.types.filter((t): t is StyleType => STYLE_TYPES.includes(t as StyleType));
+  const { track } = useAnalytics().analytics;
+  const current = styleTypesOf(dna.types, presence);
   const toggle = (name: StyleType) => {
-    const types = current.includes(name) ? current.filter((t) => t !== name) : [...current, name];
+    const on = !current.includes(name);
+    const types = on ? [...current, name] : current.filter((t) => t !== name);
     update.mutate({ input: { types } });
+    track('style_type_toggled', { surface: 'style_dna', style: name, on, count: types.length });
   };
-  return <StylesStep identity={presence ?? null} value={current} onToggle={toggle} />;
+  return (
+    <StylesStep
+      identity={presence ?? null}
+      value={current}
+      onToggle={toggle}
+      onCapHit={(t) => track('style_type_cap_hit', { surface: 'style_dna', style: t })}
+      tuck={false}
+    />
+  );
 }
 
 // Brands is onboarding's wordmark wall under one search: her houses lead, a search reaches the

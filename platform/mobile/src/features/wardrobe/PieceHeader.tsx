@@ -1,8 +1,9 @@
 import { ui } from '@robes/copy';
-import { Heading, IconButton } from '@robes/ui-native';
+import { Icon } from '@robes/icons/native';
+import { FINE_EDGE, Heading, IconButton, MIN_TOUCH, useColor } from '@robes/ui-native';
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBareScreen } from '@/components/StackScreen';
 
@@ -45,5 +46,39 @@ export function PieceHeader({
         <View className="ml-auto pr-2">{trailing}</View>
       </View>
     </View>
+  );
+}
+
+// The bar's one toggle (piece pages design, 2 Dec): a 44pt white disc on a fine edge, at the
+// right. The heart on a Shop piece and a wish (full once it is on her wishlist), the
+// star (a favourite) on a piece she owns; on is the glyph full in the rose. Web twin: BarToggle in
+// app/src/components/wardrobe/piece-header.tsx.
+export function BarToggle({
+  icon,
+  on,
+  label,
+  onPress,
+  testID,
+}: {
+  icon: 'heart' | 'star';
+  on: boolean;
+  label: string;
+  onPress: () => void;
+  testID?: string;
+}) {
+  const ink = useColor('ink');
+  const rose = useColor('accent-warm');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      testID={testID}
+      className="items-center justify-center rounded-pill border-rule-mid bg-surface-raised"
+      style={{ width: MIN_TOUCH, height: MIN_TOUCH, borderWidth: FINE_EDGE }}
+    >
+      <Icon name={icon} size={17} color={on ? rose : ink} filled={on} />
+    </Pressable>
   );
 }

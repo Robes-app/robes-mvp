@@ -32,20 +32,18 @@ appId: host.exp.Exponent
     timeout: 10000
 - tapOn: 'See your wishlist'
 - tapOn: 'Silk scarf'
-- scrollUntilVisible:
-    element:
-      id: 'wish-bought'
+# Save to wardrobe: the outline at the end of the wish's page, or its footer's button with the Shop shut.
 - tapOn:
-    id: 'wish-bought'
-# Bought, it is her piece: its page offers the Hero Rack.
+    id: 'wish-to-wardrobe'
+# Saved, it is her piece: its page offers the favourite star.
 - extendedWaitUntil:
-    visible: 'Feature Silk scarf in your Hero Rack'
+    visible: 'Add Silk scarf to favourites'
     timeout: 10000
 - tapOn:
     id: 'piece-back'
 # The toast sits over the tab bar until it times out.
 - extendedWaitUntil:
-    notVisible: 'Silk scarf is in your wardrobe now.'
+    notVisible: 'Saved to your wardrobe'
     timeout: 20000
 - tapOn:
     id: 'looks-tab'

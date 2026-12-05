@@ -4,8 +4,20 @@
 import { buildColorHarmony } from './compose';
 import type { SeasonName } from './types';
 
-// The eight style archetypes (Annie, 30 Oct), in the order onboarding shows them.
-export const STYLE_TYPES = [
+// Two sets of eight style types, chosen by who she is (style archetypes v2, 3 Dec). Women (and
+// Prefer not to say) get Liberty's eight; men and non-binary keep the eight of 30 Oct. Each is in
+// the order onboarding shows it, and a stored value is its display name, exact.
+export const WOMEN_STYLE_TYPES = [
+  'Classic',
+  'Minimalist',
+  'Magpie',
+  'Romantic',
+  'Off Duty',
+  'Avant-Garde',
+  'Modern',
+  'Tomboy',
+] as const;
+export const MEN_STYLE_TYPES = [
   'Minimal',
   'Modern',
   'Classic',
@@ -15,36 +27,123 @@ export const STYLE_TYPES = [
   'Heritage',
   'Utility',
 ] as const;
-export type StyleType = (typeof STYLE_TYPES)[number];
+export type WomenStyleType = (typeof WOMEN_STYLE_TYPES)[number];
+export type MenStyleType = (typeof MEN_STYLE_TYPES)[number];
+export type StyleType = WomenStyleType | MenStyleType;
 
-// The types retired on 30 Oct, read as their nearest archetype wherever a stored or older client's
-// value arrives.
-export const RETIRED_STYLE_TYPES: Readonly<Record<string, StyleType>> = {
+// Every name either set holds, plus the spellings retired on 30 Oct: what a request may carry.
+export const STYLE_TYPE_NAMES: readonly string[] = [
+  ...new Set<string>([...WOMEN_STYLE_TYPES, ...MEN_STYLE_TYPES, 'Off-duty', 'Avant-garde']),
+];
+
+// A name from the other set, or a retired spelling, read as its nearest style in hers. The two
+// maps are inverse on the sixteen current names, so a value read through one and written back
+// through the other lands where it began (an older phone build round-trips her picks).
+export const TO_WOMEN_STYLE: Readonly<Record<string, WomenStyleType>> = {
+  Minimal: 'Minimalist',
+  Sculptural: 'Avant-Garde',
+  Bohemian: 'Romantic',
+  Eclectic: 'Magpie',
+  Heritage: 'Tomboy',
+  Utility: 'Off Duty',
+  'Off-duty': 'Off Duty',
+  'Avant-garde': 'Avant-Garde',
+};
+export const TO_MEN_STYLE: Readonly<Record<string, MenStyleType>> = {
+  Minimalist: 'Minimal',
+  'Avant-Garde': 'Sculptural',
+  Magpie: 'Eclectic',
+  Tomboy: 'Heritage',
+  'Off Duty': 'Utility',
   Romantic: 'Bohemian',
   'Off-duty': 'Modern',
   'Avant-garde': 'Sculptural',
 };
 
-export function styleTypeOf(name: string): StyleType | null {
-  if ((STYLE_TYPES as readonly string[]).includes(name)) return name as StyleType;
-  return Object.hasOwn(RETIRED_STYLE_TYPES, name) ? (RETIRED_STYLE_TYPES[name] ?? null) : null;
-}
+// What each of her styles means to the prompt (Liberty's draft, 3 Dec): pieces she reaches for,
+// its palette, and how Robes styles it. Read as a lean, never a rule. No designer names here: a
+// look's words could repeat them.
+export const STYLE_TYPE_DETAILS: Record<
+  WomenStyleType,
+  { pieces: string; palette: string; styling: string }
+> = {
+  Classic: {
+    pieces: 'blazer, crisp shirt, straight-leg jeans, trench, loafers',
+    palette: 'navy, camel, white, black',
+    styling: 'starts from structure, then adds one current piece so it never goes safe',
+  },
+  Minimalist: {
+    pieces: 'fine knits, wide trousers, slip skirt, plain leather',
+    palette: 'stone, oat, grey, black',
+    styling: 'tonal and quiet: texture does the work colour would. No logos, few accessories',
+  },
+  Magpie: {
+    pieces: 'vintage and Vinted finds, clashing prints, the odd unusual piece',
+    palette: 'jewel tones, anything goes',
+    styling: 'mixes eras and price points, and brings back the find she forgot she had',
+  },
+  Romantic: {
+    pieces: 'midi skirts, blouses, florals, ballet flats, cardigans',
+    palette: 'blush, cream, sage, butter',
+    styling: 'pairs the soft piece with something structured so it feels grown-up',
+  },
+  'Off Duty': {
+    pieces: 'straight jeans, sweatshirt, oversized shirt, trainers, field jacket',
+    palette: 'denim, grey marl, white, navy',
+    styling: 'relaxed pieces plus one sharp one, so it reads as a choice',
+  },
+  'Avant-Garde': {
+    pieces:
+      'asymmetric shirts, cocoon coats, skirts over trousers, sculptural dresses, platform shoes',
+    palette: 'black, charcoal, white, ink',
+    styling: 'leads with silhouette and proportion, and keeps colour out so the shape reads',
+  },
+  Modern: {
+    pieces:
+      'fine-knit polos, wide trousers, one tactile jacket, the good bag, sculptural jewellery, a silk scarf',
+    palette: 'chocolate, cream, olive, with a hit of red or cobalt',
+    styling: 'a minimal base where texture, one colour and the accessories carry the look',
+  },
+  Tomboy: {
+    pieces:
+      'oversized suiting, poplin shirts, rugby shirts, chinos, brogues, loafers, a steel watch',
+    palette: 'navy, grey, khaki, white, brown',
+    styling: 'takes the cut and details from menswear and keeps the proportions relaxed',
+  },
+};
 
-// Her types as archetypes: retired names mapped, unknown dropped, first pick kept.
-export function styleTypesOf(names: readonly string[]): StyleType[] {
-  const out: StyleType[] = [];
-  for (const n of names) {
-    const t = styleTypeOf(n);
-    if (t && !out.includes(t)) out.push(t);
-  }
-  return out;
-}
+// How many she may hold: three for her, every one of today's eight for him (v2 decision).
+export const WOMEN_STYLE_MAX = 3;
 
 // Whose houses the walls lead with. 'unspecified' (Prefer not to say) is styled as a woman.
 export const SEED_WEARERS = ['woman', 'man', 'non_binary'] as const;
 export type SeedWearer = (typeof SEED_WEARERS)[number];
 export const seedWearerOf = (presence: string | null | undefined): SeedWearer =>
   presence === 'man' || presence === 'non_binary' ? presence : 'woman';
+
+export const styleTypesFor = (presence: string | null | undefined): readonly StyleType[] =>
+  seedWearerOf(presence) === 'woman' ? WOMEN_STYLE_TYPES : MEN_STYLE_TYPES;
+export const styleTypeMax = (presence: string | null | undefined): number =>
+  seedWearerOf(presence) === 'woman' ? WOMEN_STYLE_MAX : MEN_STYLE_TYPES.length;
+
+export function styleTypeOf(name: string, presence?: string | null): StyleType | null {
+  const woman = seedWearerOf(presence) === 'woman';
+  const set: readonly string[] = woman ? WOMEN_STYLE_TYPES : MEN_STYLE_TYPES;
+  if (set.includes(name)) return name as StyleType;
+  const map = woman ? TO_WOMEN_STYLE : TO_MEN_STYLE;
+  return Object.hasOwn(map, name) ? (map[name] ?? null) : null;
+}
+
+// Her types in her set: other names mapped, unknown dropped, a repeat kept at its first place.
+// Not capped: the cap is the write's (styleTypeMax), so a read never hides a stored pick.
+export function styleTypesOf(names: readonly string[], presence?: string | null): StyleType[] {
+  const out: StyleType[] = [];
+  for (const n of names) {
+    const t = styleTypeOf(n, presence);
+    if (t && !out.includes(t)) out.push(t);
+  }
+  return out;
+}
 
 // The names the app carried, the prototype's fifty, Liberty's list and the archetype houses
 // (30 Oct), deduped by name.
@@ -162,22 +261,90 @@ export const BRAND_POOL: readonly string[] = [
   "Levi's",
   'Uniqlo U',
   'Nanushka',
+  'Vinted',
+  'Lululemon',
+  'Alo',
+  'Weekday',
 ];
 
-// Each archetype's houses by who she is (Annie's table, 30 Oct); her picks lead the brand walls.
-export const BRAND_SEED: Record<StyleType, Record<SeedWearer, readonly string[]>> = {
+// Her houses by type (v2 brand seeds, approved 3 Dec): high street, mid, high end. The wall
+// interleaves the tiers (one of each, then again) so all three show above the fold.
+export const WOMEN_BRAND_TIERS: Record<
+  WomenStyleType,
+  readonly [highStreet: readonly string[], mid: readonly string[], highEnd: readonly string[]]
+> = {
+  Classic: [
+    ['M&S Autograph', 'Zara'],
+    ['J.Crew', 'Me+Em'],
+    ['Ralph Lauren', 'Max Mara'],
+  ],
+  Minimalist: [
+    ['COS', 'Uniqlo U'],
+    ['Arket', 'Studio Nicholson'],
+    ['Totême', 'The Row'],
+  ],
+  Magpie: [
+    ['Vinted', 'Mango'],
+    ['Ganni', 'Sézane'],
+    ['Marni', 'Dries Van Noten'],
+  ],
+  Romantic: [
+    ['& Other Stories', 'Zara'],
+    ['Reformation', 'Sézane'],
+    ['Dôen', 'Simone Rocha'],
+  ],
+  'Off Duty': [
+    ['Uniqlo', 'H&M'],
+    ["Levi's", 'Agolde', 'Lululemon', 'Alo'],
+    ['Acne Studios', 'Isabel Marant'],
+  ],
+  'Avant-Garde': [
+    ['COS', 'Weekday'],
+    ['Nanushka', 'The Frankie Shop'],
+    ['Comme des Garçons', 'Rick Owens'],
+  ],
+  Modern: [
+    ['Zara', 'Mango'],
+    ['Me+Em', 'Nanushka'],
+    ['Lemaire', 'Celine'],
+  ],
+  Tomboy: [
+    ['Uniqlo U', 'COS'],
+    ['Studio Nicholson', 'Our Legacy'],
+    ['Margaret Howell', 'Ralph Lauren'],
+  ],
+};
+
+const interleave = (tiers: readonly (readonly string[])[]): string[] => {
+  const out: string[] = [];
+  for (let i = 0; i < Math.max(...tiers.map((t) => t.length)); i++)
+    for (const t of tiers) if (t[i] !== undefined) out.push(t[i] as string);
+  return out;
+};
+
+// A type's houses for who she is; a name from the other set is read as its nearest type first.
+export function brandSeed(type: string, presence?: string | null): readonly string[] {
+  const wearer = seedWearerOf(presence);
+  const t = styleTypeOf(type, presence);
+  if (!t) return [];
+  if (wearer === 'woman') return interleave(WOMEN_BRAND_TIERS[t as WomenStyleType]);
+  return MEN_BRAND_SEED[t as MenStyleType][wearer];
+}
+
+// Men's and non-binary houses by type (Annie's table, 30 Oct), unchanged by v2.
+export const MEN_BRAND_SEED: Record<
+  MenStyleType,
+  Record<'man' | 'non_binary', readonly string[]>
+> = {
   Minimal: {
-    woman: ['COS', 'Lemaire', 'Studio Nicholson', 'Jil Sander'],
     man: ['COS', 'Lemaire', 'The Row', 'Jil Sander'],
     non_binary: ['COS', 'Lemaire', 'Studio Nicholson', 'Jil Sander'],
   },
   Modern: {
-    woman: ['Zara', 'Lemaire', 'Auralee', 'Our Legacy', 'Celine', 'Rick Owens'],
     man: ['Auralee', 'Our Legacy', 'Celine', 'Rick Owens', 'Aimé Leon Dore', 'Universal Works'],
     non_binary: ['Celine', 'Auralee', 'Our Legacy', 'The Row'],
   },
   Classic: {
-    woman: ['M&S Autograph', 'Ralph Lauren', 'Brunello Cucinelli', 'Zegna'],
     man: [
       'Ralph Lauren',
       'Brunello Cucinelli',
@@ -190,24 +357,14 @@ export const BRAND_SEED: Record<StyleType, Record<SeedWearer, readonly string[]>
     non_binary: ['Margaret Howell', 'COS', 'Auralee'],
   },
   Sculptural: {
-    woman: ['COS', '& Other Stories'],
     man: ['Lemaire', 'Rick Owens', 'Celine'],
     non_binary: ['Celine', 'Lemaire', 'The Row', 'Jil Sander', 'Dries Van Noten'],
   },
   Bohemian: {
-    woman: ['Dôen', 'Wales Bonner', 'Zimmermann'],
     man: ['Wales Bonner', 'Story mfg.', 'Bode'],
     non_binary: ['Marni', 'Dries Van Noten', 'Collina Strada', 'Sandy Liang'],
   },
   Eclectic: {
-    woman: [
-      '& Other Stories',
-      'Comme des Garçons',
-      'Craig Green',
-      'Dries Van Noten',
-      'Marni',
-      'Gucci',
-    ],
     man: [
       'Comme des Garçons',
       'Craig Green',
@@ -227,12 +384,10 @@ export const BRAND_SEED: Record<StyleType, Record<SeedWearer, readonly string[]>
     ],
   },
   Heritage: {
-    woman: ['Joules', 'Barbour', "Drake's", 'Belstaff'],
     man: ['Barbour', "Drake's", 'Belstaff', 'Joules'],
     non_binary: ['Universal Works', 'Carhartt WIP', 'Margaret Howell'],
   },
   Utility: {
-    woman: ['Carhartt WIP', 'Stone Island', 'A-Cold-Wall*'],
     man: [
       'Stone Island',
       'Carhartt WIP',
@@ -273,7 +428,9 @@ export const ICON_POOL: readonly (readonly [name: string, tag: string])[] = [
   ['Margot Robbie', 'Modern utility'],
 ];
 
-export const ICON_SEED: Record<StyleType, readonly string[]> = {
+// Icons by today's eight types; her types are read through TO_MEN_STYLE (icons are off for the
+// MVP, so v2 adds no icon seeds of its own).
+export const ICON_SEED: Record<MenStyleType, readonly string[]> = {
   Minimal: ['Carolyn Bessette-Kennedy', 'Phoebe Philo', 'Gwyneth Paltrow'],
   Modern: ['Olivia Dean', 'Kendall Jenner', 'Hailey Bieber'],
   Classic: ['Grace Kelly', 'Carolyn Bessette-Kennedy', 'Lee Radziwill', 'Audrey Hepburn'],
@@ -293,8 +450,11 @@ export function iconTag(name: string): string {
 
 export type WallKind = 'brands' | 'icons';
 
-const seedFor = (kind: WallKind, type: StyleType, wearer: SeedWearer): readonly string[] =>
-  kind === 'brands' ? BRAND_SEED[type][wearer] : ICON_SEED[type];
+const seedFor = (kind: WallKind, type: StyleType, presence?: string | null): readonly string[] => {
+  if (kind === 'brands') return brandSeed(type, presence);
+  const t = styleTypeOf(type, 'man');
+  return t ? ICON_SEED[t as MenStyleType] : [];
+};
 
 // Her types' houses first, then every house seeded for who she is, then the whole wall; deduped by
 // name. Retired type names read as their archetype.
@@ -303,19 +463,21 @@ export function wallPool(
   types: readonly string[],
   presence?: string | null,
 ): string[] {
-  const wearer = seedWearerOf(presence);
   const out: string[] = [];
   const push = (n: string) => {
     if (n && !out.some((x) => sameName(x, n))) out.push(n);
   };
-  for (const t of styleTypesOf(types)) for (const n of seedFor(kind, t, wearer)) push(n);
-  for (const t of STYLE_TYPES) for (const n of seedFor(kind, t, wearer)) push(n);
+  for (const t of styleTypesOf(types, presence))
+    for (const n of seedFor(kind, t, presence)) push(n);
+  for (const t of styleTypesFor(presence)) for (const n of seedFor(kind, t, presence)) push(n);
   for (const n of kind === 'brands' ? BRAND_POOL : ICON_POOL.map(([n]) => n)) push(n);
   return out;
 }
 
-function seedTypes(kind: WallKind, name: string, wearer: SeedWearer): StyleType[] {
-  return STYLE_TYPES.filter((t) => seedFor(kind, t, wearer).some((x) => sameName(x, name)));
+function seedTypes(kind: WallKind, name: string, presence?: string | null): StyleType[] {
+  return styleTypesFor(presence).filter((t) =>
+    seedFor(kind, t, presence).some((x) => sameName(x, name)),
+  );
 }
 
 // The unkept names she would reach for rise first: her types weigh 2, each kept name's types 1;
@@ -326,18 +488,17 @@ export function wallRanked(
   kept: readonly string[],
   presence?: string | null,
 ) {
-  const wearer = seedWearerOf(presence);
   const pool = wallPool(kind, types, presence).filter((n) => !kept.some((k) => sameName(k, n)));
   const score = new Map<StyleType, number>();
-  for (const t of styleTypesOf(types)) score.set(t, (score.get(t) ?? 0) + 2);
+  for (const t of styleTypesOf(types, presence)) score.set(t, (score.get(t) ?? 0) + 2);
   for (const n of kept)
-    for (const t of seedTypes(kind, n, wearer)) score.set(t, (score.get(t) ?? 0) + 1);
+    for (const t of seedTypes(kind, n, presence)) score.set(t, (score.get(t) ?? 0) + 1);
   if (score.size === 0) return pool;
   return pool
     .map((n, i) => ({
       n,
       i,
-      s: seedTypes(kind, n, wearer).reduce((a, t) => a + (score.get(t) ?? 0), 0),
+      s: seedTypes(kind, n, presence).reduce((a, t) => a + (score.get(t) ?? 0), 0),
     }))
     .sort((a, b) => b.s - a.s || a.i - b.i)
     .map((x) => x.n);
@@ -367,9 +528,8 @@ export const ONBOARDING_BRAND_BASELINE: readonly string[] = [
 ];
 export function onboardingBrands(types: readonly string[], presence?: string | null): string[] {
   const out = [...ONBOARDING_BRAND_BASELINE];
-  const wearer = seedWearerOf(presence);
-  for (const t of styleTypesOf(types))
-    for (const n of BRAND_SEED[t][wearer]) if (!out.some((x) => sameName(x, n))) out.push(n);
+  for (const t of styleTypesOf(types, presence))
+    for (const n of brandSeed(t, presence)) if (!out.some((x) => sameName(x, n))) out.push(n);
   return out;
 }
 
@@ -476,13 +636,16 @@ export function chooseSeason(season: SeasonName, current: unknown) {
   };
 }
 
-// Onboarding's four photographs per archetype, chosen by who she is; each app bundles the files
-// under these keys (web public/archetypes, native assets/archetypes).
-export const ARCHETYPE_IMAGE_COUNT = 4;
+// Onboarding's photographs per style, chosen by who she is: three of Liberty's for each of hers
+// (v2), four for his and theirs. Each app bundles the files under these keys (web
+// public/archetypes, native assets/archetypes).
+export const archetypeImageCount = (presence?: string | null): number =>
+  seedWearerOf(presence) === 'woman' ? 3 : 4;
+export const archetypeSlug = (type: string): string => type.toLowerCase().replace(/[^a-z]+/g, '-');
 export function archetypeImageKeys(type: StyleType, presence?: string | null): string[] {
-  const slug = type.toLowerCase().replace(/[^a-z]+/g, '-');
+  const folder = seedWearerOf(presence).replace('_', '-');
   return Array.from(
-    { length: ARCHETYPE_IMAGE_COUNT },
-    (_, i) => `${seedWearerOf(presence).replace('_', '-')}/${slug}-${i + 1}`,
+    { length: archetypeImageCount(presence) },
+    (_, i) => `${folder}/${archetypeSlug(type)}-${i + 1}`,
   );
 }

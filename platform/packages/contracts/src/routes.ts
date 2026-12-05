@@ -129,7 +129,7 @@ import {
   UpdatePlanEntryInput,
 } from './plan';
 import { CreateShareInput, Share, SharedLook, ShareParams } from './shares';
-import { ShopResults, ShopSearchInput, ShopWishInput } from './shop';
+import { ShopItem, ShopProductParams, ShopResults, ShopSearchInput, ShopWishInput } from './shop';
 import { TagList, TagParams } from './tags';
 import {
   DailyItemParams,
@@ -1136,6 +1136,15 @@ export const routes = {
     auth: 'user',
     input: ShopSearchInput,
     output: ShopResults,
+  },
+  // One Shop piece, read again from the catalogue: its page (photo, price, the shop's link).
+  'shop.product': {
+    method: 'GET',
+    path: '/shop/products/:id',
+    auth: 'user',
+    params: ShopProductParams,
+    input: EmptyInput,
+    output: ShopItem,
   },
   // The heart on a Shop piece: filed to her wishlist from the catalogue's own record of it.
   'shop.wish': {

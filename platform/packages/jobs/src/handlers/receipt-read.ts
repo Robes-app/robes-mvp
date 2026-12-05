@@ -85,7 +85,8 @@ export function createReceiptReadHandler(deps: ReceiptReadDeps): JobHandler {
           }),
           images: [{ mimeType: 'image/jpeg', data: image }],
           schema: Output,
-          // v2 files the colour model and material too: wardrobe.analyse's allowance, since
+          // v2 files the colour model and material too, v3 the shape and detail (a few dozen
+          // tokens more): wardrobe.analyse's allowance, which holds all of those and more, since
           // thinking counts inside it and a cut-off answer fails the whole read.
           maxOutputTokens: 2400,
           temperature: 0,

@@ -5,11 +5,9 @@ import {
   INVESTMENT_KEYS,
   MEASURE_FIELDS,
   type MeasureField,
-  RETIRED_STYLE_TYPES,
   SEASON_WHEEL,
   STORED_RANGES,
-  STYLE_TYPES,
-  styleTypesOf,
+  STYLE_TYPE_NAMES,
 } from '@robes/core/style-dna';
 import { z } from 'zod';
 import { ModelPresence } from './me';
@@ -95,11 +93,9 @@ export type Facts = z.infer<typeof Facts>;
 
 const name = z.string().trim().min(1).max(80);
 
-// An older phone build may still send a retired type (30 Oct): read as its archetype, deduped.
-const STYLE_TYPE_NAMES = [...STYLE_TYPES, ...Object.keys(RETIRED_STYLE_TYPES)] as [
-  string,
-  ...string[],
-];
+// Every name in either set and the retired spellings (v2): the server maps them into her wearer's
+// set, dedupes and caps, so an older phone build's save never fails on a name.
+const StyleTypeName = z.enum(STYLE_TYPE_NAMES as [string, ...string[]]);
 
 // Her display unit per row of The facts; a row left out shows its default.
 export const UnitPrefs = z
@@ -145,7 +141,7 @@ export type StyleDna = z.infer<typeof StyleDna>;
 
 export const UpdateStyleDnaInput = z
   .object({
-    types: z.array(z.enum(STYLE_TYPE_NAMES)).max(10).transform(styleTypesOf),
+    types: z.array(StyleTypeName).max(10),
     brands: z.array(name).max(40),
     icons: z.array(name).max(20),
     investment: InvestmentLevel,

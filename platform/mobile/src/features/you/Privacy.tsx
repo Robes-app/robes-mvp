@@ -38,6 +38,14 @@ export function Privacy() {
           value={consents.look_sharing === true}
           onChange={(v) => give({ look_sharing: v })}
         />
+        {/* Her yes to Google Gemini reading her photos, receipts and sizes (App Store 5.1.2(i)):
+            asked before her first photo, withdrawn here. Web twin: you/privacy/privacy-form.tsx. */}
+        <SettingsToggleRow
+          label={copy.aiLabel}
+          sub={copy.aiHint}
+          value={consents.ai_processing === true}
+          onChange={(v) => give({ ai_processing: v })}
+        />
       </SettingsGroup>
       {error ? <ErrorText>{errorMessage(error)}</ErrorText> : null}
       <DownloadData />

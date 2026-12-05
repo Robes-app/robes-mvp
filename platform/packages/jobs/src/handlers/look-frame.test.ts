@@ -95,7 +95,7 @@ function setup(
       writeStage: vi.fn(async () => {}),
       isCancelled: async () => false,
     });
-  return { run, generateImage, suggested, storage, ledger };
+  return { run, generateImage, suggested, storage, ledger, styling };
 }
 
 const CLOSE_UP = '99999999-9999-4999-8999-999999999999';
@@ -251,9 +251,10 @@ describe('look_render: Robes’ frame of a look', () => {
       'Oversized mother-of-pearl buttons. That is the point of this piece: draw it unmistakably, never softened into a plain version.' +
         wornLine('tucked at the front'),
     );
-    // Its shape as her photo read it, and only that garment taken from her photograph (21 Nov).
+    // Its shape as her photo read it, and only that garment taken from her photograph, which
+    // decides its cut over its name (avatar v13).
     expect(req?.prompt).toContain(
-      'details, never a generic version of it. Its shape: Relaxed, Point collar.',
+      'its name only says which garment it is. Never draw a generic version of it. Its shape: Relaxed, Point collar.',
     );
     // …and the one detail that makes it itself, read with the piece or put in her words (v8).
     expect(req?.prompt).toContain(
@@ -295,6 +296,33 @@ describe('look_render: Robes’ frame of a look', () => {
     );
   });
 
+  // Staging, 2 Dec 2026: a seeded suggestion's pieces were drawn from their names alone.
+  it('shows a seeded piece by its still from the shared catalog', async () => {
+    const STILL = '99999999-9999-4999-8999-999999999999';
+    const cell = vi.fn(async () => undefined);
+    const readyAssets = vi.fn(async () => new Map([[STILL, 'catalog/seeds/xmas-2026/xmas-05-1']]));
+    const { run, generateImage, storage } = setup(
+      {
+        status: 'suggested',
+        proposals: [
+          {
+            key: 'p-dress',
+            name: 'Plisse Metallic Maxi Dress',
+            category: 'Dresses',
+            stillAssetId: STILL,
+          },
+        ],
+      },
+      { cell, readyAssets } as never,
+    );
+    await expect(run()).resolves.toEqual({ status: 'succeeded' });
+    expect(readyAssets).toHaveBeenCalledWith(USER, [STILL]);
+    expect(storage.getObject).toHaveBeenCalledWith('catalog/seeds/xmas-2026/xmas-05-1/master.jpg');
+    expect(generateImage.mock.calls[0]?.[0]?.prompt).toMatch(
+      /IMAGE \d+: the Plisse Metallic Maxi Dress/,
+    );
+  });
+
   // D21: her picture note rides every frame, re-dressed or drawn fresh; the rack is the rack.
   it('carries her picture note into the frame, re-dressed or drawn fresh', async () => {
     const redress = setup({ pictureNote: 'sleeves rolled up' });
@@ -330,6 +358,43 @@ describe('look_render: Robes’ frame of a look', () => {
     expect(prompt).toContain('Look: "Garden party" — Evening.');
     expect(prompt).toContain('clean warm-grey studio backdrop');
     expect(prompt).not.toContain('A long lunch in the sun');
+  });
+
+  // 1 Dec: a look styled from her piece sent its photo twice, as "the key piece" and as its row.
+  it('sends the key piece’s photo once, as its own rack row', async () => {
+    const { run, generateImage, styling, storage } = setup({
+      frameAssetId: null,
+      status: 'suggested',
+    });
+    styling.getSet.mockResolvedValueOnce({
+      data: {
+        set: true,
+        mode: 'piece' as never,
+        anchor: { type: 'piece', pieceId: PIECE, label: 'Silk shirt' } as never,
+        prompt: null as never,
+        dateHint: null,
+        day: null,
+        fallback: false,
+        wearer: 'woman',
+        ways: [
+          { eyebrow: 'A', title: 'One', scene: 'x' },
+          { eyebrow: 'Evening', title: 'Garden party', scene: 'A long lunch in the sun.' },
+        ],
+      },
+    });
+    styling.anchorPiece.mockResolvedValueOnce({
+      id: PIECE,
+      label: 'Silk shirt',
+      imageAssetId: PHOTO,
+    });
+    await run();
+    const req = generateImage.mock.calls[0]?.[0];
+    expect(req?.references).toHaveLength(1);
+    expect(req?.prompt).toContain('- IMAGE 1: the Silk shirt');
+    expect(req?.prompt).not.toContain('shows the key piece only');
+    // Read once for the anchor; its row reuses it.
+    const reads = storage.getObject.mock.calls as unknown as [string][];
+    expect(reads.filter(([key]) => key.includes(PHOTO))).toHaveLength(1);
   });
 
   it('stands down when the rack moved on, and gives the claim back on failure', async () => {

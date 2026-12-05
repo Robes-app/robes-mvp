@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { isolateClientIp, signIn } from './helpers';
+import { agreeToAi, isolateClientIp, signIn } from './helpers';
 
 const PHOTO = readFileSync(fileURLToPath(new URL('./fixtures/photo.jpg', import.meta.url)));
 
@@ -13,6 +13,7 @@ test('a shared look opens signed out, is frozen at share time, and can be turned
 }) => {
   await signIn(page);
   const api = page.request;
+  await agreeToAi(api);
   const upload = await (
     await api.post('/api/v1/uploads', {
       data: { kind: 'wardrobe', contentType: 'image/jpeg', bytes: PHOTO.length },

@@ -5,8 +5,12 @@ import {
   marketFor,
   onTopic,
   priceCeiling,
+  SHOP_ASK_MAX,
+  shopAsk,
   shopPicture,
+  shopSend,
   topCeiling,
+  wishAction,
 } from './index';
 
 describe('marketFor', () => {
@@ -124,5 +128,69 @@ describe('shopPicture', () => {
     for (const bad of ['http://cdn.trychannel3.com/a', 'https://evil.example/a', 'nope', '', null])
       expect(shopPicture(bad)).toBeNull();
     expect(shopPicture('https://cdn.trychannel3.com/')).toBeNull();
+  });
+});
+
+describe('shopAsk', () => {
+  it('leads with the colour and never repeats a word the name carries', () => {
+    expect(shopAsk({ name: 'Red pointed slingback pumps', colour: 'Red' })).toBe(
+      'Red pointed slingback pumps',
+    );
+    expect(shopAsk({ name: 'Pointed slingback pumps', colour: 'red' })).toBe(
+      'red Pointed slingback pumps',
+    );
+    expect(shopAsk({ name: 'Tweed shift dress', colour: 'Navy blue', category: 'Dresses' })).toBe(
+      'Navy blue Tweed shift dress',
+    );
+  });
+  it('adds the category and the brand when the name does not say them', () => {
+    expect(shopAsk({ name: 'Slingback pumps', category: 'Shoes', brand: 'Max Mara' })).toBe(
+      'Slingback pumps shoes Max Mara',
+    );
+    expect(shopAsk({ name: 'Max Mara tweed coat', category: 'Other', brand: 'Max Mara' })).toBe(
+      'Max Mara tweed coat',
+    );
+  });
+  it('is single-spaced, trimmed and held to what the box takes', () => {
+    expect(shopAsk({ name: '  Linen   camp shirt ', colour: null, brand: ' ' })).toBe(
+      'Linen camp shirt',
+    );
+    expect(shopAsk({ name: 'a'.repeat(200) })).toHaveLength(SHOP_ASK_MAX);
+    expect(shopAsk({ name: '' })).toBe('');
+  });
+});
+
+describe('shopSend', () => {
+  const box = { words: '', asked: null as string | null, searching: false, min: 2 };
+  it('is the faded sparkle on an empty box', () => {
+    expect(shopSend(box)).toEqual({ glyph: 'spark', ready: false });
+  });
+  it('is the arrow, ready, for words not yet sent', () => {
+    expect(shopSend({ ...box, words: 'a coat' })).toEqual({ glyph: 'arrow', ready: true });
+    expect(shopSend({ ...box, words: 'a' })).toEqual({ glyph: 'arrow', ready: false });
+  });
+  it('rests on the search that stands and wakes when she edits it', () => {
+    expect(shopSend({ ...box, words: ' a coat ', asked: 'a coat' })).toEqual({
+      glyph: 'arrow',
+      ready: false,
+    });
+    expect(shopSend({ ...box, words: 'a red coat', asked: 'a coat' }).ready).toBe(true);
+  });
+  it('turns while the search is out and takes no second send', () => {
+    expect(shopSend({ ...box, words: 'a coat', asked: 'a coat', searching: true })).toEqual({
+      glyph: 'spin',
+      ready: false,
+    });
+  });
+});
+
+describe('wishAction', () => {
+  it('shops a link, whether or not the Shop is open', () => {
+    expect(wishAction({ link: true, shopOpen: true })).toBe('shop');
+    expect(wishAction({ link: true, shopOpen: false })).toBe('shop');
+  });
+  it('finds the piece when there is no link, and never while the Shop is shut', () => {
+    expect(wishAction({ link: false, shopOpen: true })).toBe('find');
+    expect(wishAction({ link: false, shopOpen: false })).toBe('save');
   });
 });

@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { LookPicker } from '@/app/(app)/plan/look-picker';
 import { LookCapture } from '@/components/capture/look-capture';
+import { useAiConsentGate } from '@/components/consent/ai-consent';
 import { type DayOrigin, setDayOrigin } from '@/lib/day-origin';
 import { dayWordOf, type PickerMode } from '@/lib/diary';
 import { errorCopy } from '@/lib/error-copy';
@@ -43,6 +44,7 @@ export function DayCard({
   const model = useApi('me.model.get');
   const [choosing, setChoosing] = useState(false);
   const [capturing, setCapturing] = useState(false);
+  const consent = useAiConsentGate();
   const [drawer, setDrawer] = useState<PickerMode | null>(null);
   useEffect(() => setDayOrigin(origin), [origin]);
   const date = day.date;
@@ -87,8 +89,9 @@ export function DayCard({
         justSaved={justSaved}
         model={model.data}
         actions={{
-          // Capture opens the camera over the day (Capture PRD 1c): Use photo makes its draft.
-          onCapture: () => setCapturing(true),
+          // Capture opens the camera over the day (Capture PRD 1c): Use photo makes its draft. Her
+          // yes to Gemini comes first, before her first photo (App Store 5.1.2(i)).
+          onCapture: () => consent.gate(() => setCapturing(true)),
           // Create opens the Draft look drawer for the day (Felix 3a, D22): today and ahead only.
           onDescribe: past ? null : () => router.push(`/looks/draft/new?day=${date}`),
           onPick: () => setDrawer('add'),
@@ -98,6 +101,7 @@ export function DayCard({
         }}
       />
       <LookCapture open={capturing} day={date} onClose={() => setCapturing(false)} />
+      {consent.ask}
       <ModelPicker open={choosing} model={model.data} onClose={() => setChoosing(false)} />
       <LookPicker
         date={drawer ? date : null}

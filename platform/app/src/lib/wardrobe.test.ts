@@ -1,6 +1,6 @@
 import type { Piece, PiecePage } from '@robes/contracts';
 import { describe, expect, it } from 'vitest';
-import { anyReading, withoutId } from './wardrobe';
+import { anyReading, pieceDetail, wishDetail, withoutId } from './wardrobe';
 
 const piece = (id: string, status: Piece['status'] = 'ready') => ({ id, status }) as Piece;
 const page = (...items: Piece[]): PiecePage => ({ items, nextCursor: null, total: items.length });
@@ -41,5 +41,28 @@ describe('withPatch', () => {
     const infinite = { pages: [page(piece('a'), piece('b'))], pageParams: [null] };
     const next = withPatch('b', { heroPosition: 1 })(infinite) as typeof infinite;
     expect(next.pages[0]?.items.map((p) => p.heroPosition)).toEqual([undefined, 1]);
+  });
+});
+
+describe('a tile’s last line', () => {
+  it('shows her wears behind the calendar, and New before the first', () => {
+    expect(pieceDetail({ status: 'ready', wearCount: 14 })).toEqual({
+      icon: 'calendar',
+      text: '14',
+      label: 'Worn 14×',
+    });
+    expect(pieceDetail({ status: 'ready', wearCount: 0 })).toEqual({
+      text: 'New',
+      label: 'Never worn',
+    });
+  });
+
+  it('says a piece is being read, or could not be, in place of its wears', () => {
+    expect(pieceDetail({ status: 'reading', wearCount: 0 }).icon).toBeUndefined();
+    expect(pieceDetail({ status: 'failed', wearCount: 0 }).error).toBe(true);
+  });
+
+  it('shows a wish’s price', () => {
+    expect(wishDetail({ price: 429, currency: 'EUR' }).text).toBe('€429');
   });
 });

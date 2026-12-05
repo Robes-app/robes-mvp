@@ -10,14 +10,14 @@ import {
   type Me,
 } from '@robes/contracts';
 import { firstRun as copy, onboarding, ui } from '@robes/copy';
-import { onboardingBrands, STYLE_TYPES, type StyleType } from '@robes/core/style-dna';
+import { onboardingBrands, type StyleType, styleTypesOf } from '@robes/core/style-dna';
 import { Button, ErrorText, Field, PrimaryScope, Wordmark } from '@robes/ui-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { type Href, useRouter } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
 import { FirstRunFrame } from '@/features/home/FirstRunFrame';
-import { CaptureStep } from '@/features/onboarding/CaptureStep';
+import { CaptureStep, QuietLink } from '@/features/onboarding/CaptureStep';
 import { OutfitStep } from '@/features/onboarding/OutfitStep';
 import {
   BrandsStep,
@@ -89,7 +89,7 @@ export default function Onboarding() {
     if (dna.data) {
       const g = dna.data.gender;
       setIdentity((IDENTITIES as readonly string[]).includes(g) ? (g as Identity) : null);
-      setStyles(dna.data.types.filter((t): t is StyleType => STYLE_TYPES.includes(t as StyleType)));
+      setStyles(styleTypesOf(dna.data.types, g));
       setBrands(dna.data.brands);
     }
     if (server.step && isCapture(server.step)) {
@@ -101,7 +101,7 @@ export default function Onboarding() {
       try {
         const d = JSON.parse(raw) as Draft;
         setIdentity(d.identity ?? null);
-        setStyles(d.styles ?? []);
+        setStyles(styleTypesOf(d.styles ?? [], d.identity));
         setBrands(d.brands ?? []);
         const saved = FIRST_RUN_FLOW.find((s) => s === d.step);
         if (saved && saved !== 'name') setStep(saved);
@@ -340,19 +340,54 @@ export default function Onboarding() {
         },
         !identity,
       ),
-      body: <IdentityStep value={identity} onChange={setIdentity} />,
+      body: (
+        <IdentityStep
+          value={identity}
+          onChange={(next) => {
+            setIdentity(next);
+            // Her picks follow her into the other set (v2), never dropped by the switch.
+            setStyles((s) => styleTypesOf(s, next));
+          }}
+        />
+      ),
     },
     styles: {
       ...copy.styles,
-      footer: footer(copy.continue, () => {
-        track('styles', styles.length === 0 ? 'skipped' : 'answered');
-        go('brands');
-      }),
+      footer: (
+        <>
+          {footer(copy.continue, () => {
+            track('styles', styles.length === 0 ? 'skipped' : 'answered');
+            go('brands');
+          })}
+          {/* Skip saves none (v2): what she hearted here is let go. */}
+          <QuietLink
+            label={copy.skip}
+            onPress={() => {
+              setStyles([]);
+              track('styles', 'skipped');
+              go('brands');
+            }}
+            testID="onboarding-styles-skip"
+          />
+        </>
+      ),
       body: (
         <StylesStep
           identity={identity}
           value={styles}
-          onToggle={(t) => setStyles((s) => toggle(s, t))}
+          onToggle={(t) => {
+            const on = !styles.includes(t);
+            setStyles((s) => toggle(s, t));
+            nativeAnalytics.track('style_type_toggled', {
+              surface: 'onboarding',
+              style: t,
+              on,
+              count: styles.length + (on ? 1 : -1),
+            });
+          }}
+          onCapHit={(t) =>
+            nativeAnalytics.track('style_type_cap_hit', { surface: 'onboarding', style: t })
+          }
         />
       ),
     },

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { isolateClientIp, signIn } from './helpers';
+import { agreeToAi, isolateClientIp, signIn } from './helpers';
 
 const PHOTO = readFileSync(fileURLToPath(new URL('./fixtures/photo.jpg', import.meta.url)));
 
@@ -27,6 +27,7 @@ test('notification prefs default, merge and persist', async ({ page }) => {
 test('deleting an account removes her photos and signs her out (SEC-80)', async ({ page }) => {
   await signIn(page);
   const api = page.request;
+  await agreeToAi(api);
   const upload = await (
     await api.post('/api/v1/uploads', {
       data: { kind: 'wardrobe', contentType: 'image/jpeg', bytes: PHOTO.length },

@@ -1,9 +1,15 @@
 import { firstRun as copy } from '@robes/copy';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
 import { CaptureStep } from '../src/features/onboarding/CaptureStep';
 import { OutfitStep } from '../src/features/onboarding/OutfitStep';
-import { errorReply, mockFetch, renderWithApi } from './support/api';
-import { LOOK_ID, look, PIECE_ID, piece } from './support/fixtures';
+import {
+  errorReply,
+  mockFetch as mockApi,
+  type Routes,
+  renderWithApi as render,
+} from './support/api';
+import { AGREED, LOOK_ID, look, PIECE_ID, piece } from './support/fixtures';
 
 jest.mock('expo-router', () => jest.requireActual('./support/router').mockRouterModule);
 jest.mock('../src/lib/auth-client', () => ({ authClient: { getCookie: () => null } }));
@@ -76,6 +82,19 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockUploads = 0;
 });
+
+// Her yes to Google Gemini is already given: each step opens on its camera.
+const mockFetch = (routes: Routes) => mockApi({ 'GET /me/consents': AGREED, ...routes });
+// The step's way on waits until her answer has loaded.
+async function renderWithApi(ui: ReactElement) {
+  const view = await render(ui);
+  await waitFor(() =>
+    expect(screen.queryAllByRole('button').some((b) => b.props.accessibilityState?.disabled)).toBe(
+      false,
+    ),
+  );
+  return view;
+}
 
 const asset = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const shoot = async (n: number) => {

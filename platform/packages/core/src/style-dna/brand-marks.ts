@@ -96,6 +96,20 @@ export const BRAND_MARK_ROWS: Readonly<Record<string, Row>> = {
   'The North Face': ['sans', 11, 500, 0, false],
   "Levi's": ['sans', 15, 500, 0.02, false],
   'Uniqlo U': ['sans', 12, 500, 0.06, true],
+  // Style archetypes v2's houses (3 Dec), set in type close to each wordmark.
+  Vinted: ['sans', 15, 500, 0, false],
+  Lululemon: ['sans', 13, 400, 0.02, false],
+  Alo: ['sans', 17, 400, 0.04, false],
+  Weekday: ['sans', 12, 500, 0.18, true],
+  'Me+Em': ['sans', 13, 500, 0.06, true],
+  // Houses on the wall before v2 that its seeds now lead with.
+  Mango: ['sans', 13, 500, 0.24, true],
+  'H&M': ['serif', 21, 400, 0, false, true],
+  Agolde: ['sans', 12, 500, 0.22, true],
+  'Acne Studios': ['sans', 11, 500, 0, false],
+  'Simone Rocha': ['sans', 10, 500, 0.04, true],
+  'Isabel Marant': ['sans', 10, 400, 0.06, true],
+  'The Frankie Shop': ['sans', 10, 500, 0, false],
 };
 
 export const DEFAULT_BRAND_MARK: BrandMark = {

@@ -70,16 +70,37 @@ test('Style type is onboarding’s photo cards: a heart keeps the type at once',
       name: `${twin.dnaPage.styleType}, ${twin.dnaPage.notYet}`,
     }),
   );
-  const minimal = firstRun.styles.love('Minimal');
-  await fireEvent.press(screen.getByRole('button', { name: minimal }));
+  // Hers are Liberty's eight (style archetypes v2): his Minimal is her Minimalist.
+  expect(screen.queryByRole('button', { name: firstRun.styles.love('Minimal') })).toBeNull();
+  const minimalist = firstRun.styles.love('Minimalist');
+  await fireEvent.press(screen.getByRole('button', { name: minimalist }));
   await waitFor(() =>
-    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ types: ['Minimal'] }),
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ types: ['Minimalist'] }),
   );
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: minimal }).props.accessibilityState).toMatchObject({
-      selected: true,
-    }),
+    expect(screen.getByRole('button', { name: minimalist }).props.accessibilityState).toMatchObject(
+      { selected: true },
+    ),
   );
+});
+
+test('Style type: a stored old name reads as hers, and a fourth pick waits', async () => {
+  const calls = mockFetch({
+    'GET /me/dna': styleDna({ types: ['Bohemian', 'Classic', 'Magpie'] }),
+    'PATCH /me/dna': patchEcho,
+  });
+  await renderWithApi(<StyleDna />);
+  await fireEvent.press(
+    await screen.findByRole('button', { name: new RegExp(`^${twin.dnaPage.styleType}, `) }),
+  );
+  expect(
+    screen.getByRole('button', { name: firstRun.styles.love('Romantic') }).props.accessibilityState,
+  ).toMatchObject({ selected: true });
+  await fireEvent.press(screen.getByRole('button', { name: firstRun.styles.love('Modern') }));
+  expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+  expect(
+    screen.getByRole('button', { name: firstRun.styles.love('Modern') }).props.accessibilityState,
+  ).toMatchObject({ selected: false });
 });
 
 test('You: her gender saves as a model pick and her age as a fact, above her taste', async () => {

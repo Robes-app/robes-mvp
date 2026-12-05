@@ -5,6 +5,7 @@ import { Button, Field, PrimaryScope, TileSheet } from '@robes/ui-native';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
+import { useAiConsentGate } from '@/features/consent/AiConsent';
 
 const copy = wardrobe.addSheet;
 
@@ -13,7 +14,8 @@ const copy = wardrobe.addSheet;
 // draft the photograph files straight onto the look), FROM RECEIPT the Receipts with the count
 // waiting on its corner. The sheet is the three tiles and nothing under them (Annie, 15 Nov, on
 // the 3b reference: the quiet "Add without a photo" line made it too tall); a piece by hand is
-// still there when a link can't be read. Web twin:
+// still there when a link can't be read. Photo and From receipt wait for her yes to Google Gemini
+// (`useAiConsentGate`), asked once the sheet has gone. Web twin:
 // app/src/components/wardrobe/add/add-pieces-sheet.tsx.
 export function AddPiecesSheet({
   open,
@@ -21,6 +23,7 @@ export function AddPiecesSheet({
   onPhoto,
   to = 'wardrobe',
   draft = false,
+  gate,
 }: {
   open: boolean;
   onClose: () => void;
@@ -31,8 +34,12 @@ export function AddPiecesSheet({
   to?: AddDestination;
   // Over the draft the sheet reads "Add your pieces".
   draft?: boolean;
+  // The parent's own consent gate (the draft's, which steps its dock aside for the Agree sheet).
+  gate?: (open: () => void) => void;
 }) {
   const router = useRouter();
+  const consent = useAiConsentGate();
+  const gated = gate ?? consent.gate;
   const inbox = useApi('inbox.list', undefined, { enabled: open });
   const receipts = inbox.data?.count ?? 0;
   const [link, setLink] = useState(false);
@@ -41,8 +48,10 @@ export function AddPiecesSheet({
     onClose();
     router.push(href);
   };
-  // The camera waits for the sheet to have gone (iOS refuses to present over a dismissing modal).
+  // The camera (or the Agree sheet before it) waits for the sheet to have gone (iOS refuses to
+  // present over a dismissing modal); so does the Agree sheet before the Receipts.
   const photoNext = useRef(false);
+  const receiptNext = useRef(false);
   const close = () => {
     setLink(false);
     setUrl('');
@@ -56,73 +65,86 @@ export function AddPiecesSheet({
     go({ pathname: '/wardrobe/link', params: { to, url: trimmed } });
   };
   return (
-    <TileSheet
-      open={open}
-      onClose={close}
-      onClosed={() => {
-        if (!photoNext.current) return;
-        photoNext.current = false;
-        if (onPhoto) onPhoto();
-        else router.push({ pathname: '/wardrobe/camera', params: { to } });
-      }}
-      title={link ? copy.linkTitle : draft ? copy.draftTitle : copy.titleTo[to]}
-      testID="add-pieces-sheet"
-      {...(link ? { selected: copy.pasteUrl } : {})}
-      tiles={[
-        {
-          icon: 'link',
-          label: copy.pasteUrl,
-          onPress: () => setLink(true),
-          testID: 'add-sheet-link',
-        },
-        {
-          icon: 'camera',
-          label: copy.photo,
-          onPress: () => {
-            photoNext.current = true;
-            onClose();
+    <>
+      <TileSheet
+        open={open}
+        onClose={close}
+        onClosed={() => {
+          if (receiptNext.current) {
+            receiptNext.current = false;
+            gated(() => router.push('/wardrobe/inbox'));
+          }
+          if (!photoNext.current) return;
+          photoNext.current = false;
+          gated(() => {
+            if (onPhoto) onPhoto();
+            else router.push({ pathname: '/wardrobe/camera', params: { to } });
+          });
+        }}
+        title={link ? copy.linkTitle : draft ? copy.draftTitle : copy.titleTo[to]}
+        testID="add-pieces-sheet"
+        {...(link ? { selected: copy.pasteUrl } : {})}
+        tiles={[
+          {
+            icon: 'link',
+            label: copy.pasteUrl,
+            onPress: () => setLink(true),
+            testID: 'add-sheet-link',
           },
-          testID: 'add-sheet-photo',
-        },
-        {
-          icon: 'mail',
-          label: copy.fromReceipt,
-          onPress: () => go('/wardrobe/inbox'),
-          // A receipt is for pieces she bought: inactive while filing to the Wishlist.
-          ...(to === 'wishlist' ? { disabled: true } : receipts ? { badge: receipts } : {}),
-          testID: 'add-sheet-receipt',
-        },
-      ]}
-    >
-      {link ? (
-        <PrimaryScope>
-          <View className="gap-3">
-            <Field
-              label={copy.linkField}
-              labelHidden
-              autoFocus
-              value={url}
-              onChangeText={setUrl}
-              placeholder={wardrobe.add.link.placeholder}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              returnKeyType="go"
-              onSubmitEditing={read}
-              maxLength={2048}
-              testID="add-sheet-url"
-            />
-            <Button
-              disabled={url.trim() === ''}
-              onPress={read}
-              icon="check"
-              testID="add-sheet-read"
-            >
-              {copy.linkGo}
-            </Button>
-          </View>
-        </PrimaryScope>
-      ) : null}
-    </TileSheet>
+          {
+            icon: 'camera',
+            label: copy.photo,
+            onPress: () => {
+              photoNext.current = true;
+              onClose();
+            },
+            testID: 'add-sheet-photo',
+          },
+          {
+            icon: 'mail',
+            label: copy.fromReceipt,
+            onPress: () => {
+              if (consent.agreed) return go('/wardrobe/inbox');
+              receiptNext.current = true;
+              onClose();
+            },
+            // A receipt is for pieces she bought: inactive while filing to the Wishlist.
+            ...(to === 'wishlist' ? { disabled: true } : receipts ? { badge: receipts } : {}),
+            testID: 'add-sheet-receipt',
+          },
+        ]}
+      >
+        {link ? (
+          <PrimaryScope>
+            <View className="gap-3">
+              <Field
+                label={copy.linkField}
+                labelHidden
+                autoFocus
+                value={url}
+                onChangeText={setUrl}
+                placeholder={wardrobe.add.link.placeholder}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                returnKeyType="go"
+                onSubmitEditing={read}
+                maxLength={2048}
+                testID="add-sheet-url"
+              />
+              <Button
+                disabled={url.trim() === ''}
+                onPress={read}
+                icon="check"
+                testID="add-sheet-read"
+              >
+                {copy.linkGo}
+              </Button>
+            </View>
+          </PrimaryScope>
+        ) : null}
+      </TileSheet>
+      {gate ? null : consent.ask}
+    </>
   );
 }

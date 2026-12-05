@@ -38,7 +38,6 @@ import {
   nameNoBrand,
   pictureLanding,
   type RackRow,
-  rackLayoutFor,
   type Source,
   type Sources,
   type StageCard,
@@ -48,6 +47,7 @@ import {
   stageInFront,
   toggleSource,
 } from '@robes/core/looks';
+import { shopAsk } from '@robes/core/shop';
 import type { WardrobeLayout } from '@robes/core/wardrobe';
 import { shortRange } from '@robes/core/weather';
 import { Icon } from '@robes/icons/web';
@@ -69,6 +69,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useAnalytics } from '@/components/analytics-provider';
+import { useFeatures } from '@/components/features';
 import { useHideBack, usePushedView } from '@/components/shell/app-shell';
 import { AddPiecesSheet } from '@/components/wardrobe/add/add-pieces-sheet';
 import { LayoutToggle } from '@/components/wardrobe/wardrobe-header';
@@ -85,7 +86,7 @@ import { pieceStart } from '@/lib/piece-start';
 import { useJob } from '@/lib/use-job';
 import { useWishOf } from '@/lib/wish-of';
 import { Answers, Feedback, FeedbackTokens, ThreadLines, Thumbs } from './adjust-dock';
-import { CapturePieces, CaptureRow, FoundSheet } from './capture-rack';
+import { CapturePieces, CaptureRow, FindingRows, FoundSheet } from './capture-rack';
 import { DayContext, DayMeta } from './day-context';
 import { DiarySheet } from './diary-sheet';
 import { CardPicture, ImageManager } from './image-manager';
@@ -765,6 +766,8 @@ function NewDraft({
   const ended =
     followed.job && isTerminalJobStatus(followed.job.status) ? followed.job.status : null;
   const madeId = followed.job?.output?.lookIds?.[0] ?? null;
+  // The pieces Robes chose, named before the Shop has found them (style-piece writes them first).
+  const found = followed.job?.output?.foundPieces ?? [];
   const occasion = followed.job?.output?.occasion;
   // The draft the job made opens here, once.
   const opening = useRef(false);
@@ -896,7 +899,9 @@ function NewDraft({
     >
       <div className="relative overflow-hidden bg-surface-sunk">
         {stand ? (
-          <Image src={stand} alt={lookbook.figure.alt} aspect="4:5" />
+          <div className={waiting ? 'blur-[5px]' : ''}>
+            <Image src={stand} alt={lookbook.figure.alt} aspect="4:5" />
+          </div>
         ) : model.isPending ? (
           <Skeleton className="aspect-[4/5] w-full" />
         ) : (
@@ -908,7 +913,14 @@ function NewDraft({
           </div>
         )}
         {reading ? <ReadingChip /> : null}
-        {waiting ? <Scanning line={d.dressing} corner /> : null}
+        {/* Robes dresses her model as Find the pieces does (Annie, 2 Dec; design 04): the veil,
+            the pieces once named, and a progress line, carried on by the draft as it opens. */}
+        {waiting ? (
+          <DressingVeil
+            title={d.dressingModel}
+            line={dressingLine(found.map((p) => ({ name: p.label })))}
+          />
+        ) : null}
       </div>
       <div className="flex flex-col gap-3 px-5 pt-3">
         <Tabs
@@ -917,10 +929,14 @@ function NewDraft({
           onChange={() => undefined}
           label={lookbook.savedLook.tabs.pieces}
         />
-        <RackCard
-          hasWardrobe={hasWardrobe}
-          onClick={() => (hasWardrobe ? setPicker({ add: true }) : setAdding(true))}
-        />
+        {waiting ? (
+          <FindingRows pieces={found} />
+        ) : (
+          <RackCard
+            hasWardrobe={hasWardrobe}
+            onClick={() => (hasWardrobe ? setPicker({ add: true }) : setAdding(true))}
+          />
+        )}
       </div>
       <EmptyWardrobeAlert
         open={emptyWardrobe}
@@ -1008,7 +1024,8 @@ function DraftBody({
   const hasWardrobe = owned !== null && owned > 0;
   const src = useSources(owned, brief?.sources ?? null);
   const [emptyWardrobe, setEmptyWardrobe] = useState(false);
-  // Her pick on the toggle; until she makes one the Rack opens as `rackLayoutFor` says.
+  // Her pick on the toggle; until she makes one every look's Rack opens on the list, which
+  // carries more than the tiles (Annie, 2 Dec).
   const [pickedLayout, setRackLayout] = useState<WardrobeLayout | null>(null);
   const [adding, setAdding] = useState(false);
   // Left out on New look, the weather stays out of the draft it made (look prompt improvements B4).
@@ -1030,7 +1047,16 @@ function DraftBody({
   // restyle it all, now Dress it again is gone (decision 12).
   // Made from her words, the draft opens while its picture is still drawn: Robes works under her
   // line, and asks once the picture lands (16 Nov).
-  const dressing = look.framePending || look.onModel === 'pending';
+  // A draft Robes made opens undressed and is dressed on her model at once (Annie, 2 Dec): Robes
+  // asks once that picture lands, as it did once a frame landed.
+  const robesUndressed =
+    mode === 'draft' &&
+    look.setId !== null &&
+    !look.frame &&
+    look.model === null &&
+    (look.onModel ?? null) === null &&
+    look.pieces.length + look.proposals.length > 0;
+  const dressing = look.framePending || look.onModel === 'pending' || robesUndressed;
   const toAsk = useRef<{ occasion?: string } | null>(null);
   useEffect(() => {
     if (toAsk.current && !dressing) {
@@ -1173,6 +1199,7 @@ function DraftBody({
   });
   const [tab, setTab] = useState<Tab>(TABS[0]);
   const [picker, setPicker] = useState<PickerMode | null>(null);
+  const features = useFeatures();
   const [subview, setSubview] = useState<'tags' | 'seasons' | 'worn' | null>(null);
   const [diary, setDiary] = useState(schedule);
   // `?schedule=1` opened the diary once; the address drops it so Back never re-opens it.
@@ -1207,7 +1234,7 @@ function DraftBody({
   // Robes' look opens on the tiles and hers on the list; either opens on the list once more than
   // two in five of its pieces have no photograph to tile (Annie, 18 Nov). Read on every render, so
   // wishes that load after the look still count. Native twin: DraftLook.tsx.
-  const rackLayout = pickedLayout ?? rackLayoutFor(look.composedByRobes, rows.map(imageOf));
+  const rackLayout = pickedLayout ?? 'list';
   // A wish on the rack opens its own page (Annie, 15 Nov); a piece Robes picked that the look
   // holds opens as a piece to find until she adds it (ProposalDetail, Annie 24 Nov).
   const hrefOf = (row: RackRow) =>
@@ -1221,6 +1248,8 @@ function DraftBody({
   const sendOpts = {
     balance: src.balance,
     ...(askContext ? { context: askContext } : {}),
+    // An ask that fails puts her words back in the box, unless she has typed again (28 Nov).
+    unsend: (words: string) => setPrompt((now) => now || words),
   };
   // A photograph filed from the picker lands where the picker was opened.
   const photo = usePhotoFiling();
@@ -1394,9 +1423,12 @@ function DraftBody({
   // only one. A saved look's changes still wait for Update look (D17). Native twin: DraftLook.tsx.
   const handBuilt = mode === 'draft' && !captureDraft && !look.frame && rows.length > 0;
   const undressed = look.model === null && (look.onModel ?? null) === null;
-  // A look Robes framed — a suggestion, saved or not, or a draft Robes made — that she hasn't
-  // dressed on her model yet carries Dress your model too (Annie, 1 Dec; Q18). Native twin.
-  const robesShot = !captureDraft && look.frame && !look.shot && rows.length > 0;
+  // A look Robes framed — a suggestion, saved or not — that she hasn't dressed on her model yet
+  // carries Dress your model too (Annie, 1 Dec; Q18). A draft Robes made is already dressed on her
+  // model, in the pieces it chose: it shows that one picture, never a second (Annie, 2 Dec).
+  // Native twin.
+  const robesShot =
+    !captureDraft && look.status !== 'draft' && look.frame && !look.shot && rows.length > 0;
   const pill = captureDraft
     ? capturePill({
         rows: rows.length,
@@ -1412,7 +1444,8 @@ function DraftBody({
   // biome-ignore lint/correctness/useExhaustiveDependencies: another pick restarts the wait
   useEffect(() => {
     if (!toDress) return;
-    const t = setTimeout(() => adjustRef.current?.dress(), DRESS_SETTLE_MS);
+    // A draft Robes made is dressed at once: nothing she picks is settling.
+    const t = setTimeout(() => adjustRef.current?.dress(), robesUndressed ? 0 : DRESS_SETTLE_MS);
     return () => clearTimeout(t);
   }, [toDress, adjust.badge]);
   const dialog =
@@ -1770,8 +1803,9 @@ function DraftBody({
           model={model.data}
           modelPending={model.isPending}
           stale={adjust.stale}
-          redressing={adjust.busy && !adjust.state.asking}
-          {...(captureDraft || look.frame
+          // Under the veil from the moment a draft Robes made opens, before its draw is asked for.
+          redressing={(adjust.busy && !adjust.state.asking) || (toDress && robesUndressed)}
+          {...(captureDraft || look.frame || (look.status === 'draft' && look.setId !== null)
             ? { dressingTitle: d.dressingModel, dressingLine: dressingLine(rows) }
             : {})}
           finding={capture.on && capture.stage === 'finding'}
@@ -1800,11 +1834,11 @@ function DraftBody({
             : {})}
           chip={reading ? lookbook.figure.reading : null}
           pronoun={pronoun(model.data)}
-          // A suggestion's picture is Robes' alone until she saves it: no image stack, and its
-          // pill says whose it is.
-          {...(suggested
-            ? { signed: lookbook.suggestedTile.by }
-            : { onImages: () => setManaging(true) })}
+          // A suggestion's pill says whose it is. Its picture is Robes' alone until she dresses it
+          // on her model; from then it carries the image stack as a saved look does, her model in
+          // front and Robes' shot beside it (Annie, 2 Dec).
+          {...(suggested ? { signed: lookbook.suggestedTile.by } : {})}
+          {...(!suggested || look.shot ? { onImages: () => setManaging(true) } : {})}
           onRetry={adjust.updateModel}
           stage={stack.stage}
           {...(presentation === 'saved' ? { onBack: close } : {})}
@@ -1891,7 +1925,7 @@ function DraftBody({
         mode={picker}
         onRack={onRackIds(rows)}
         onClose={() => setPicker(null)}
-        onPick={(pieces, wishes, shop) => {
+        onPick={(pieces, wishes) => {
           if (!picker) return;
           if ('swap' in picker) {
             const [piece] = pieces;
@@ -1900,7 +1934,7 @@ function DraftBody({
             else if (wish) editor.swap(picker.swap.key, { wish });
             return;
           }
-          editor.addAll(pieces, wishes, shop);
+          editor.addAll(pieces, wishes);
         }}
         shop
         onSnap={(file) => {
@@ -1914,6 +1948,26 @@ function DraftBody({
         onClose={() => setNewPiece(null)}
         onWardrobe={(row) => void foundToWardrobe(row)}
         onWishlist={foundToWishlist}
+        // Shop this piece (Shop tab design, 2 Dec): the swap opens on SHOP with the piece described
+        // in the prompt box, not sent. A plain swap never fills the box.
+        {...(features.shop
+          ? {
+              onShop: (row: RackRow) =>
+                setPicker({
+                  swap: {
+                    key: row.key,
+                    name: row.name,
+                    category: row.category,
+                    ask: shopAsk({
+                      name: row.name,
+                      colour: row.proposal?.color,
+                      category: row.category,
+                      brand: row.brand,
+                    }),
+                  },
+                }),
+            }
+          : {})}
         onSwap={(row) =>
           setPicker({ swap: { key: row.key, name: row.name, category: row.category } })
         }

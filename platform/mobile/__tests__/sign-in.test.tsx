@@ -1,4 +1,5 @@
 import { UNRECORDED } from '@robes/analytics';
+import { auth } from '@robes/copy';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import SignIn from '../src/app/(auth)/sign-in';
@@ -233,4 +234,70 @@ describe('sign up', () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
   });
+});
+
+// Launch audit, 4 Dec: the number pad has no return key and stands over Continue.
+test('the sixth digit sends the code without Continue', async () => {
+  mockFetch(EMAIL_ONLY);
+  await renderWithApi(<SignIn />);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'niall@test.dev');
+  await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));
+  await fireEvent.changeText(await screen.findByLabelText('Code'), '12345');
+  expect(mockSignInEmailOtp).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByLabelText('Code'), '123456');
+  await waitFor(() =>
+    expect(mockSignInEmailOtp).toHaveBeenCalledWith({ email: 'niall@test.dev', otp: '123456' }),
+  );
+  expect(mockSignInEmailOtp).toHaveBeenCalledTimes(1);
+  expect(await screen.findByText(auth.invalidCode)).toBeTruthy();
+});
+
+// Launch audit, 4 Dec: with no signal Better Auth's client throws, and the button turned for ever.
+test('with no connection, sending the code says so and can be tried again', async () => {
+  mockFetch(EMAIL_ONLY);
+  mockSendVerificationOtp.mockRejectedValueOnce(new TypeError('Network request failed'));
+  await renderWithApi(<SignIn />);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'niall@test.dev');
+  await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));
+  expect(await screen.findByText(auth.unreachable)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));
+  expect(await screen.findByText('Check your email.')).toBeTruthy();
+});
+
+test('with no connection, checking the code says so and can be tried again', async () => {
+  mockFetch(EMAIL_ONLY);
+  mockSignInEmailOtp.mockRejectedValueOnce(new TypeError('Network request failed'));
+  await renderWithApi(<SignIn />);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'niall@test.dev');
+  await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));
+  await fireEvent.changeText(await screen.findByLabelText('Code'), '123456');
+  expect(await screen.findByText(auth.unreachable)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  await waitFor(() => expect(mockSignInEmailOtp).toHaveBeenCalledTimes(2));
+});
+
+// Launch audit, 4 Dec: an expired or spent code said "didn't match", even typed right.
+test.each([
+  ['OTP_EXPIRED', auth.codeExpired],
+  ['TOO_MANY_ATTEMPTS', auth.codeTooManyTries],
+])('a code refused as %s says to send a new one and clears the field', async (code, line) => {
+  mockFetch(EMAIL_ONLY);
+  mockSignInEmailOtp.mockResolvedValueOnce({ error: { message: 'no', code } } as never);
+  await renderWithApi(<SignIn />);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'niall@test.dev');
+  await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));
+  await fireEvent.changeText(await screen.findByLabelText('Code'), '123456');
+  expect(await screen.findByText(line)).toBeTruthy();
+  expect(screen.getByLabelText('Code').props.value).toBe('');
+});
+
+test('a new code asked for says it is on its way, and the link rests', async () => {
+  mockFetch(EMAIL_ONLY);
+  await renderWithApi(<SignIn />);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'niall@test.dev');
+  await fireEvent.press(screen.getByRole('button', { name: 'Email me a code' }));
+  await fireEvent.press(await screen.findByText(auth.notArrived.link));
+  expect(await screen.findByText(auth.codeResent)).toBeTruthy();
+  expect(screen.queryByText(auth.notArrived.link)).toBeNull();
+  expect(mockSendVerificationOtp).toHaveBeenCalledTimes(2);
 });

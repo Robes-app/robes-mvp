@@ -58,4 +58,8 @@ test('paste a link from Add pieces, review it, and it files to the wishlist', as
   // Filed, it has left the Inbox.
   await page.goto('/wardrobe/inbox');
   await expect(page.getByText('Silk slip dress')).toHaveCount(0);
+  // Her forwarding address waits for her yes to Gemini: the box and Agree stand in its place.
+  await expect(
+    page.getByTestId('receipts-forward').getByRole('checkbox', { name: /Google Gemini/ }),
+  ).toBeVisible();
 });

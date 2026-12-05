@@ -1,9 +1,12 @@
-import { filters, lookbook, tags as tagsCopy, ui, wardrobe, you } from '@robes/copy';
+import { queryKeys } from '@robes/api-client/react';
+import { consent, filters, lookbook, tags as tagsCopy, ui, wardrobe, you } from '@robes/copy';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { useState } from 'react';
+import { AddPiecesSheet } from '../src/features/wardrobe/add/AddPiecesSheet';
 import { PieceDetail } from '../src/features/wardrobe/PieceDetail';
 import { WardrobeView } from '../src/features/wardrobe/WardrobeView';
 import { errorReply, ME, mockFetch, renderWithApi } from './support/api';
-import { PIECE_ID, piece } from './support/fixtures';
+import { AGREED, PIECE_ID, piece } from './support/fixtures';
 import { mockParams, mockRouter } from './support/router';
 
 jest.mock('expo-router', () => jest.requireActual('./support/router').mockRouterModule);
@@ -170,6 +173,11 @@ test('COLOUR and WEARING hold their rows; Worn opens the record; Delete piece as
     screen.getByRole('button', { name: `${wardrobe.piece.rows.worn}: 2 times · last 27 Oct` }),
   );
   expect(await screen.findByText('Office')).toBeTruthy();
+  // The footer holds Style this piece alone (piece pages design, 2 Dec); Delete piece ends the
+  // page's content, outside it.
+  const foot = within(screen.getByTestId('piece-footer'));
+  expect(foot.getByRole('button', { name: wardrobe.piece.stylePiece })).toBeTruthy();
+  expect(foot.queryByTestId('delete-piece')).toBeNull();
   // Delete piece (R14): the dialog asks; Cancel keeps it, Delete lets it go and leaves.
   await fireEvent.press(screen.getByTestId('delete-piece'));
   expect(await screen.findByText(wardrobe.piece.deleteTitle)).toBeTruthy();
@@ -599,6 +607,20 @@ test('removing a piece goes back and offers Undo, which restores it', async () =
   await waitFor(() => expect(calls.some((c) => c.path.endsWith('/restore'))).toBe(true));
 });
 
+// Launch audit, 4 Dec: a delete that failed said "Robes couldn't add those photos."
+test('a piece that could not be removed says so', async () => {
+  mockFetch({
+    [`GET /wardrobe/items/${PIECE_ID}`]: piece(),
+    [`DELETE /wardrobe/items/${PIECE_ID}`]: errorReply(500, 'internal'),
+    'GET /wardrobe/items': { items: [piece()], nextCursor: null },
+  });
+  await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  await fireEvent.press(await screen.findByTestId('delete-piece'));
+  await fireEvent.press(await screen.findByRole('button', { name: wardrobe.piece.deleteConfirm }));
+  expect(await screen.findByText(wardrobe.deleteFailed)).toBeTruthy();
+  expect(screen.queryByText(wardrobe.addFailed)).toBeNull();
+});
+
 const SCARF_ID = '77777777-7777-4777-8777-777777777777';
 
 test('the list is the shared piece row: its wears or New, the brand beneath, and its search', async () => {
@@ -647,9 +669,19 @@ test('the list is the shared piece row: its wears or New, the brand beneath, and
   expect(screen.getByText('6')).toBeTruthy();
   expect(screen.getByLabelText(wardrobe.card.neverWorn)).toBeTruthy();
   expect(screen.getByText(wardrobe.card.new)).toBeTruthy();
-  // The brand is its own line under the name; the star lives on the piece's page now.
+  // The brand is its own line under the name; a row carries no star.
   expect(screen.getByText('Toteme')).toBeTruthy();
   expect(screen.queryByRole('button', { name: wardrobe.card.star('Camel wool coat') })).toBeNull();
+  // The grid's tile carries it beside the text (Piece card design, 2 Dec): a favourite, said.
+  await fireEvent.press(screen.getByRole('radio', { name: wardrobe.header.grid }));
+  await fireEvent.press(
+    await screen.findByRole('button', { name: wardrobe.card.star('Camel wool coat') }),
+  );
+  await waitFor(() =>
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ hero: true }),
+  );
+  expect(await screen.findByText(wardrobe.card.starred)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: wardrobe.header.list }));
 
   await fireEvent.press(await screen.findByRole('button', { name: 'Accessories 1' }));
   await waitFor(() => expect(calls.some((c) => c.url.includes('category=Accessories'))).toBe(true));
@@ -865,10 +897,69 @@ test("the photo's disc opens the piece camera", async () => {
     [`GET /wardrobe/items/${PIECE_ID}`]: piece(),
     [`GET /wardrobe/items/${PIECE_ID}/wears`]: { items: [], undated: 0 },
     'GET /wardrobe/items': { items: [], nextCursor: null },
+    'GET /me/consents': AGREED,
   });
-  await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  const { queryClient } = await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  await waitFor(() =>
+    expect(queryClient.getQueryData(queryKeys.call('me.consents.get'))).toBeDefined(),
+  );
   await fireEvent.press(await screen.findByRole('button', { name: wardrobe.piece.changePhoto }));
   expect(await screen.findByText(wardrobe.piece.camera.hint)).toBeTruthy();
   expect(screen.getByLabelText(wardrobe.piece.camera.photos)).toBeTruthy();
   expect(screen.queryByText(wardrobe.add.doors.cameraRoll)).toBeNull();
+});
+
+// The Add pieces sheet over the Wardrobe, closing as its own parent would close it.
+function AddSheet() {
+  const [open, setOpen] = useState(true);
+  return <AddPiecesSheet open={open} onClose={() => setOpen(false)} />;
+}
+
+// App Store 5.1.2(i): Photo asks for her yes to Google Gemini once the sheet has gone, then the
+// camera opens.
+test('Add pieces: Photo asks for her yes before the camera, then opens it', async () => {
+  const calls = mockFetch({
+    'GET /me/consents': { ...AGREED, ai_processing: null },
+    'POST /me/consents': AGREED,
+    'GET /inbox': { items: [], count: 0, counts: { inbox: 0, added: 0, discarded: 0 } },
+  });
+  const { queryClient } = await renderWithApi(<AddSheet />);
+  await waitFor(() =>
+    expect(queryClient.getQueryData(queryKeys.call('me.consents.get'))).toBeDefined(),
+  );
+  await fireEvent.press(screen.getByTestId('add-sheet-photo'));
+  expect(await screen.findByTestId('ai-consent')).toBeTruthy();
+  expect(mockRouter.push).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('checkbox', { name: consent.aiAgree }));
+  await act(async () => {
+    await fireEvent.press(screen.getByTestId('ai-consent-agree'));
+  });
+  expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+    source: 'ios',
+    consents: { ai_processing: true },
+  });
+  // Two sheets go before the camera: Add pieces, then the Agree sheet.
+  await waitFor(
+    () =>
+      expect(mockRouter.push).toHaveBeenCalledWith({
+        pathname: '/wardrobe/camera',
+        params: { to: 'wardrobe' },
+      }),
+    { timeout: 3000 },
+  );
+});
+
+test('Add pieces: with her yes given, From receipt opens the Receipts at once', async () => {
+  mockFetch({
+    'GET /me/consents': AGREED,
+    'GET /inbox': { items: [], count: 0, counts: { inbox: 0, added: 0, discarded: 0 } },
+  });
+  const { queryClient } = await renderWithApi(<AddSheet />);
+  await waitFor(() =>
+    expect(queryClient.getQueryData(queryKeys.call('me.consents.get'))).toBeDefined(),
+  );
+  await fireEvent.press(screen.getByTestId('add-sheet-receipt'));
+  // The tile sheet goes first, then the door opens: no Agree sheet on the way.
+  await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/wardrobe/inbox'));
+  expect(screen.queryByTestId('ai-consent')).toBeNull();
 });

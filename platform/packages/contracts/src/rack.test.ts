@@ -201,40 +201,6 @@ describe('a swap for a wish', () => {
   });
 });
 
-describe('shopRow', () => {
-  it('puts a Shop piece on the rack as a piece to find with its shop page', async () => {
-    const { shopRow } = await import('./rack');
-    const row = shopRow(
-      {
-        id: '4PwlxxG',
-        name: 'Flare jeans',
-        brand: 'COS',
-        category: 'Bottoms',
-        price: 89,
-        currency: 'GBP',
-        retailer: 'cos.com',
-        url: 'https://buy.trychannel3.com/a',
-        image: 'https://cdn.trychannel3.com/a',
-      },
-      'p-shop0001',
-    );
-    expect(row).toMatchObject({
-      key: 'p-shop0001',
-      pieceId: null,
-      name: 'Flare jeans',
-      brand: 'COS',
-    });
-    expect(row.proposal).toMatchObject({
-      retailerHint: 'cos.com',
-      pricePoint: '£89',
-      wishlisted: false,
-      wishlistItemId: null,
-      url: 'https://buy.trychannel3.com/a',
-      picture: 'https://cdn.trychannel3.com/a',
-    });
-  });
-});
-
 describe('a Shop piece’s picture on a proposal', () => {
   it('is kept only from the catalogue CDN, and a bad one never fails the row', async () => {
     const { Proposal, shopPictureImage } = await import('./index');

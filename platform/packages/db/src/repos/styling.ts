@@ -72,6 +72,7 @@ export function stylingRepo(db: Db) {
           'w.color',
           'w.brand',
           'w.imageAssetId',
+          'w.pictureUrl',
           'w.heroPosition',
           'w.seasonBand',
           's.timesWorn',
@@ -124,6 +125,15 @@ export function stylingRepo(db: Db) {
         .orderBy('createdAt', 'desc')
         .limit(40)
         .execute();
+      // Her sizes reach Google Gemini only on her yes to it (`ai_processing`; App Store 5.1.2(i)).
+      const sizesRead = await db
+        .selectFrom('consents')
+        .select('granted')
+        .where('userId', '=', userId)
+        .where('kind', '=', 'ai_processing')
+        .orderBy('createdAt', 'desc')
+        .limit(1)
+        .executeTakeFirst();
       // Only the facts her rows show reach the prompt: after a switch of gender the other's are
       // kept (switching back finds them) but never style him or her (25 Nov).
       const facts = factsFor(
@@ -141,6 +151,7 @@ export function stylingRepo(db: Db) {
           shoulderWidthCm: profile?.shoulderWidthCm ?? null,
         },
         measurePresenceOf(profile?.genderIdentity),
+        sizesRead?.granted === true,
       );
       return {
         styleDna: {
@@ -149,8 +160,10 @@ export function stylingRepo(db: Db) {
           user_overrides: dna?.userOverrides ?? {},
           // Her colours and prints (avoid is soft, love weighted up).
           palette: dna?.palette ?? {},
-          // Her "very me" style types; the prompt block reads them as a register (legacy 2026-09-25).
+          // Her "very me" style types; the prompt block reads them as a register (legacy 2026-09-25),
+          // in her wearer's set (v2).
           style_archetypes: profile?.styleArchetypes ?? [],
+          presence: profile?.genderIdentity ?? null,
           // Her brief, the memory and Style DNA (legacy 2026-09-30 / 10-07), in the block's shape.
           brief: {
             loves: listOf('loves'),
@@ -195,6 +208,8 @@ export function stylingRepo(db: Db) {
           color: c.color,
           brand: c.brand,
           imageAssetId: c.imageAssetId,
+          // A piece saved from the Shop: the catalogue's picture, drawn before her photo.
+          pictureUrl: c.pictureUrl,
           timesWorn: c.timesWorn ?? 0,
           hero: c.heroPosition !== null,
           seasonBand: c.seasonBand,

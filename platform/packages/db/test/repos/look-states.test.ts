@@ -242,6 +242,15 @@ describe('suggested looks (look states)', () => {
       renderStatus: 'pending',
     });
     expect(await looks.claimFrame(ann, id, 'k2')).toBe(false);
+    // A draft's rewrite claims no frame (Annie, 2 Dec): it is drawn on her model, so what stood
+    // in the render columns stands, and only the frame goes.
+    expect(await system.suggested.rewrite(ann, id, { ...spec, name: 'Again' }, null)).toBe(true);
+    expect(await looks.get(ann, id)).toMatchObject({
+      name: 'Again',
+      frameAssetId: null,
+      renderKey: 'frame:k2',
+      renderStatus: 'pending',
+    });
     expect((await looks.piecesFor(ann, [id])).map((p) => p.label)).toEqual(['Woven tote']);
     await looks.save(ann, id);
     expect(await system.suggested.rewrite(ann, id, spec, CLAIM)).toBe(false);

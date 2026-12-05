@@ -40,8 +40,9 @@ export interface DialogProps {
   floating?: boolean;
   // The eyebrow's colour: a Sheet's is Felix's rose (the darkened rose for small text).
   eyebrowTone?: TextTone;
-  // A Sheet only: Felix's choice rows under the question — a 40px disc with the glyph, a
-  // sentence-case label and a ›, 56px tall between `hairline` rules. Twin of ui-native Sheet rows.
+  // A Sheet only: Felix's choice rows under the question — the glyph in a 44px warm disc, a
+  // sentence-case label and a ›, 64px tall between `hairline` rules ("Piece drawer", Shop tab
+  // design, 2 Dec). Twin of ui-native Sheet rows.
   rows?: readonly SheetRow[];
   // A Sheet only: the one sheet header (audit P2, 16 Nov) on a solid sheet — the × disc, the title
   // centred and `done` as a word at the right — in place of the handle, the titles and the ×.
@@ -229,11 +230,11 @@ function Frame({
                   type="button"
                   onClick={row.onClick}
                   className={cn(
-                    'flex min-h-14 w-full items-center gap-3.5 border-hairline border-t px-1 text-left',
+                    'flex min-h-16 w-full items-center gap-4 border-hairline border-t text-left',
                     focusRing,
                   )}
                 >
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-pill border-[0.5px] border-rule-mid bg-surface">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-pill bg-surface">
                     <Icon name={row.icon} size={17} stroke={1.4} />
                   </span>
                   <span className="type-body flex-1 leading-none">{row.label}</span>

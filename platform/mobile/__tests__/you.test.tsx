@@ -171,6 +171,7 @@ test('turning usage counts off also withdraws recordings', async () => {
       photo_analysis: null,
       look_sharing: null,
       recordings: true,
+      ai_processing: null,
     },
     'POST /me/consents': {
       analytics: false,
@@ -179,6 +180,7 @@ test('turning usage counts off also withdraws recordings', async () => {
       photo_analysis: null,
       look_sharing: null,
       recordings: false,
+      ai_processing: null,
     },
   });
   await renderWithApi(<Privacy />);
@@ -199,6 +201,7 @@ test('Screen recordings asks afresh: a yes to masked recordings leaves the switc
     photo_analysis: null,
     look_sharing: null,
     recordings: null,
+    ai_processing: null,
   };
   const calls = mockFetch({
     'GET /me/consents': before,
@@ -223,6 +226,7 @@ test('sharing her looks is its own yes, with no usage counts needed', async () =
     photo_analysis: null,
     look_sharing: null,
     recordings: null,
+    ai_processing: null,
   };
   const calls = mockFetch({
     'GET /me/consents': unanswered,
@@ -256,6 +260,7 @@ test('Download your data: prepare, then the ready file opens to download (SEC-81
       photo_analysis: null,
       look_sharing: null,
       recordings: null,
+      ai_processing: null,
     },
     'GET /me/exports': () => ({
       export: ready ? exp({ status: 'ready', downloadUrl: 'https://files.test/robes.zip' }) : null,
@@ -312,4 +317,21 @@ test('the Robes noticed card keeps the first waiting line', async () => {
     expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/keep'))).toBe(true),
   );
   expect(await screen.findByText(twin.noticed.kept)).toBeTruthy();
+});
+
+// Launch audit, 4 Dec: with no signal Sign out did nothing at all.
+test('with no connection, Sign out still clears her data and goes to sign-in', async () => {
+  mockSignOut.mockRejectedValueOnce(new TypeError('Network request failed'));
+  mockFetch({
+    'GET /me': ME,
+    'GET /me/dna': styleDna(),
+    'GET /me/notifications': { items: [], cards: [] },
+  });
+  const { queryClient } = await renderWithApi(<YouMenu initialTab="account" />);
+  // A spy, not the cache's length: the mock router never unmounts this screen, so its queries
+  // can fetch again after the clear and refill the cache (flaky on CI, 4 Dec).
+  const clear = jest.spyOn(queryClient, 'clear');
+  await fireEvent.press(await screen.findByRole('button', { name: you.signOut }));
+  await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/sign-in'));
+  expect(clear).toHaveBeenCalled();
 });

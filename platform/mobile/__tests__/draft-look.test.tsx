@@ -1,10 +1,10 @@
-import { diary, lookbook, ui, wardrobe } from '@robes/copy';
+import { consent, diary, lookbook, ui, wardrobe } from '@robes/copy';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { DraftLook } from '../src/features/looks/DraftLook';
 import { handPieceStart } from '../src/lib/piece-start';
 import { errorReply, mockFetch, renderWithApi } from './support/api';
-import { ASSET_ID, LOOK_ID, look, PIECE_ID, piece } from './support/fixtures';
+import { AGREED, ASSET_ID, LOOK_ID, look, PIECE_ID, piece } from './support/fixtures';
 import { openPrompt } from './support/prompt';
 import { mockNavigation, mockRouter } from './support/router';
 
@@ -318,6 +318,98 @@ test('several pieces picked together all land on the draft, in one write and one
   await waitFor(() => expect(renders()).toHaveLength(1), { timeout: 3000 });
 });
 
+// Shop inside a look (Shop tab design, 2 Dec; decision 2): on an add the SHOP tab is multi-select,
+// each tick files its piece to her wishlist at once, and Add pieces hands the look those wishes,
+// already filed, beside one of her own pieces picked on OWNED.
+test('adding from the Shop: each tick files a wish, and the look receives the wishes with her piece', async () => {
+  const item = (id: string, name: string) => ({
+    id,
+    name,
+    brand: 'COS',
+    category: 'Bottoms',
+    price: 89,
+    currency: 'EUR',
+    retailer: 'cos.com',
+    url: `https://buy.trychannel3.com/${id}`,
+    image: null,
+  });
+  const wishFor = (productId: string) => ({
+    id: productId === 'p1' ? WISH_ONE : WISH_TWO,
+    label: productId === 'p1' ? 'Flare jeans' : 'Wide jeans',
+    category: 'Bottoms',
+    categoryL2: null,
+    categoryL3: null,
+    color: null,
+    brand: 'COS',
+    note: null,
+    price: 89,
+    currency: 'EUR',
+    size: null,
+    sourceUrl: `https://buy.trychannel3.com/${productId}`,
+    sourceLabel: 'cos.com',
+    image: null,
+    createdAt: '2026-12-02T10:00:00.000Z',
+    updatedAt: '2026-12-02T10:00:00.000Z',
+  });
+  const WISH_ONE = '71717171-7171-4717-8717-717171717171';
+  const WISH_TWO = '72727272-7272-4727-8727-727272727272';
+  const draft = draftOf({
+    pieces: [{ piece: piece({ category: 'Tops' }), slot: null, role: null }],
+    model: piece().image,
+    onModel: 'ready',
+  });
+  const calls = mockFetch({
+    ...BASE,
+    'GET /me/features': { trips: false, shop: true },
+    'GET /wardrobe/items': {
+      items: [piece(), piece({ id: SCARF, label: 'Silk scarf', category: 'Accessories' })],
+      nextCursor: null,
+    },
+    'GET /shop/search': { items: [item('p1', 'Flare jeans'), item('p2', 'Wide jeans')] },
+    'POST /shop/wishes': (init: RequestInit) =>
+      wishFor((JSON.parse(String(init.body)) as { productId: string }).productId),
+    [`GET /looks/${LOOK_ID}`]: draft,
+    [`PATCH /looks/${LOOK_ID}`]: (init: RequestInit) => ({
+      ...draft,
+      updatedAt: new Date().toISOString(),
+      ...JSON.parse(String(init.body)),
+      pieces: draft.pieces,
+    }),
+    [`POST /looks/${LOOK_ID}/render`]: { jobId: MADE_JOB, status: 'queued' },
+  });
+  await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
+  expect(await screen.findByTestId('draft-picture')).toBeTruthy();
+  await fireEvent.press(await screen.findByTestId('rack-add'));
+  // Her own pieces are the shared tile too: the photograph is the pick, the star its own act.
+  await fireEvent.press(
+    await screen.findByRole('checkbox', { name: diary.flyout.pick('Silk scarf') }),
+  );
+  expect(screen.getByRole('button', { name: wardrobe.card.star('Silk scarf') })).toBeTruthy();
+  await fireEvent.press(await screen.findByRole('tab', { name: wardrobe.segments.shop }));
+  // The add's own words on the box, no starters, and nothing until she asks.
+  expect(screen.getByLabelText(wardrobe.shop.label)).toBeTruthy();
+  expect(screen.queryByText(wardrobe.shop.startWith)).toBeNull();
+  expect(calls.some((c) => c.path.endsWith('/shop/search'))).toBe(false);
+  await fireEvent.changeText(screen.getByTestId('shop-field'), 'blue jeans');
+  await fireEvent.press(screen.getByTestId('shop-send'));
+  await fireEvent.press(await screen.findByTestId('shop-pick-p1'));
+  await fireEvent.press(screen.getByTestId('shop-pick-p2'));
+  await waitFor(() => expect(screen.getByText(copy.picker.cta(3))).toBeTruthy());
+  const filed = () => calls.filter((c) => c.method === 'POST' && c.path.endsWith('/shop/wishes'));
+  expect(filed().map((c) => c.body)).toEqual([{ productId: 'p1' }, { productId: 'p2' }]);
+  await fireEvent.press(screen.getByTestId('picker-confirm'));
+  const patches = () => calls.filter((c) => c.method === 'PATCH');
+  await waitFor(() => expect(patches()).toHaveLength(1));
+  const body = patches()[0]?.body as {
+    pieces: { pieceId: string }[];
+    proposals: { wishlistItemId: string | null; name: string }[];
+  };
+  expect(body.pieces.map((p) => p.pieceId)).toEqual([piece().id, SCARF]);
+  // Wishes already hers: Save files nothing twice.
+  expect(body.proposals.map((p) => p.wishlistItemId)).toEqual([WISH_ONE, WISH_TWO]);
+  expect(filed()).toHaveLength(2);
+});
+
 // Dressing is never retried on its own: a picture that failed says so and waits for her.
 test('a draft whose picture failed is not dressed again by itself', async () => {
   const calls = mockFetch({
@@ -352,7 +444,8 @@ test('the draft photo carries no Adjust model image', async () => {
 // thumbs down the chip stands alone, her words its note.
 test('a draft Robes made is asked about; Restyle it all re-writes it from her words', async () => {
   const SET = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-  const draft = draftOf({ setId: SET, setIndex: 0 });
+  // Already dressed on her model: opened, it is asked about at once.
+  const draft = draftOf({ setId: SET, setIndex: 0, model: piece().image, onModel: 'ready' });
   const calls = mockFetch({
     ...BASE,
     'GET /wardrobe/items': { items: [piece()], nextCursor: null },
@@ -383,6 +476,81 @@ test('a draft Robes made is asked about; Restyle it all re-writes it from her wo
   expect(screen.getByTestId('draft-prompt')).toBeTruthy();
   expect(await screen.findByText(`${fb.restyle.label} · “more casual”`)).toBeTruthy();
   expect(screen.getByText(fb.restyle.work(''))).toBeTruthy();
+});
+
+// Annie, 2 Dec: a draft Robes made is dressed on her model as it opens, by Dress your model's
+// draw (a sunglasses edit on a framed draft clipped them to the coat, and saving it brought Dress
+// your model back). Under the veil at once; never a Robes frame, and no pill.
+test('a draft Robes made is dressed on her model as it opens, under the veil, never framed', async () => {
+  const SET = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const calls = mockFetch({
+    ...BASE,
+    'GET /wardrobe/items': { items: [piece()], nextCursor: null },
+    [`GET /looks/${LOOK_ID}`]: draftOf({ setId: SET, setIndex: 0, composedByRobes: true }),
+    [`POST /looks/${LOOK_ID}/render`]: { jobId: MADE_JOB, status: 'queued' },
+  });
+  await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
+  expect(await screen.findByText(lookbook.draft.dressingModel)).toBeTruthy();
+  await waitFor(() =>
+    expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/render'))).toBe(true),
+  );
+  expect(calls.some((c) => c.path.endsWith('/frame'))).toBe(false);
+  expect(screen.queryByTestId('model-pill-dress')).toBeNull();
+});
+
+// A draft Robes framed before 2 Dec is redrawn on her model when its pieces change, never framed
+// again: her model then leads, and a save brings back no Dress your model.
+test('a framed draft is redrawn on her model, not as a new frame', async () => {
+  const SET = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const ASKED = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const framed = draftOf({
+    setId: SET,
+    setIndex: 0,
+    composedByRobes: true,
+    frame: true,
+    image: piece().image,
+    model: piece().image,
+  });
+  const calls = mockFetch({
+    ...BASE,
+    'GET /wardrobe/items': { items: [piece()], nextCursor: null },
+    [`GET /looks/${LOOK_ID}`]: framed,
+    [`POST /looks/${LOOK_ID}/render`]: { jobId: MADE_JOB, status: 'queued' },
+    [`POST /looks/${LOOK_ID}/frame`]: { jobId: MADE_JOB, status: 'queued' },
+    [`POST /looks/${LOOK_ID}/ask`]: { jobId: ASKED, status: 'queued' },
+    [`GET /jobs/${ASKED}`]: {
+      id: ASKED,
+      kind: 'look_ask',
+      status: 'succeeded',
+      stage: 'done',
+      output: {
+        ask: {
+          intent: 'picture',
+          reply: '',
+          swaps: [],
+          back: [],
+          backAll: false,
+          styled: [],
+          draft: '',
+          rule: '',
+          noticed: false,
+          picture: 'sunglasses on her head',
+        },
+      },
+      error: null,
+      cancelRequested: false,
+      createdAt: '2026-10-15T10:00:00.000Z',
+      updatedAt: '2026-10-15T10:00:00.000Z',
+      finishedAt: '2026-10-15T10:00:01.000Z',
+    },
+  });
+  await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
+  await fireEvent.changeText(await openPrompt(), 'sunglasses on her head');
+  await fireEvent.press(dock().getByTestId('prompt-send'));
+  await waitFor(() =>
+    expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/render'))).toBe(true),
+  );
+  expect(calls.some((c) => c.path.endsWith('/frame'))).toBe(false);
 });
 
 // On iOS's own sheet (phase 3) the close puts the bar away first, then asks: iOS presents
@@ -797,6 +965,93 @@ test('a hand-built draft for a day: her first line carries the place and weather
   );
   await openPrompt();
   expect(await screen.findByTestId('her-meta')).toBeTruthy();
+});
+
+// An ask Robes could not read (an answer cut off mid-JSON, production 28 Nov) says so, and her
+// words go back in the box so she need not type them again.
+const failedAsk = {
+  id: ASK_JOB,
+  kind: 'look_ask',
+  status: 'failed',
+  stage: 'text',
+  output: {},
+  error: 'ai_invalid_output',
+  cancelRequested: false,
+  createdAt: '2026-11-06T09:00:00.000Z',
+  updatedAt: '2026-11-06T09:00:05.000Z',
+  finishedAt: '2026-11-06T09:00:05.000Z',
+};
+const withPieces = () =>
+  draftOf({ pieces: [{ piece: piece({ category: 'Tops' }), slot: null, role: null }] });
+
+test('an ask that fails puts her words back in the box', async () => {
+  const calls = mockFetch({
+    ...BASE,
+    [`GET /looks/${LOOK_ID}`]: withPieces(),
+    [`POST /looks/${LOOK_ID}/ask`]: { jobId: ASK_JOB, status: 'queued' },
+    [`GET /jobs/${ASK_JOB}`]: failedAsk,
+  });
+  await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
+  await fireEvent.changeText(await openPrompt(), 'make it warmer');
+  await fireEvent.press(dock().getByTestId('prompt-send'));
+  await waitFor(() =>
+    expect(calls.find((c) => c.path.endsWith('/ask'))?.body).toMatchObject({
+      text: 'make it warmer',
+    }),
+  );
+  expect(await screen.findByText(lookbook.prompt.failed)).toBeTruthy();
+  await openPrompt();
+  await waitFor(() =>
+    expect(screen.getByTestId('draft-prompt').props.value).toBe('make it warmer'),
+  );
+});
+
+test('an ask that cannot start puts her words back in the box too', async () => {
+  mockFetch({
+    ...BASE,
+    [`GET /looks/${LOOK_ID}`]: withPieces(),
+    [`POST /looks/${LOOK_ID}/ask`]: errorReply(503, 'unavailable'),
+  });
+  await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
+  await fireEvent.changeText(await openPrompt(), 'add a belt');
+  await fireEvent.press(dock().getByTestId('prompt-send'));
+  expect(await screen.findByText(lookbook.prompt.failed)).toBeTruthy();
+  await openPrompt();
+  await waitFor(() => expect(screen.getByTestId('draft-prompt').props.value).toBe('add a belt'));
+});
+
+// Annie, 2 Dec: dressing a draft from her words waits as Find the pieces does: her model under the
+// veil (design 04), the rows at once, each named as Robes chooses it.
+test('her words dress the model under the veil, the rows named as the pieces are chosen', async () => {
+  mockFetch({
+    ...BASE,
+    'POST /looks/prompt': { jobId: MADE_JOB, status: 'queued' },
+    [`GET /jobs/${MADE_JOB}`]: {
+      id: MADE_JOB,
+      kind: 'key_piece',
+      status: 'running',
+      stage: 'text',
+      output: {
+        foundPieces: [
+          { label: 'Blue check blazer', category: 'Outerwear' },
+          { label: 'Brown suede trousers', category: 'Bottoms' },
+        ],
+      },
+      error: null,
+      cancelRequested: false,
+      createdAt: '2026-11-06T09:00:00.000Z',
+      updatedAt: '2026-11-06T09:00:05.000Z',
+      finishedAt: null,
+    },
+  });
+  await renderWithApi(<DraftLook id="new" presentation="sheet" onClose={() => undefined} />);
+  await fireEvent.changeText(await openPrompt(), 'Office, then drinks');
+  await fireEvent.press(dock().getByTestId('prompt-send'));
+  expect(await screen.findByText(lookbook.draft.dressingModel)).toBeTruthy();
+  expect(await screen.findByText('Blue check blazer')).toBeTruthy();
+  expect(screen.getByText('Brown suede trousers')).toBeTruthy();
+  expect(screen.getByText('Blazer · trousers')).toBeTruthy();
+  expect(screen.getAllByTestId('capture-finding-named')).toHaveLength(2);
 });
 
 test('the weather left out on New look stays out of the draft it makes', async () => {
@@ -1225,15 +1480,16 @@ test('once a piece hangs, the toggle on the tabs line turns the rows to small ph
   expect(await screen.findByTestId(`rack-row-${PIECE_ID}`)).toBeTruthy();
 });
 
-// A look Robes made from her words opens on its pieces' photographs (Annie, 16 Nov).
-test('a draft Robes made opens its rack on the photographs', async () => {
+// A draft opens on the list, even one Robes made from her words, photographs and all: the list is
+// where she edits (Annie, 2 Dec; reverses 16 Nov for drafts).
+test('a draft Robes made opens its rack on the list', async () => {
   mockFetch({
     ...BASE,
     [`GET /looks/${LOOK_ID}`]: draftOf({ composedByRobes: true, source: 'generated' }),
   });
   await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
-  expect(await screen.findByTestId('rack-grid-tile')).toBeTruthy();
-  expect(screen.queryByTestId(`rack-row-${PIECE_ID}`)).toBeNull();
+  expect(await screen.findByTestId(`rack-row-${PIECE_ID}`)).toBeTruthy();
+  expect(screen.queryByTestId('rack-grid-tile')).toBeNull();
 });
 
 // Add a photo to a look (Capture PRD flow 3): the Add a photo card opens the camera that only
@@ -1250,6 +1506,7 @@ test('add a photo to a look: camera, Retake or Another, Add to look, then the st
   const calls = mockFetch({
     ...BASE,
     ...UPLOAD,
+    'GET /me/consents': AGREED,
     [`GET /looks/${LOOK_ID}`]: saved,
     [`POST /looks/${LOOK_ID}/images`]: withPhoto,
     [`POST /looks/${LOOK_ID}/images/cover`]: withPhoto,
@@ -1300,4 +1557,28 @@ test('add a photo to a look: camera, Retake or Another, Add to look, then the st
   atRest();
   // Adding a photograph never reads its pieces.
   expect(calls.some((c) => /photo-reads|pieces\/find/.test(c.path))).toBe(false);
+});
+
+// App Store 5.1.2(i): Add a photo asks for her yes to Google Gemini before the camera opens.
+test('Add a photo asks for her yes first, and the camera opens once it is saved', async () => {
+  const saved = look({ model: piece().image, onModel: 'ready' });
+  const calls = mockFetch({
+    ...BASE,
+    'GET /me/consents': { ...AGREED, ai_processing: null },
+    'POST /me/consents': AGREED,
+    [`GET /looks/${LOOK_ID}`]: saved,
+  });
+  await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
+  await fireEvent.press(await screen.findByTestId('image-card-add'));
+  expect(await screen.findByTestId('ai-consent')).toBeTruthy();
+  expect(screen.queryByText(cam.hint)).toBeNull();
+  await fireEvent.press(screen.getByRole('checkbox', { name: consent.aiAgree }));
+  await act(async () => {
+    await fireEvent.press(screen.getByTestId('ai-consent-agree'));
+  });
+  expect(calls.find((c) => c.method === 'POST' && c.path.endsWith('/me/consents'))?.body).toEqual({
+    source: 'ios',
+    consents: { ai_processing: true },
+  });
+  expect(await screen.findByText(cam.hint)).toBeTruthy();
 });

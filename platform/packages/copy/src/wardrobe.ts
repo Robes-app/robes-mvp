@@ -129,7 +129,6 @@ export const wardrobe = {
     delete: 'Delete piece',
     deleteTitle: 'Delete this piece?',
     deleteBody: 'It will be removed from your wardrobe and from any looks it’s in.',
-    deleteWishBody: 'It will be removed from your wishlist.',
     deleteConfirm: 'Delete',
     cancel: 'Cancel',
     // A wish's page (§7.3): the same anatomy, Bought and Delete piece at the foot.
@@ -202,29 +201,52 @@ export const wardrobe = {
   // The reveal after one photo (beta's step 3): her photo, then what Robes filed.
 
   wishlist: {
-    bought: 'I bought this',
-    boughtToast: (label: string): string => `${label} is in your wardrobe now.`,
+    // A wish's one button (Shop tab design, 2 Dec): it is hers now.
+    toWardrobe: 'Save to wardrobe',
+    toWardrobeToast: 'Saved to your wardrobe',
+    // A wish's main action when it has no shop link (PRD, 2 Dec).
+    find: 'Find this piece',
     removed: 'Removed from your wishlist.',
     remove: (label: string): string => `Remove ${label}`,
     // The filled heart on a wish's photograph (PRD rev 3 §7.2) lets it go.
     unwish: (label: string): string => `Remove ${label} from your wishlist`,
   },
-  // The Shop (look prompt PRD H): one line to search with, then pieces to buy.
+  // The Shop (look prompt PRD H; Shop tab design, 2 Dec): the prompt she describes a piece in,
+  // then pieces to buy.
   shop: {
-    placeholder: 'What are you searching for?',
-    search: 'Search',
-    clear: 'Clear the search',
+    placeholder: 'Describe what you’re after…',
+    label: 'Describe what to shop for',
+    // The same box on a swap, in the picker.
+    swapPlaceholder: 'Describe what to swap it for…',
+    swapLabel: 'Describe what to swap it for',
+    send: 'Send',
+    // The send while a search is out, and the × that empties the box and the results.
+    searching: 'Searching',
+    clear: 'Clear search',
+    // The resting tab: four ways in, each a search at a tap.
+    startWith: 'Start with',
+    starters: ['A raincoat', 'A little black dress', 'Blue denim jeans', 'Everyday trainers'],
     results: 'Shop results',
     nothing: 'Nothing found. Try other words.',
-    // How the results are ordered, and that a purchase may pay Robes (said wherever they show).
-    note: 'Your brands first, within your investment level. Robes may earn when you buy.',
-    // "€89 · cos.com"
-    meta: (price: string, retailer: string): string => `${price} · ${retailer}`,
+    // That a purchase may pay Robes: said beside every link out to a shop (the Shop piece's page,
+    // a wish's page, a piece Robes picked), never over the results, which no longer leave the app
+    // (Annie, 2 Dec; back on 3 Dec after a day without it).
+    note: 'Robes may earn when you buy.',
+    view: (name: string): string => `View ${name}`,
     open: (name: string, retailer: string): string => `Open ${name} at ${retailer}`,
-    wish: (name: string): string => `Add ${name} to your wishlist`,
-    wished: (name: string): string => `${name} added to your wishlist`,
-    wishedAlready: (name: string): string => `${name} is on your wishlist`,
-    pick: (name: string): string => `Include ${name} from the shop`,
+    wish: (name: string): string => `Save ${name} to your wishlist`,
+    unwish: (name: string): string => `Remove ${name} from your wishlist`,
+    wished: 'Saved to your wishlist',
+    unwished: 'Removed from your wishlist',
+    // The tick on a result in the picker.
+    pick: (name: string): string => `Pick ${name}`,
+    picked: (name: string): string => `Picked: ${name}`,
+    // A Shop piece's page: "Dresses · Max Mara", and its one button.
+    back: 'Back to results',
+    eyebrow: (category: string, brand: string | null | undefined): string =>
+      brand?.trim() ? `${category} · ${brand.trim()}` : category,
+    shopAt: (retailer: string): string => `Shop at ${retailer}`,
+    gone: 'This piece is no longer in the Shop.',
   },
   // The one header (legacy a268ef0/809b13e): track + circle, category tabs, the 32pt count row.
   header: {
@@ -247,10 +269,11 @@ export const wardrobe = {
     new: 'New',
     notYours: (price: string | null): string =>
       price ? `${price} · Not yours yet` : 'Not yours yet',
-    star: (label: string): string => `Feature ${label} in your Hero Rack`,
-    unstar: (label: string): string => `Remove ${label} from your Hero Rack`,
-    starred: 'Saved to your Hero Rack.',
-    unstarred: 'Removed from your Hero Rack.',
+    // The star (Shop, Wardrobe & Wishlist PRD, 2 Dec): a favourite. Her favourites are the Hero Rack.
+    star: (label: string): string => `Add ${label} to favourites`,
+    unstar: (label: string): string => `Remove ${label} from favourites`,
+    starred: 'Added to favourites',
+    unstarred: 'Removed from favourites',
     heroFull: 'The Hero Rack holds ten. Remove one first.',
     swipeRemove: 'Remove',
     swipeDelete: 'Delete',
@@ -276,6 +299,7 @@ export const wardrobe = {
   },
   edit: 'Edit',
   addFailed: 'Robes couldn’t add those photos. Try again in a moment.',
+  deleteFailed: 'Robes couldn’t remove that piece. Try again in a moment.',
   cameraDenied: 'Allow Robes to use the camera in Settings to photograph pieces.',
   category: 'Category',
   // Wardrobe › Inbox: one forwarded receipt at a time, every piece ticked until she unticks what
@@ -408,6 +432,10 @@ export const wardrobe = {
       next: 'Next piece, or review when you’re done',
       ready: (n: number): string => (n === 1 ? '1 piece ready' : `${n} pieces ready`),
       review: (n: number): string => `Review ${n}`,
+      // While her photos are still on their way: Review waits on the last of them, and said
+      // nothing, so it read as stuck (testers, 2 Dec). Onboarding's camera says the same.
+      uploaded: (n: number, total: number): string => `${n} of ${total} photos uploaded`,
+      notUploaded: 'This photo couldn’t upload',
       close: 'Close',
       photos: 'Choose from your photos',
       // The strip's waiting tile, from the moment her photos are chosen until they arrive (the

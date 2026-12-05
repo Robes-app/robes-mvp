@@ -36,8 +36,9 @@ overrides:
   shell-quote@>=1.8.4 <1.11.0: '>=1.11.0'
   source-map-js@>=1.0.0 <1.2.2: '>=1.2.2'
   sharp@<0.35.5: '>=0.35.5'
-  # GHSA-cg2g-xh64-v4q7, GHSA-mrv2-3pqr-j5jr (via posthog-js); GHSA-587h-7wmj-h5pm (via vitest).
-  dompurify@<3.4.17: '>=3.4.17'
+  # GHSA-cg2g-xh64-v4q7, GHSA-mrv2-3pqr-j5jr, GHSA-hrxw-jjj6-2g2j (via posthog-js);
+  # GHSA-587h-7wmj-h5pm (via vitest).
+  dompurify@<3.5.0: '>=3.5.0 <4'
   vite@>=8.3.0 <8.3.3: '>=8.3.3'
   # GHSA-jc66-7q78-782g, GHSA-8hrf-8g6f-7xwp, GHSA-hqq3-7jhf-c5jx, GHSA-5x38-2vff-x55p (node-forge via the Expo CLI).
   node-forge@<1.4.2: '>=1.4.2'

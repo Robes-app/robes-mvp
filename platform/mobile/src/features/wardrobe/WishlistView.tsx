@@ -13,7 +13,7 @@ import { errorMessage } from '@/lib/errors';
 import { usePullRefresh } from '@/lib/pull-refresh';
 import { AddPiecesSheet } from './add/AddPiecesSheet';
 import { useWardrobeLayout } from './layout';
-import { CardRow, type CardStatus, CardTile, HeartButton, type RowMeta } from './PieceCard';
+import { CardRow, CardTile, HeartButton, type RowMeta, TileToggle, wishDetail } from './PieceCard';
 import { SearchRow } from './WardrobeHeader';
 import { WardrobeFilterSheet } from './WardrobeView';
 import { useRemoveWish, useWishes } from './wishlist';
@@ -22,10 +22,6 @@ import { useRemoveWish, useWishes } from './wishlist';
 function wishMeta(wish: Wish): RowMeta {
   const price = formatPrice(wish.price, wish.currency);
   return price ? { text: price, label: price } : { label: copy.card.notYours(null) };
-}
-
-function wishStatus(wish: Wish): CardStatus {
-  return { text: formatPrice(wish.price, wish.currency) ?? copy.card.notYours(null), warm: true };
 }
 
 // A wish under the wardrobe's filters, here on the phone: the list is small and whole. A wish
@@ -51,9 +47,9 @@ function wishMatches(
   return true;
 }
 
-// Wardrobe › Wishlist (Front Door PRD rev 3 §7.2): the same tabs, filter row and 3-up tiles as
-// Owned; a wish shows its price, and the filled heart on its photograph lets it go. The list view
-// keeps Bought and the swipe to remove. Web twin: app/src/components/wardrobe/wishlist.tsx.
+// Wardrobe › Wishlist (Front Door PRD rev 3 §7.2; Piece card design, 2 Dec): the same tabs, filter
+// row and tiles as Owned, two across; a wish shows its price, and the full rose heart beside it
+// lets it go, behind Undo. The list view keeps the swipe to remove. Web twin: app/src/components/wardrobe/wishlist.tsx.
 export function WishlistView() {
   const router = useRouter();
   const tabScroll = useTabScroll();
@@ -130,9 +126,8 @@ export function WishlistView() {
         key={layout}
         data={visible}
         keyExtractor={(w) => w.id}
-        numColumns={grid ? 3 : 1}
-        {...(grid ? { columnWrapperClassName: 'gap-2' } : {})}
-        contentContainerClassName={grid ? 'gap-2 px-5 pb-8' : 'gap-[3px] px-5 pb-8'}
+        numColumns={grid ? 2 : 1}
+        contentContainerClassName={grid ? 'px-4 pb-8' : 'gap-[3px] px-5 pb-8'}
         keyboardShouldPersistTaps="handled"
         onEndReachedThreshold={0.5}
         onEndReached={() => (hasNextPage ? void fetchNextPage() : undefined)}
@@ -141,11 +136,12 @@ export function WishlistView() {
           grid ? (
             <CardTile
               piece={item}
-              status={wishStatus(item)}
-              compact
+              detail={wishDetail(item)}
               onOpen={() => router.push({ pathname: '/wish/[id]', params: { id: item.id } })}
-              onImage={
-                <HeartButton
+              toggle={
+                <TileToggle
+                  icon="heart"
+                  on
                   label={copy.wishlist.unwish(item.label)}
                   onPress={() => remove.mutate({ params: { id: item.id } })}
                 />
@@ -159,7 +155,6 @@ export function WishlistView() {
               meta={wishMeta(item)}
               action={
                 <HeartButton
-                  onRow
                   label={copy.wishlist.unwish(item.label)}
                   onPress={() => remove.mutate({ params: { id: item.id } })}
                 />

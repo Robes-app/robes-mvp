@@ -1,5 +1,6 @@
 import { AiError, createFakeProvider } from '@robes/ai';
 import { fakeOutput } from '@robes/ai/prompts/style-piece';
+import { SHOP_IMAGE_ORIGIN } from '@robes/core/shop';
 import { verifiedUserId } from '@robes/db';
 import { describe, expect, it, vi } from 'vitest';
 import { createStylePieceHandler, holdWish, type specFromWay } from './style-piece';
@@ -23,7 +24,10 @@ const owned = {
 const fake = (o: Partial<Parameters<typeof fakeOutput>[0]> = {}) =>
   fakeOutput({ label: 'Camel coat', closetSize: 0, refine: false, dressMe: false, ...o });
 
-function setup(ai = createFakeProvider({ 'looks.style_piece': () => fake() })) {
+function setup(
+  ai = createFakeProvider({ 'looks.style_piece': () => fake() }),
+  shop?: (...args: never[]) => Promise<unknown[]>,
+) {
   let n = 0;
   const styling = {
     context: vi.fn(async () => ({
@@ -144,6 +148,7 @@ function setup(ai = createFakeProvider({ 'looks.style_piece': () => fake() })) {
     forecast,
     destination,
     now: () => new Date('2026-10-15T09:00:00Z'),
+    ...(shop ? { shop: shop as never } : {}),
   });
   const writeStage = vi.fn(async () => {});
   const run = (input: Record<string, unknown> = { anchor: { type: 'piece', pieceId: PIECE } }) =>
@@ -177,7 +182,7 @@ describe('key_piece handler (suggested looks)', () => {
       USER,
       expect.objectContaining({
         title: 'Camel coat',
-        data: expect.objectContaining({ set: true, mode: 'piece', promptVersion: 13 }),
+        data: expect.objectContaining({ set: true, mode: 'piece', promptVersion: 14 }),
       }),
     );
     const specs = suggested.mintSet.mock.calls[0]?.[2] as ReturnType<typeof specFromWay>[];
@@ -405,7 +410,9 @@ describe('key_piece handler (suggested looks)', () => {
   });
 
   // The prompt box (plan 2026-11-03): her words make one draft for the day, not three suggestions.
-  it('mints one draft for the day from the prompt box, its frame claimed with it', async () => {
+  // Annie, 2 Dec: a draft is drawn on her model as it opens, by Dress your model's draw, never
+  // framed: no claim, no picture from the job.
+  it('mints one draft for the day from the prompt box, no frame claimed or drawn', async () => {
     const { run, suggested, styling, writeStage, generateImage } = setup();
     await expect(
       run({ mode: 'prompt', draft: true, prompt: 'the office, then drinks', date: '2026-10-17' }),
@@ -413,7 +420,7 @@ describe('key_piece handler (suggested looks)', () => {
     const [, , specs, claim, opts] = suggested.mintSet.mock.calls[0] ?? [];
     expect((specs as unknown[]).length).toBe(1);
     expect((specs as ReturnType<typeof specFromWay>[])[0]?.dateHint).toBe('2026-10-17');
-    expect(claim).toMatchObject({ setIndex: 0, jobId: JOB });
+    expect(claim).toBeUndefined();
     expect(opts).toEqual({ status: 'draft' });
     expect((styling.createSet.mock.calls[0] as unknown[] | undefined)?.[1]).toMatchObject({
       data: {
@@ -423,10 +430,30 @@ describe('key_piece handler (suggested looks)', () => {
       },
     });
     expect(writeStage).toHaveBeenCalledWith('text', expect.objectContaining({ lookIds: ['l0'] }));
-    // Design 1b: her draft is dressed on her model in the studio, never set in a scene.
-    const prompt = generateImage.mock.calls[0]?.[0].prompt ?? '';
-    expect(prompt).toContain('clean warm-grey studio backdrop');
-    expect(prompt).not.toContain('real setting');
+    expect(generateImage).not.toHaveBeenCalled();
+  });
+
+  // Annie, 2 Dec: her draft's rows are named as Find the pieces names them, before the Shop and
+  // the mint, so the sheet never waits on bare rows.
+  it("names the draft's pieces before it is minted", async () => {
+    const { run, suggested, writeStage } = setup();
+    await run({ mode: 'prompt', draft: true, prompt: 'the office, then drinks' });
+    const calls = writeStage.mock.calls as unknown as [string, Record<string, unknown>][];
+    const named = calls.findIndex(([, o]) => Array.isArray(o.foundPieces));
+    const minted = calls.findIndex(([, o]) => Array.isArray(o.lookIds));
+    expect(named).toBeGreaterThanOrEqual(0);
+    expect(named).toBeLessThan(minted);
+    const found = calls[named]?.[1].foundPieces as { label: string; category: string }[];
+    expect(found.length).toBeGreaterThan(0);
+    expect(found[0]).toEqual({ label: expect.any(String), category: expect.any(String) });
+    expect(suggested.mintSet).toHaveBeenCalledOnce();
+  });
+
+  it('names nothing early for the deck: three suggestions are not a draft', async () => {
+    const { run, writeStage } = setup();
+    await run();
+    const calls = writeStage.mock.calls as unknown as [string, Record<string, unknown>][];
+    expect(calls.some(([, o]) => 'foundPieces' in o)).toBe(false);
   });
 
   it('her words make one look with or without a day: one way asked for, its occasion named', async () => {
@@ -577,7 +604,7 @@ describe('key_piece handler (suggested looks)', () => {
       USER,
       LOOK,
       expect.objectContaining({ anchorPieceId: PIECE }),
-      expect.anything(),
+      null,
     );
   });
 
@@ -686,7 +713,7 @@ describe('key_piece handler (suggested looks)', () => {
           expect.objectContaining({ anchor: true, wishlistItemId: WISH }),
         ]),
       }),
-      expect.anything(),
+      null,
     );
   });
 
@@ -734,12 +761,13 @@ describe('key_piece handler (suggested looks)', () => {
     const user = generateJson.mock.calls[0]?.[0].user ?? '';
     expect(user).toContain('Too formal — softer shoes');
     expect(user).not.toContain('A different look entirely');
-    expect(generateImage.mock.calls[0]?.[0].prompt).toContain('clean warm-grey studio backdrop');
+    // Re-written in place and left for her model to be dressed in it: no frame claimed or drawn.
+    expect(generateImage).not.toHaveBeenCalled();
     expect(suggested.rewrite).toHaveBeenCalledWith(
       USER,
       LOOK,
       expect.objectContaining({ dateHint: '2026-10-17', setIndex: 0 }),
-      expect.objectContaining({ jobId: JOB }),
+      null,
     );
     // A saved look is never re-written.
     suggested.look.mockResolvedValueOnce({
@@ -855,6 +883,131 @@ describe('key_piece handler (suggested looks)', () => {
     await expect(run({ anchor: { type: 'text', text: 'x' } })).rejects.toMatchObject({
       code: 'invalid_input',
     });
+  });
+});
+
+describe('one of each on the rack (tester, 1 Dec: two of the same Loewe bag)', () => {
+  const raw = (o: Record<string, unknown>) => ({
+    color: 'black',
+    color_hex: '#000000',
+    role: 'The Exclamation Point',
+    wardrobe_index: -1,
+    brand: '',
+    retailer_hint: '',
+    price_point: '',
+    ...o,
+  });
+  const bag = {
+    name: 'Loewe Puzzle bag',
+    brand: 'Loewe',
+    retailer_hint: 'loewe.com',
+    price_point: '€2,400',
+  };
+  // Her camel coat (closet number 0) styled with two of the same bag Robes proposed, one of them
+  // filed as an accessory so the prompt's own one-bag rule lets it through.
+  const out = () => {
+    const o = fake({ closetSize: 1 });
+    const first = o.ways[0];
+    if (first) {
+      first.pieces = [
+        raw({ name: 'Camel coat', category: 'Outerwear', role: 'The Anchor', wardrobe_index: 0 }),
+        raw({ name: 'Ivory silk shirt', category: 'Tops', role: 'The Canvas' }),
+        raw({ ...bag, category: 'Bags' }),
+        raw({ ...bag, name: 'Black Puzzle bag', category: 'Accessories' }),
+        raw({ name: 'Tan leather loafers', category: 'Shoes' }),
+      ] as never;
+    }
+    return o;
+  };
+  const shop = vi.fn(async (_her: unknown, wanted: readonly { name: string }[]) =>
+    wanted.map((w) =>
+      /puzzle/i.test(w.name)
+        ? {
+            name: 'Puzzle bag',
+            brand: 'Loewe',
+            retailerHint: 'loewe.com',
+            pricePoint: '€2,400',
+            url: 'https://buy.trychannel3.com/puzzle',
+          }
+        : null,
+    ),
+  );
+
+  it('collapses two identical proposed bags to one, in the set, the look and the picture', async () => {
+    const { run, styling, suggested, generateImage } = setup(
+      createFakeProvider({ 'looks.style_piece': out }),
+      shop as never,
+    );
+    await run({ anchor: { type: 'piece', pieceId: PIECE }, balance: 'mix' });
+    const set = (styling.createSet.mock.calls[0] as unknown[] | undefined)?.[1] as {
+      data: { ways: { pieces: { name: string }[] }[] };
+    };
+    expect(set.data.ways[0]?.pieces.map((p) => p.name)).toEqual([
+      'Camel coat',
+      'Ivory silk shirt',
+      'Puzzle bag',
+      'Tan leather loafers',
+    ]);
+    const specs = suggested.mintSet.mock.calls[0]?.[2] as ReturnType<typeof specFromWay>[];
+    expect(specs[0]?.pieces).toEqual([{ pieceId: PIECE, role: 'anchor' }]);
+    expect(specs[0]?.proposals.map((p) => p.name)).toEqual([
+      'Ivory silk shirt',
+      'Puzzle bag',
+      'Tan leather loafers',
+    ]);
+    const call = generateImage.mock.calls[0]?.[0];
+    expect(call?.prompt.match(/Puzzle bag/g)).toHaveLength(1);
+    // Her coat's photo goes once: as its rack row, never again as "the key piece".
+    expect(call?.references).toHaveLength(1);
+    expect(call?.prompt).toContain('- IMAGE 1: the Camel coat');
+    expect(call?.prompt).not.toContain('shows the key piece only');
+  });
+
+  // Testing 2 Dec: a prompt draft wore a burgundy suit for the blue check blazer the Shop found;
+  // the frame now sees the catalogue's picture, as Dress your model does.
+  it("draws a Shop find from the catalogue's picture", async () => {
+    const picture = `${SHOP_IMAGE_ORIGIN}/puzzle.jpg`;
+    const withPicture = vi.fn(async (_her: unknown, wanted: readonly { name: string }[]) =>
+      ((await shop(_her, wanted)) as (Record<string, unknown> | null)[]).map((hit) =>
+        hit ? { ...hit, picture } : null,
+      ),
+    );
+    const fetched = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(new Uint8Array([9, 9]), { headers: { 'content-type': 'image/jpeg' } }),
+      );
+    try {
+      const { run, generateImage } = setup(
+        createFakeProvider({ 'looks.style_piece': out }),
+        withPicture as never,
+      );
+      await run({ anchor: { type: 'piece', pieceId: PIECE }, balance: 'mix' });
+      expect(fetched).toHaveBeenCalledWith(picture, expect.anything());
+      const call = generateImage.mock.calls[0]?.[0];
+      // Her coat, then the bag's picture.
+      expect(call?.references).toHaveLength(2);
+      expect(call?.prompt).toMatch(/- IMAGE 2: the Puzzle bag/);
+    } finally {
+      fetched.mockRestore();
+    }
+  });
+
+  it('keeps one bag through Restyle it all too, Shop off', async () => {
+    const { run, suggested, generateImage } = setup(
+      createFakeProvider({
+        'looks.style_piece': () => ({ ...out(), ways: out().ways.slice(0, 1) }),
+      }),
+      shop as never,
+    );
+    await run({ mode: 'restyle', lookId: LOOK });
+    const spec = (suggested.rewrite.mock.calls[0] as unknown[])[2] as ReturnType<
+      typeof specFromWay
+    >;
+    expect(spec.proposals.filter((p) => /puzzle/i.test(String(p.name)))).toHaveLength(1);
+    const call = generateImage.mock.calls[0]?.[0];
+    expect(call?.prompt.match(/Puzzle bag/g)).toHaveLength(1);
+    expect(call?.references).toHaveLength(1);
   });
 });
 

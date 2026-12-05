@@ -126,7 +126,7 @@ test('the Lookbook: Saved leads with drafts in progress; a suggestion is deleted
   await waitFor(() => expect(calls.some((c) => c.path.endsWith('/restore'))).toBe(true));
 });
 
-test('a seeded drop waiting: the Lookbook opens on Suggested under its header, each card signed by Robes', async () => {
+test('a seeded drop waiting: the Lookbook still opens on Saved; Suggested carries its header, each card signed by Robes', async () => {
   mockFetch({
     'GET /me': ME,
     'GET /looks': byStatus({
@@ -137,6 +137,10 @@ test('a seeded drop waiting: the Lookbook opens on Suggested under its header, e
     }),
   });
   await renderWithApi(<LooksView />);
+  // From the menu she lands on Saved, never pulled over to the drop (staging, 2 Dec 2026).
+  expect(await screen.findByText('Weekend navy')).toBeTruthy();
+  expect(screen.queryByText('Red sequins')).toBeNull();
+  await fireEvent.press(screen.getByRole('tab', { name: `${lookbook.tabs.suggested} 1` }));
   expect(await screen.findByText('Red sequins')).toBeTruthy();
   const drop = lookbook.seedDrops['xmas-2026'];
   expect(screen.getByText(drop?.title ?? '')).toBeTruthy();
@@ -147,7 +151,7 @@ test('a seeded drop waiting: the Lookbook opens on Suggested under its header, e
   // Each tab counts what it holds (never as a fraction).
   expect(screen.getByRole('tab', { name: `${lookbook.tabs.saved} 1` })).toBeTruthy();
   expect(screen.getByRole('tab', { name: `${lookbook.tabs.suggested} 1` })).toBeTruthy();
-  // A tap on Saved stays on Saved.
+  // Back on Saved, the drop's header goes with Suggested.
   await fireEvent.press(screen.getByRole('tab', { name: `${lookbook.tabs.saved} 1` }));
   expect(await screen.findByText('Weekend navy')).toBeTruthy();
   expect(screen.queryByText(lookbook.seedKeep, { exact: false })).toBeNull();
@@ -231,11 +235,31 @@ test('a suggestion offers Dress your model, drawn on her model; dressed, the pil
     'GET /plan': { from: localDate(), to: localDate(), days: [] },
   });
   await renderWithApi(<LookScreen id={LOOK_ID} />);
+  // Robes' picture alone until it is dressed: no image stack yet.
+  expect(screen.queryByTestId('saved-look-stack')).toBeNull();
   await fireEvent.press(await screen.findByTestId('model-pill-dress'));
   await waitFor(() =>
     expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/render'))).toBe(true),
   );
   expect(calls.some((c) => c.path.endsWith('/frame'))).toBe(false);
+});
+
+// Annie, 2 Dec: a draft Robes made from her words is already dressed on her model, in its own
+// pieces; it shows that one picture and no Dress your model.
+test('a draft Robes made carries no Dress your model', async () => {
+  mockFetch({
+    'GET /me': ME,
+    [`GET /looks/${LOOK_ID}`]: suggestion({
+      status: 'draft',
+      pieces: [{ piece: piece(), slot: null, role: 'anchor' }],
+    }),
+    'GET /wardrobe/items': { items: [piece()], nextCursor: null },
+    'GET /looks': byStatus({}),
+    'GET /plan': { from: localDate(), to: localDate(), days: [] },
+  });
+  await renderWithApi(<LookScreen id={LOOK_ID} />);
+  await screen.findByTestId('draft-tabs');
+  expect(screen.queryByTestId('model-pill-dress')).toBeNull();
 });
 
 test('a look dressed on her model carries no pill', async () => {
@@ -255,6 +279,8 @@ test('a look dressed on her model carries no pill', async () => {
   await renderWithApi(<LookScreen id={LOOK_ID} />);
   await screen.findByTestId('draft-tabs');
   expect(screen.queryByTestId('model-pill-dress')).toBeNull();
+  // Dressed, a suggestion carries the image stack as a saved look does (Annie, 2 Dec).
+  expect(screen.getByTestId('saved-look-stack')).toBeTruthy();
 });
 
 test('a swap on a suggestion waits for Save look, which keeps it suggested until it saves', async () => {

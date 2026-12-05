@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
-import { declineConsent, isolateClientIp, seriousViolations, signIn } from './helpers';
+import { answerAiAsk, declineConsent, isolateClientIp, seriousViolations, signIn } from './helpers';
 
 const PHOTO = fileURLToPath(new URL('./fixtures/photo.jpg', import.meta.url));
 
@@ -38,9 +38,9 @@ test('compose a look, wear it today with undo, plan it, then unpin and undo', as
   await picker.getByRole('button', { name: 'Add 1 piece' }).click();
   await expect(page.getByRole('list', { name: 'The rack · 2 pieces' })).toBeVisible();
   await page.getByTestId('draft-done').click();
-  // Beta's save toast names the look.
+  // Beta's save toast names the look: the name Robes gave it from its first piece (Annie, 3 Dec).
   await expect(
-    page.getByText(/^[A-Z][a-z]+day \d{1,2} [A-Z][a-z]{2} saved to your Lookbook ✓$/),
+    page.getByText('Camel coat, styled saved to your Lookbook ✓', { exact: true }),
   ).toBeVisible({ timeout: 15_000 });
 
   // The saved look opens on its page with the diary closed: it waits for Schedule look
@@ -48,11 +48,9 @@ test('compose a look, wear it today with undo, plan it, then unpin and undo', as
   await expect(page).toHaveURL(/\/look\/[0-9a-f-]{36}$/);
   await expect(page.getByText('Put in the diary', { exact: true })).toHaveCount(0);
   await expect(page.getByTestId('draft-look')).toHaveCount(0);
-  // Unnamed, a hand-built look saves as her today ("Wednesday 28 Oct"), the month from the table.
+  // A hand-built look keeps the name Robes gave it, never the date (Annie, 3 Dec).
   const heading = page.getByRole('heading', { level: 1 });
-  await expect(heading).toHaveText(
-    /^[A-Z][a-z]+day \d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/,
-  );
+  await expect(heading).toHaveText('Camel coat, styled');
   const name = (await heading.textContent())?.trim() ?? '';
   // Felix 3e keeps the photo bare: no eyebrow, no "Robes’ suggestion · Keep this name" (27 Oct);
   // the back disc on the photo says where she is.
@@ -240,7 +238,9 @@ test('the image stack (D19, D20): a photograph lands in focus and the strip’s 
   await expect(manager.getByRole('button', { name: /^Remove this image/ })).toHaveCount(0);
   // Add a photo opens the camera that only adds an image (Capture PRD flow 3). The test browser
   // has none, so her photos answer; a library photo reads Another, and ADD TO LOOK brings it back.
+  // Her first photo: the yes to Gemini comes before the camera opens (App Store 5.1.2(i)).
   await manager.getByTestId('image-card-add').click();
+  await answerAiAsk(page);
   const camera = page.getByTestId('capture-camera');
   await expect(camera.getByText('Wearing this look? Step back · Head to toe')).toBeVisible();
   await page.getByTestId('capture-photos-input').setInputFiles(PHOTO);

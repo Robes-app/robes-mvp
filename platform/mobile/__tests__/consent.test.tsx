@@ -24,6 +24,7 @@ const UNANSWERED: Consents = {
   photo_analysis: null,
   look_sharing: null,
   recordings: null,
+  ai_processing: null,
 };
 
 beforeEach(() => jest.clearAllMocks());

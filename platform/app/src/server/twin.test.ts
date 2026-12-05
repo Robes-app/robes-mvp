@@ -19,6 +19,14 @@ const repos = {
     dismissPending: vi.fn(async () => true),
     removeLine: vi.fn(async () => false),
   },
+  profiles: {
+    get: vi.fn(
+      async (): Promise<{ genderIdentity: string; styleArchetypes: string[] }> => ({
+        genderIdentity: 'woman',
+        styleArchetypes: [],
+      }),
+    ),
+  },
   styleMemory: { record: vi.fn(async () => {}) },
   styleProfile: { colourDna: vi.fn(), chooseSeason: vi.fn() },
   assets: { getManyForUser: vi.fn(async () => []) },
@@ -132,7 +140,8 @@ describe('Style DNA server', () => {
     repos.styleDna.get.mockResolvedValue(snapshot({ pending: true }));
     const dna = await twin.loadStyleDna(USER);
     expect(dna).toMatchObject({
-      types: ['Minimal'],
+      // Her stored Minimal reads in her set (style archetypes v2).
+      types: ['Minimalist'],
       icons: [
         { name: 'Hailey Bieber', tag: 'Clean-girl minimal' },
         { name: 'Someone', tag: '' },
@@ -159,6 +168,36 @@ describe('Style DNA server', () => {
       investmentLevel: undefined,
     });
     expect(repos.styleDna.setFacts).toHaveBeenCalledWith(USER, { sizeUk: 12 });
+  });
+
+  it('saves her styles in her set, at most three, and lets an older build save', async () => {
+    repos.styleDna.get.mockResolvedValue(snapshot());
+    await twin.updateStyleDna(USER, { types: ['Eclectic', 'Magpie', 'Off Duty'] });
+    expect(repos.styleDna.updateTaste).toHaveBeenLastCalledWith(
+      USER,
+      expect.objectContaining({ styleArchetypes: ['Magpie', 'Off Duty'] }),
+    );
+    const four = { types: ['Classic', 'Minimalist', 'Magpie', 'Tomboy'] };
+    await expect(twin.updateStyleDna(USER, four)).rejects.toMatchObject({ code: 'invalid_input' });
+    // An older build allowed more: her first three are kept.
+    await twin.updateStyleDna(USER, { types: ['Heritage', 'Minimal', 'Utility', 'Modern'] }, false);
+    expect(repos.styleDna.updateTaste).toHaveBeenLastCalledWith(
+      USER,
+      expect.objectContaining({ styleArchetypes: ['Tomboy', 'Minimalist', 'Off Duty'] }),
+    );
+    // Holding more after a switch of gender, she can still take one off.
+    repos.profiles.get.mockResolvedValueOnce({
+      genderIdentity: 'woman',
+      styleArchetypes: ['Minimal', 'Modern', 'Classic', 'Heritage', 'Utility'],
+    });
+    await twin.updateStyleDna(USER, { types: ['Minimalist', 'Modern', 'Classic', 'Tomboy'] });
+    // His set has no cap of three.
+    repos.profiles.get.mockResolvedValueOnce({ genderIdentity: 'man', styleArchetypes: [] });
+    await twin.updateStyleDna(USER, { types: ['Magpie', 'Minimal', 'Utility', 'Modern'] });
+    expect(repos.styleDna.updateTaste).toHaveBeenLastCalledWith(
+      USER,
+      expect.objectContaining({ styleArchetypes: ['Eclectic', 'Minimal', 'Utility', 'Modern'] }),
+    );
   });
 
   it('reads a G+ cup as G and her units, and saves units apart from the facts (24 Nov)', async () => {

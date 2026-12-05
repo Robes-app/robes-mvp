@@ -33,11 +33,13 @@ import {
   type LookRole,
   newProposalKey,
   noteShort,
+  oneOfEach,
+  robesLookName,
 } from '@robes/core/looks';
 import type { SuggestedSpec, SystemRepositories, UserId } from '@robes/db';
 import type { MediaStorage } from '@robes/media/storage';
 import { z } from 'zod';
-import { pieceReference } from '../piece-photo';
+import { pieceReference, proposalReference } from '../piece-photo';
 import { JobError, type JobHandler } from '../runtime';
 import type { Found, ShopFinder, ShopFor } from '../shop/find';
 import type { DayForecastFor, DestinationWeatherFor } from '../weather';
@@ -265,6 +267,23 @@ export async function shopPieces(
   );
 }
 
+// A way's pieces, each once and one per single slot (`oneOfEach`): two proposals naming the same
+// piece, or the Shop's finder turning two into one product, never put it on the look twice
+// (tester, 1 Dec). Her pieces are read by the category her wardrobe stores for them.
+export function oneOfEachPiece<P extends ShopPiece>(
+  pieces: readonly P[],
+  closet: readonly { id: string; category?: string | null }[],
+): P[] {
+  return oneOfEach(pieces, (p) => ({
+    pieceId: p.pieceId,
+    name: p.name,
+    category: (p.pieceId ? closet.find((c) => c.id === p.pieceId)?.category : null) ?? p.category,
+    brand: p.brand,
+    url: p.url ?? null,
+    wishlistItemId: p.wishlistItemId ?? null,
+  }));
+}
+
 // A suggested look from one way (legacy _lkSuggSpec): her pieces with their roles, the anchor
 // always on the rack, the rest proposals; the scene line is the note under the frame.
 export function specFromWay(
@@ -313,10 +332,20 @@ export function specFromWay(
   if (o.anchorWish) holdWish(proposals, o.anchorWish);
   return {
     setIndex,
-    name: way.title.replace(/\.$/, '').trim() || 'A look',
+    // Short enough to read whole on a Lookbook tile (Annie, 3 Dec).
+    name: robesLookName(way.title) || 'A look',
     note: noteShort(way.scene) || null,
     pieces,
-    proposals,
+    // The wish held as the anchor keeps its slot over a proposal the model listed beside it.
+    proposals: oneOfEach(proposals, (p) => ({
+      pieceId: null,
+      name: String(p.name ?? ''),
+      category: String(p.category ?? ''),
+      brand: String(p.brand ?? ''),
+      url: typeof p.url === 'string' ? p.url : null,
+      wishlistItemId: typeof p.wishlistItemId === 'string' ? p.wishlistItemId : null,
+      anchor: p.anchor === true,
+    })),
     anchorPieceId: o.anchorPieceId,
     dateHint: o.dateHint,
   };
@@ -532,26 +561,44 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
   });
 
   const rackOf = (
-    pieces: StoredPiece[],
+    pieces: ShopPiece[],
     closet: {
       id: string;
       imageAssetId?: string | null;
+      pictureUrl?: string | null;
       shape?: readonly string[] | null;
       detail?: string | null;
     }[],
-  ): FrameRackPiece[] =>
-    pieces.map((p) => {
-      const hers = p.pieceId ? closet.find((c) => c.id === p.pieceId) : undefined;
-      return {
-        name: p.name,
-        category: p.category,
-        color: p.color,
-        brand: p.brand,
-        imageAssetId: hers?.imageAssetId ?? null,
-        shape: hers?.shape ?? [],
-        detail: hers?.detail ?? null,
-      };
-    });
+    userId: UserId,
+  ): Promise<FrameRackPiece[]> =>
+    Promise.all(
+      pieces.map(async (p) => {
+        const hers = p.pieceId ? closet.find((c) => c.id === p.pieceId) : undefined;
+        // A Shop find is drawn from the catalogue's picture of it, as Dress your model draws it
+        // (testing 2 Dec: a prompt draft wore a burgundy suit for a blue check blazer and brown
+        // suede trousers, drawn from the words Robes wrote before the Shop answered).
+        const picture = hers ? null : (p.picture ?? null);
+        const photo = picture
+          ? await proposalReference(deps.storage, userId, {
+              assetId: null,
+              catalogBase: null,
+              picture,
+            })
+          : null;
+        return {
+          name: p.name,
+          category: p.category,
+          color: p.color,
+          brand: p.brand,
+          imageAssetId: hers?.imageAssetId ?? null,
+          // Her piece saved from the Shop: drawn from the catalogue's picture (Annie, 3 Dec).
+          picture: hers?.pictureUrl ?? null,
+          ...(photo ? { photo } : {}),
+          shape: hers?.shape ?? [],
+          detail: hers?.detail ?? null,
+        };
+      }),
+    );
 
   // One frame for a set's look; a failed frame never sinks the result (UX-08).
   async function frame(
@@ -564,6 +611,8 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
       fallback: boolean;
       pieceLabel: string | null;
       piecePhoto: Uint8Array | null;
+      // The photo's asset: the rack row of the same piece carries it, never a second copy.
+      pieceAssetId: string | null;
       brief: string | null;
       way: { title: string; eyebrow: string; scene: string };
       rack: FrameRackPiece[];
@@ -746,7 +795,11 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
               deps.shop,
             )
           : [written];
-        const way = { ...raw, scene: sceneOf(raw), pieces: real ?? written };
+        const way = {
+          ...raw,
+          scene: sceneOf(raw),
+          pieces: oneOfEachPiece(real ?? written, styleCtx.closet),
+        };
         const spec = specFromWay(way, found.look.setIndex ?? 0, {
           anchorPieceId: held?.id ?? null,
           anchorWish: keyWish ?? null,
@@ -754,15 +807,21 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           // The pieces she chose to build the day around stay on the rack through a re-dress.
           aroundIds: (set.data.around ?? []).map((p) => p.pieceId),
         });
+        // A draft is drawn on her model as she opens it, never framed (Annie, 2 Dec: a framed draft
+        // drew the waistcoat over the coat, and asked for Dress your model again once saved).
+        const onHer = found.look.status === 'draft';
         if (
-          !(await deps.suggested.rewrite(ctx.userId, input.lookId, spec, {
-            frameKey: specKey(spec, found.look.pictureNote),
-            jobId: ctx.jobId,
-          }))
+          !(await deps.suggested.rewrite(
+            ctx.userId,
+            input.lookId,
+            spec,
+            onHer ? null : { frameKey: specKey(spec, found.look.pictureNote), jobId: ctx.jobId },
+          ))
         ) {
           throw new JobError('not_found');
         }
         await ctx.writeStage('text', { setId: found.look.setId, lookIds: [input.lookId] });
+        if (onHer) return { status: 'succeeded' };
         await frame(ctx, {
           lookId: input.lookId,
           setIndex: found.look.setIndex ?? 0,
@@ -772,9 +831,10 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           pieceLabel: anchorPiece?.label ?? null,
           // A key piece is drawn from its own rack row; only the piece door's photo leads.
           piecePhoto: anchorPiece ? photo : null,
+          pieceAssetId: anchorPiece?.imageAssetId ?? null,
           brief: set.data.prompt,
           way,
-          rack: rackOf(way.pieces, styleCtx.closet),
+          rack: await rackOf(way.pieces, styleCtx.closet, ctx.userId),
           styleIcons: styleCtx.styleIcons,
           spec,
           pictureNote: found.look.pictureNote,
@@ -793,6 +853,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
       let ask: Ask;
       let anchor: z.infer<typeof StoredSet>['anchor'];
       let photo: Uint8Array | null = null;
+      let photoAssetId: string | null = null;
       let anchorPieceId: string | null = null;
       let day: DayContext | null = null;
       let dateHint: string | null = null;
@@ -830,6 +891,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           const piece = await deps.styling.anchorPiece(ctx.userId, input.anchorPieceId);
           if (!piece) throw new JobError('not_found');
           photo = await piecePhoto(ctx.userId, piece.imageAssetId);
+          photoAssetId = piece.imageAssetId ?? null;
           anchorPieceId = piece.id;
           key = { pieceId: piece.id, label: piece.label };
           keyAsk = { label: piece.label, wearFor: piece.wearFor };
@@ -838,6 +900,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           const wish = await deps.styling.anchorWish(ctx.userId, input.anchorWishId);
           if (!wish) throw new JobError('not_found');
           photo = await piecePhoto(ctx.userId, wish.imageAssetId);
+          photoAssetId = wish.imageAssetId ?? null;
           anchorWish = wish;
           key = { wishId: wish.id, label: wish.label };
           keyAsk = { label: wish.label, wish: { brand: wish.brand } };
@@ -856,6 +919,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           const piece = await deps.styling.anchorPiece(ctx.userId, input.anchor.pieceId);
           if (!piece) throw new JobError('not_found');
           photo = await piecePhoto(ctx.userId, piece.imageAssetId);
+          photoAssetId = piece.imageAssetId ?? null;
           anchorPieceId = piece.id;
           ask = { mode, anchor: { type: 'piece', label: piece.label, wearFor: piece.wearFor } };
           anchor = { type: 'piece', pieceId: piece.id, label: piece.label };
@@ -891,6 +955,17 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
         scene: sceneOf(w),
         pieces: markWants(normalisePieces(w.pieces, styleCtx.closet), styleCtx, steer),
       }));
+      // Her draft's rows are named while the Shop looks for the real pieces (Annie, 2 Dec: as
+      // Find the pieces names its loading rows, Edit look redesign 02).
+      const [first] = written;
+      if (draft && first && !dropPieces) {
+        await ctx.writeStage('text', {
+          foundPieces: first.pieces.slice(0, 20).map((p) => ({
+            label: p.name.slice(0, 80),
+            category: p.category.slice(0, 40),
+          })),
+        });
+      }
       // Real pieces for the new ones, before anything is stored or drawn: the set, the rack and
       // the picture all carry the piece she can buy.
       const real: ShopPiece[][] = deps.shop
@@ -901,7 +976,10 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
             deps.shop,
           )
         : written.map((w) => w.pieces);
-      const ways = written.map((w, i) => ({ ...w, pieces: real[i] ?? w.pieces }));
+      const ways = written.map((w, i) => ({
+        ...w,
+        pieces: oneOfEachPiece(real[i] ?? w.pieces, styleCtx.closet),
+      }));
       const label = fallback ? FALLBACK_PIECE : anchor.label;
       const setId = await deps.styling.createSet(ctx.userId, {
         jobId: ctx.jobId,
@@ -934,14 +1012,18 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           anchorWish,
         }),
       );
-      // The hero's frame is claimed with the mint, before the set is exposed (no second draw).
+      // The hero's frame is claimed with the mint, before the set is exposed (no second draw). A
+      // draft claims none: her model is dressed in it as it opens, by the same draw as Dress your
+      // model, so its one picture is right the first time (Annie, 2 Dec).
       const [heroSpec] = specs;
       const lookIds = deps.suggested
         ? await deps.suggested.mintSet(
             ctx.userId,
             setId,
             specs,
-            heroSpec ? { setIndex: 0, frameKey: specKey(heroSpec), jobId: ctx.jobId } : undefined,
+            heroSpec && !draft
+              ? { setIndex: 0, frameKey: specKey(heroSpec), jobId: ctx.jobId }
+              : undefined,
             { status: draft ? 'draft' : 'suggested' },
           )
         : [];
@@ -956,10 +1038,12 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
         ...(occasion ? { occasion } : {}),
       });
 
-      // Only the first frame is drawn now; the others when she reaches them (UX-09).
+      // Only the first frame is drawn now; the others when she reaches them (UX-09). A draft's
+      // picture is drawn on her model as it opens.
       const [hero] = ways;
       const [heroId] = lookIds;
       if (!hero || !heroSpec || !heroId) return { status: 'partial', artifactId: setId };
+      if (draft) return { status: 'succeeded', artifactId: setId };
       const landed = await frame(ctx, {
         lookId: heroId,
         setIndex: 0,
@@ -969,9 +1053,10 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
         pieceLabel: fallback ? null : anchor.label,
         // A key piece is drawn from its own rack row; only the piece door's photo leads.
         piecePhoto: key ? null : photo,
+        pieceAssetId: key ? null : photoAssetId,
         brief,
         way: hero,
-        rack: rackOf(hero.pieces, styleCtx.closet),
+        rack: await rackOf(hero.pieces, styleCtx.closet, ctx.userId),
         styleIcons: styleCtx.styleIcons,
         spec: heroSpec,
         setting: draft ? 'studio' : 'scene',
