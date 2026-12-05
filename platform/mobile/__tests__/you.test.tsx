@@ -328,7 +328,10 @@ test('with no connection, Sign out still clears her data and goes to sign-in', a
     'GET /me/notifications': { items: [], cards: [] },
   });
   const { queryClient } = await renderWithApi(<YouMenu initialTab="account" />);
+  // A spy, not the cache's length: the mock router never unmounts this screen, so its queries
+  // can fetch again after the clear and refill the cache (flaky on CI, 4 Dec).
+  const clear = jest.spyOn(queryClient, 'clear');
   await fireEvent.press(await screen.findByRole('button', { name: you.signOut }));
   await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/sign-in'));
-  expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  expect(clear).toHaveBeenCalled();
 });
