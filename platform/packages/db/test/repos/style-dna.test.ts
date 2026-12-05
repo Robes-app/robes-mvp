@@ -14,6 +14,9 @@ let bea: UserId;
 beforeAll(async () => {
   ann = await createTestUser(db, 'Ann Lee');
   bea = await createTestUser(db, 'Bea Ray');
+  // Her sizes reach a prompt only on her yes to Google Gemini reading them (App Store 5.1.2(i)).
+  for (const userId of [ann, bea])
+    await repos.consents.record(userId, { ai_processing: true }, 'ios');
 });
 afterAll(async () => {
   await deleteTestUsers(db, ann, bea);
@@ -299,6 +302,15 @@ describe('style DNA repos', () => {
     expect((ctx.styleDna.memory.entries[0] as { k: string }).k).toBe('swap');
     const other = await styling.context(bea);
     expect(other.styleDna).toMatchObject({ brief: { loves: [] }, memory: { entries: [] } });
+    // Withdrawn, no size reaches a prompt; her age band is Style DNA and stays.
+    await repos.consents.record(ann, { ai_processing: false }, 'web');
+    expect((await styling.context(ann)).styleDna.facts).toMatchObject({
+      height_cm: null,
+      size_uk: null,
+      age_band: '45–54',
+    });
+    await repos.consents.record(ann, { ai_processing: true }, 'web');
+    expect((await styling.context(ann)).styleDna.facts).toMatchObject({ height_cm: 168 });
   });
 
   it('compiles the read’s evidence from her rows alone', async () => {

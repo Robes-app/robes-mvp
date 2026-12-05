@@ -1,5 +1,11 @@
 import { firstRun as copy, you } from '@robes/copy';
-import { type BrandMark, brandMark, STYLE_TYPES, type StyleType } from '@robes/core/style-dna';
+import {
+  type BrandMark,
+  brandMark,
+  type StyleType,
+  styleTypeMax,
+  styleTypesFor,
+} from '@robes/core/style-dna';
 import { Icon } from '@robes/icons/native';
 import { fonts, maxFontSizeMultiplier, useColor } from '@robes/ui-native';
 import { Image } from 'expo-image';
@@ -61,29 +67,45 @@ export function IdentityStep({
   );
 }
 
-// 03 Styles (twin: StylesStep): eight archetypes, four photographs each.
+// 03 Styles (twin: app/src/app/onboarding/steps.tsx StylesStep): her wearer's eight, each a card
+// of its photographs (three for hers, four for his), its name, its line and the heart. Also You ›
+// Style DNA › Style type's drawer. A tap past her cap does nothing (`onCapHit`).
 export function StylesStep({
   identity,
   value,
   onToggle,
+  onCapHit,
 }: {
   identity: Identity | null;
   value: readonly StyleType[];
   onToggle: (t: StyleType) => void;
+  onCapHit?: (t: StyleType) => void;
 }) {
   const rose = useColor('accent-inspire');
   const ink = useColor('ink');
+  const muted = useColor('ink-muted');
+  const max = styleTypeMax(identity);
+  const capped = max < styleTypesFor(identity).length;
   return (
     <View className="gap-2.5">
-      {STYLE_TYPES.map((type) => {
+      {capped ? (
+        <RNText
+          maxFontSizeMultiplier={maxFontSizeMultiplier.body}
+          style={{ color: muted, fontFamily: fonts.sansRegular, fontSize: 12, lineHeight: 17 }}
+        >
+          {copy.styles.pick(value.length)}
+        </RNText>
+      ) : null}
+      {styleTypesFor(identity).map((type) => {
         const on = value.includes(type);
+        const line = copy.styles.line[type];
         return (
           <Pressable
             key={type}
             accessibilityRole="button"
             accessibilityLabel={copy.styles.love(type)}
             accessibilityState={{ selected: on }}
-            onPress={() => onToggle(type)}
+            onPress={() => (!on && value.length >= max ? onCapHit?.(type) : onToggle(type))}
             className={`rounded-card border p-[5px] ${choice(on)}`}
           >
             <View className="h-[164px] flex-row gap-[3px] overflow-hidden rounded-thumb">
@@ -93,6 +115,7 @@ export function StylesStep({
                     <Image
                       source={src}
                       contentFit="cover"
+                      contentPosition={{ left: '50%', top: '20%' }}
                       accessible={false}
                       style={{ width: '100%', height: '100%' }}
                     />
@@ -102,13 +125,28 @@ export function StylesStep({
                 ),
               )}
             </View>
-            <View className="min-h-9 flex-row items-center justify-between px-1.5 pt-1.5 pb-0.5">
-              <RNText
-                maxFontSizeMultiplier={maxFontSizeMultiplier.body}
-                style={[serif20, { color: ink }]}
-              >
-                {type}
-              </RNText>
+            <View className="min-h-9 flex-row items-center justify-between gap-3 px-1.5 pt-2 pb-1">
+              <View className="min-w-0 flex-1 gap-0.5">
+                <RNText
+                  maxFontSizeMultiplier={maxFontSizeMultiplier.body}
+                  style={[serif20, { color: ink }]}
+                >
+                  {type}
+                </RNText>
+                {line ? (
+                  <RNText
+                    maxFontSizeMultiplier={maxFontSizeMultiplier.body}
+                    style={{
+                      color: muted,
+                      fontFamily: fonts.displayRegularItalic,
+                      fontSize: 15,
+                      lineHeight: 19,
+                    }}
+                  >
+                    {line}
+                  </RNText>
+                ) : null}
+              </View>
               <Icon name="heart" size={18} color={rose} filled={on} />
             </View>
           </Pressable>

@@ -185,3 +185,69 @@ export function pricePoint(price: number | null, currency: string | null): strin
     currency === 'GBP' ? '£' : currency === 'USD' ? '$' : currency === 'AUD' ? 'A$' : '€';
   return `${sign}${price}`.slice(0, 20);
 }
+
+// The most the Shop's prompt takes (the contract's SHOP_QUERY_MAX; core imports no contracts).
+export const SHOP_ASK_MAX = 120;
+
+const askWord = (word: string): string =>
+  word
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '')
+    // "Dresses" is "dress", "shoes" is "shoe"; "dress" stays whole.
+    .replace(/(?<=ss|sh|ch|x)es$|(?<!s)s$/, '');
+
+// "Shop this piece" (Shop tab design, 2 Dec): what the Shop's prompt box is filled with for a
+// piece to find, from what the look knows about it — its colour, its name, its category and its
+// brand when there is one — never repeating a word the name already carries ("Dresses" after
+// "Tweed shift dress"), and never the catch-all "Other". Single-spaced, trimmed and held to what
+// the box takes; she sends it as it is or refines it first.
+export function shopAsk(piece: {
+  name: string;
+  colour?: string | null;
+  category?: string | null;
+  brand?: string | null;
+}): string {
+  const words = (text: string | null | undefined) => (text ?? '').split(/\s+/).filter(Boolean);
+  const name = words(piece.name);
+  const carried = new Set(name.map(askWord));
+  const fresh = (text: string | null | undefined) =>
+    words(text).filter((word) => {
+      const key = askWord(word);
+      if (!key || carried.has(key)) return false;
+      carried.add(key);
+      return true;
+    });
+  const colour = fresh(piece.colour);
+  const category = fresh(piece.category === 'Other' ? null : piece.category?.toLowerCase());
+  const brand = fresh(piece.brand);
+  return [...colour, ...name, ...category, ...brand].join(' ').slice(0, SHOP_ASK_MAX).trim();
+}
+
+// The Shop prompt's send (Shop, Wardrobe & Wishlist PRD, 2 Dec, "prompt box"): it turns while a
+// search is out, is the sparkle on an empty box and the arrow once there are words, and is ready
+// only for words not yet sent — so it rests dimmed on the search that stands, comes back to full
+// strength as she edits, and dims again once the answer lands.
+export function shopSend(box: {
+  words: string;
+  asked: string | null;
+  searching: boolean;
+  min: number;
+}): { glyph: 'spin' | 'arrow' | 'spark'; ready: boolean } {
+  const words = box.words.trim();
+  if (box.searching) return { glyph: 'spin', ready: false };
+  return {
+    glyph: words ? 'arrow' : 'spark',
+    ready: words.length >= box.min && words !== box.asked,
+  };
+}
+
+// A wish's main action (Shop, Wardrobe & Wishlist PRD, 2 Dec, "When there's no retailer"): it
+// never dead-ends. With a shop link she shops it (whether the shop still sells it is the shop's
+// own page to say: Robes keeps no way to ask, Annie 2 Dec); with none she finds the piece in the
+// Shop. While the Shop is shut there is nothing to find in, so a wish with no link keeps Save to
+// wardrobe as its one button.
+export type WishAction = 'shop' | 'find' | 'save';
+export function wishAction(wish: { link: boolean; shopOpen: boolean }): WishAction {
+  if (wish.link) return 'shop';
+  return wish.shopOpen ? 'find' : 'save';
+}

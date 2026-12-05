@@ -3,11 +3,11 @@
 import { UNRECORDED } from '@robes/analytics';
 import { useApiClient } from '@robes/api-client/react';
 import { auth as copy, you } from '@robes/copy';
-import { signUpFirstName } from '@robes/core/auth';
+import { CODE_RESENT_MS, codeRefusal, signUpFirstName } from '@robes/core/auth';
 import { Button, Field, Heading, Text } from '@robes/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { authClient } from '@/lib/auth-client';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -35,6 +35,13 @@ export function AuthForm({
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A new code asked for from the code step: said so, and the link rests a while (native twin).
+  const [resent, setResent] = useState(false);
+  useEffect(() => {
+    if (!resent) return;
+    const timer = setTimeout(() => setResent(false), CODE_RESENT_MS);
+    return () => clearTimeout(timer);
+  }, [resent]);
   const other = mode === 'sign-in' ? '/auth/sign-up' : '/auth/sign-in';
   const otherHref = next === '/' ? other : `${other}?next=${encodeURIComponent(next)}`;
 
@@ -43,26 +50,50 @@ export function AuthForm({
     if (!EMAIL.test(email.trim())) return setError(copy.invalidEmail);
     setBusy(true);
     setError(null);
-    const { error: sendError } = await authClient.emailOtp.sendVerificationOtp({
-      email: email.trim(),
-      type: 'sign-in',
-    });
-    setBusy(false);
-    if (sendError) return setError(copy.sendFailed);
-    setStep('code');
+    // Better Auth's client throws when a request gets no answer (offline): caught, so the button
+    // never turns for ever (launch audit, 4 Dec). Native twin: features/auth/AuthScreen.tsx.
+    try {
+      const { error: sendError } = await authClient.emailOtp.sendVerificationOtp({
+        email: email.trim(),
+        type: 'sign-in',
+      });
+      if (sendError) return setError(copy.sendFailed);
+      if (step === 'code') {
+        setCode('');
+        setResent(true);
+      } else setStep('code');
+    } catch {
+      setError(copy.unreachable);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function verify(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
-    const { error: signInError } = await authClient.signIn.emailOtp({
-      email: email.trim(),
-      otp: code.trim(),
-    });
+    let signInError: { code?: string } | null | undefined;
+    try {
+      ({ error: signInError } = await authClient.signIn.emailOtp({
+        email: email.trim(),
+        otp: code.trim(),
+      }));
+    } catch {
+      setBusy(false);
+      return setError(copy.unreachable);
+    }
     if (signInError) {
       setBusy(false);
-      return setError(copy.invalidCode);
+      const refusal = codeRefusal(signInError.code);
+      if (refusal !== 'wrong') setCode('');
+      return setError(
+        refusal === 'expired'
+          ? copy.codeExpired
+          : refusal === 'too-many'
+            ? copy.codeTooManyTries
+            : copy.invalidCode,
+      );
     }
     if (mode === 'sign-up' && name.trim()) {
       // She is signed in either way; a name that didn't save is asked again in onboarding.
@@ -80,6 +111,7 @@ export function AuthForm({
   }
 
   function changeEmail() {
+    setResent(false);
     setStep('email');
     setCode('');
     setError(null);
@@ -123,13 +155,19 @@ export function AuthForm({
             {copy.verify}
           </Button>
         </div>
-        <Text size="small" tone="muted" className="text-center">
-          {copy.notArrived.lead}{' '}
-          <button type="button" className={textLink} onClick={() => sendCode()}>
-            {copy.notArrived.link}
-          </button>
-          {copy.notArrived.end}
-        </Text>
+        {resent ? (
+          <Text size="small" tone="muted" className="text-center" role="status">
+            {copy.codeResent}
+          </Text>
+        ) : (
+          <Text size="small" tone="muted" className="text-center">
+            {copy.notArrived.lead}{' '}
+            <button type="button" className={textLink} onClick={() => sendCode()}>
+              {copy.notArrived.link}
+            </button>
+            {copy.notArrived.end}
+          </Text>
+        )}
         <Text size="small" tone="muted" className="text-center">
           {copy.wrongEmail.lead}{' '}
           <button type="button" className={textLink} onClick={changeEmail}>
@@ -169,7 +207,6 @@ export function AuthForm({
             label={copy.firstNameLabel}
             name="firstName"
             autoComplete="given-name"
-            placeholder={copy.firstNamePlaceholder}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />

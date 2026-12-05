@@ -22,14 +22,15 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { DetentSheet } from '@/components/DetentSheet';
 import { CaptureCamera } from '@/features/capture/CaptureCamera';
+import { useAiConsentGate } from '@/features/consent/AiConsent';
 import { SavedTile } from '@/features/looks/LookTiles';
 import { SuggestedRail } from '@/features/looks/SuggestedRail';
 import { errorMessage } from '@/lib/errors';
 import { cutoutUri, renditionUri } from '@/lib/images';
 import { DeletePieceDialog } from './DeletePieceDialog';
-import { NoPhoto, StarButton } from './PieceCard';
+import { NoPhoto } from './PieceCard';
 import { type PieceField, PieceFieldSheet } from './PieceFieldSheet';
-import { PieceHeader } from './PieceHeader';
+import { BarToggle, PieceHeader } from './PieceHeader';
 import { PieceRow, RecordRows, type RecordTab } from './PieceRows';
 import { PieceStyle } from './PieceStyle';
 import { READING_REFRESH_MS, useDeletePiece, usePiecePhoto, useStarPiece } from './pieces';
@@ -49,7 +50,8 @@ const TAB_OF: Record<TabLabel, RecordTab> = {
 // for it and the Hero Rack star, the photograph edge to edge, then PIECE · COLOUR · WEARING over the
 // record's rows. Every fact is a row
 // that opens its own drawer — there is no form, so what the title says and what a row says can
-// never disagree. Delete piece closes the page, asked first (plan R14). Web twin:
+// never disagree. Delete piece ends the page and closes it, asked first (plan R14); the sticky
+// footer is the page's one ink button, Style this piece (piece pages design, 2 Dec). Web twin:
 // app/src/app/(app)/piece/[id]/piece-detail.tsx.
 export function PieceDetail({ id }: { id: string }) {
   const router = useRouter();
@@ -78,6 +80,8 @@ export function PieceDetail({ id }: { id: string }) {
     },
   );
   const [camera, setCamera] = useState(false);
+  // The piece camera waits for her yes to Google Gemini.
+  const consent = useAiConsentGate();
   const [photoFailed, setPhotoFailed] = useState(false);
   const reread = useReread();
   const remove = useDeletePiece();
@@ -123,10 +127,15 @@ export function PieceDetail({ id }: { id: string }) {
         title={ready ? piece.label : reading ? copy.newPiece : piece.label}
         faint={!ready}
         trailing={
-          <StarButton
-            label={piece.label}
+          <BarToggle
+            icon="star"
             on={piece.heroPosition !== null}
-            onToggle={() => star(piece)}
+            label={
+              piece.heroPosition !== null
+                ? copy.card.unstar(piece.label)
+                : copy.card.star(piece.label)
+            }
+            onPress={() => star(piece)}
           />
         }
       />
@@ -147,7 +156,7 @@ export function PieceDetail({ id }: { id: string }) {
           <ChangePhoto
             hasPhoto={piece.image !== null}
             busy={photo.busy}
-            onPress={() => setCamera(true)}
+            onPress={() => consent.gate(() => setCamera(true))}
           />
         </View>
         <View className="gap-5 px-5">
@@ -186,7 +195,8 @@ export function PieceDetail({ id }: { id: string }) {
           <SuggestedRail pieceId={piece.id} />
           {update.isError ? <ErrorText>{errorMessage(update.error)}</ErrorText> : null}
 
-          {/* Delete piece (§7.3, R14): outline, asked first; the Undo toast still follows. */}
+          {/* Delete piece (§7.3, R14; piece pages design, 2 Dec): a quiet outline at the end of the
+              page, never in the footer; asked first, and the Undo toast still follows. */}
           <Button
             variant="outline"
             onPress={() => setConfirm(true)}
@@ -259,9 +269,14 @@ export function PieceDetail({ id }: { id: string }) {
           />
         ) : null}
       </Modal>
-      {/* Style a piece (handoff 24 Nov): once Robes has read it, and never over another sheet. */}
+      {consent.ask}
+      {/* Style a piece (handoff 24 Nov): the footer's button, once Robes has read it; its box never
+          opens over another sheet. */}
       {ready ? (
-        <PieceStyle piece={piece} hidden={field !== null || open !== null || confirm || camera} />
+        <PieceStyle
+          piece={piece}
+          hidden={field !== null || open !== null || confirm || camera || consent.asking}
+        />
       ) : null}
     </View>
   );

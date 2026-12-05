@@ -13,6 +13,7 @@ export function SheetField({
   disabled,
   autoFocus = true,
   hardLimit = true,
+  maxLength = ASK_MAX_CHARS,
   faintHint = false,
   minHeight = 52,
   testID,
@@ -26,6 +27,8 @@ export function SheetField({
   autoFocus?: boolean;
   // The prompt box lets her run past the limit and says so (look prompt PRD P4); the sheets cut.
   hardLimit?: boolean;
+  // The hard limit where it is not the look prompt's (the Shop's search).
+  maxLength?: number;
   // The prompt box's resting line is the lighter `placeholder` grey (redline 14 Nov, pin 9).
   faintHint?: boolean;
   minHeight?: number;
@@ -49,7 +52,7 @@ export function SheetField({
       placeholderTextColor={faint}
       editable={!disabled}
       autoFocus={autoFocus}
-      {...(hardLimit ? { maxLength: ASK_MAX_CHARS } : {})}
+      {...(hardLimit ? { maxLength } : {})}
       returnKeyType="send"
       blurOnSubmit
       onSubmitEditing={onSend}

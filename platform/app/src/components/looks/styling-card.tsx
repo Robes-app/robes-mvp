@@ -39,7 +39,56 @@ export function useTurningPlaceholder(lines: readonly string[], on: boolean): st
 }
 
 // The white of the prompt box and of its closed bar lifts off the look on a soft ink shadow.
-const lift = 'shadow-[0_16px_34px_-14px_color-mix(in_srgb,var(--color-ink)_42%,transparent)]';
+export const promptLift =
+  'shadow-[0_16px_34px_-14px_color-mix(in_srgb,var(--color-ink)_42%,transparent)]';
+
+// The prompt's send: the sparkle on a 32 ink disc in a 44 target (pin 8), at 35% when it can't
+// send; once she has typed, an arrow up, as a message app sends (testers, 1 Dec: the sparkle
+// didn't read as send). The look's prompt and the Shop's share it (Shop, Wardrobe & Wishlist PRD,
+// 2 Dec). Native twin: features/looks/StylingCard.tsx.
+export function PromptSend({
+  label,
+  ready,
+  words,
+  busy = false,
+  onClick,
+  submit = false,
+  testId,
+}: {
+  label: string;
+  ready: boolean;
+  // She has typed: the arrow, not the sparkle.
+  words: boolean;
+  // Her words are out (the Shop's search): the disc turns at full strength and takes no send.
+  busy?: boolean;
+  onClick?: () => void;
+  // Inside a form, it sends the form.
+  submit?: boolean;
+  testId: string;
+}) {
+  return (
+    <button
+      type={submit ? 'submit' : 'button'}
+      aria-label={label}
+      title={label}
+      aria-disabled={!ready}
+      onClick={onClick}
+      data-testid={testId}
+      className={`relative flex size-8 shrink-0 items-center justify-center rounded-pill bg-ink text-bg after:absolute after:-inset-1.5 after:content-[''] ${
+        ready ? '' : busy ? 'cursor-default' : 'cursor-default opacity-35'
+      } ${focus}`}
+    >
+      {busy ? (
+        <span
+          aria-hidden
+          className="size-3.5 animate-spin rounded-pill border-[1.5px] border-bg border-t-transparent motion-reduce:animate-none"
+        />
+      ) : (
+        <Icon name={words ? 'send' : 'looks'} size={16} />
+      )}
+    </button>
+  );
+}
 
 // The prompt box (look prompt PRD P1–P8, S1, D1; redline 14 Nov pins 1, 5, 8, 9, 11): white on
 // the fine rule and nothing but the sources and the field. Before there is a conversation it
@@ -149,23 +198,14 @@ export function StylingCard({
       testId="draft-prompt"
     />
   );
-  // The send is the sparkle on ink (pin 8), at 35% when it can't send; once she has typed, an arrow
-  // up, as a message app sends (testers, 1 Dec: the sparkle didn't read as send). Native twin:
-  // features/looks/StylingCard.tsx.
   const sendButton = (
-    <button
-      type="button"
-      aria-label={copy.send}
-      title={copy.send}
-      aria-disabled={!ready}
+    <PromptSend
+      label={copy.send}
+      ready={ready}
+      words={words.length > 0}
       onClick={send}
-      data-testid="prompt-send"
-      className={`relative flex size-8 shrink-0 items-center justify-center rounded-pill bg-ink text-bg after:absolute after:-inset-1.5 after:content-[''] ${
-        ready ? '' : 'cursor-default opacity-35'
-      } ${focus}`}
-    >
-      <Icon name={words ? 'send' : 'looks'} size={16} />
-    </button>
+      testId="prompt-send"
+    />
   );
   const over = tooLong ? (
     <ErrorText size="caption" className="w-full pb-2" data-testid="prompt-too-long">
@@ -319,7 +359,7 @@ export function PromptDock({
         data-testid="prompt-spark"
         className={`relative flex size-14 shrink-0 items-center justify-center rounded-pill ${
           beside ? 'border border-warm-line bg-surface-raised text-ink' : 'bg-ink text-bg'
-        } ${lift} ${focus}`}
+        } ${promptLift} ${focus}`}
       >
         <Icon name="looks" size={20} />
         {dot ? (
@@ -333,7 +373,7 @@ export function PromptDock({
     );
     return beside ? spark : <div className="flex justify-end px-3 pb-3.5">{spark}</div>;
   }
-  const card = `mx-2.5 mb-2.5 flex flex-col rounded-[22px] bg-surface-raised ${lift}`;
+  const card = `mx-2.5 mb-2.5 flex flex-col rounded-[22px] bg-surface-raised ${promptLift}`;
   if (state === 'bar') {
     return (
       <section

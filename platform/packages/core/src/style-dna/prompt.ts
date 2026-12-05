@@ -5,6 +5,7 @@
 
 import { FENCE_RULE, fenceUserText } from '../fence';
 import { paletteLines } from './palette';
+import { STYLE_TYPE_DETAILS, styleTypesOf, type WomenStyleType } from './twin';
 
 const FENCED_MAX = 16_000;
 const fenced = (text: string): string => fenceUserText(text, FENCED_MAX);
@@ -269,8 +270,12 @@ export function styleDnaPromptBlock(
   const ch = obj(dna.color_harmony);
   const sp = obj(dna.silhouette_proportions);
   // Style type: "very me" leads, "sometimes" is a mood (never both for one type).
-  const arch = strs(dna.style_archetypes);
-  const soft = strs(dna.style_archetypes_soft).filter((s) => !arch.includes(s));
+  // Read in her wearer's set (v2): a stored or legacy name from the other set maps to its nearest.
+  const presence = typeof dna.presence === 'string' ? dna.presence : null;
+  const arch = styleTypesOf(strs(dna.style_archetypes), presence);
+  const soft = styleTypesOf(strs(dna.style_archetypes_soft), presence).filter(
+    (s) => !arch.includes(s),
+  );
   const briefLines = styleBriefLines(dna.brief);
   const memLines = memoryLines(dna.memory);
   const brands = strs(dna.brands).slice(0, 20);
@@ -308,6 +313,22 @@ export function styleDnaPromptBlock(
     lines.push(
       `STYLE TYPE — her own placing${typed}${sometimes}. Every look sits in this register — the first types lead, a "sometimes" type is an occasional mood. Her taste leads: where a colour or line note below pulls against it, her taste wins.`,
     );
+    // Each of her styles' pieces, palette and styling rule: a lean, ranked below what she owns,
+    // the day and her kept brief lines (v2). Only her own picks, never a "sometimes" type.
+    const leans = arch.flatMap((t) => {
+      const d = Object.hasOwn(STYLE_TYPE_DETAILS, t)
+        ? STYLE_TYPE_DETAILS[t as WomenStyleType]
+        : null;
+      return d
+        ? [`- ${t}: reaches for ${d.pieces}; palette ${d.palette}; Robes styles it: ${d.styling}.`]
+        : [];
+    });
+    if (leans.length) {
+      lines.push(
+        'HER STYLES, AS A LEAN — draw on these where they suit what she owns and the day; never force a piece or colour in, and step outside them when the look is better for it. They rank below her pieces, the occasion and her brief above.',
+        ...leans,
+      );
+    }
   }
   // Style icons are her declared taste, layered over the photo-verified DNA.
   if (icons.length) {

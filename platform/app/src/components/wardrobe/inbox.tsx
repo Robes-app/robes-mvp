@@ -9,6 +9,7 @@ import { buttonClasses, CardSkeleton, ErrorText, Tabs, Text, useToast } from '@r
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
+import { AiConsentInline, useAiConsent } from '@/components/consent/ai-consent';
 import { errorCopy } from '@/lib/error-copy';
 import { PieceImage } from './piece-image';
 
@@ -61,12 +62,29 @@ function dayOf(iso: string): string {
 }
 
 // FORWARD RECEIPTS TO (PRD rev 3 §7.5): her address, Copy, and what happens next. The address
-// itself is minted and managed under You › Receipts; this card only reads it.
+// itself is minted and managed under You › Receipts; this card only reads it. Robes reads what
+// she forwards with Gemini, so until her yes is on her account (App Store 5.1.2(i)) the box and
+// Agree stand in place of the address.
 function ForwardCard() {
   const toast = useToast();
-  const address = useApi('me.inboxAddress.get');
+  const ai = useAiConsent();
+  const address = useApi('me.inboxAddress.get', undefined, { enabled: ai.agreed });
   const [copied, setCopied] = useState(false);
-  const value = address.data?.address ?? null;
+  const value = ai.agreed ? (address.data?.address ?? null) : null;
+  if (ai.known && !ai.agreed) {
+    return (
+      <section
+        aria-label={rc.forwardTo}
+        className="flex flex-col gap-2 rounded-soft border border-hairline bg-surface-raised px-4 py-3.5"
+        data-testid="receipts-forward"
+      >
+        <span className="font-sans text-[9px] text-accent-warm uppercase tracking-[0.24em]">
+          {rc.forwardTo}
+        </span>
+        <AiConsentInline />
+      </section>
+    );
+  }
   if (!value) return null;
   const parts = splitAddress(value);
   const copyAddress = async () => {

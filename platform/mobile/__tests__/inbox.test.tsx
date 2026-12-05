@@ -4,7 +4,7 @@ import * as Clipboard from 'expo-clipboard';
 import { InboxView } from '../src/features/wardrobe/InboxView';
 import { LinkImport } from '../src/features/wardrobe/LinkImport';
 import { errorReply, mockFetch, renderWithApi } from './support/api';
-import { JOB_ID } from './support/fixtures';
+import { AGREED, JOB_ID } from './support/fixtures';
 import { mockParams, mockRouter } from './support/router';
 
 jest.mock('expo-router', () => jest.requireActual('./support/router').mockRouterModule);
@@ -66,6 +66,7 @@ test('the Inbox tab lists the receipt by retailer; ✓ adds one piece, × discar
       url.includes('state=added') || url.includes('state=discarded')
         ? receipts([])
         : receipts(entry.items),
+    'GET /me/consents': AGREED,
     'GET /me/inbox-address': {
       address: 'annie.k7f3@in.robes.test',
       createdAt: '2026-09-01T00:00:00.000Z',

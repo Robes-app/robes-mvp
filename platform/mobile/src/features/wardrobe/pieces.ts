@@ -168,7 +168,7 @@ export function useDeletePiece(onDeleted?: () => void) {
       queryKeys.route('wardrobe.summary'),
     ],
     onSuccess: () => onDeleted?.(),
-    onError: () => toast.show({ message: copy.addFailed }),
+    onError: () => toast.show({ message: copy.deleteFailed }),
     undo: {
       onAvailable: (handle) =>
         toast.show({

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import * as v5 from './v5';
-import { type AskContext, buildSystem, normaliseAnswer, Output, VERSION } from './v6';
+import {
+  type AskContext,
+  buildSystem,
+  MAX_OUTPUT_TOKENS,
+  normaliseAnswer,
+  Output,
+  VERSION,
+} from './v6';
 
 const ctx: AskContext = {
   gender: 'woman',
@@ -24,6 +31,11 @@ const ctx: AskContext = {
 describe('look-ask v6', () => {
   it('is version 6', () => {
     expect(VERSION).toBe(6);
+  });
+
+  it('leaves room past the 2,384 output tokens that cut two production asks off mid-JSON', () => {
+    expect(MAX_OUTPUT_TOKENS).toBe(6000);
+    expect(MAX_OUTPUT_TOKENS).toBeGreaterThan(v5.MAX_OUTPUT_TOKENS);
   });
 
   it('is v5 with one rule added: a piece drawn wrong is corrected as "styled", never refused', () => {

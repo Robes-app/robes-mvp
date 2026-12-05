@@ -55,6 +55,10 @@ export const ShopItem = z.object({
 });
 export type ShopItem = z.infer<typeof ShopItem>;
 
+// One Shop piece by its catalogue id: its page reads it again, so the price and link are today's.
+export const ShopProductParams = z.object({ id: ShopItem.shape.id });
+export type ShopProductParams = z.infer<typeof ShopProductParams>;
+
 export const ShopResults = z.object({ items: z.array(ShopItem).max(SHOP_RESULTS_MAX) });
 export type ShopResults = z.infer<typeof ShopResults>;
 

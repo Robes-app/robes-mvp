@@ -118,7 +118,7 @@ describe('Dialog and Sheet', () => {
     );
     expect(screen.getByText('Monday')).toHaveClass('type-eyebrow', 'text-accent-warm');
     const row = screen.getByRole('button', { name: 'Take a photo' });
-    expect(row).toHaveClass('min-h-14');
+    expect(row).toHaveClass('min-h-16');
     await userEvent.click(row);
     expect(take).toHaveBeenCalledOnce();
   });

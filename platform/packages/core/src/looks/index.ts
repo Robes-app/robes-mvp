@@ -8,7 +8,7 @@ export * from './capture';
 export * from './draft';
 export * from './dress';
 export * from './images';
-export * from './rack-layout';
+export * from './one-of-each';
 
 export const LOOK_STATUSES = ['suggested', 'draft', 'saved'] as const;
 export type LookStatus = (typeof LOOK_STATUSES)[number];
@@ -675,3 +675,4 @@ export function lookbookCounts(
     n !== undefined && (n > 0 || which === tab) ? { [which]: n } : {};
   return { ...show('saved', saved), ...show('suggested', suggested) };
 }
+export * from './name';

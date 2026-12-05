@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
-import { completeOnboarding } from './helpers';
+import { agreeToAi, completeOnboarding } from './helpers';
 import { latestCodeFor } from './mailpit';
 
 // Needs MinIO with the dev bucket (pnpm services:up && pnpm media:setup) and APP_ENV=dev.
@@ -29,6 +29,8 @@ test('a photo uploads straight to storage and comes back as a signed rendition',
     if (/Content Security Policy|Refused to/i.test(msg.text())) violations.push(msg.text());
   });
   await signIn(page);
+  // The server takes a photo only after her yes to Google Gemini reading it (App Store 5.1.2(i)).
+  await agreeToAi(page.request);
   await page.goto('/dev/upload');
   await page.getByLabel('Photo').setInputFiles(PHOTO);
 

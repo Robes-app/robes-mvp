@@ -2,6 +2,7 @@ import type { Look } from '@robes/contracts';
 import { lookbook } from '@robes/copy';
 import { sheetL1For } from '@robes/core';
 import { foundKeys, type RackRow } from '@robes/core/looks';
+import { shopAsk } from '@robes/core/shop';
 import { Icon, type IconName } from '@robes/icons/native';
 import {
   Button,
@@ -24,6 +25,16 @@ const copy = lookbook.draftLook.capture;
 
 const sheetOf = (row: Pick<RackRow, 'category' | 'categoryL2'>) =>
   (row.categoryL2 && sheetL1For(row.categoryL2)) || row.category;
+
+// What the Shop's box is filled with for a piece to find (Shop this piece): its colour, name,
+// category and brand, as the look knows them.
+export const shopAskOf = (row: RackRow): string =>
+  shopAsk({
+    name: row.name,
+    colour: row.proposal?.color,
+    category: sheetOf(row),
+    brand: row.brand,
+  });
 
 // A found row's action: a 30pt white disc on a fine edge in a 40 × 44 target (Edit look redesign,
 // Piece row states, 1 Dec); the label is its accessible name. `tone` sunk: Looks like your…'s tick.
@@ -182,9 +193,12 @@ export function CaptureRow({
   );
 }
 
-// 03a, the found-piece sheet (Edit look redesign, 1 Dec): over the dimmed look, the piece's crop on
-// a dashed edge, its category, name and brand, then three choices — Add to wardrobe, Add to
-// wishlist, Swap for one of mine. A tap outside or a swipe down closes it with nothing changed.
+// 03a, the found-piece sheet (Edit look redesign, 1 Dec; Piece drawer design, 2 Dec): over the
+// dimmed look, the piece's crop on a dashed edge, "{Category} · to find" and its name, then its
+// choices as 64-high rows — Add to wardrobe, Add to wishlist, Shop this piece (only while the Shop
+// is open: `onShop`), Swap for one of mine. Shop this piece opens the picker as a swap for the
+// row, on SHOP, with the piece described in the box and not yet sent (`shopAskOf`). A tap outside
+// or a swipe down closes it with nothing changed.
 // Web twin: FoundSheet in components/looks/capture-rack.tsx.
 export function FoundSheet({
   row,
@@ -192,6 +206,7 @@ export function FoundSheet({
   onClose,
   onWardrobe,
   onWishlist,
+  onShop,
   onSwap,
 }: {
   row: RackRow | null;
@@ -199,6 +214,8 @@ export function FoundSheet({
   onClose: () => void;
   onWardrobe: (row: RackRow) => void;
   onWishlist: (row: RackRow) => void;
+  // The Shop is open: Shop this piece.
+  onShop?: (row: RackRow) => void;
   onSwap: (row: RackRow) => void;
 }) {
   // The last row stays drawn while the sheet slides away.
@@ -220,7 +237,7 @@ export function FoundSheet({
       {...(shown
         ? {
             title: shown.name,
-            eyebrow: sheetOf(shown),
+            eyebrow: copy.sheet.toFind(sheetOf(shown)),
             media: (
               <View
                 className="overflow-hidden rounded-lg border border-warm-line border-dashed bg-surface-sunk"
@@ -234,6 +251,7 @@ export function FoundSheet({
           }
         : {})}
       eyebrowTone="faint"
+      tallRows
       rows={[
         {
           icon: 'hangerPlus',
@@ -247,6 +265,16 @@ export function FoundSheet({
           onPress: then(onWishlist),
           testID: 'found-wishlist',
         },
+        ...(onShop
+          ? [
+              {
+                icon: 'shop' as const,
+                label: copy.sheet.shop,
+                onPress: then(onShop),
+                testID: 'found-shop',
+              },
+            ]
+          : []),
         { icon: 'wardrobe', label: copy.sheet.swap, onPress: then(onSwap), testID: 'found-swap' },
       ]}
     />
@@ -368,6 +396,34 @@ function FindingRow({
   );
 }
 
+// The loading rows while Robes finds a look's pieces: three bare rows, then one per piece as it is
+// named. Find the pieces in her photograph and a draft from her words both wait on these (Annie,
+// 2 Dec). Web twin: FindingRows in components/looks/capture-rack.tsx.
+export function FindingRows({
+  pieces,
+}: {
+  pieces: readonly { label: string; category: string }[];
+}) {
+  return pieces.length ? (
+    <View className="gap-1.5" accessibilityLiveRegion="polite" testID="finding-rows">
+      {foundKeys(pieces).map(({ key, piece }, i) => (
+        <FindingRow key={key} width="50%" delay={i * 180} piece={piece} />
+      ))}
+    </View>
+  ) : (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      className="gap-1.5"
+      testID="finding-rows"
+    >
+      <FindingRow width="58%" delay={0} />
+      <FindingRow width="44%" delay={180} />
+      <FindingRow width="52%" delay={360} />
+    </View>
+  );
+}
+
 // The Pieces tab of a look from her photograph (Capture PRD 1c.3–1c.6; canvas 1c): the dashed
 // Find the pieces card with "Skip, keep just the photo", the skeleton rows while Robes reads, the
 // rack once it has, and the photo kept when there is nothing left on it. `children` are the rows.
@@ -386,25 +442,7 @@ export function CapturePieces({
     <View className="gap-2.5 pt-2" testID={`capture-rack-${stage}`}>
       <Head {...(stage === 'finding' ? { status: copy.finding } : {})} />
       {stage === 'ask' || stage === 'photo' ? card() : null}
-      {stage === 'finding' ? (
-        capture.finding.length ? (
-          <View className="gap-1.5" accessibilityLiveRegion="polite">
-            {foundKeys(capture.finding).map(({ key, piece }, i) => (
-              <FindingRow key={key} width="50%" delay={i * 180} piece={piece} />
-            ))}
-          </View>
-        ) : (
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            className="gap-1.5"
-          >
-            <FindingRow width="58%" delay={0} />
-            <FindingRow width="44%" delay={180} />
-            <FindingRow width="52%" delay={360} />
-          </View>
-        )
-      ) : null}
+      {stage === 'finding' ? <FindingRows pieces={capture.finding} /> : null}
       {stage === 'failed' ? (
         <>
           <View className="flex-row items-center justify-between gap-3">

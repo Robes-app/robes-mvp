@@ -18,10 +18,15 @@ export interface RenditionKeys {
 // never under any one user's prefix; her asset row only points at them.
 const CATALOG_BASE = /^catalog\/seeds\/[a-z0-9-]{1,40}\/[a-z0-9-]{1,60}$/;
 
-export function catalogRenditionKeys(base: string, manifest: RenditionManifest): RenditionKeys {
+// A seed picture's full-size file, as the image model is shown it.
+export function catalogMasterKey(base: string): string {
   if (!CATALOG_BASE.test(base)) throw new Error('invalid catalog base');
+  return `${base}/master.jpg`;
+}
+
+export function catalogRenditionKeys(base: string, manifest: RenditionManifest): RenditionKeys {
   return {
-    master: `${base}/master.jpg`,
+    master: catalogMasterKey(base),
     renditions: manifest.widths.map((width) => ({
       width,
       avif: `${base}/${width}.avif`,

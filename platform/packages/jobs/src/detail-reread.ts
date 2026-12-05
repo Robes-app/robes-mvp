@@ -1,16 +1,19 @@
 import { AiError, type AiProvider } from '@robes/ai';
 import { FEATURE as ANALYSE_FEATURE } from '@robes/ai/prompts/wardrobe-analyse';
-import { buildUser, FEATURE, Output, SYSTEM, toDetail } from '@robes/ai/prompts/wardrobe-detail';
+import { buildUser, FEATURE, outputFor, SYSTEM, toFill } from '@robes/ai/prompts/wardrobe-detail';
 import { type SystemRepositories, verifiedUserId } from '@robes/db';
 import { mediaKeys } from '@robes/media';
 import type { MediaStorage } from '@robes/media/storage';
 import type { JobLogger } from './logger';
 
-// The one-off re-read of existing wardrobes (cutout brief §8): each piece filed before the read
-// asked for a defining detail has its photograph asked that one question. It is system work, not
-// hers: no quota of hers is charged, it stops at the ceiling it is given and at the photo-read
-// family's daily budget, and what it writes is the detail alone (`addDetail`), never over
-// anything she has answered. It never runs by itself: someone runs the CLI, after the estimate.
+// The one-off re-read of existing wardrobes (cutout brief §8; extended 2 Dec 2026): each piece
+// lacking what the drawing prompts read from its photo (its defining detail, its shape, any
+// colour: pieces filed before the read asked for a detail, pasted from a shop link, or brought
+// over from the legacy app) has its photograph asked for exactly what it lacks. It is system
+// work, not hers: no quota of hers is charged, it stops at the ceiling it is given and at the
+// photo-read family's daily budget, and it only adds where a field is empty (`fill`), never over
+// anything there or anything she has answered. It never runs by itself: someone runs the CLI,
+// after the estimate.
 
 // Photo reads spend the full Flash (vision.analyse).
 const FAMILY = 'gemini-flash';
@@ -27,16 +30,17 @@ export interface DetailRereadDeps {
 export interface DetailEstimate {
   pieces: number;
   users: number;
-  // What one read is priced at, and where the price came from.
+  // What one read is priced at, and where the price came from: this re-read's own calls once it
+  // has 20, else the single-piece photo read's average.
   perPieceMicros: number;
-  basis: 'detail-reads' | 'photo-reads' | 'none';
+  basis: 'reread-reads' | 'photo-reads' | 'none';
   sampled: number;
   totalMicros: number;
 }
 
 // What the run would cost, from the ledger: its own calls so far once there are a few, else the
-// single-piece photo read's average, which sends the same photograph and asks for far more back,
-// so it over-prices rather than under.
+// single-piece photo read's average (wardrobe.analyse), which sends the same photograph and asks
+// for far more back (every field, with the same colour rules), so it over-prices rather than under.
 export async function estimateDetailReread(
   deps: Pick<DetailRereadDeps, 'pieces' | 'ledger'>,
 ): Promise<DetailEstimate> {
@@ -47,7 +51,7 @@ export async function estimateDetailReread(
   ]);
   const from =
     own.calls >= 20
-      ? { basis: 'detail-reads' as const, ...own }
+      ? { basis: 'reread-reads' as const, ...own }
       : reads.calls > 0
         ? { basis: 'photo-reads' as const, ...reads }
         : { basis: 'none' as const, calls: 0, avgMicros: 0 };
@@ -62,6 +66,7 @@ export async function estimateDetailReread(
 
 export interface DetailRereadResult {
   read: number;
+  // Reads that found something to add (a detail, a shape or a colour), and those that found none.
   filed: number;
   plain: number;
   skipped: number;
@@ -111,15 +116,21 @@ export async function runDetailReread(
         out.skipped += 1;
         continue;
       }
+      const need = {
+        detail: piece.needsDetail,
+        shape: piece.needsShape,
+        colour: piece.needsColour,
+      };
       try {
         const { data, usage } = await deps.ai.generateJson({
           feature: FEATURE,
           capability: 'vision.analyse',
           system: SYSTEM,
-          user: buildUser(piece),
+          user: buildUser(piece, need),
           images: [{ mimeType: 'image/jpeg', data: photo }],
-          schema: Output,
-          maxOutputTokens: 400,
+          schema: outputFor(need),
+          // Thinking counts inside the cap; the colour rules ask for five fields more.
+          maxOutputTokens: need.colour ? 1200 : 600,
           temperature: 0,
           signal,
         });
@@ -133,11 +144,17 @@ export async function runDetailReread(
         out.spentMicros += usage.costMicros;
         dearest = Math.max(dearest, usage.costMicros);
         failedInARow = 0;
-        const detail = toDetail(data);
-        const written = await deps.pieces.addDetail(userId, piece.id, detail);
+        // Only what was asked is filed, whatever else the answer holds.
+        const read = toFill(data);
+        const fill = {
+          detail: need.detail ? read.detail : null,
+          shape: need.shape ? read.shape : [],
+          colour: need.colour ? read.colour : null,
+        };
+        const written = await deps.pieces.fill(userId, piece.id, fill, need.detail);
         out.read += 1;
         if (!written) out.skipped += 1;
-        else if (detail) out.filed += 1;
+        else if (fill.detail || fill.shape.length || fill.colour) out.filed += 1;
         else out.plain += 1;
       } catch (err) {
         if (!(err instanceof AiError)) throw err;

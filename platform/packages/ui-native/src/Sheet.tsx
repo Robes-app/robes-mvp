@@ -69,6 +69,8 @@ export interface SheetProps {
   // Felix's choice rows under the question: a 40pt disc with the glyph, a sentence-case label
   // and a ›, 56pt tall between `hairline` rules. Two or three; the sheet asks one question.
   rows?: readonly SheetRow[];
+  // The piece drawer's rows (Shop tab design, 2 Dec): 64 high, the glyph in a 44pt warm disc.
+  tallRows?: boolean;
   // The one sheet header (audit P2, 16 Nov) on a solid sheet: the × disc, the title centred and
   // `done` as a word at the right (Notifications' Clear all, the LookPicker's Done), in place of
   // the handle, the question and the ×; a swipe down on it still closes. `null`: no action.
@@ -211,6 +213,7 @@ export function Sheet({
   head,
   eyebrowTone = 'warm',
   rows,
+  tallRows = false,
   done,
   glass,
 }: SheetProps) {
@@ -457,7 +460,7 @@ export function Sheet({
                 ) : null}
                 {/* A drawer is a layer of its own: its one filled button stands beside the screen's. */}
                 <PrimaryScope>
-                  {rows?.length ? <Rows rows={rows} /> : null}
+                  {rows?.length ? <Rows rows={rows} tall={tallRows} /> : null}
                   {children}
                 </PrimaryScope>
               </Animated.View>
@@ -478,7 +481,7 @@ function Question({ children }: { children: string }) {
   );
 }
 
-function Rows({ rows }: { rows: readonly SheetRow[] }) {
+function Rows({ rows, tall }: { rows: readonly SheetRow[]; tall: boolean }) {
   const ink = useColor('ink');
   const faint = useColor('ink-faint');
   return (
@@ -490,12 +493,18 @@ function Rows({ rows }: { rows: readonly SheetRow[] }) {
           accessibilityLabel={row.label}
           onPress={row.onPress}
           testID={row.testID}
-          style={{ minHeight: 56 }}
-          className="flex-row items-center gap-3.5 border-hairline border-t px-1"
+          style={{ minHeight: tall ? 64 : 56 }}
+          className={cx(
+            'flex-row items-center border-hairline border-t',
+            tall ? 'gap-4' : 'gap-3.5 px-1',
+          )}
         >
           <View
-            className="size-10 items-center justify-center rounded-pill border-rule-mid bg-surface"
-            style={{ borderWidth: FINE_EDGE }}
+            className={cx(
+              'items-center justify-center rounded-pill bg-surface',
+              tall ? 'size-11' : 'size-10 border-rule-mid',
+            )}
+            style={{ borderWidth: tall ? 0 : FINE_EDGE }}
           >
             <Icon name={row.icon} size={17} color={ink} stroke={1.4} />
           </View>

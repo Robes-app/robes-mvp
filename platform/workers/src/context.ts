@@ -35,6 +35,7 @@ import {
   type RunOutcome,
   runJob,
   sendReceiptMail,
+  sendUnreadReceiptMail,
 } from '@robes/jobs';
 import { createLogger } from '@robes/logger';
 import { createMailer, type Mailer } from '@robes/mailer';
@@ -381,7 +382,12 @@ async function createWorkerContext(): Promise<WorkerContext> {
         domain,
         logger,
         ...(requestPhoto ? { requestPhoto } : {}),
-        ...(mail ? { onHeld: async (held) => void (await sendReceiptMail(mail, held)) } : {}),
+        ...(mail
+          ? {
+              onHeld: async (held) => void (await sendReceiptMail(mail, held)),
+              onUnread: async (unread) => void (await sendUnreadReceiptMail(mail, unread)),
+            }
+          : {}),
       };
     },
     async close() {

@@ -46,12 +46,12 @@ test('a day opens its page, and the picker adds several saved looks to it', asyn
   await page.getByRole('link', { name: /^Open Today/ }).click();
   await page.getByTestId('disc-pick').click();
 
-  // The drawer (design 3k) asks what she is wearing today and schedules one or several; the ✓
-  // waits grey until a pick (Front Door PRD rev 3 §4.5).
+  // The drawer (design 3k) asks what she is wearing today and schedules one or several; Done
+  // shows only once a pick changes the day, × closing it until then (Annie, 2 Dec).
   const picker = page.getByRole('dialog').filter({
     has: page.getByRole('heading', { name: 'What are you wearing?' }),
   });
-  await expect(picker.getByTestId('drawer-done')).toBeDisabled();
+  await expect(picker.getByTestId('drawer-done')).toHaveCount(0);
   await picker.getByRole('button', { name: /Office/ }).click();
   await picker.getByRole('button', { name: /Dinner/ }).click();
   // Done, with what it will do as its description (audit P2: one sheet header).
@@ -69,7 +69,7 @@ test('a day opens its page, and the picker adds several saved looks to it', asyn
   // A look already on the day opens ticked as Scheduled; unticking it takes it off.
   await page.getByTestId('disc-pick').click();
   await expect(picker.getByText('Scheduled')).toHaveCount(2);
-  await expect(picker.getByTestId('drawer-done')).toBeDisabled();
+  await expect(picker.getByTestId('drawer-done')).toHaveCount(0);
   await picker.getByRole('button', { name: 'Close' }).click();
   await expect(picker).toBeHidden();
 

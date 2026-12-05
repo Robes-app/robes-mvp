@@ -19,13 +19,21 @@ import {
 } from '@/components/filters/use-wardrobe-filters';
 import { errorCopy } from '@/lib/error-copy';
 import { useReread } from '@/lib/reread';
-import { anyReading } from '@/lib/wardrobe';
+import { anyReading, pieceDetail } from '@/lib/wardrobe';
 import { AddPiecesSheet, useAddPiecesOpen } from './add/add-pieces-sheet';
 import { DeletePieceDialog } from './delete-piece-dialog';
-import { CardRow, type CardStatus, CardTile, cardLines, type RowMeta } from './piece-card';
+import {
+  CardRow,
+  type CardStatus,
+  CardTile,
+  type RowMeta,
+  StarButton,
+  statusLine,
+} from './piece-card';
 import { PieceImage } from './piece-image';
 import { useWardrobeLayout } from './use-layout';
 import { useRemovePiece } from './use-remove-piece';
+import { useStarPiece } from './use-star-piece';
 import { AddCircle, CountRow, WardrobeHeader } from './wardrobe-header';
 
 const PAGE_SIZE = 30;
@@ -45,12 +53,11 @@ function pieceMeta(piece: Piece): RowMeta | null {
     : { text: wardrobe.card.new, label: wardrobe.card.neverWorn };
 }
 
-function pieceStatus(piece: Piece): CardStatus {
+// A row whose piece is not read yet says so under its name.
+function pieceStatus(piece: Piece): CardStatus | null {
   if (piece.status === 'reading') return { text: wardrobe.reading, warm: false };
   if (piece.status === 'failed') return { text: wardrobe.noPieceFound, warm: false, error: true };
-  return piece.wearCount > 0
-    ? { text: wardrobe.card.worn(piece.wearCount), warm: false }
-    : { text: wardrobe.card.neverWorn, warm: true };
+  return null;
 }
 
 // The wardrobe's filter sheet (Front Door PRD rev 3 §7.1a): SEASON and WEAR IT FOR as pills with
@@ -131,7 +138,8 @@ export function WardrobeFilterSheet({
 }
 
 // Wardrobe › Owned (Front Door PRD rev 3 §7): the tabs, the filter row (Filter · All · the category
-// chips with counts), the count row, then 3-up tiles or rows. The native twin is WardrobeView.tsx.
+// chips with counts), the count row, then the tiles, two across on a phone (Shop tab design,
+// 2 Dec), or rows. The native twin is WardrobeView.tsx.
 export function PieceGrid() {
   const client = useApiClient();
   const remove = useRemovePiece();
@@ -280,7 +288,7 @@ export function PieceGrid() {
           className={
             list
               ? 'grid grid-cols-1 gap-[3px] md:grid-cols-[repeat(auto-fill,minmax(360px,1fr))] md:gap-x-3.5'
-              : 'grid grid-cols-3 gap-2 md:grid-cols-4 md:gap-3 lg:grid-cols-6'
+              : 'grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3 lg:grid-cols-6'
           }
         >
           {pieces.map((piece, i) => (
@@ -332,6 +340,7 @@ function PieceCard({
   const href = `/piece/${piece.id}`;
   const status = pieceStatus(piece);
   const reread = useReread();
+  const star = useStarPiece();
   if (layout === 'list') {
     return (
       // The shared piece row (canvas 3b): its wears at the right; the Hero Rack star lives on the
@@ -342,9 +351,9 @@ function PieceCard({
         thumb={<PieceImage piece={piece} sizes="52px" priority={priority} />}
         meta={pieceMeta(piece)}
         lines={
-          piece.status === 'ready' ? null : (
+          !status ? null : (
             <span className="flex items-center gap-2">
-              {cardLines({ piece, status }).status}
+              {statusLine(status)}
               {piece.status === 'failed' ? (
                 // Audit F3: Try again on the row too, above the row's own link.
                 <button
@@ -367,28 +376,40 @@ function PieceCard({
       />
     );
   }
-  // The 3-up tile (PRD §2.4) carries no star: the Hero Rack is set on the piece's page.
+  // The tile (Shop tab design, 2 Dec): her wears on its last line and the Hero Rack star beside
+  // the text, once Robes has read the piece.
   return (
     <CardTile
       piece={piece}
       href={href}
-      status={status}
-      compact
+      detail={pieceDetail(piece)}
       photo={
         <PieceImage
           piece={piece}
           mat
           priority={priority}
-          sizes="(min-width: 1024px) 16vw, (min-width: 768px) 25vw, 33vw"
+          sizes="(min-width: 1024px) 16vw, (min-width: 768px) 25vw, 50vw"
         />
       }
+      {...(piece.status === 'ready'
+        ? {
+            toggle: (
+              <StarButton
+                tile
+                label={piece.label}
+                on={piece.heroPosition !== null}
+                onToggle={() => star.toggle(piece)}
+              />
+            ),
+          }
+        : {})}
     />
   );
 }
 
 function GridSkeleton({ count = 8 }: { count?: number }) {
   return (
-    <ul aria-busy className="grid grid-cols-3 gap-2 md:grid-cols-4">
+    <ul aria-busy className="grid grid-cols-2 gap-2 md:grid-cols-4">
       {SKELETON_SLOTS.slice(0, count).map((slot) => (
         <li key={slot}>
           <CardSkeleton />

@@ -5,7 +5,7 @@ import { ShotCamera } from '../src/features/capture/ShotCamera';
 import { Camera } from '../src/features/wardrobe/Camera';
 import { CAPTURE_MAX, captureSize, downscale } from '../src/features/wardrobe/camera-capture';
 import { nativeAnalytics } from '../src/lib/analytics';
-import { mockFetch, renderWithApi } from './support/api';
+import { errorReply, mockFetch, renderWithApi } from './support/api';
 import { ASSET_ID, JOB_ID } from './support/fixtures';
 import { mockParams, mockRouter } from './support/router';
 
@@ -206,6 +206,52 @@ test('shots accumulate in one sitting: the counter, the strip and REVIEW n follo
     { uri: 'file:///tmp/small.jpg', width: 1200, height: 1600, jobId: JOB_ID },
   ]);
   expect(track.mock.calls).toEqual([['camera_opened'], ['camera_filed', { n: 2 }]]);
+});
+
+// Testers, 2 Dec: four ticks and "4 pieces ready" over a dimmed Review 4 that would not open —
+// the photos were still uploading, one at a time, and nothing said so.
+test('a shot still uploading shows a spinner and says so; Review opens once it lands', async () => {
+  mockFetch(UPLOAD);
+  // The read's start waits until the test lets it through: the photo is still on its way.
+  const real = globalThis.fetch;
+  let release = () => {};
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  globalThis.fetch = jest.fn(async (input: unknown, init?: RequestInit) => {
+    if (String(input).endsWith('/wardrobe/photo-reads')) await held;
+    return real(input as RequestInfo, init);
+  }) as unknown as typeof fetch;
+  await show();
+  await act(async () => {
+    await fireEvent.press(shutter());
+  });
+  await waitFor(() => expect(screen.getByText(copy.uploaded(0, 1))).toBeTruthy());
+  expect(screen.getByTestId('piece-camera-thumb-pending')).toBeTruthy();
+  expect(screen.queryByText(copy.ready(1))).toBeNull();
+  const review = screen.getByRole('button', { name: copy.review(1) });
+  expect(review.props.accessibilityState.disabled).toBe(true);
+
+  await act(async () => release());
+  await waitFor(() => expect(screen.getByText(copy.ready(1))).toBeTruthy());
+  expect(screen.queryByTestId('piece-camera-thumb-pending')).toBeNull();
+  expect(screen.getByText(copy.next)).toBeTruthy();
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: copy.review(1) }).props.accessibilityState.disabled,
+    ).toBe(false),
+  );
+});
+
+test('a shot that could not upload says so on its tile, and Review leaves it out', async () => {
+  mockFetch({ ...UPLOAD, 'POST /wardrobe/photo-reads': errorReply(500, 'internal') });
+  await show();
+  await act(async () => {
+    await fireEvent.press(shutter());
+  });
+  await waitFor(() => expect(screen.getByTestId('piece-camera-thumb-failed')).toBeTruthy());
+  expect(screen.getByRole('button', { name: copy.review(0) })).toBeTruthy();
+  expect(screen.queryByText(copy.ready(1))).toBeNull();
 });
 
 test('several of her photos join the sitting at once', async () => {

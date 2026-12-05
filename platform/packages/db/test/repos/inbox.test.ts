@@ -259,6 +259,97 @@ describe('inbox repo', () => {
     });
   });
 
+  it("files a link's shape and defining detail where the camera read files them", async () => {
+    const id = await held(niall, 'Black elasticated lounge pant');
+    await inboxIntake.queuePhotoReads(niall, id);
+    await inboxIntake.applyPhotoRead(niall, id, 0, {
+      label: 'Black lounge trousers',
+      categoryL2: null,
+      categoryL3: null,
+      color: 'Soft black',
+      colourShade: 'softblack',
+      colourExtra: [],
+      print: null,
+      material: null,
+      shape: ['Wide-leg', 'Elasticated waist'],
+      detail: 'Straight uncuffed hem',
+    });
+    const added = await inbox.decide(niall, id, 'wardrobe', [0]);
+    const piece = await wardrobe.get(niall, added?.filedIds[0] ?? '');
+    expect(piece?.itemDna).toEqual({
+      structural_dna: {
+        silhouette_fit: ['Wide-leg', 'Elasticated waist'],
+        defining_detail: 'Straight uncuffed hem',
+      },
+      detail_read: true,
+    });
+    // A line read before v3 files no shape and no mark, so the re-read still asks its photo.
+    const older = await held(niall, 'Silk shirt');
+    await inboxIntake.queuePhotoReads(niall, older);
+    await inboxIntake.applyPhotoRead(niall, older, 0, {
+      label: 'Silk shirt',
+      categoryL2: null,
+      categoryL3: null,
+      color: null,
+    });
+    const filed = await inbox.decide(niall, older, 'wardrobe', [0]);
+    expect((await wardrobe.get(niall, filed?.filedIds[0] ?? ''))?.itemDna).toEqual({});
+  });
+
+  it('a photo read that lands after she filed the piece adds what the piece has none of', async () => {
+    // Review lets her add a link while its photo is still being read (Michelle, 25 Nov: two
+    // pasted pieces filed with no colour, the read landing on the line after she had added it).
+    const id = await held(niall, 'Lounge pant');
+    await inboxIntake.queuePhotoReads(niall, id);
+    const added = await inbox.decide(niall, id, 'wardrobe', [0]);
+    const pieceId = added?.filedIds[0] ?? '';
+    expect(await wardrobe.get(niall, pieceId)).toMatchObject({ color: null, colourShade: null });
+    const read = {
+      label: 'Black lounge trousers',
+      categoryL2: null,
+      categoryL3: null,
+      color: 'Soft black',
+      colourShade: 'softblack',
+      colourExtra: [],
+      print: null,
+      material: 'cotton',
+      shape: ['Wide-leg'],
+      detail: 'Elasticated waist',
+    };
+    await inboxIntake.applyPhotoRead(niall, id, 0, read);
+    const piece = await wardrobe.get(niall, pieceId);
+    expect(piece).toMatchObject({ colourShade: 'softblack', material: 'cotton' });
+    expect(piece?.color).toBeTruthy();
+    expect(piece?.itemDna).toMatchObject({
+      structural_dna: { silhouette_fit: ['Wide-leg'], defining_detail: 'Elasticated waist' },
+      detail_read: true,
+    });
+
+    // What she set on the piece meanwhile is never written over.
+    const mine = await held(niall, 'Wool coat');
+    await inboxIntake.queuePhotoReads(niall, mine);
+    const filed = await inbox.decide(niall, mine, 'wardrobe', [0]);
+    const coatId = filed?.filedIds[0] ?? '';
+    await wardrobe.update(niall, coatId, { colourShade: 'camel', material: 'wool' });
+    await wardrobe.setDetail(niall, coatId, 'Bold lapel');
+    await inboxIntake.applyPhotoRead(niall, mine, 0, read);
+    const coat = await wardrobe.get(niall, coatId);
+    expect(coat).toMatchObject({ colourShade: 'camel', material: 'wool' });
+    expect(coat?.itemDna).toMatchObject({
+      structural_dna: { silhouette_fit: ['Wide-leg'], defining_detail: 'Bold lapel' },
+      detail_hers: true,
+    });
+
+    // A wish filed from a line is never touched by it.
+    const wish = await held(niall, 'Loafers');
+    await inboxIntake.queuePhotoReads(niall, wish);
+    const wished = await inbox.decide(niall, wish, 'wishlist', [0]);
+    await inboxIntake.applyPhotoRead(niall, wish, 0, read);
+    expect(await wishlist.get(niall, wished?.filedIds[0] ?? '')).toMatchObject({
+      colourShade: null,
+    });
+  });
+
   it("reads a line's fields whichever app wrote them", () => {
     // Rows carried over from beta keep its snake_case keys.
     const beta = { label: 'Pink bustier top', size: ' L ', category_l2: 'Tops', color: 'Pink' };

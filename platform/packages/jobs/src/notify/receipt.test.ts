@@ -1,7 +1,7 @@
 import { verifyUnsub } from '@robes/emails';
 import { createMemoryMailer } from '@robes/mailer';
 import { describe, expect, it, vi } from 'vitest';
-import { sendReceiptMail } from './receipt';
+import { sendReceiptMail, sendUnreadReceiptMail } from './receipt';
 
 const NIALL = '11111111-1111-4111-8111-111111111111';
 const held = { userId: NIALL as never, inboxId: 'inbox-1', retailer: 'Sézane', count: 2 };
@@ -56,5 +56,28 @@ describe('sendReceiptMail', () => {
     };
     await expect(sendReceiptMail(failing, held)).rejects.toThrow('down');
     expect(notifier.release).toHaveBeenCalledWith(NIALL, 'receipt', 'inbox-1');
+  });
+});
+
+describe('sendUnreadReceiptMail', () => {
+  const unread = { userId: NIALL as never, providerId: 'ses:m-1' };
+
+  it('tells her once per forwarded mail why it is unread, and where to agree', async () => {
+    const { deps, mailer, notifier } = setup();
+    expect(await sendUnreadReceiptMail(deps, unread)).toBe(true);
+    const [mail] = mailer.sent;
+    expect(mail?.subject).toBe('Robes hasn’t read your receipt.');
+    expect(mail?.text).toContain('Google Gemini');
+    expect(mail?.text).toContain('https://app.test/you/receipts?from=email');
+    expect(mail?.headers?.['List-Unsubscribe']).toBeDefined();
+    expect(notifier.claim).toHaveBeenCalledWith(NIALL, 'receipt', 'unread:ses:m-1');
+    notifier.claim.mockResolvedValue(false);
+    expect(await sendUnreadReceiptMail(deps, unread)).toBe(false);
+  });
+
+  it('respects the receipts preference', async () => {
+    const off = setup({ receipts: false });
+    expect(await sendUnreadReceiptMail(off.deps, unread)).toBe(false);
+    expect(off.mailer.sent).toEqual([]);
   });
 });

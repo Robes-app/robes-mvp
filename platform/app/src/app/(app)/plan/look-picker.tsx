@@ -120,14 +120,19 @@ export function LookPicker({
       title={eyebrow}
       open={open}
       onOpenChange={(o) => (o ? undefined : onClose())}
-      // Done, with what it will do ("Schedule 2 Looks") as its hint (audit P2); twin of LookPicker.
-      done={{
-        label: copy.drawer.done,
-        ...(cta.ready ? { hint: cta.label } : {}),
-        onClick: () => void apply(),
-        disabled: !cta.ready || saving,
-        testId: 'drawer-done',
-      }}
+      // Done, with what it will do ("Schedule 2 Looks") as its hint (audit P2), only once her picks
+      // change the day (Annie, 2 Dec); until then × closes it. Twin of LookPicker.
+      done={
+        cta.ready
+          ? {
+              label: copy.drawer.done,
+              hint: cta.label,
+              onClick: () => void apply(),
+              disabled: saving,
+              testId: 'drawer-done',
+            }
+          : null
+      }
     >
       {!looks.data ? (
         <div aria-busy className="grid grid-cols-2 gap-2.5">

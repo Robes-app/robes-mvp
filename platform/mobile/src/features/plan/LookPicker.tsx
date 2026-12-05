@@ -135,14 +135,19 @@ export function LookPicker({
       open={open}
       onClose={onClose}
       title={eyebrow}
-      // × · the day · Done: faint until her picks change the day, then ink (PRD §4.5); what it will
-      // do ("Schedule 2 Looks") is its hint, too long to stand beside the title (audit P2).
-      done={{
-        label: copy.drawer.done,
-        ...(cta.ready ? { hint: cta.label } : {}),
-        onPress: () => void apply(),
-        disabled: !cta.ready || saving,
-      }}
+      // × · the day · Done: Done shows only once her picks change the day (Annie, 2 Dec: a faint
+      // Done did nothing; until then × closes the sheet). What it will do ("Schedule 2 Looks") is
+      // its hint, too long to stand beside the title (audit P2).
+      done={
+        cta.ready
+          ? {
+              label: copy.drawer.done,
+              hint: cta.label,
+              onPress: () => void apply(),
+              disabled: saving,
+            }
+          : null
+      }
       // iOS's own sheet at two heights: half the screen, pulled up to full; the grid scrolls.
       testID="look-picker"
     >

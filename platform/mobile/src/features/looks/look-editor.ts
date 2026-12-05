@@ -7,8 +7,6 @@ import {
   pieceRow,
   rackFromLook,
   rackUpdate,
-  type ShopItem,
-  shopRow,
   swapForWish,
   type Wish,
   wishRow,
@@ -168,9 +166,11 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       await inFlight.current;
       const input = note === undefined ? {} : { note };
       // A look Robes framed redraws its frame, until she dresses it on her model (`shot`): from
-      // then on the picture in front is hers, and only it is redrawn (Annie, 1 Dec).
+      // then on the picture in front is hers, and only it is redrawn (Annie, 1 Dec). A draft is
+      // always drawn on her model, as Dress your model draws it: one picture, right the first
+      // time, and no Dress your model once it is saved (Annie, 2 Dec).
       const { status } =
-        look.frame || (look.setId && !look.shot)
+        look.status !== 'draft' && (look.frame || (look.setId && !look.shot))
           ? await api.call('looks.frame', { params: { id: look.id }, input })
           : await api.call('looks.renderOnModel', { params: { id: look.id }, input });
       await queryClient.invalidateQueries({
@@ -248,12 +248,9 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     // Everything she picked at once lands as ONE change: one write, one picture. Added one by
     // one, each add rebuilt the rack she opened the picker on and the last pick replaced the
     // others (21 Nov: three pieces picked, one on the look). A wish from the WISHLIST tab (PRD
-    // rev 3 §4.6) is a proposal row already hers to find, so Save files nothing twice.
-    addAll: (
-      pieces: readonly Piece[],
-      wishes: readonly Wish[] = [],
-      shop: readonly ShopItem[] = [],
-    ) => {
+    // rev 3 §4.6), or one a tick on the SHOP tab just filed, is a proposal row already hers to
+    // find, so Save files nothing twice.
+    addAll: (pieces: readonly Piece[], wishes: readonly Wish[] = []) => {
       const rows = [...rack.rows];
       for (const piece of pieces) {
         if (rows.some((r) => r.pieceId === piece.id)) continue;
@@ -264,13 +261,6 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
         if (rows.some((r) => r.proposal?.wishlistItemId === wish.id)) continue;
         nativeAnalytics.track('look_piece_added', { surface: look.status, cat: wish.category });
         rows.push(wishRow(wish));
-      }
-      // A Shop piece (look prompt PRD H7) is a piece to find; one already on the rack, by its
-      // shop's page, is not added twice.
-      for (const item of shop) {
-        if (rows.some((r) => r.proposal?.url === item.url)) continue;
-        nativeAnalytics.track('look_piece_added', { surface: look.status, cat: item.category });
-        rows.push(shopRow(item));
       }
       if (rows.length !== rack.rows.length) change({ ...rack, rows });
     },

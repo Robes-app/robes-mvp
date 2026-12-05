@@ -33,6 +33,13 @@ test('the sparkle styles a draft around her piece, saved back to the piece', asy
   await page.goto(`/piece/${id}`);
 
   // The bar: the piece as its chip, both sources on, the placeholder; × and the scrim close it.
+  // Style this piece is the footer's one ink button; Delete piece ends the page, outside it
+  // (OwnedPiece, 2 Dec).
+  await expect(
+    page.getByTestId('piece-footer').getByRole('button', { name: 'Style this piece' }),
+  ).toBeVisible();
+  await expect(page.getByTestId('delete-piece')).toBeVisible();
+  await expect(page.getByTestId('piece-footer').getByTestId('delete-piece')).toHaveCount(0);
   const sparkle = page.getByRole('button', { name: 'Style this piece' });
   await sparkle.click();
   await expect(sparkle).toHaveCount(0);

@@ -5,12 +5,11 @@ import { Icon } from '@robes/icons/native';
 import { fonts, maxFontSizeMultiplier, Pill, Skeleton, Text, useColor } from '@robes/ui-native';
 import type { ReactNode } from 'react';
 import { FlatList, Pressable, Text as RNText, ScrollView, TextInput, View } from 'react-native';
-import { Photo } from './PieceCard';
+import { CardTile, type TileDetail } from './PieceCard';
 
 const copy = diary.flyout;
 
-// What the grid draws: a piece of hers, or a wish (the Add Pieces picker's WISHLIST tab) with
-// its price as the line under the name.
+// What the grid draws: a piece of hers, or a wish (the Add Pieces picker's WISHLIST tab).
 export interface GridItem {
   id: string;
   label: string;
@@ -20,7 +19,6 @@ export interface GridItem {
   brand?: string | null;
   color?: string | null;
   image: PieceImage | null;
-  meta?: string | null;
 }
 
 const inCategory = (p: GridItem, c: string) => sheetCategoryOf(p) === c || p.category === c;
@@ -35,6 +33,8 @@ export function WardrobeGrid<T extends GridItem>({
   picked,
   onToggle,
   pickLabel = copy.pick,
+  detail,
+  toggle,
   query,
   onQuery,
   category,
@@ -49,6 +49,9 @@ export function WardrobeGrid<T extends GridItem>({
   onToggle: (piece: T) => void;
   // What a reader hears on a tile ("Include Silk scarf").
   pickLabel?: (label: string) => string;
+  // The tile's last line (her piece's wears, a wish's price) and its toggle (the star, the heart).
+  detail: (piece: T) => TileDetail;
+  toggle?: (piece: T) => ReactNode;
   query: string;
   onQuery: (q: string) => void;
   category: string | null;
@@ -122,9 +125,8 @@ export function WardrobeGrid<T extends GridItem>({
       </ScrollView>
       {!pieces ? (
         <View className="flex-row gap-2.5" accessibilityState={{ busy: true }}>
-          <Skeleton width="31%" aspectRatio={3 / 4} />
-          <Skeleton width="31%" aspectRatio={3 / 4} />
-          <Skeleton width="31%" aspectRatio={3 / 4} />
+          <Skeleton width="48%" aspectRatio={3 / 4} />
+          <Skeleton width="48%" aspectRatio={3 / 4} />
         </View>
       ) : (
         // A list, so only the rows on screen are drawn: a wardrobe of hundreds stays quick
@@ -132,18 +134,18 @@ export function WardrobeGrid<T extends GridItem>({
         <FlatList<Cell<T>>
           data={onSnap ? [SNAP, ...shown] : shown}
           keyExtractor={(c) => (c === SNAP ? 'snap' : c.id)}
-          numColumns={3}
-          initialNumToRender={12}
+          numColumns={2}
+          initialNumToRender={8}
           windowSize={7}
           style={grow ? { flex: 1 } : { flexShrink: 1 }}
-          className="-mx-1.5"
+          className="-mx-1"
           contentContainerClassName="pb-4"
           keyboardShouldPersistTaps="handled"
           accessibilityLabel={copy.eyebrow}
           {...(empty ? { ListEmptyComponent: <>{empty}</> } : {})}
           renderItem={({ item: c }) =>
             c === SNAP ? (
-              <View style={{ width: '33.333%' }} className="mb-3 gap-1.5 px-1.5">
+              <View style={{ width: '50%', padding: 4 }} className="gap-1.5">
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={copy.photograph}
@@ -165,11 +167,16 @@ export function WardrobeGrid<T extends GridItem>({
                 </Text>
               </View>
             ) : (
-              <PieceCell
-                piece={c}
-                ticked={on(c)}
-                label={pickLabel(c.label)}
-                onToggle={() => onToggle(c)}
+              <CardTile
+                piece={{ ...c, categoryL2: c.categoryL2 ?? null, brand: c.brand ?? null }}
+                detail={detail(c)}
+                toggle={toggle?.(c)}
+                pick={{
+                  on: on(c),
+                  label: pickLabel(c.label),
+                  onToggle: () => onToggle(c),
+                  testID: `flyout-piece-${c.id}`,
+                }}
               />
             )
           }
@@ -181,58 +188,3 @@ export function WardrobeGrid<T extends GridItem>({
 
 const SNAP = 'snap' as const;
 type Cell<T> = T | typeof SNAP;
-
-// One piece in the grid: the whole piece on a 3:4 white mat with its tick disc, then its name.
-function PieceCell({
-  piece,
-  ticked,
-  label,
-  onToggle,
-}: {
-  piece: GridItem;
-  ticked: boolean;
-  label: string;
-  onToggle: () => void;
-}) {
-  const ink = useColor('ink');
-  return (
-    <View style={{ width: '33.333%' }} className="mb-3 gap-1.5 px-1.5">
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityLabel={label}
-        accessibilityState={{ checked: ticked }}
-        onPress={onToggle}
-        className={`overflow-hidden rounded-input border ${
-          ticked ? 'border-selected-line' : 'border-hairline'
-        }`}
-        testID={`flyout-piece-${piece.id}`}
-      >
-        {/* The whole piece on a 3:4 white mat; no photo is the hanger and one still being made the
-            shimmer, as on the Wardrobe (never a blank tile). */}
-        <Photo piece={piece} width={160} aspect="3:4" fit="contain" />
-        <View
-          className={`absolute top-1.5 right-1.5 size-5 items-center justify-center rounded-pill border ${
-            ticked
-              ? 'border-selected-line bg-selected'
-              : 'border-surface-raised bg-surface-raised/70'
-          }`}
-        >
-          {ticked ? <Icon name="check" size={11} color={ink} /> : null}
-        </View>
-      </Pressable>
-      <Text
-        size="small"
-        numberOfLines={piece.meta ? 1 : 2}
-        className="font-display"
-        style={{ lineHeight: 16 }}
-      >
-        {piece.label}
-      </Text>
-      {piece.meta ? (
-        <Text size="caption" tone="muted" numberOfLines={1}>
-          {piece.meta}
-        </Text>
-      ) : null}
-    </View>
-  );
-}

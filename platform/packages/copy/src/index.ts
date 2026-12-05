@@ -44,7 +44,6 @@ export const auth = {
   // Sign in and sign up (design "Sign in and sign up", 18 Nov): two screens, one email code.
   signUpTitle: 'Create your account.',
   firstNameLabel: 'First name (optional)',
-  firstNamePlaceholder: 'Isabel',
   toSignUp: { lead: 'New to Robes?', link: 'Create an account' },
   toSignIn: { lead: 'Already have an account?', link: 'Sign in' },
   // The code screen's two ways out, as sentences with a link each.
@@ -62,7 +61,12 @@ export const auth = {
   socialFailed: 'Robes couldn’t sign you in. Try again.',
   invalidEmail: 'That email doesn’t look quite right.',
   invalidCode: 'That code didn’t match. Check it and try again.',
+  codeExpired: 'That code has expired. Send a new one below.',
+  codeTooManyTries: 'Too many tries with that code. Send a new one below.',
+  codeResent: 'A new code is on its way.',
   sendFailed: 'Robes couldn’t send a code just now. Try again in a moment.',
+  // The request never reached Robes (no signal, a dropped connection).
+  unreachable: 'Robes couldn’t connect. Check your connection and try again.',
   signOut: 'Sign out',
   legal: {
     lead: 'By continuing you agree to the',
@@ -308,6 +312,16 @@ export const consent = {
   sharingLabel: 'Share my looks with Robes',
   sharingHint:
     'What you ask for and what Robes styles, with your facts, so the looks keep improving.',
+  // Her yes to Google Gemini reading what she adds (App Store 5.1.2(i), 4 Dec 2026): a box she
+  // ticks herself, asked once before her first photo goes up (an onboarding photo step, else the
+  // first photo door she opens), kept on her account and its own switch in You › Your data.
+  aiAgree: 'I agree to Robes using Google Gemini to read my photos, receipts and sizes.',
+  aiPrivacy: 'Privacy',
+  aiAskTitle: 'Before your first photo.',
+  aiAskGo: 'Agree',
+  aiLabel: 'Read by Google Gemini',
+  aiHint:
+    'Your photos, receipts and sizes, so Robes can file and style them. Off, nothing new is read.',
   saving: 'Saving…',
   saved: 'Saved.',
   back: 'Back to Today',
@@ -985,6 +999,14 @@ export const notify = {
       `Robes read ${count === 1 ? 'one piece' : `${count} pieces`} out of it. Untick anything that went back and the rest file straight to your wardrobe.`,
     cta: (count: number): string => (count === 1 ? 'Review it' : 'Review them'),
     notice: 'You’re getting this because you forwarded a receipt to your Robes address.',
+  },
+  // A receipt forwarded before her yes to Google Gemini reading it (App Store 5.1.2(i)): left
+  // unread, and she is told why and where to say yes.
+  receiptUnread: {
+    subject: 'Robes hasn’t read your receipt.',
+    heading: 'Your receipt is unread.',
+    body: 'Robes reads receipts with Google Gemini, and only once you agree. Agree in Robes, then forward it again.',
+    cta: 'Agree in Robes',
   },
   lookWaiting: {
     subject: 'She’d wear it.',

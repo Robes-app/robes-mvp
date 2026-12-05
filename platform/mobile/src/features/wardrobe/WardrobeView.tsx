@@ -20,7 +20,15 @@ import { usePullRefresh } from '@/lib/pull-refresh';
 import { AddPiecesSheet } from './add/AddPiecesSheet';
 import { DeletePieceDialog } from './DeletePieceDialog';
 import { useWardrobeLayout } from './layout';
-import { CardRow, type CardStatus, HeldTile, type RowMeta, Status } from './PieceCard';
+import {
+  CardRow,
+  type CardStatus,
+  HeldTile,
+  PieceStar,
+  pieceDetail,
+  type RowMeta,
+  Status,
+} from './PieceCard';
 import { useDeletePiece, usePieces } from './pieces';
 import { useReread } from './reread';
 import { HeaderRow, SearchRow, type Segment } from './WardrobeHeader';
@@ -36,12 +44,10 @@ function pieceMeta(piece: Piece): RowMeta | null {
     : { text: copy.card.new, label: copy.card.neverWorn };
 }
 
+// A row's line while its piece is not ready yet.
 function pieceStatus(piece: Piece): CardStatus {
-  if (piece.status === 'reading') return { text: copy.reading, warm: false };
-  if (piece.status === 'failed') return { text: copy.noPieceFound, warm: false, error: true };
-  return piece.wearCount > 0
-    ? { text: copy.card.worn(piece.wearCount), warm: false }
-    : { text: copy.card.neverWorn, warm: true };
+  if (piece.status === 'reading') return { text: copy.reading };
+  return { text: copy.noPieceFound, error: true };
 }
 
 // The wardrobe's filter sheet (Front Door PRD rev 3 §7.1a): SEASON and WEAR IT FOR as pills with
@@ -229,9 +235,8 @@ function Pieces({ onAdd }: { onAdd: () => void }) {
         key={layout}
         data={shown}
         keyExtractor={(p) => p.id}
-        numColumns={grid ? 3 : 1}
-        {...(grid ? { columnWrapperClassName: 'gap-2' } : {})}
-        contentContainerClassName={grid ? 'gap-2 px-5 pb-8' : 'gap-[3px] px-5 pb-8'}
+        numColumns={grid ? 2 : 1}
+        contentContainerClassName={grid ? 'px-4 pb-8' : 'gap-[3px] px-5 pb-8'}
         ListHeaderComponent={
           <SearchRow
             placeholder={copy.search.pieces}
@@ -245,15 +250,16 @@ function Pieces({ onAdd }: { onAdd: () => void }) {
         renderItem={({ item }) => {
           const open = () => router.push(`/piece/${item.id}`);
           return grid ? (
+            // The one tile (Piece card design, 2 Dec): its star is a favourite, once it is read.
             <HeldTile
               piece={item}
-              status={pieceStatus(item)}
+              detail={pieceDetail(item)}
               onOpen={open}
               onDelete={() => setAsking(item.id)}
+              {...(item.status === 'ready' ? { toggle: <PieceStar piece={item} /> } : {})}
             />
           ) : (
-            // The shared piece row (canvas 3b): its wears at the right; the Hero Rack star lives on
-            // the piece's page now (Annie, 9 Nov).
+            // The shared piece row (canvas 3b): its wears at the right; a row carries no star.
             <CardRow
               piece={item}
               meta={pieceMeta(item)}

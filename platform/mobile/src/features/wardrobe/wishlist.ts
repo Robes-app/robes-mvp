@@ -4,6 +4,7 @@ import { wardrobe as copy, errors } from '@robes/copy';
 import { useToast } from '@robes/ui-native';
 import { type InfiniteData, useInfiniteQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
+import { type ShopWishMap, shopWishesKey, shopWishesNext } from '@/features/shop/shop-wishes';
 
 const PAGE = 60;
 export const wishesKey = [...queryKeys.route('wishlist.list'), 'infinite'] as const;
@@ -58,6 +59,16 @@ export function useRemoveWish() {
   return useUndoableMutation('wishlist.delete', {
     optimistic: ({ params }) => [
       { queryKey: wishesKey, update: (old) => withoutWish(old, params.id) },
+      // A wish saved from the Shop this session: its heart there empties with it (and fills again
+      // on Undo).
+      {
+        queryKey: shopWishesKey,
+        update: (old) =>
+          shopWishesNext((old as ShopWishMap | undefined) ?? {}, {
+            type: 'wishGone',
+            wishId: params.id,
+          }),
+      },
     ],
     invalidate: () => [queryKeys.route('wishlist.list')],
     onError: () => toast.show({ message: errors.internal }),

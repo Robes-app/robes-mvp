@@ -3,6 +3,7 @@ import { pieceName } from '@robes/core/inbox';
 import { sql } from 'kysely';
 import type { Db } from '../client';
 import type { UserId } from '../ids';
+import { fillRead, type PieceFill } from './piece-fill';
 import { usageRepo } from './usage';
 import { wardrobeRepo } from './wardrobe';
 import { wishlistRepo } from './wishlist';
@@ -40,6 +41,10 @@ export interface InboxItem {
   colourExtra?: string[];
   print?: string | null;
   material?: string | null;
+  // The shape and defining detail the photo read filed (receipt-photo v3), for the piece's
+  // item_dna.structural_dna. A line read before v3 carries neither.
+  shape?: string[];
+  detail?: string | null;
   // Decided on its own (Front Door PRD rev 3 §7.5): added as a piece or wish (`filedId`), or
   // discarded. Unset is waiting in the Inbox.
   state?: InboxItemState;
@@ -76,6 +81,30 @@ export function lineFields(item: InboxItem): {
     categoryL2: text(raw.categoryL2 ?? raw.category_l2, 80),
     categoryL3: text(raw.categoryL3 ?? raw.category_l3, 80),
     color: text(raw.color, 40),
+  };
+}
+
+// A line's shape and detail, as a piece's photo read files them.
+function readShape(item: InboxItem): PieceFill {
+  return { shape: item.shape ?? [], detail: item.detail ?? null };
+}
+
+// Everything a line's photo read found, for a piece already filed from it.
+function landed(item: InboxItem): PieceFill {
+  const shade = item.colourShade ?? shadeByName(item.color)?.id ?? null;
+  const color = lineFields(item).color;
+  return {
+    ...readShape(item),
+    colour:
+      shade && color
+        ? {
+            color,
+            colourShade: shade,
+            colourExtra: item.colourExtra ?? [],
+            print: item.print ?? null,
+          }
+        : null,
+    material: item.material ?? null,
   };
 }
 
@@ -231,6 +260,8 @@ export function inboxRepo(db: Db) {
               acquiredVia: row.source === 'receipt' ? 'receipt' : 'url',
             });
             filedId = piece.id;
+            // The read's shape and detail go where the camera read files them.
+            if (item.shape) await fillRead(trx, userId, piece.id, readShape(item), ['detail_read']);
           } else {
             const wish = await wishlistRepo(trx).create(userId, {
               label,
@@ -280,6 +311,20 @@ export function inboxIntakeRepo(db: Db) {
         .where('revokedAt', 'is', null)
         .executeTakeFirst();
       return row?.userId as UserId | undefined;
+    },
+
+    // Her latest answer to Google Gemini reading what she sends (`ai_processing`): a receipt is read
+    // only on a yes (App Store 5.1.2(i)).
+    async readsAllowed(userId: UserId): Promise<boolean> {
+      const row = await db
+        .selectFrom('consents')
+        .select('granted')
+        .where('userId', '=', userId)
+        .where('kind', '=', 'ai_processing')
+        .orderBy('createdAt', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return row?.granted === true;
     },
 
     async hasProvider(providerId: string): Promise<boolean> {
@@ -477,6 +522,8 @@ export function inboxIntakeRepo(db: Db) {
         colourExtra?: string[];
         print?: string | null;
         material?: string | null;
+        shape?: string[];
+        detail?: string | null;
       } | null,
       opts: { keepPhoto?: boolean } = {},
     ): Promise<boolean> {
@@ -504,6 +551,7 @@ export function inboxIntakeRepo(db: Db) {
               print: read.print ?? item.print ?? null,
               // A composition the shop states outranks what a photo suggests.
               material: item.material ?? read.material ?? null,
+              ...(read.shape ? { shape: read.shape, detail: read.detail ?? null } : {}),
               photo: 'read',
             }
           : opts.keepPhoto
@@ -511,6 +559,18 @@ export function inboxIntakeRepo(db: Db) {
             : // shortcut: the unused photo's asset (a shop's product shot, never her own photo)
               // stays in storage until her account is deleted; nothing reads or shows it.
               { ...item, imageAssetId: null, photo: 'none' };
+        // A read that lands after she filed the piece (Review files a link while its photo is
+        // still being read) adds to the piece what it has nothing of, and writes over nothing.
+        const filed = items[index];
+        if (read && filed && itemState(filed) === 'added' && filed.filedId) {
+          await fillRead(
+            trx,
+            userId,
+            filed.filedId,
+            landed(filed),
+            filed.shape ? ['detail_read'] : [],
+          );
+        }
         await trx
           .updateTable('wardrobeInbox')
           .set({ items: JSON.stringify(items) })

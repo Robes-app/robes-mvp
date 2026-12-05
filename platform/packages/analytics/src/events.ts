@@ -2,6 +2,7 @@ import { JOB_KINDS, LEGACY_CATEGORIES } from '@robes/core';
 import { ADD_DESTINATIONS } from '@robes/core/add-flow';
 import { HOME_STEPS } from '@robes/core/home';
 import { ASK_REASONS, DOCK_STATES, LOOK_STATUSES } from '@robes/core/looks';
+import { STYLE_TYPE_NAMES } from '@robes/core/style-dna';
 import { z } from 'zod';
 
 // One catalogue for web, native and server (infrastructure.md §9). Props are ids, counts, booleans
@@ -23,6 +24,9 @@ const askIntent = z.enum(['swap', 'back', 'rule', 'styled', 'clarify', 'draft', 
 // has sent on the look this session (0 for the first look).
 const dockState = z.enum(DOCK_STATES);
 const changeN = count;
+// A style type by its stored name (an enum of both sets, never free text), and where she picked it.
+const styleType = z.enum(STYLE_TYPE_NAMES as [string, ...string[]]);
+const styleSurface = z.enum(['onboarding', 'style_dna']);
 
 export const EVENTS = {
   // A page is shown (web, after consent).
@@ -56,8 +60,15 @@ export const EVENTS = {
   onboarding_captured: z
     .object({ step: z.enum(['looks', 'pieces', 'twin', 'outfit']), n: count })
     .strict(),
-  // Get started: how many styles, brands and colours she marked; never which.
+  // Get started: how many styles, brands and colours she marked; never which (which styles she
+  // holds is read from style_type_toggled).
   onboarding_answered: z.object({ styles: count, brands: count, colours: count }).strict(),
+  // A heart on a style card: which style, on or off, and how many she holds after the tap.
+  style_type_toggled: z
+    .object({ surface: styleSurface, style: styleType, on: z.boolean(), count })
+    .strict(),
+  // A fourth style tapped while she holds three: blocked.
+  style_type_cap_hit: z.object({ surface: styleSurface, style: styleType }).strict(),
 
   // Add pieces: the in-app camera opens.
   camera_opened: none,
@@ -94,9 +105,17 @@ export const EVENTS = {
   shop_opened: z.object({ from: z.enum(['wish', 'piece_to_find', 'shop']) }).strict(),
   // The Shop (look prompt PRD M): a search came back, a piece was hearted, pieces were added to a
   // look. Where and how many; never her words, the piece or the shop.
-  shop_searched: z.object({ surface: z.enum(['wardrobe', 'picker']), results: count }).strict(),
-  shop_wishlisted: z.object({ surface: z.enum(['wardrobe', 'picker']) }).strict(),
+  // `swap` and `add` name the picker's two uses (Shop, Wardrobe & Wishlist PRD, 2 Dec: prompts
+  // sent from Shop, Swap and Add pieces are counted apart); `picker` is what older builds send.
+  shop_searched: z
+    .object({ surface: z.enum(['wardrobe', 'picker', 'swap', 'add']), results: count })
+    .strict(),
+  shop_wishlisted: z.object({ surface: z.enum(['wardrobe', 'picker', 'swap', 'add']) }).strict(),
   shop_pieces_added: z.object({ count }).strict(),
+  // A starter pill under the Shop's prompt was tapped; never which.
+  shop_starter_tapped: z.object({}).strict(),
+  // A wish became a piece she owns, from its page's Save to wardrobe.
+  wish_saved_to_wardrobe: z.object({}).strict(),
   // The wardrobe sheet opens to swap a piece or add one.
   swap_drawer_opened: z.object({ mode: z.enum(['swap', 'add', 'match']) }).strict(),
   // The look editor: a piece is swapped in (`surface` is the look's state).

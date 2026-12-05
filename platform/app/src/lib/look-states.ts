@@ -233,17 +233,27 @@ export function useLookSet(setId: string, opts: { waiting: boolean } = { waiting
 }
 
 // The look prompt: one ask in flight; the edit comes back as the job's output.
-export function useLookAsk(lookId: string, onAnswer: (result: LookAskResult) => void) {
+// `onFailed`: the ask never answered (it could not start, or its job failed). The toast says so
+// and the caller puts her words back in the box. Twin: native features/looks/look-states.ts.
+export function useLookAsk(
+  lookId: string,
+  onAnswer: (result: LookAskResult) => void,
+  onFailed?: () => void,
+) {
   const toast = useToast();
   const [jobId, setJobId] = useState<string | null>(null);
+  const fail = () => {
+    toast({ message: copy.prompt.failed });
+    onFailed?.();
+  };
   const start = useApiMutation('looks.ask', {
     onSuccess: ({ jobId: id }) => setJobId(id),
-    onError: () => toast({ message: copy.prompt.failed }),
+    onError: fail,
   });
   useJobDone(jobId, (job) => {
     setJobId(null);
     if (job.status === 'succeeded' && job.output?.ask) onAnswer(job.output.ask);
-    else toast({ message: copy.prompt.failed });
+    else fail();
   });
   return {
     send: (input: LookAskInput) => start.mutate({ params: { id: lookId }, input }),
