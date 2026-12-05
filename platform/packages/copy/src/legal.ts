@@ -19,7 +19,7 @@ export interface LegalDoc {
   contactLead: string;
 }
 
-const lastUpdated = 'Last updated 3 December 2026.';
+const lastUpdated = 'Last updated 5 December 2026.';
 
 const terms: LegalDoc = {
   title: 'Terms of use',
@@ -123,9 +123,13 @@ const privacy: LegalDoc = {
           'The waitlist form is checked by Cloudflare Turnstile to keep out bots.',
           'How the app is used is measured in PostHog, on European servers, only if you agree.',
           'If you turn on Share my looks with Robes, what you ask for and what Robes styles is also stored in PostHog, on European servers.',
-          'When you search the Shop, or Robes finds new pieces for a look, our servers send Channel3, Inc. in the United States the words searched for, who the pieces are for, a price limit drawn from your budget, your country and currency, and the names of the brands you listed. Never your name, email or account. The Shop’s pictures load from Channel3’s servers, which see your IP address, and a shop link you open goes through Channel3, which records the visit and any purchase.',
         ],
-        'Where a service is outside the EU, or run by a company based outside it — Google Gemini, Vercel, Cloudflare, Expo and Channel3 — the transfer is covered by the European Commission’s Standard Contractual Clauses, or by the EU–US Data Privacy Framework where the provider is certified under it.',
+        'Where a service is outside the EU, or run by a company based outside it — Google Gemini, Vercel, Cloudflare and Expo — the transfer is covered by the European Commission’s Standard Contractual Clauses, or by the EU–US Data Privacy Framework where the provider is certified under it.',
+        // Channel3 is not our processor: its DPA (2 Nov 2026) excludes search queries ("Query Data"),
+        // which it keeps, trains on and shows to merchants, and it is the controller of its own click
+        // data (privacy policy, 14 Oct 2026). So it is a recipient under its own policy, outside the
+        // list above and the transfer sentence (Annie, 5 Dec 2026; docs/data-inventory.md).
+        'The Shop works differently. When you search it, or Robes finds new pieces for a look, our servers send Channel3, Inc. in the United States the words searched for, who the pieces are for, a price limit drawn from your budget, your country and currency, and the names of the brands you listed. Never your name, email or account. Channel3 decides how it uses these, under its own privacy policy at channel3.ai/privacy: it may use them to improve its service and train its models, and show them to the retailers whose pieces appear, saying they came from Robes but never who you are. The Shop’s pictures load from Channel3’s servers, which see your IP address, and a shop link you open goes through Channel3, which records the visit, any purchase and your approximate location.',
       ],
     },
     {
