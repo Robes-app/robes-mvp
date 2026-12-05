@@ -109,6 +109,12 @@ export function ShopPiece({ id }: { id: string }) {
           <Text style={{ fontFamily: fonts.displayRegular, fontSize: 22, lineHeight: 24 }}>
             {formatPrice(item.price, item.currency) ?? ''}
           </Text>
+          <Text
+            className="text-ink-faint"
+            style={{ fontFamily: fonts.sansRegular, fontSize: 10, lineHeight: 14 }}
+          >
+            {copy.note}
+          </Text>
         </View>
       </ScrollView>
       <PieceFooter>

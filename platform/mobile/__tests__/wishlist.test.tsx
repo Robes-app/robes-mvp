@@ -133,7 +133,7 @@ test('a wish reads as the rack card: Category · Brand, its price and "Not yours
 // A wish's page (canvas 3b, PRD rev 3 §7.3; piece pages design, 2 Dec): the piece's anatomy with
 // Brand and Shop, WEARING with its rows waiting for their data. The footer's button is the way to
 // the shop, beside the sparkle; Save to wardrobe is the outline at the end of the page (PRD, 2 Dec).
-// No Delete piece and no "I bought this".
+// No Delete piece and no "I bought this"; what Robes may earn stands beside the shop link.
 test('a wish opens its page: Shop at the retailer in the footer, a note saves, Save to wardrobe promotes at once', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   const calls = mockFetch({
@@ -154,7 +154,7 @@ test('a wish opens its page: Shop at the retailer in the footer, a note saves, S
   ).toBeTruthy();
   expect(screen.queryByTestId('delete-piece')).toBeNull();
   expect(screen.queryByText('I bought this')).toBeNull();
-  expect(screen.queryByText(/may earn/)).toBeNull();
+  expect(screen.getByTestId('wish-shop-note')).toHaveTextContent(wardrobe.shop.note);
   // The bar's heart is full; the footer holds the one button and the sparkle.
   expect(screen.getByTestId('wish-heart').props.accessibilityState).toEqual(
     expect.objectContaining({ selected: true }),

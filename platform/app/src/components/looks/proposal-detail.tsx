@@ -95,6 +95,9 @@ export function ProposalDetail({ lookId, pieceKey }: { lookId: string; pieceKey:
               {copy.piece.openShop}
             </a>
           ) : null}
+          {proposal.url ? (
+            <p className="font-sans text-[10px] text-ink-faint leading-[1.4]">{copy.shop.note}</p>
+          ) : null}
         </div>
         <div className="flex min-w-0 flex-col gap-3">
           {wish.isError ? <ErrorText>{errorCopy(wish.error)}</ErrorText> : null}

@@ -670,7 +670,7 @@ test('Shop this piece opens the swap picker on SHOP, the box filled and not yet 
   await fireEvent.press(screen.getByTestId('shop-send'));
   expect(await screen.findByText('Flare leggings')).toBeTruthy();
   expect(calls.find((c) => c.path.endsWith('/shop/search'))?.url).toContain('q=Black+leggings');
-  expect(screen.queryByText(/may earn/)).toBeNull();
+  expect(screen.queryByText(wardrobe.shop.note)).toBeNull();
 });
 
 // Decision 2: a tick files the piece to her wishlist at the tick and picks that wish; a swap takes

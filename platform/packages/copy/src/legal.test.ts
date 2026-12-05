@@ -4,7 +4,7 @@ import { legal } from './legal';
 
 describe('legal docs', () => {
   it('carries the date the text was last updated', () => {
-    expect(legal.lastUpdated).toContain('2 December 2026');
+    expect(legal.lastUpdated).toContain('3 December 2026');
   });
 
   it.each(Object.entries(legal.docs))('%s has real sections, not the placeholder', (_, doc) => {
@@ -41,11 +41,13 @@ describe('legal docs', () => {
     expect(t).toContain('Your likeness, your terms');
   });
 
-  // Annie, 2 Dec: commission is disclosed in the terms, not under each shop link.
-  it('discloses commission through Channel3 in the terms', () => {
+  // Commission is explained in the terms (and said beside each shop link); Channel3 is named in
+  // both documents as a recipient (Annie, 3 Dec).
+  it('discloses commission through Channel3 in the terms, and Channel3 in the privacy notice', () => {
     const t = JSON.stringify(legal.docs.terms);
     expect(t).toContain('Shopping and commission');
-    expect(t).toContain('Channel3');
+    expect(t).toContain('Channel3, Inc.');
+    expect(JSON.stringify(legal.docs.privacy)).toContain('Channel3, Inc.');
     expect(t).toContain('may earn a commission');
     expect(t).toContain('We are not the seller');
   });
