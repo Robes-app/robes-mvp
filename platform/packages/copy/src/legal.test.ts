@@ -4,7 +4,7 @@ import { legal } from './legal';
 
 describe('legal docs', () => {
   it('carries the date the text was last updated', () => {
-    expect(legal.lastUpdated).toContain('3 December 2026');
+    expect(legal.lastUpdated).toContain('5 December 2026');
   });
 
   it.each(Object.entries(legal.docs))('%s has real sections, not the placeholder', (_, doc) => {
@@ -50,6 +50,23 @@ describe('legal docs', () => {
     expect(JSON.stringify(legal.docs.privacy)).toContain('Channel3, Inc.');
     expect(t).toContain('may earn a commission');
     expect(t).toContain('We are not the seller');
+  });
+
+  // Channel3's DPA leaves out search queries and its own click data, so it is not our processor and
+  // its transfers are not ours to cover (Annie, 5 Dec 2026).
+  it('treats Channel3 as a recipient under its own policy, not a processor under our clauses', () => {
+    const how = legal.docs.privacy.sections.find((s) => s.heading === 'How it’s used');
+    if (!how) throw new Error('missing How it’s used');
+    const flat = how.body.flat();
+    const transfers = flat.find((b) => b.includes('Standard Contractual Clauses'));
+    expect(transfers).toBeDefined();
+    expect(transfers).not.toContain('Channel3');
+    const processors = how.body.find((b) => Array.isArray(b)) as readonly string[];
+    expect(processors.some((b) => b.includes('Channel3'))).toBe(false);
+    const shop = flat.find((b) => b.includes('Channel3, Inc.'));
+    expect(shop).toContain('its own privacy policy');
+    expect(shop).toContain('train its models');
+    expect(shop).toContain('retailers whose pieces appear');
   });
 
   it('states retention, the legal basis, transfers and the regulator', () => {
