@@ -5,6 +5,7 @@ import { fonts, useColor } from '@robes/ui-native';
 import { Redirect, usePathname } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import type { ImageSourcePropType } from 'react-native';
+import { GateErrorScreen } from '@/components/GateErrorScreen';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { AnalyticsSetup } from '@/lib/analytics';
 import { LocationSetup } from '@/lib/location';
@@ -50,6 +51,7 @@ export default function TabsLayout() {
   const badgeColour = owned === 0 ? alert : ink;
 
   if (gate.state === 'loading') return <LoadingScreen />;
+  if (gate.state === 'error') return <GateErrorScreen error={gate.error} onRetry={gate.retry} />;
   // A tab opened by a link while signed out comes back after sign-in (audit F6).
   if (gate.state === 'signed-out')
     return (

@@ -6,6 +6,7 @@ import { Image } from 'expo-image';
 import { type ReactNode, useRef, useState } from 'react';
 import { Pressable, Text as RNText, View } from 'react-native';
 import { type CameraShot, ShotCamera, type ShotCameraCopy } from '@/features/capture/ShotCamera';
+import { useAiConsentStep } from '@/features/consent/AiConsent';
 import { FirstRunFrame } from '@/features/home/FirstRunFrame';
 import { useInvalidateLooks } from '@/features/looks/look-states';
 import { REVIEW_MAX } from '@/features/wardrobe/add/flow';
@@ -37,15 +38,6 @@ const cameraCopy = (mode: CaptureMode): ShotCameraCopy => {
     already: copy.already,
   };
 };
-
-// Who reads the photo she is about to choose, above the step's one action (App Store 5.1.2(i)).
-export function PhotosNote() {
-  return (
-    <Text size="caption" tone="muted" className="text-center">
-      {copy.photosNote}
-    </Text>
-  );
-}
 
 // A quiet text link under the step's one action (R-S2): Skip, Add more.
 export function QuietLink({
@@ -101,6 +93,7 @@ export function CaptureStep({
   // every look twice.
   const savingNow = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const ai = useAiConsentStep();
   const c = copy[mode];
 
   // Save N: nothing is a look or a piece before this tap (rule: a look is saved only when she
@@ -199,11 +192,12 @@ export function CaptureStep({
       footer={
         <>
           {error ? <ErrorText>{error}</ErrorText> : null}
-          <PhotosNote />
+          {ai.box}
           <Button
             variant="primary"
-            onPress={() => setView('camera')}
-            loading={saving}
+            onPress={() => ai.start(() => setView('camera'))}
+            loading={saving || ai.saving}
+            disabled={ai.blocked}
             testID="onboarding-capture"
           >
             {mode === 'looks' ? copy.looks.choose : copy.pieces.add}

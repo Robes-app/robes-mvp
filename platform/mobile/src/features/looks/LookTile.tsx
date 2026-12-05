@@ -178,8 +178,9 @@ export function LookTile({
               className="text-ink"
               style={{
                 fontFamily: italic ? fonts.displayItalic : fonts.display,
-                fontSize: dashed ? 18 : 20,
-                lineHeight: dashed ? 22 : 23,
+                // Small enough for Robes' names to read whole, two tiles across (Annie, 3 Dec).
+                fontSize: dashed ? 15 : 16,
+                lineHeight: dashed ? 19 : 20,
               }}
             >
               {title}

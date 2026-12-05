@@ -28,7 +28,13 @@ const { saveLook, isUnnamedHandBuilt, requestFrame } = await import('./look-stat
 const { frameKey } = await import('@robes/core/looks');
 // biome-ignore lint/suspicious/noExplicitAny: a test id
 const USER = 'u1' as any;
-const draft = { status: 'draft', nameProvisional: true, source: 'manual', setId: null };
+const draft = {
+  status: 'draft',
+  name: 'A new look',
+  nameProvisional: true,
+  source: 'manual',
+  setId: null,
+};
 
 describe('saving an unnamed look', () => {
   beforeEach(() => {
@@ -60,6 +66,18 @@ describe('saving an unnamed look', () => {
     expect(isUnnamedHandBuilt({ ...draft, setId: 's1' })).toBe(false);
     expect(isUnnamedHandBuilt({ ...draft, status: 'suggested' })).toBe(false);
     expect(isUnnamedHandBuilt({ ...draft, nameProvisional: false })).toBe(false);
+  });
+
+  // Annie, 3 Dec: "Graphic tee, styled" became the date on save.
+  it('keeps the name Robes gave a hand-built draft', async () => {
+    repos.looks.get.mockResolvedValue({ ...draft, name: 'Graphic tee, styled' });
+    await saveLook(USER, 'l1', {});
+    expect(repos.looks.save).toHaveBeenLastCalledWith(USER, 'l1', {
+      name: undefined,
+      datedName: undefined,
+    });
+    expect(isUnnamedHandBuilt({ ...draft, name: 'Graphic tee, styled' })).toBe(false);
+    expect(isUnnamedHandBuilt({ ...draft, source: 'capture' })).toBe(true);
   });
 
   it('is not_found for a look that is not hers', async () => {

@@ -7,6 +7,7 @@ import type { UploadDeps } from './uploads';
 
 export const uploadDeps: UploadDeps = {
   assets: repos.assets,
+  consents: repos.consents,
   storage: mediaStorage,
   delivery: mediaDelivery,
   // Deployed: the S3 ObjectCreated event drives RenditionFn, so completing only verifies the object.

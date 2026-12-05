@@ -58,6 +58,9 @@ export const Field = forwardRef<TextInputInstance, FieldProps>(function Field(
             fontFamily: variant === 'underline' ? fonts.display : fonts.sans,
             textAlignVertical: multiline ? 'top' : 'center',
           },
+          // iOS clips a one-line input's descenders (g, y, p) under a line height taller than its
+          // font, as text-base's 24 is (launch audit, 4 Dec): one line takes the font's own.
+          multiline ? null : { lineHeight: undefined },
           style,
         ]}
       />

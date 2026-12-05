@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type APIRequestContext, expect, test } from '@playwright/test';
-import { isolateClientIp, signIn } from './helpers';
+import { agreeToAi, isolateClientIp, signIn } from './helpers';
 
 // Upload → batch → rendition → wardrobe_analyse job → filed piece, entirely on the local stack
 // (MinIO + Postgres + the offline AI fake when GEMINI_API_KEY is unset).
@@ -12,6 +12,7 @@ test.beforeEach(async ({ context }) => isolateClientIp(context));
 test('a batch of photos becomes filed pieces', async ({ page }) => {
   await signIn(page);
   const api = page.request;
+  await agreeToAi(api);
 
   const upload = await api.post('/api/v1/uploads', {
     data: { kind: 'wardrobe', contentType: 'image/jpeg', bytes: PHOTO.length },
@@ -104,6 +105,7 @@ test('her in-season heroes lead the wardrobe', async ({ page }) => {
 });
 
 async function upload(api: APIRequestContext): Promise<string> {
+  await agreeToAi(api);
   const res = await api.post('/api/v1/uploads', {
     data: { kind: 'wardrobe', contentType: 'image/jpeg', bytes: PHOTO.length },
   });

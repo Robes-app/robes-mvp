@@ -229,6 +229,16 @@ describe('a switch of gender (25 Nov)', () => {
       bustBand: 46,
       chestCm: null,
     });
+    // Without her yes to Google Gemini reading her sizes, none reaches a prompt; her age band is
+    // Style DNA and stays.
+    expect(factsFor({ ...hers, ageBand: '35_44' }, 'woman', false)).toMatchObject({
+      heightCm: null,
+      sizeUk: null,
+      bustBand: null,
+      waistCm: null,
+      shoeUk: null,
+      ageBand: '35_44',
+    });
     // The rows and the facts kept are one list.
     for (const presence of ['woman', 'man'] as const) {
       const shown = factRows({ ...CLEARED_FACTS }, {}, presence).map((r) => r.field);

@@ -1,8 +1,11 @@
 'use client';
 
-import { wardrobe } from '@robes/copy';
+import { consent, wardrobe } from '@robes/copy';
+import { Button, Heading } from '@robes/ui';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { useAiConsentStep } from '@/components/consent/ai-consent';
+import { PinnedAction } from '@/components/pinned-action';
 import { useHideBack } from '@/components/shell/app-shell';
 import {
   type AddDestination,
@@ -33,6 +36,9 @@ export function AddFlow({ to }: { to: AddDestination }) {
   const device = useRef<HTMLInputElement>(null);
   // Review has its own × beside its title; the top bar's back pill would be a second way out.
   useHideBack(stage === 'review');
+  // Reached by its address (the Create sheet, a link), the camera waits for her yes to Gemini
+  // before her first photo (App Store 5.1.2(i)): the box and Agree stand in its place.
+  const ai = useAiConsentStep();
 
   function addFiles(files: File[]) {
     const photos = files.filter(isPhoto).slice(0, REVIEW_MAX);
@@ -46,6 +52,30 @@ export function AddFlow({ to }: { to: AddDestination }) {
     session.reset();
     setStage('camera');
   }
+
+  if (ai.box) {
+    return (
+      <div className="mx-auto flex w-full max-w-md flex-col gap-5">
+        <Heading level={1} size="lg">
+          {consent.aiAskTitle}
+        </Heading>
+        {ai.box}
+        <PinnedAction>
+          <Button
+            variant="primary"
+            block
+            loading={ai.saving}
+            disabled={ai.blocked}
+            onClick={() => ai.start(() => undefined)}
+          >
+            {consent.aiAskGo}
+          </Button>
+        </PinnedAction>
+      </div>
+    );
+  }
+  // Her consents are still on their way: the camera waits rather than open before the answer.
+  if (ai.blocked) return null;
 
   return (
     <>

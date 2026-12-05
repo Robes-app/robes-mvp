@@ -1,6 +1,7 @@
 import { wardrobe } from '@robes/copy';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { Linking } from 'react-native';
+import { shopWishesKey } from '../src/features/shop/shop-wishes';
 import { WishDetail } from '../src/features/wardrobe/WishDetail';
 import { WishlistView } from '../src/features/wardrobe/WishlistView';
 import { mockFetch, renderWithApi } from './support/api';
@@ -179,6 +180,21 @@ test('a wish opens its page: Shop at the retailer in the footer, a note saves, S
       params: { id: PIECE_ID },
     }),
   );
+});
+
+// Saved from the Shop this session, then saved to her wardrobe: the Shop forgets the wish, so the
+// same piece there never opens a wish that is gone (Annie, 3 Dec: "Robes couldn't find that").
+test('Save to wardrobe makes the Shop forget the wish', async () => {
+  mockFetch({
+    [`GET /wishlist/items/${WISH_ID}`]: wish,
+    [`POST /wishlist/items/${WISH_ID}/promote`]: piece({ label: wish.label }),
+    'GET /wishlist/items': { items: [], nextCursor: null },
+  });
+  const { queryClient } = await renderWithApi(<WishDetail id={WISH_ID} />);
+  queryClient.setQueryData(shopWishesKey, { 'prod-heels': wish, 'prod-other': null });
+  await fireEvent.press(await screen.findByTestId('wish-to-wardrobe'));
+  await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+  expect(queryClient.getQueryData(shopWishesKey)).toEqual({ 'prod-other': null });
 });
 
 test('a wish’s WEARING tab: New, and its rows drawn but waiting for their data', async () => {

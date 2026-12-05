@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
-import { declineConsent, isolateClientIp, signIn } from './helpers';
+import { agreeToAi, answerAiAsk, declineConsent, isolateClientIp, signIn } from './helpers';
 
 // Several pieces from one photograph (legacy 2026-10-13), read by the offline fake: a cream
 // tee and black leggings she doesn't own, and white running shoes matched to the pair she has.
@@ -20,6 +20,7 @@ async function ownShoes(api: APIRequestContext): Promise<string> {
 }
 
 async function readPhoto(api: APIRequestContext, kind = 'wardrobe') {
+  await agreeToAi(api);
   const upload = await api.post('/api/v1/uploads', {
     data: { kind, contentType: 'image/jpeg', bytes: PHOTO.length },
   });
@@ -115,6 +116,9 @@ test('several pieces reviewed together, then added at once (Capture PRD 3c)', as
     .getByRole('dialog', { name: 'Add pieces to Wardrobe' })
     .getByTestId('add-sheet-photo')
     .click();
+  // Her first photo: the sheet gives way to the yes to Gemini, then the camera (App Store 5.1.2(i)).
+  await expect(page.getByRole('dialog', { name: 'Add pieces to Wardrobe' })).toHaveCount(0);
+  await answerAiAsk(page);
   await expect(page).toHaveURL(/\/wardrobe\/camera\?to=wardrobe$/);
   await fromCameraRoll(page);
   // The list: one row per piece Robes found, under "3 pieces".
@@ -163,6 +167,11 @@ test('removing rows: the list, then the one piece, then back to the camera', asy
   await signIn(page);
   await declineConsent(page);
   await page.goto('/wardrobe/camera');
+  // Reached by its address, the camera waits for her yes to Gemini: the box, then Agree.
+  await expect(page.getByTestId('piece-camera')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Agree' })).toBeDisabled();
+  await page.getByRole('checkbox', { name: /Google Gemini/ }).check();
+  await page.getByRole('button', { name: 'Agree' }).click();
   await fromCameraRoll(page);
   const rows = page.getByTestId('review-row');
   await expect(rows).toHaveCount(3, { timeout: 30_000 });
@@ -187,6 +196,7 @@ test('removing rows: the list, then the one piece, then back to the camera', asy
 
 test('a photo can go to the wishlist instead', async ({ page }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   await page.goto('/wardrobe/camera?to=wishlist');
   await fromCameraRoll(page);
@@ -243,6 +253,7 @@ test('what her phone lifted cuts a piece out of the photo; the rest keep their r
   await signIn(page);
   await declineConsent(page);
   const api = page.request;
+  await agreeToAi(api);
 
   const upload = await api.post('/api/v1/uploads', {
     data: { kind: 'wardrobe', contentType: 'image/jpeg', bytes: PHOTO.length },

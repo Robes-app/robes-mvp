@@ -16,6 +16,8 @@ type Answers = Partial<Record<keyof Consents, boolean>>;
 export function useConsents(): {
   consents: Consents | undefined;
   give: (answers: Answers, options?: { wait?: boolean }) => void;
+  // Saves and settles once the server has it: true on success. For a yes a door waits on.
+  confirm: (answers: Answers) => Promise<boolean>;
   saving: boolean;
   error: unknown;
 } {
@@ -35,6 +37,11 @@ export function useConsents(): {
       }
       update.mutate({ input: { source: CONSENT_SOURCE, consents: answers } });
     },
+    confirm: (answers) =>
+      update.mutateAsync({ input: { source: CONSENT_SOURCE, consents: answers } }).then(
+        () => true,
+        () => false,
+      ),
     saving: update.isPending,
     error: update.isError ? update.error : null,
   };

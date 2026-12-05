@@ -19,6 +19,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { AiConsentInline } from '@/features/consent/AiConsent';
 import { errorMessage } from '@/lib/errors';
 import { renditionUri } from '@/lib/images';
 import { usePullRefresh } from '@/lib/pull-refresh';
@@ -69,7 +70,8 @@ function dayOf(iso: string): string {
 }
 
 // FORWARD RECEIPTS TO (PRD rev 3 §7.5): her address, Copy, and what happens next. The address
-// itself is minted and managed under You › Receipts; this card only reads it.
+// itself is minted and managed under You › Receipts; this card only reads it, and shows it once
+// her yes to Google Gemini is on her account (a receipt forwarded before it is dropped unread).
 function ForwardCard() {
   const toast = useToast();
   const address = useApi('me.inboxAddress.get');
@@ -97,29 +99,31 @@ function ForwardCard() {
       >
         {rc.forwardTo}
       </Text>
-      <View className="flex-row flex-wrap items-center justify-between gap-2">
-        <View className="min-w-0 flex-1">
-          <Text numberOfLines={1} style={{ fontFamily: fonts.sans }}>
-            {parts.local}
-          </Text>
-          <Text size="small" tone="muted" numberOfLines={1}>
-            {parts.domain}
-          </Text>
+      <AiConsentInline>
+        <View className="flex-row flex-wrap items-center justify-between gap-2">
+          <View className="min-w-0 flex-1">
+            <Text numberOfLines={1} style={{ fontFamily: fonts.sans }}>
+              {parts.local}
+            </Text>
+            <Text size="small" tone="muted" numberOfLines={1}>
+              {parts.domain}
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={copied ? you.receipts.copied : you.receipts.copy}
+            onPress={() => void copyAddress(value)}
+            hitSlop={(MIN_TOUCH - 36) / 2}
+            className="h-9 flex-row items-center rounded-pill border border-rule-mid bg-surface-raised px-4"
+            testID="receipts-copy"
+          >
+            <Text size="caption">{copied ? you.receipts.copied : you.receipts.copy}</Text>
+          </Pressable>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={copied ? you.receipts.copied : you.receipts.copy}
-          onPress={() => void copyAddress(value)}
-          hitSlop={(MIN_TOUCH - 36) / 2}
-          className="h-9 flex-row items-center rounded-pill border border-rule-mid bg-surface-raised px-4"
-          testID="receipts-copy"
-        >
-          <Text size="caption">{copied ? you.receipts.copied : you.receipts.copy}</Text>
-        </Pressable>
-      </View>
-      <Text size="caption" tone="muted">
-        {rc.extracted}
-      </Text>
+        <Text size="caption" tone="muted">
+          {rc.extracted}
+        </Text>
+      </AiConsentInline>
     </View>
   );
 }

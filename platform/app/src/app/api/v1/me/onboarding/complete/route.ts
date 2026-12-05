@@ -8,6 +8,7 @@ import { logger } from '@/server/logger';
 import { ensureRobesModels } from '@/server/model';
 import { onboardingAnswers } from '@/server/onboarding';
 import { route } from '@/server/route';
+import { styleContext } from '@/server/style-types';
 
 export const POST = route({
   auth: 'user',
@@ -15,11 +16,11 @@ export const POST = route({
   output: OnboardingComplete,
   rateLimit: { key: 'me.onboarding', limit: 10, windowSeconds: 60 },
   // Her answers ride the finish (all optional: an older phone build sends none).
-  handler: async ({ user, input }) => {
+  handler: async ({ user, input, req }) => {
     const userId = verifiedUserId(user.id);
     const at = await repos.profiles.completeOnboarding(
       userId,
-      onboardingAnswers(input),
+      onboardingAnswers(input, await styleContext(userId, input, req)),
       input.firstRun,
     );
     if (!at) throw new ApiError('not_found');

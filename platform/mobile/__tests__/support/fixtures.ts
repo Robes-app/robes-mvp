@@ -1,4 +1,4 @@
-import type { Idea, Look, Piece, StyleDna } from '@robes/contracts';
+import type { Consents, Idea, Look, Piece, StyleDna } from '@robes/contracts';
 import { HAIR_SWATCHES, SKIN_SWATCHES } from '@robes/core/avatar';
 
 export const PIECE_ID = '33333333-3333-4333-8333-333333333333';
@@ -8,6 +8,17 @@ export const LOOK_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 export const JOB_ID = '66666666-6666-4666-8666-666666666666';
 
 const NOW = '2026-09-24T10:00:00.000Z';
+
+// Her yes to Google Gemini is on her account: every photo door opens straight away.
+export const AGREED: Consents = {
+  analytics: null,
+  replay: null,
+  marketing_email: null,
+  photo_analysis: null,
+  look_sharing: null,
+  recordings: null,
+  ai_processing: true,
+};
 
 export function piece(overrides: Partial<Piece> = {}): Piece {
   return {

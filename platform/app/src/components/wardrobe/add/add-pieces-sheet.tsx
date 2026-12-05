@@ -6,6 +6,7 @@ import type { AddDestination } from '@robes/core/add-flow';
 import { Button, Field, TileSheet } from '@robes/ui';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { useAiConsent, useAiConsentGate } from '@/components/consent/ai-consent';
 import { cameraHref } from '@/lib/add-flow';
 import { PHOTO_ACCEPT } from '@/lib/upload';
 
@@ -66,6 +67,14 @@ export function AddPiecesSheet({
     close();
     router.push(href);
   };
+  // Her yes to Gemini comes before her first photo or receipt (App Store 5.1.2(i)): until it is
+  // on her account the sheet gives way to the ask, and the door opens on Agree.
+  const consent = useAiConsentGate();
+  const { agreed } = useAiConsent();
+  const door = (open: () => void) => {
+    if (!agreed) close();
+    consent.gate(open);
+  };
   const read = (event?: FormEvent) => {
     event?.preventDefault();
     const trimmed = url.trim();
@@ -91,16 +100,17 @@ export function AddPiecesSheet({
           {
             icon: 'camera',
             label: copy.photo,
-            onClick: () => {
-              if (onPhoto) camera.current?.click();
-              else go(cameraHref(to));
-            },
+            onClick: () =>
+              door(() => {
+                if (onPhoto) camera.current?.click();
+                else go(cameraHref(to));
+              }),
             testId: 'add-sheet-photo',
           },
           {
             icon: 'mail',
             label: copy.fromReceipt,
-            onClick: () => go('/wardrobe/inbox'),
+            onClick: () => door(() => go('/wardrobe/inbox')),
             // A receipt is for pieces she bought: inactive while filing to the Wishlist.
             ...(to === 'wishlist' ? { disabled: true } : receipts ? { badge: receipts } : {}),
             testId: 'add-sheet-receipt',
@@ -145,6 +155,7 @@ export function AddPiecesSheet({
           }}
         />
       ) : null}
+      {consent.ask}
     </>
   );
 }

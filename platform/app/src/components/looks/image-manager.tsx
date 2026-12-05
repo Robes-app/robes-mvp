@@ -17,6 +17,7 @@ import { Icon } from '@robes/icons/web';
 import { Image, useToast } from '@robes/ui';
 import { useEffect, useRef, useState } from 'react';
 import { CaptureCamera } from '@/components/capture/capture-camera';
+import { useAiConsentGate } from '@/components/consent/ai-consent';
 import { errorCopy } from '@/lib/error-copy';
 import { imageSources } from '@/lib/image';
 import { localPreview } from '@/lib/local-previews';
@@ -68,6 +69,8 @@ export function ImageManager({
   const [uploading, setUploading] = useState(false);
   const [camera, setCamera] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Her yes to Gemini comes before the camera opens on her first photo (App Store 5.1.2(i)).
+  const consent = useAiConsentGate();
   const base = lookStack(look);
   const cards = stageCards(base, stage);
   const removable = canRemoveCard(base, stage);
@@ -193,7 +196,7 @@ export function ImageManager({
         })}
         <button
           type="button"
-          onClick={() => setCamera(true)}
+          onClick={() => consent.gate(() => setCamera(true))}
           data-testid="image-card-add"
           className={`flex flex-col items-center justify-center gap-3 border border-border-control border-dashed bg-bg ${cardSize} ${focus}`}
         >
@@ -242,6 +245,7 @@ export function ImageManager({
           }}
         />
       ) : null}
+      {consent.ask}
     </section>
   );
 }

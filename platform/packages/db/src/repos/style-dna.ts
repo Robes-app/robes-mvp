@@ -285,7 +285,15 @@ export function styleDnaRepo(db: Db) {
           .execute(),
         db
           .selectFrom('wardrobeItems')
-          .select(['id', 'label', 'category', 'brand', 'imageAssetId', 'heroPosition'])
+          .select([
+            'id',
+            'label',
+            'category',
+            'brand',
+            'imageAssetId',
+            'pictureUrl',
+            'heroPosition',
+          ])
           .where('userId', '=', userId)
           .where('deletedAt', 'is', null)
           .where('heroPosition', 'is not', null)

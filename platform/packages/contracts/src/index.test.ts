@@ -66,20 +66,22 @@ describe('me contracts', async () => {
       colours: { blacks: 1, pinks: -1 },
     };
     expect(CompleteOnboardingInput.parse(answers)).toEqual({ ...answers, brands: ['Barbour'] });
-    expect(() => CompleteOnboardingInput.parse({ styles: ['Romantic'] })).toThrow();
+    // Either set's names arrive as sent; the server maps them for her (v2).
+    expect(CompleteOnboardingInput.parse({ styles: ['Off Duty', 'Romantic'] })).toEqual({
+      styles: ['Off Duty', 'Romantic'],
+    });
+    expect(() => CompleteOnboardingInput.parse({ styles: ['Gothic'] })).toThrow();
+    expect(() => CompleteOnboardingInput.parse({ styles: ['off duty'] })).toThrow();
     expect(() => CompleteOnboardingInput.parse({ colours: { blacks: 0 } })).toThrow();
     expect(() => CompleteOnboardingInput.parse({ colours: { tartan: 1 } })).toThrow();
     expect(() => CompleteOnboardingInput.parse({ identity: 'other' })).toThrow();
     expect(() => CompleteOnboardingInput.parse({ firstName: 'Niall' })).toThrow();
   });
 
-  it('reads a retired style type from an older build as its archetype', async () => {
+  it('takes a style name from either set or a retired spelling, for the server to map', async () => {
     const { UpdateStyleDnaInput } = await import('./twin');
-    expect(UpdateStyleDnaInput.parse({ types: ['Avant-garde', 'Sculptural', 'Off-duty'] })).toEqual(
-      {
-        types: ['Sculptural', 'Modern'],
-      },
-    );
+    const types = ['Avant-garde', 'Sculptural', 'Off-duty', 'Magpie', 'Off Duty'];
+    expect(UpdateStyleDnaInput.parse({ types })).toEqual({ types });
     expect(() => UpdateStyleDnaInput.parse({ types: ['Gothic'] })).toThrow();
   });
 });

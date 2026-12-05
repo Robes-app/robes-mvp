@@ -19,7 +19,7 @@ import {
 import type { SystemRepositories, UserId } from '@robes/db';
 import { mediaKeys } from '@robes/media';
 import type { MediaStorage } from '@robes/media/storage';
-import { pieceReference, type Reference } from '../piece-photo';
+import { ownedReference, type Reference } from '../piece-photo';
 
 // Drawing Robes' frame of a suggested look (legacy /api/style's image loop, 2026-10-13): her
 // model's cell first when she has one, the key piece's photo, then each of her pieces' photographs
@@ -41,6 +41,8 @@ export interface FrameRackPiece {
   brand: string;
   // Her piece's photo, when it is hers.
   imageAssetId: string | null;
+  // Her piece saved from the Shop: the catalogue's picture of it, drawn before her photo.
+  picture?: string | null;
   // A proposal's picture, already read (a seed still, a found crop, a Shop picture).
   photo?: Reference | null;
   // What defines it, as her photo read it (silhouette_fit); none for a proposal.
@@ -209,11 +211,17 @@ export async function drawSuggestedFrame(
     // The same piece twice on the rack is drawn once.
     if (p.imageAssetId && drawn.has(p.imageAssetId)) continue;
     let photo: Reference | null = null;
-    if (p.imageAssetId && keyPhoto && keyOnRack && p.imageAssetId === opts.pieceAssetId) {
+    if (
+      p.imageAssetId &&
+      !p.picture &&
+      keyPhoto &&
+      keyOnRack &&
+      p.imageAssetId === opts.pieceAssetId
+    ) {
       photo = { mimeType: 'image/jpeg', data: keyPhoto };
-    } else if (p.imageAssetId && references.length < cap) {
-      const data = await pieceReference(deps.storage, ctx.userId, p.imageAssetId).catch(() => null);
-      photo = data ? { mimeType: 'image/jpeg', data } : null;
+    } else if ((p.imageAssetId || p.picture) && references.length < cap) {
+      // A piece saved from the Shop is drawn from the catalogue's picture of it (Annie, 3 Dec).
+      photo = await ownedReference(deps.storage, ctx.userId, p);
     } else if (p.photo && references.length < cap) {
       photo = p.photo;
     }

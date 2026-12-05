@@ -200,6 +200,43 @@ describe('look_render on her model', () => {
     }
   });
 
+  // Annie, 3 Dec 2026: her heels saved from the Shop to her wardrobe are drawn from the
+  // catalogue's picture, the most accurate picture of the piece, before any photo of hers.
+  it('draws her piece saved from the Shop from the catalogue picture', async () => {
+    const fetcher = vi.fn(
+      async (_url: string, _init?: RequestInit) =>
+        new Response(new Uint8Array([7, 7]), { headers: { 'content-type': 'image/webp' } }),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    try {
+      const { run, storage, generateImage } = setup({
+        pieces: [
+          {
+            id: 'piece-pump',
+            label: 'Penelope High Pump',
+            category: 'Shoes',
+            color: 'Black',
+            brand: 'The Row',
+            imageAssetId: ASSET,
+            assetStatus: 'ready',
+            pictureUrl: 'https://cdn.trychannel3.com/p/penelope.webp',
+          },
+        ],
+      });
+      await expect(run()).resolves.toEqual({ status: 'succeeded' });
+      expect(fetcher.mock.calls[0]?.[0]).toBe('https://cdn.trychannel3.com/p/penelope.webp');
+      // Her photo of it is not read: the catalogue's picture stands for the piece.
+      expect(
+        (storage.getObject.mock.calls as unknown[][]).some(([key]) => String(key).includes(ASSET)),
+      ).toBe(false);
+      const req = generateImage.mock.calls[0]?.[0];
+      expect(req?.references?.map((r) => r.mimeType)).toEqual(['image/png', 'image/webp']);
+      expect(req?.prompt).toContain('- IMAGE 2: the Penelope High Pump');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('draws a look whose pieces are all found in her photograph, none filed', async () => {
     const { run, generateImage } = setup({
       pieces: [],

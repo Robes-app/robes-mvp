@@ -256,6 +256,8 @@ export function suggestedLooksRepo(db: Db) {
           'w.color',
           'w.brand',
           'w.imageAssetId',
+          // The catalogue's picture of a piece saved from the Shop: drawn before her photo.
+          'w.pictureUrl',
           'lp.role',
           'a.status as assetStatus',
           // What defines it, as her photo read it (avatar v7, style-piece v11).

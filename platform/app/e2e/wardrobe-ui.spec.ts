@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type APIRequestContext, expect, test } from '@playwright/test';
-import { declineConsent, isolateClientIp, signIn } from './helpers';
+import { agreeToAi, declineConsent, isolateClientIp, signIn } from './helpers';
 
 const PHOTO = fileURLToPath(new URL('./fixtures/photo.jpg', import.meta.url));
 
@@ -9,6 +9,7 @@ const PHOTO = fileURLToPath(new URL('./fixtures/photo.jpg', import.meta.url));
 // pieces' Review is walked in photo-pieces.spec.
 async function filePhoto(api: APIRequestContext): Promise<void> {
   const bytes = readFileSync(PHOTO);
+  await agreeToAi(api);
   const upload = await api.post('/api/v1/uploads', {
     data: { kind: 'wardrobe', contentType: 'image/jpeg', bytes: bytes.length },
   });
@@ -45,7 +46,10 @@ test('photos become pieces she can edit, remove and undo', async ({ page }) => {
   const changed = page.waitForResponse(
     (r) => /\/wardrobe\/items\/[^/]+\/photo$/.test(r.url()) && r.request().method() === 'POST',
   );
-  await page.locator('input[type="file"][aria-label="Change photo"]').setInputFiles(PHOTO);
+  // Her yes to Gemini is on her account (filePhoto), so the disc opens her photos at once.
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Change photo' }).click();
+  await (await chooser).setFiles(PHOTO);
   expect((await changed).status()).toBe(200);
   await expect(page.getByRole('img', { name: 'Photo of Camel wool coat' })).toBeVisible();
   // Every fact is a row that opens its own drawer, and the line under the name is the truth:

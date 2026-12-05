@@ -1,8 +1,8 @@
 import { queryKeys } from '@robes/api-client/react';
 import type { Consents, Me } from '@robes/contracts';
-import { firstRun as copy, onboarding } from '@robes/copy';
+import { consent, firstRun as copy, onboarding } from '@robes/copy';
 import { dayMonth, weekdayShort } from '@robes/core/calendar';
-import { SEED_WEARERS, STYLE_TYPES } from '@robes/core/style-dna';
+import { SEED_WEARERS, styleTypesFor } from '@robes/core/style-dna';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import Onboarding from '../src/app/onboarding/index';
 import { localDate } from '../src/features/looks/saved-looks';
@@ -38,6 +38,7 @@ const CONSENTS: Consents = {
   photo_analysis: null,
   look_sharing: null,
   recordings: null,
+  ai_processing: null,
 };
 // What the capture steps read; each test adds its /me.
 const STEPS: Routes = {
@@ -107,8 +108,10 @@ test('seven steps: answers saved on Brands without onboarding her, each capture 
   });
   expect(calls.some((c) => c.path.endsWith('/me/onboarding/complete'))).toBe(false);
   expect(screen.getByLabelText(copy.progress(5, 7))).toBeTruthy();
-  // Each photo step names who reads her photos before she chooses one (App Store 5.1.2(i)).
-  expect(screen.getByText(copy.photosNote)).toBeTruthy();
+  // Until her yes is on her account, a photo step asks for it, and its action waits for the tick
+  // (App Store 5.1.2(i)).
+  await waitFor(() => expect(screen.getByTestId('ai-consent-step')).toBeTruthy());
+  expect(screen.getByTestId('onboarding-capture').props.accessibilityState?.disabled).toBe(true);
 
   // Each capture step skips on to the next.
   await fireEvent.press(skip());
@@ -118,7 +121,7 @@ test('seven steps: answers saved on Brands without onboarding her, each capture 
   await waitFor(() => expect(title(copy.outfit.title, copy.outfit.titleEm)).toBeTruthy());
   const today = localDate();
   expect(screen.getByLabelText(copy.progress(7, 7))).toBeTruthy();
-  expect(screen.getByText(copy.photosNote)).toBeTruthy();
+  expect(screen.getByTestId('ai-consent-step')).toBeTruthy();
   expect(
     screen.getByText(copy.outfit.today(`${weekdayShort(today)} ${dayMonth(today)}`)),
   ).toBeTruthy();
@@ -187,6 +190,45 @@ test('leaving and returning resumes at the step on her profile (R-S3)', async ()
   expect(screen.getByLabelText(copy.progress(6, 7))).toBeTruthy();
 });
 
+test('her tick on a photo step saves her yes before the camera opens', async () => {
+  let agreed = false;
+  const calls = mockFetch({
+    ...STEPS,
+    'GET /me': { ...NEW, firstRun: { version: null, step: 'looks', skipped: [] } },
+    'GET /me/dna': styleDna({ gender: 'woman', types: ['Minimal'], brands: ['COS'] }),
+    'GET /me/consents': () => ({ ...CONSENTS, ai_processing: agreed ? true : null }),
+    'POST /me/consents': () => {
+      agreed = true;
+      return { ...CONSENTS, ai_processing: true };
+    },
+  });
+  await renderWithApi(<Onboarding />);
+  await waitFor(() => expect(screen.getByTestId('ai-consent-step')).toBeTruthy());
+  await fireEvent.press(screen.getByRole('checkbox', { name: consent.aiAgree }));
+  await act(async () => {
+    await fireEvent.press(screen.getByTestId('onboarding-capture'));
+  });
+  await waitFor(() =>
+    expect(calls.find((c) => c.method === 'POST' && c.path.endsWith('/me/consents'))?.body).toEqual(
+      { source: 'ios', consents: { ai_processing: true } },
+    ),
+  );
+});
+
+test('a photo step asks nothing once her yes is on her account', async () => {
+  mockFetch({
+    ...STEPS,
+    'GET /me': { ...NEW, firstRun: { version: null, step: 'pieces', skipped: ['looks'] } },
+    'GET /me/dna': styleDna({ gender: 'woman', types: ['Minimal'], brands: ['COS'] }),
+    'GET /me/consents': { ...CONSENTS, ai_processing: true },
+  });
+  await renderWithApi(<Onboarding />);
+  await waitFor(() =>
+    expect(screen.getByTestId('onboarding-capture').props.accessibilityState?.disabled).toBe(false),
+  );
+  expect(screen.queryByTestId('ai-consent-step')).toBeNull();
+});
+
 test('a profile left on the digital twin, since dropped, resumes on Today’s outfit', async () => {
   mockFetch({
     ...STEPS,
@@ -223,9 +265,52 @@ test('an account onboarded before walks the new flow once, its answers prefilled
   });
 }, 20_000);
 
-test('every archetype carries its four bundled photographs for each wearer', () => {
-  for (const type of STYLE_TYPES)
-    for (const wearer of [...SEED_WEARERS, 'unspecified'])
+// Style archetypes v2: a woman's eight, her top three, Skip saves none.
+test('a woman picks up to three of Liberty’s eight, and a fourth tap is blocked', async () => {
+  const calls = mockFetch({ ...STEPS, 'GET /me': NEW });
+  await renderWithApi(<Onboarding />);
+  await fireEvent.press(screen.getByTestId('splash'));
+  await fireEvent.changeText(screen.getByLabelText(copy.name.label), 'Annie');
+  await fireEvent.press(next());
+  await waitFor(() => expect(title(copy.identity.title, copy.identity.titleEm)).toBeTruthy());
+  await fireEvent.press(screen.getByRole('radio', { name: 'Woman' }));
+  await fireEvent.press(next());
+  expect(
+    screen.getAllByRole('button', { name: /^Love / }).map((b) => b.props.accessibilityLabel),
+  ).toEqual(styleTypesFor('woman').map((t) => copy.styles.love(t)));
+  expect(screen.getByText(copy.styles.pick(0))).toBeTruthy();
+  expect(screen.getByText(copy.styles.line.Magpie as string)).toBeTruthy();
+  for (const t of ['Magpie', 'Tomboy', 'Off Duty'])
+    await fireEvent.press(screen.getByRole('button', { name: copy.styles.love(t) }));
+  expect(screen.getByText(copy.styles.pick(3))).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Love Classic' }));
+  expect(
+    screen.getByRole('button', { name: 'Love Classic' }).props.accessibilityState,
+  ).toMatchObject({ selected: false });
+  expect(track).toHaveBeenCalledWith('style_type_cap_hit', {
+    surface: 'onboarding',
+    style: 'Classic',
+  });
+  expect(track).toHaveBeenCalledWith('style_type_toggled', {
+    surface: 'onboarding',
+    style: 'Off Duty',
+    on: true,
+    count: 3,
+  });
+  // Skip lets her picks go: Brands saves none.
+  await fireEvent.press(screen.getByTestId('onboarding-styles-skip'));
+  await waitFor(() => expect(title(copy.brands.title, copy.brands.titleEm)).toBeTruthy());
+  await act(async () => {
+    await fireEvent.press(next());
+  });
+  await waitFor(() =>
+    expect(saves(calls)).toContainEqual(expect.objectContaining({ identity: 'woman', styles: [] })),
+  );
+}, 20_000);
+
+test('every style carries its bundled photographs for each wearer', () => {
+  for (const wearer of [...SEED_WEARERS, 'unspecified'])
+    for (const type of styleTypesFor(wearer))
       for (const { key, src } of archetypeImages(type, wearer))
         expect({ key, filed: src !== null }).toEqual({ key, filed: true });
 });

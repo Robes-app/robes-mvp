@@ -8,6 +8,11 @@ const PHOTO = readFileSync(fileURLToPath(new URL('./fixtures/photo.jpg', import.
 test.beforeEach(async ({ context }) => isolateClientIp(context));
 
 async function upload(api: APIRequestContext, kind: string): Promise<string> {
+  // Her close-up waits on her yes to her photos being read for her twin (`photo_analysis`).
+  const yes = await api.post('/api/v1/me/consents', {
+    data: { source: 'web', consents: { photo_analysis: true } },
+  });
+  expect(yes.ok()).toBe(true);
   const res = await api.post('/api/v1/uploads', {
     data: { kind, contentType: 'image/jpeg', bytes: PHOTO.length },
   });

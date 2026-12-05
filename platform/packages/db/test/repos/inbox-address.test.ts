@@ -6,7 +6,7 @@ import { createRepositories, createSystemRepositories, mintInboxAddress } from '
 import { createTestDb, createTestUser, deleteTestUsers } from '../fixtures';
 
 const db = createTestDb();
-const { inboxAddress, inbox } = createRepositories(db);
+const { inboxAddress, inbox, consents } = createRepositories(db);
 const { inboxIntake } = createSystemRepositories(db);
 let niall: UserId;
 let bea: UserId;
@@ -54,6 +54,15 @@ describe('inbox addresses', () => {
 });
 
 describe('receipt intake', () => {
+  it('reads a receipt only on her latest yes to Google Gemini, hers alone', async () => {
+    expect(await inboxIntake.readsAllowed(niall)).toBe(false);
+    await consents.record(niall, { ai_processing: true }, 'ios');
+    expect(await inboxIntake.readsAllowed(niall)).toBe(true);
+    expect(await inboxIntake.readsAllowed(bea)).toBe(false);
+    await consents.record(niall, { ai_processing: false }, 'web');
+    expect(await inboxIntake.readsAllowed(niall)).toBe(false);
+  });
+
   it('holds one row per inbound message, private to its owner', async () => {
     const providerId = `ses:${randomUUID()}`;
     const first = await inboxIntake.fromReceipt(niall, receipt(providerId));

@@ -34,6 +34,7 @@ import {
   newProposalKey,
   noteShort,
   oneOfEach,
+  robesLookName,
 } from '@robes/core/looks';
 import type { SuggestedSpec, SystemRepositories, UserId } from '@robes/db';
 import type { MediaStorage } from '@robes/media/storage';
@@ -331,7 +332,8 @@ export function specFromWay(
   if (o.anchorWish) holdWish(proposals, o.anchorWish);
   return {
     setIndex,
-    name: way.title.replace(/\.$/, '').trim() || 'A look',
+    // Short enough to read whole on a Lookbook tile (Annie, 3 Dec).
+    name: robesLookName(way.title) || 'A look',
     note: noteShort(way.scene) || null,
     pieces,
     // The wish held as the anchor keeps its slot over a proposal the model listed beside it.
@@ -563,6 +565,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
     closet: {
       id: string;
       imageAssetId?: string | null;
+      pictureUrl?: string | null;
       shape?: readonly string[] | null;
       detail?: string | null;
     }[],
@@ -588,6 +591,8 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           color: p.color,
           brand: p.brand,
           imageAssetId: hers?.imageAssetId ?? null,
+          // Her piece saved from the Shop: drawn from the catalogue's picture (Annie, 3 Dec).
+          picture: hers?.pictureUrl ?? null,
           ...(photo ? { photo } : {}),
           shape: hers?.shape ?? [],
           detail: hers?.detail ?? null,

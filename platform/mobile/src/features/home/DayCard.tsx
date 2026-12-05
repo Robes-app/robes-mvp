@@ -4,6 +4,7 @@ import { diary as copy, ui } from '@robes/copy';
 import { useToast } from '@robes/ui-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { useAiConsentGate } from '@/features/consent/AiConsent';
 import { LookPicker } from '@/features/plan/LookPicker';
 import { errorMessage } from '@/lib/errors';
 import { DaySlot } from './DaySlot';
@@ -43,6 +44,8 @@ export function DayCard({
   const model = useApi('me.model.get');
   const [choosing, setChoosing] = useState(false);
   const [drawer, setDrawer] = useState<PickerMode | null>(null);
+  // Capture waits for her yes to Google Gemini.
+  const consent = useAiConsentGate();
   // Home's tab stays mounted under the Diary's day, so the origin follows the screen in focus.
   useFocusEffect(useCallback(() => setDayOrigin(origin), [origin]));
   const date = day.date;
@@ -89,7 +92,8 @@ export function DayCard({
         model={model.data}
         actions={{
           // Capture opens the camera for the day (Capture PRD 1c): Use photo makes its draft.
-          onCapture: () => router.push({ pathname: '/looks/photo', params: { day: date } }),
+          onCapture: () =>
+            consent.gate(() => router.push({ pathname: '/looks/photo', params: { day: date } })),
           // Create opens the Draft look sheet for the day (Felix 3a, D22): today and ahead only.
           onDescribe: past ? null : () => router.push(`/looks/draft/new?day=${date}`),
           onPick: () => setDrawer('add'),
@@ -107,6 +111,7 @@ export function DayCard({
         onClose={() => setDrawer(null)}
         onChanged={refresh}
       />
+      {consent.ask}
     </>
   );
 }

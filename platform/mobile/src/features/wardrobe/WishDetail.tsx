@@ -20,6 +20,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Linking, ScrollView, View } from 'react-native';
 import { useShopFill } from '@/features/shop/ShopParts';
+import { type ShopWishMap, shopWishesKey, shopWishesNext } from '@/features/shop/shop-wishes';
 import { nativeAnalytics } from '@/lib/analytics';
 import { errorMessage } from '@/lib/errors';
 import { useFeatures } from '@/lib/features';
@@ -101,9 +102,14 @@ export function WishDetail({ id }: { id: string }) {
   // Save to wardrobe asks for nothing: the wish becomes a piece at once, said in a toast, and the
   // page becomes the piece's.
   const promote = useApiMutation('wishlist.promote', {
-    onSuccess: async (piece) => {
+    onSuccess: async (piece, { params }) => {
       nativeAnalytics.track('wish_saved_to_wardrobe');
       toast.show({ message: copy.wishlist.toWardrobeToast });
+      // The wish is a piece now: the Shop forgets it, or the same piece there opens a wish that is
+      // gone ("Robes couldn't find that", Annie 3 Dec) and its heart stays full.
+      queryClient.setQueryData<ShopWishMap>(shopWishesKey, (old) =>
+        shopWishesNext(old ?? {}, { type: 'wishGone', wishId: params.id }),
+      );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.route('wishlist.list') }),
         queryClient.invalidateQueries({ queryKey: queryKeys.route('wardrobe.list') }),

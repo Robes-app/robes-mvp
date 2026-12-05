@@ -58,6 +58,7 @@ export function ImageManager({
   busy = false,
   focusAdd = false,
   onBack,
+  gate,
 }: {
   look: Look;
   stage: ImageStage;
@@ -70,6 +71,9 @@ export function ImageManager({
   // On the saved look's page (3e) the band starts under the status bar and carries the back disc
   // that stood on the picture, so she can always leave.
   onBack?: () => void;
+  // Her yes to Google Gemini before the camera opens: the look's own consent gate, whose Agree
+  // sheet waits for the dock to step aside (useDockYield in DraftLook.tsx).
+  gate: (open: () => void) => void;
 }) {
   const api = useApiClient();
   const { width } = useWindowDimensions();
@@ -199,7 +203,7 @@ export function ImageManager({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={copy.add}
-          onPress={() => setCamera(true)}
+          onPress={() => gate(() => setCamera(true))}
           testID="image-card-add"
           className="items-center justify-center gap-3 border-border-control bg-bg"
           style={{

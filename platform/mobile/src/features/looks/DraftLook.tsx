@@ -74,6 +74,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBareScreen } from '@/components/StackScreen';
 import { useToastLiftOverFoot } from '@/components/toast-foot';
+import { useAiConsentGate } from '@/features/consent/AiConsent';
 import { dayOrigin } from '@/features/home/day-origin';
 import { pickOne, usePhotoFiling } from '@/features/home/file-photo';
 import { AddPiecesSheet } from '@/features/wardrobe/add/AddPiecesSheet';
@@ -891,10 +892,18 @@ function NewDraft({
     onChange: setPrompt,
     busy,
   };
+  // A photo waits for her yes to Google Gemini (the Agree sheet, presented as the dock steps aside).
+  const consent = useAiConsentGate();
   // iOS's own sheet steps aside for what this screen presents (useDockYield).
   const dockYield = useDockYield(
     // Picks waiting, or the draft being made from them: the dock stays away until it opens.
-    emptyWardrobe || picker !== null || picked !== null || busy || adding || full !== null,
+    emptyWardrobe ||
+      picker !== null ||
+      picked !== null ||
+      busy ||
+      adding ||
+      full !== null ||
+      consent.asking,
     () => {
       setTyping(false);
       setFolded(true);
@@ -1021,15 +1030,17 @@ function NewDraft({
         onClose={() => setPicker(null)}
         onPick={holdPicks}
         onGone={makeFromPicks}
-        onSnap={() => void snap.snap()}
+        onSnap={() => consent.gate(() => void snap.snap())}
         onAddPieces={() => setAdding(true)}
       />
       <AddPiecesSheet
         open={dockYield.gate(adding)}
         onClose={() => setAdding(false)}
         onPhoto={() => void snap.snap()}
+        gate={consent.gate}
         draft
       />
+      {consent.askWhen(dockYield.gate)}
       <AlertDialog
         open={dockYield.gate(full !== null)}
         title={lookbook.drafts.fullTitle}
@@ -1616,6 +1627,8 @@ function DraftBody({
     brief !== undefined || (handBuilt && look.setId === null) ? 'spark' : dockStart(dockContext),
   );
   const move = (m: DockMove) => setDockState((from) => dockNext(from, m));
+  // A photo waits for her yes to Google Gemini (the Agree sheet, presented as the dock steps aside).
+  const consent = useAiConsentGate();
   const dockYield = useDockYield(
     emptyWardrobe ||
       picker !== null ||
@@ -1623,7 +1636,8 @@ function DraftBody({
       adding ||
       subview !== null ||
       diary ||
-      dialog !== null,
+      dialog !== null ||
+      consent.asking,
     () => setDockState('spark'),
   );
   const dockWas = useRef(dockState);
@@ -1856,6 +1870,7 @@ function DraftBody({
           onDone={keepStrip}
           busy={stack.committing}
           focusAdd={stripFirst}
+          gate={consent.gate}
           {...(presentation === 'saved' ? { onBack: close } : {})}
         />
       ) : (
@@ -2010,7 +2025,7 @@ function DraftBody({
         shop
         onSnap={() => {
           snapFor.current = picker ?? { add: true };
-          void snap.snap();
+          consent.gate(() => void snap.snap());
         }}
         onAddPieces={() => {
           addingFor.current = picker ?? { add: true };
@@ -2046,8 +2061,10 @@ function DraftBody({
           addingFor.current = { add: true };
           void snap.snap();
         }}
+        gate={consent.gate}
         draft
       />
+      {consent.askWhen(dockYield.gate)}
       <TagsView
         look={look}
         open={dockYield.gate(subview === 'tags')}

@@ -14,6 +14,7 @@ import { useFeatures } from '@/components/features';
 import { useShopFill } from '@/components/shop/shop-parts';
 import { ShopLink } from '@/components/shop/shop-piece';
 import { errorCopy } from '@/lib/error-copy';
+import { SHOP_WISHES_KEY, type ShopWishes, withoutWish } from '@/lib/shop-wishes';
 import { PieceToggle } from './piece-card';
 import { type FieldInput, type PieceField, PieceFieldSheet } from './piece-field-sheet';
 import { PieceFooter, pieceFooterRoom } from './piece-footer';
@@ -93,8 +94,11 @@ export function WishDetail({ id }: { id: string }) {
     },
   });
   const promote = useApiMutation('wishlist.promote', {
-    onSuccess: async (piece) => {
+    onSuccess: async (piece, { params }) => {
       toast({ message: copy.wishlist.toWardrobeToast });
+      // The wish is a piece now: the Shop forgets it, or the same piece there opens a wish that is
+      // gone ("Robes couldn't find that", Annie 3 Dec) and its heart stays full.
+      queryClient.setQueryData<ShopWishes>(SHOP_WISHES_KEY, withoutWish(params.id));
       track('wish_saved_to_wardrobe', {});
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.route('wishlist.list') }),

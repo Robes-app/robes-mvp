@@ -4,8 +4,9 @@ import { consent, twin } from '@robes/copy';
 import { Button, ErrorText, Eyebrow, Heading, Text } from '@robes/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { useAnalytics } from '@/components/analytics-provider';
+import { AgreeBox } from '@/components/consent/agree-box';
 import { SettingsGroup } from '@/components/settings/settings-chrome';
 import { SelfieCamera } from './selfie-camera';
 
@@ -113,32 +114,5 @@ export function ConsentRows({ rows }: { rows: readonly (readonly [string, string
         ))}
       </dl>
     </SettingsGroup>
-  );
-}
-
-// The box she ticks herself, its line ending on Privacy (App Store 5.1.2).
-export function AgreeBox({
-  agreed,
-  label,
-  onToggle,
-  privacy,
-}: {
-  agreed: boolean;
-  label: string;
-  onToggle: (agreed: boolean) => void;
-  privacy: ReactNode;
-}) {
-  return (
-    <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-ink-muted text-sm">
-      <input
-        type="checkbox"
-        checked={agreed}
-        onChange={(e) => onToggle(e.target.checked)}
-        className="size-5 flex-none accent-ink"
-      />
-      <span>
-        {label} {privacy}
-      </span>
-    </label>
   );
 }
