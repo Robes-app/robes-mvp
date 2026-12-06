@@ -99,6 +99,7 @@
       "/__tests__/support/"
     ],
     "setupFiles": [
+      "react-native-gesture-handler/jestSetup.js",
       "<rootDir>/jest.setup.ts"
     ]
   }

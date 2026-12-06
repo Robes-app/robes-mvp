@@ -19,6 +19,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Uniwind } from 'uniwind';
 import { DRAFT_SHEET } from '@/components/FormSheetScreen';
 import { api } from '@/lib/api';
@@ -59,16 +60,19 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <ApiClientProvider client={api}>
-        <View className="flex-1 bg-bg">
-          <ToastProvider>
-            <Stack screenOptions={{ headerShown: false }}>
-              {/* The draft look rises over whatever started it (D14). */}
-              <Stack.Screen name="looks/draft/[id]" options={DRAFT_SHEET} />
-            </Stack>
-            <SessionGate />
-            <TimeZoneSync />
-          </ToastProvider>
-        </View>
+        {/* Gesture handler's root: the swipe on a row (SwipeRow) is a native pan, held here. */}
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <View className="flex-1 bg-bg">
+            <ToastProvider>
+              <Stack screenOptions={{ headerShown: false }}>
+                {/* The draft look rises over whatever started it (D14). */}
+                <Stack.Screen name="looks/draft/[id]" options={DRAFT_SHEET} />
+              </Stack>
+              <SessionGate />
+              <TimeZoneSync />
+            </ToastProvider>
+          </View>
+        </GestureHandlerRootView>
       </ApiClientProvider>
     </QueryClientProvider>
   );
