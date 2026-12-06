@@ -405,10 +405,24 @@ export function DraftLook({
       />
     );
   }
-  if (query.isError) {
+  // A refetch that fails keeps the look she has (Annie, 6 Dec: a look just saved opened on
+  // "Robes couldn't find that" with no way out, and she had to quit the app). With nothing to
+  // show, the failure offers Retry; on a saved look's page it stands outside SavedShell, which
+  // hides the page's back control, so the page's own back stays.
+  if (query.isError && !query.data) {
+    const failed = (
+      <EmptyState
+        title={errorMessage(query.error)}
+        action={{ label: ui.retry, onPress: () => void query.refetch() }}
+        testID="draft-error"
+      />
+    );
+    if (presentation === 'saved') {
+      return <View className="flex-1 justify-center px-6">{failed}</View>;
+    }
     return (
       <Shell presentation={presentation} title={copy.title} onClose={onClose} done={null}>
-        <EmptyState title={errorMessage(query.error)} />
+        {failed}
       </Shell>
     );
   }

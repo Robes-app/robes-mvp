@@ -45,6 +45,10 @@ export class ApiClientError extends Error {
   // Seconds, from Retry-After (rate_limited).
   readonly retryAfter: number | null;
   readonly details: unknown;
+  // The call that failed (`looks.get /api/v1/looks/…`), for the report; set by call(). A failure
+  // the user sees names its request, so a "Robes couldn't find that" says what wasn't found.
+  route: string | null = null;
+  path: string | null = null;
 
   constructor(init: {
     status: number;
@@ -202,6 +206,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const target = url(key, args.params, inQuery ? args.input : undefined);
     const idempotencyKey = def.idempotent ? (args.idempotencyKey ?? uuid()) : args.idempotencyKey;
     const safeToRetry = def.method === 'GET' || idempotencyKey !== undefined;
+    // Query strings can carry signed URLs: only the path goes on the error.
+    const named = (error: ApiClientError): ApiClientError => {
+      error.route = key;
+      error.path = target.replace(baseUrl, '').replace(/\?.*$/, '');
+      return error;
+    };
 
     const init: RequestInit = { method: def.method };
     if (options.credentials) init.credentials = options.credentials;
@@ -222,7 +232,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           await sleep(retryDelay(attempt));
           continue;
         }
-        throw new ApiClientError({ status: 0, code: 'internal', cause });
+        throw named(new ApiClientError({ status: 0, code: 'internal', cause }));
       }
 
       if (res.ok) {
@@ -232,12 +242,14 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           if (parsed.drift) options.onDrift?.(key, parsed.drift);
           return parsed.data as OutputOf<K>;
         }
-        throw new ApiClientError({
-          status: res.status,
-          code: 'internal',
-          requestId: res.headers.get('x-request-id'),
-          cause: parsed.error,
-        });
+        throw named(
+          new ApiClientError({
+            status: res.status,
+            code: 'internal',
+            requestId: res.headers.get('x-request-id'),
+            cause: parsed.error,
+          }),
+        );
       }
       const error = await toApiClientError(res);
       // 503 `disabled` is a kill switch, so only `capacity` is worth retrying.
@@ -247,7 +259,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         await sleep(retryDelay(attempt));
         continue;
       }
-      throw error;
+      throw named(error);
     }
   }
 

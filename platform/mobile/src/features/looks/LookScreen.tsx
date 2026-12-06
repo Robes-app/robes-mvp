@@ -26,7 +26,8 @@ export function LookScreen({
     },
   );
   if (query.isPending) return <Skeleton width="100%" aspectRatio={4 / 5} />;
-  if (query.isError || !query.data) {
+  // A refetch that fails keeps the look on screen; only a look never read shows the failure.
+  if (!query.data) {
     // Audit F5: an error is never a dead end.
     return (
       <EmptyState

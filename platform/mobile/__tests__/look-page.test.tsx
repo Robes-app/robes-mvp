@@ -3,6 +3,7 @@ import { lookbook, looks, tags as tagsCopy, ui } from '@robes/copy';
 import { longDate, monthOf, shiftMonth } from '@robes/core/calendar';
 import { WEAR_FOR_ALL } from '@robes/core/filters';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { DraftLook } from '../src/features/looks/DraftLook';
 import { LookScreen } from '../src/features/looks/LookScreen';
 import { localDate, nextDays } from '../src/features/looks/saved-looks';
 import { nativeAnalytics } from '../src/lib/analytics';
@@ -954,4 +955,49 @@ test('deleting an unused tag goes at once; one in use asks first, naming what ca
       true,
     ),
   );
+});
+
+// Annie, 6 Dec (iOS 0.10.0): a look just saved opened on "Robes couldn't find that" with no way
+// out, and she had to quit the app. A failed refetch keeps the look on screen.
+test('a saved look stays on screen when a refetch of it fails', async () => {
+  let reads = 0;
+  mockFetch({
+    [`GET /looks/${LOOK_ID}`]: () => (++reads === 1 ? look() : errorReply(404, 'not_found')),
+    'GET /looks': { items: [], nextCursor: null },
+  });
+  const { queryClient } = await renderWithApi(<LookScreen id={LOOK_ID} />);
+  expect(await screen.findByTestId('saved-look')).toBeTruthy();
+  await act(() => queryClient.refetchQueries());
+  expect(reads).toBeGreaterThan(1);
+  expect(screen.getByTestId('saved-look')).toBeTruthy();
+  expect(screen.queryByText('Robes couldn’t find that.')).toBeNull();
+});
+
+// A look that can't be read at all offers Retry, never a bare line.
+test('a look that cannot be read offers Retry, which reads it again', async () => {
+  let reads = 0;
+  mockFetch({
+    [`GET /looks/${LOOK_ID}`]: () => (++reads === 1 ? errorReply(404, 'not_found') : look()),
+    'GET /looks': { items: [], nextCursor: null },
+  });
+  await renderWithApi(<LookScreen id={LOOK_ID} />);
+  expect(await screen.findByText('Robes couldn’t find that.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: ui.retry }));
+  expect(await screen.findByTestId('saved-look')).toBeTruthy();
+});
+
+// The editor's own failure on a saved look's page (the screen in Annie's 6 Dec recording: the
+// line alone, no back, no Retry) offers Retry, and stands outside SavedShell so the page keeps
+// its back control.
+test("a saved look's editor that cannot read the look offers Retry", async () => {
+  let reads = 0;
+  mockFetch({
+    [`GET /looks/${LOOK_ID}`]: () => (++reads === 1 ? errorReply(404, 'not_found') : look()),
+    'GET /looks': { items: [], nextCursor: null },
+  });
+  await renderWithApi(<DraftLook id={LOOK_ID} presentation="saved" onClose={() => {}} />);
+  expect(await screen.findByText('Robes couldn’t find that.')).toBeTruthy();
+  expect(screen.queryByTestId('saved-look')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: ui.retry }));
+  expect(await screen.findByTestId('saved-look')).toBeTruthy();
 });
