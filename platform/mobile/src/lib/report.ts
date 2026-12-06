@@ -1,3 +1,4 @@
+import { isApiClientError } from '@robes/api-client';
 import { nativeAnalytics } from './analytics';
 import { api } from './api';
 import { APP_VERSION } from './config';
@@ -14,12 +15,13 @@ export function report(err: unknown, where: string): void {
   }
   nativeAnalytics.reportError(err);
   const e = err instanceof Error ? err : new Error(String(err));
+  const request = isApiClientError(err) && err.route ? ` [${err.route} ${err.path ?? ''}]` : '';
   void api
     .call('me.clientErrors.report', {
       input: {
         where: where.slice(0, 60),
         name: e.name.slice(0, 60),
-        message: e.message.slice(0, 300),
+        message: `${e.message}${request}`.slice(0, 300),
         appVersion: APP_VERSION,
         analytics: nativeAnalytics.isActive(),
       },
