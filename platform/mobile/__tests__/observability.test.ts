@@ -1,3 +1,4 @@
+import { ApiClientError } from '@robes/api-client';
 import { createNativeAnalytics, SESSION_REPLAY_CONFIG } from '../src/lib/analytics';
 
 jest.mock('../src/lib/auth-client', () => ({ authClient: { getCookie: () => null } }));
@@ -99,6 +100,24 @@ test('without a key analytics never loads', async () => {
   const load = jest.fn();
   await createNativeAnalytics(null, load).start('u1');
   expect(load).not.toHaveBeenCalled();
+});
+
+// An API failure names its request in PostHog (6 Dec: "Robes couldn't find that" named none).
+test('an API failure reaches PostHog with its route, path, status and request id', async () => {
+  const client = fakeClient();
+  const analytics = createNativeAnalytics(CONFIG, async () => client);
+  await analytics.start('u1');
+  const err = new ApiClientError({ status: 404, code: 'not_found', requestId: 'req-9' });
+  err.route = 'looks.get';
+  err.path = '/api/v1/looks/l1';
+  analytics.reportError(err);
+  expect(client.captureException).toHaveBeenCalledWith(err, {
+    api_route: 'looks.get',
+    api_path: '/api/v1/looks/l1',
+    api_status: 404,
+    api_code: 'not_found',
+    api_request_id: 'req-9',
+  });
 });
 
 test('a caught failure reaches PostHog once, and only while analytics run', async () => {

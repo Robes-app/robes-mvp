@@ -1,4 +1,5 @@
 import { type Analytics, createAnalytics } from '@robes/analytics';
+import { type ApiClientError, isApiClientError } from '@robes/api-client';
 import { useApi } from '@robes/api-client/react';
 import { consent as copy } from '@robes/copy';
 import { AlertDialog } from '@robes/ui-native';
@@ -14,7 +15,7 @@ interface Client {
   optIn(): Promise<void> | void;
   optOut(): Promise<void> | void;
   register(properties: Record<string, string>): Promise<void> | void;
-  captureException(error: unknown): void;
+  captureException(error: unknown, properties?: Record<string, unknown>): void;
   startSessionRecording(resumeCurrent?: boolean): Promise<void>;
   stopSessionRecording(): Promise<void>;
 }
@@ -98,9 +99,24 @@ export function createNativeAnalytics(
       client.reset();
     },
     reportError(error) {
-      if (active) client?.captureException(error);
+      if (!active) return;
+      // An API failure says which request it was (route, path, status, request id).
+      if (isApiClientError(error)) client?.captureException(error, apiErrorProps(error));
+      else client?.captureException(error);
     },
     isActive: () => active,
+  };
+}
+
+// What an API failure carries to PostHog: which request, what it answered, and the id the
+// server's log holds it under (6 Dec: a "Robes couldn't find that" named no request).
+export function apiErrorProps(error: ApiClientError): Record<string, unknown> {
+  return {
+    api_route: error.route,
+    api_path: error.path,
+    api_status: error.status,
+    api_code: error.code,
+    api_request_id: error.requestId,
   };
 }
 
