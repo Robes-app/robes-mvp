@@ -113,3 +113,11 @@ jest.mock('@expo/ui/swift-ui/modifiers', () => ({
     visibility,
   }),
 }));
+
+// A swipe row's pan is native (SwipeRow): under jest the detector just renders its child, since
+// screens render without the app's GestureHandlerRootView and the test renderer fires no pans (a
+// test removes through the row's screen-reader action instead).
+jest.mock('react-native-gesture-handler', () => ({
+  ...jest.requireActual('react-native-gesture-handler'),
+  GestureDetector: ({ children }: { children: unknown }) => children,
+}));
