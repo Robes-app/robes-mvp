@@ -2,8 +2,10 @@ name: platform-deploy-prod-workers
 
 # ADR-022, platform/docs/runbooks/ios-release.md §2: production's workers follow `main`, deployed
 # only once Vercel reports robes-prod's production build of that commit (which migrates the
-# database) succeeded, so new workers never meet the old schema. Only the Workers stack, and only
-# when its diff is Lambda code: anything else fails here and a person deploys it by hand.
+# database) succeeded, so new workers never meet the old schema. Only the Workers stack, then the
+# Media stack (its RenditionFn cuts pieces out and makes renditions), and each only when its diff is
+# Lambda code: anything else fails here and a person deploys it by hand. Media was missing until
+# 7 Dec, so the cutout fix (#294) sat on main for five days without reaching production.
 #
 # Vercel also posts `success` for a build its Ignored Build Step skipped ("Canceled by Ignored
 # Build Step"), which migrated nothing, so only "Deployment has completed" counts.
@@ -87,3 +89,24 @@ jobs:
           ROBES_POSTHOG_KEY: ${{ vars.POSTHOG_KEY }}
         # A script, not `pnpm exec`: exec puts a relative .bin on PATH and esbuild bundling breaks.
         run: pnpm deploy:prod-workers --require-approval never --ci
+
+      # The same guard: only RenditionFn's code, never the CDN, the bucket or the signing key.
+      - name: cdk diff (Production/Media), Lambda code only
+        if: steps.head.outputs.current == 'true'
+        id: media_guard
+        working-directory: platform/infra
+        env:
+          ROBES_POSTHOG_KEY: ${{ vars.POSTHOG_KEY }}
+        run: |
+          set -o pipefail
+          pnpm diff:prod-media 2>&1 | tee "$RUNNER_TEMP/media.diff"
+          grep -qE 'There were no differences|Number of stacks with differences' "$RUNNER_TEMP/media.diff" \
+            || { echo '::error::cdk diff did not finish; nothing deployed.'; exit 1; }
+          pnpm exec tsx bin/workers-diff-guard.ts < "$RUNNER_TEMP/media.diff" >> "$GITHUB_OUTPUT"
+
+      - name: cdk deploy (Production/Media)
+        if: steps.media_guard.outputs.changed == 'true'
+        working-directory: platform/infra
+        env:
+          ROBES_POSTHOG_KEY: ${{ vars.POSTHOG_KEY }}
+        run: pnpm deploy:prod-media --require-approval never --ci
