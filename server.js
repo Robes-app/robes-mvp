@@ -19,8 +19,19 @@ setInterval(() => {
 }, 60 * 60 * 1000);
 
 app.use(express.json({ limit: '20mb' }));
+
+// Privacy and Terms have one copy, on the app (platform `packages/copy/src/legal.ts`, 7 Dec 2026).
+// byrobes.com/privacy and /terms stay the addresses the App Store and old emails carry; the browser
+// keeps a #section across the redirect, and the query string is carried here.
+const LEGAL_HOME = 'https://app.byrobes.com/legal/';
+app.get(['/privacy', '/privacy.html', '/terms', '/terms.html'], (req, res) => {
+  const doc = req.path.startsWith('/privacy') ? 'privacy' : 'terms';
+  const q = req.originalUrl.indexOf('?');
+  res.redirect(301, LEGAL_HOME + doc + (q === -1 ? '' : req.originalUrl.slice(q)));
+});
+
 app.use(express.static(join(__dirname, 'public'), {
-  extensions: ['html'], // /privacy, /terms, /support
+  extensions: ['html'], // /support, /trial
   setHeaders: (res, filePath) => {
     if (filePath.endsWith('.js') || filePath.endsWith('.css') || filePath.endsWith('.html')) {
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');

@@ -33,6 +33,13 @@ Renamed from `claude/beta-deployment-setup-wdvxb6` (2026-07-12); this is the bra
 - **All four result pages hide their siblings on render** (`_rbHideResultPages(except)`) — they're equal-z-index (40) fixed overlays, so DOM order (not open order) decides stacking; without the mutual hide a stale later-appended page paints over the one just opened.
 - **Rollback caveat**: weekly plans sync to `lookbook_items` as `type: 'weekly-plan'`. The `signup-flow` build can't render that type — after pointing Railway back, any weekly rows saved during the test show as "Key piece"-labelled cards that dead-end on tap (harmless; delete the rows or redeploy this branch to fix).
 
+### 2026-12-07 — Privacy and Terms move to the app; www redirects (Annie)
+The two copies had drifted: www's pages stopped at 13 Nov while app.byrobes.com/legal/… carried the 5 Dec text (Shop, Share my looks, twin deletion). The app's page took www's layout and the review fixes (platform PR #338), and is now the one copy.
+- **`server.js`**: `/privacy`, `/terms` and their `.html` forms answer 301 to `https://app.byrobes.com/legal/<doc>`, before `express.static`, with the query string carried (the browser keeps a `#section`). The App Store listing and old emails keep working on the byrobes.com addresses.
+- **Removed**: `public/privacy.html`, `public/terms.html`; their sitemap entries (the pages are on another host now).
+- **Links**: the footers of `index.html`, `support.html` and `trial.html` point straight at the app's pages.
+- **Order**: merge only after the sync carrying #338 is live on app.byrobes.com, or www would send readers to the older app text.
+
 ### 2026-11-23 (second pass) — The tester's guide is byrobes.com/trial (Annie)
 The "Robes Trial Guide" handoff renames the beta a **private trial**; copy only, layout, anchors and behaviour unchanged. **Supersedes the route in the entry below.**
 - **Route**: `public/beta.html` → `public/trial.html` (served at `/trial`), images `images/beta/` → `images/trial/`. `/beta`, `/beta/` and `/beta.html` 301 to `/trial` in `server.js` (query string carried; the browser keeps the `#section`, so `/beta#try-4` lands on `/trial#try-4`). Canonical and `og:url` are `/trial`. Still `noindex`, still out of the sitemap.
