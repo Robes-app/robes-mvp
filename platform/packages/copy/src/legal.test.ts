@@ -4,8 +4,21 @@ import { legal } from './legal';
 
 describe('legal docs', () => {
   it('carries the date the text was last updated', () => {
-    expect(legal.lastUpdated).toContain('5 December 2026');
+    expect(legal.kicker).toContain('7 December 2026');
   });
+
+  it.each(Object.entries(legal.docs))(
+    '%s gives every section a unique anchor and a label',
+    (_, doc) => {
+      const ids = doc.sections.map((s) => s.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(ids).not.toContain('contact');
+      for (const s of doc.sections) {
+        expect(s.id).toMatch(/^[a-z]+$/);
+        expect(s.nav).not.toBe('');
+      }
+    },
+  );
 
   it.each(Object.entries(legal.docs))('%s has real sections, not the placeholder', (_, doc) => {
     expect(doc.title).not.toBe('');
@@ -38,7 +51,8 @@ describe('legal docs', () => {
     const t = JSON.stringify(terms);
     expect(t).toContain('18 or over');
     expect(t).toContain('laws of Ireland');
-    expect(t).toContain('Your likeness, your terms');
+    const likeness = terms.sections.find((s) => s.id === 'likeness');
+    expect(`${likeness?.heading} ${likeness?.headingItalic}`).toBe('Your likeness, your terms');
   });
 
   // Commission is explained in the terms (and said beside each shop link); Channel3 is named in
@@ -55,18 +69,40 @@ describe('legal docs', () => {
   // Channel3's DPA leaves out search queries and its own click data, so it is not our processor and
   // its transfers are not ours to cover (Annie, 5 Dec 2026).
   it('treats Channel3 as a recipient under its own policy, not a processor under our clauses', () => {
-    const how = legal.docs.privacy.sections.find((s) => s.heading === 'How it’s used');
+    const { sections } = legal.docs.privacy;
+    const how = sections.find((s) => s.id === 'use');
     if (!how) throw new Error('missing How it’s used');
-    const flat = how.body.flat();
-    const transfers = flat.find((b) => b.includes('Standard Contractual Clauses'));
+    const transfers = how.body.find(
+      (b) => typeof b === 'string' && b.includes('Standard Contractual Clauses'),
+    );
     expect(transfers).toBeDefined();
     expect(transfers).not.toContain('Channel3');
-    const processors = how.body.find((b) => Array.isArray(b)) as readonly string[];
-    expect(processors.some((b) => b.includes('Channel3'))).toBe(false);
-    const shop = flat.find((b) => b.includes('Channel3, Inc.'));
+    const table = how.body.find((b) => typeof b === 'object' && 'rows' in b);
+    if (!table || typeof table !== 'object' || !('rows' in table))
+      throw new Error('missing processors');
+    expect(table.rows.some((r) => r.join(' ').includes('Channel3'))).toBe(false);
+    const shop = JSON.stringify(sections.find((s) => s.id === 'shop'));
+    expect(shop).toContain('Channel3, Inc.');
     expect(shop).toContain('its own privacy policy');
     expect(shop).toContain('train its models');
     expect(shop).toContain('retailers whose pieces appear');
+    // Channel3 sees her IP address, so the notice never says it can't tell who she is.
+    expect(shop).not.toContain('never who you are');
+    expect(shop).toContain('Never your name, email or account');
+  });
+
+  it('says what the inventory says about recordings, Gemini consent and the device', () => {
+    const privacy = JSON.stringify(legal.docs.privacy);
+    // Recordings show her photographs since 26 Nov 2026; only email and the sign-in code are hidden.
+    expect(privacy).not.toContain(
+      'Your photos, your email and your sign-in code are always hidden',
+    );
+    expect(privacy).toContain('Your email and your sign-in code are always hidden');
+    expect(privacy).toContain('Google Gemini reading your photos, receipts and sizes');
+    expect(privacy).toContain('Share my looks with Robes; screen recordings');
+    expect(privacy).toContain('no advertising cookies');
+    expect(privacy).toContain('limit how we use it');
+    expect(privacy).toContain('take it to another service');
   });
 
   it('states retention, the legal basis, transfers and the regulator', () => {
