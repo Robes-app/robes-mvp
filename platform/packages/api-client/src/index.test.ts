@@ -80,6 +80,21 @@ describe('call', () => {
     });
   });
 
+  // A failure names its request, so a report of "Robes couldn't find that" says what wasn't
+  // found (6 Dec); only the path, never a query string (it can carry a signed URL).
+  it('names the route and path of the call that failed', async () => {
+    const id = '21bc3ada-47dc-417d-a848-f40302782d27';
+    const { client } = setup([
+      json({ error: { code: 'not_found', message: 'x', requestId: 'r' } }, 404),
+    ]);
+    const err = await client.call('looks.get', { params: { id } }).catch((e: unknown) => e);
+    expect(err).toMatchObject({
+      code: 'not_found',
+      route: 'looks.get',
+      path: `/api/v1/looks/${id}`,
+    });
+  });
+
   it('maps an ErrorBody to ApiClientError with request id and Retry-After', async () => {
     const { client } = setup([
       json({ error: { code: 'rate_limited', message: 'Slow down', requestId: 'req-1' } }, 429, {
