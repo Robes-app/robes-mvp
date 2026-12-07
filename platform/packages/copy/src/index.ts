@@ -1056,7 +1056,7 @@ export const trips = {
 } as const;
 
 export { bell, diary, firstRun, home } from './home';
-export { legal } from './legal';
+export { type LegalBlock, type LegalDoc, type LegalRows, legal } from './legal';
 export { lookbook } from './lookbook';
 
 // The key-piece result, "Worn three ways" (legacy 7dfc96c, the native design).
