@@ -39,6 +39,12 @@ Annie sends testers the trial link herself on WhatsApp; the page now answers the
 - **Watch buttons**: one beside each task's "Stuck?", pointing at `/videos/trial/try-1.mp4` … `try-6.mp4` (in the repo, 6.1 MB together; each loads only when tapped). A button stays `hidden` until a `HEAD` request finds its file, so a missing video never shows. A tap plays it in a native `<dialog>` (`#video`) with the `.jpg` of the same name as its still frame; closing stops and unloads it. Encoding: H.264, 720×1280, 30 fps, no audio track, `-crf 26 -movflags +faststart`. No set-up video (Annie's call).
 - **Hints and answers re-matched to the build** (from the films): task 1's hint points to the card on today's photo on Home; tasks 4 and 5 start from Capture and Create on Home (Create styles from Wardrobe, Shop or both); task 6 is name the day, pick a saved look, Schedule. A twin is one close-up after she says yes; Style DNA is up to three styles, brands, pieces she loves, and her always/never rules (no colours step). Change these when the app does.
 - Verified with Playwright at 390 and 1440: no horizontal scroll, no page errors, `#q-code` opens from its link, each Watch button shows only with its file present, and each video opens and plays in the dialog.
+### 2026-12-07 — Privacy and Terms move to the app; www redirects (Annie)
+The two copies had drifted: www's pages stopped at 13 Nov while app.byrobes.com/legal/… carried the 5 Dec text (Shop, Share my looks, twin deletion). The app's page took www's layout and the review fixes (platform PR #338), and is now the one copy.
+- **`server.js`**: `/privacy`, `/terms` and their `.html` forms answer 301 to `https://app.byrobes.com/legal/<doc>`, before `express.static`, with the query string carried (the browser keeps a `#section`). The App Store listing and old emails keep working on the byrobes.com addresses.
+- **Removed**: `public/privacy.html`, `public/terms.html`; their sitemap entries (the pages are on another host now).
+- **Links**: the footers of `index.html`, `support.html` and `trial.html` point straight at the app's pages.
+- **Order**: merge only after the sync carrying #338 is live on app.byrobes.com, or www would send readers to the older app text.
 
 ### 2026-11-23 (second pass) — The tester's guide is byrobes.com/trial (Annie)
 The "Robes Trial Guide" handoff renames the beta a **private trial**; copy only, layout, anchors and behaviour unchanged. **Supersedes the route in the entry below.**
