@@ -39,6 +39,9 @@ const serif = "Cormorant,'Cormorant Garamond',Georgia,'Times New Roman',serif";
 // Inter where the client loads web fonts (Apple Mail); Helvetica Neue's light cut elsewhere on Apple.
 const sans = "Inter,'Helvetica Neue',Helvetica,Arial,sans-serif";
 const label = `font-family:${sans};font-size:10px;letter-spacing:.22em;text-transform:uppercase`;
+// A play triangle drawn with borders: it shows in every mail client and never turns into an emoji.
+const play = (colour: string) =>
+  `<span style="display:inline-block;width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:7px solid ${colour};margin:0 7px 1px 0;vertical-align:middle"></span>`;
 
 export function renderWelcomeEmail(c: WelcomeContent): { html: string; text: string } {
   const e = escapeHtml;
@@ -51,17 +54,17 @@ export function renderWelcomeEmail(c: WelcomeContent): { html: string; text: str
 <span style="display:block;${label};color:${palette.roseDeep}">${e(first.eyebrow)}</span>
 <span style="display:block;padding:10px 0 0;font-family:${serif};font-size:26px;line-height:1.15;color:${palette.ink}">${e(first.title)}</span>
 <span style="display:block;padding:10px 0 0;font-family:${serif};font-style:italic;font-size:17px;line-height:1.4;color:${palette.inkSoft}">${e(first.line)}</span>
-<span style="display:block;padding:16px 0 0;${label};color:${palette.ink}">${e(c.watch)}</span>
+<span style="display:block;padding:16px 0 0;${label};color:${palette.ink}">${play(palette.ink)}${e(c.watch)}</span>
 </a></td></tr></table></td></tr>`
     : '';
   const rows = rest
     .map(
       (s, i) =>
         `<tr><td style="border-bottom:1px solid ${palette.cream300}"><a href="${e(s.url)}" style="text-decoration:none;color:${palette.ink};display:block"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
-<td width="44" style="padding:10px 0;width:44px"><img src="${e(s.image)}" width="44" alt="" style="display:block;width:44px;height:auto;border-radius:6px"></td>
-<td width="34" style="padding:0 0 0 16px;width:34px;font-family:${serif};font-size:20px;color:${palette.roseDeep}">${i + 2}</td>
-<td style="font-family:${serif};font-size:20px;line-height:1.25;color:${palette.ink}">${e(s.title)}</td>
-<td align="right" style="padding:0 0 0 12px;${label};color:${palette.ink}">${e(c.watch)}</td>
+<td width="36" style="padding:10px 0;width:36px"><img src="${e(s.image)}" width="36" alt="" style="display:block;width:36px;height:auto;border-radius:5px"></td>
+<td width="28" style="padding:0 0 0 14px;width:28px;font-family:${serif};font-size:16px;color:${palette.roseDeep}">${i + 2}</td>
+<td style="font-family:${serif};font-size:17px;line-height:1.3;color:${palette.ink}">${e(s.title)}</td>
+<td align="right" style="padding:0 0 0 10px;white-space:nowrap;font-family:${sans};font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:${palette.ink}">${play(palette.ink)}${e(c.watch)}</td>
 </tr></table></a></td></tr>`,
     )
     .join('');
