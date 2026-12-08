@@ -31,7 +31,8 @@ export interface WelcomeContent {
 
 const isHttp = (url: string): boolean => /^https?:\/\//.test(url);
 const serif = "Cormorant,'Cormorant Garamond',Georgia,'Times New Roman',serif";
-const sans = 'Helvetica,Arial,sans-serif';
+// Inter where the client loads web fonts (Apple Mail); Helvetica Neue's light cut elsewhere on Apple.
+const sans = "Inter,'Helvetica Neue',Helvetica,Arial,sans-serif";
 const PER_ROW = 3;
 
 export function renderWelcomeEmail(c: WelcomeContent): { html: string; text: string } {
@@ -55,7 +56,7 @@ export function renderWelcomeEmail(c: WelcomeContent): { html: string; text: str
     ? `<tr><td align="center" style="padding:14px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:${palette.ink};border-radius:100px"><a href="${e(c.cta.url)}" style="display:inline-block;padding:15px 30px;font-family:${sans};font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:${palette.cream50};text-decoration:none">${e(c.cta.label)}</a></td></tr></table></td></tr>`
     : '';
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${e(c.heading)}</title>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,300;0,400;1,400&amp;display=swap" rel="stylesheet"></head>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,300;0,400;1,400&amp;family=Inter:wght@300;400&amp;display=swap" rel="stylesheet"></head>
 <body style="margin:0;padding:0;background:${palette.cream50}">
 <span style="display:none!important;visibility:hidden;opacity:0;color:transparent;height:0;width:0;overflow:hidden;mso-hide:all">${e(c.preheader)}</span>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:${palette.cream50}"><tr><td align="center" style="padding:40px 14px 40px">
@@ -65,7 +66,7 @@ export function renderWelcomeEmail(c: WelcomeContent): { html: string; text: str
 <tr><td align="center" style="padding:10px 12px 34px;font-family:${serif};font-style:italic;font-size:20px;line-height:1.4;color:${palette.inkSoft}">${e(c.subhead)}</td></tr>
 <tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${grid}</table></td></tr>
 ${button}
-<tr><td align="center" style="padding:40px 20px 0;font-family:${sans};font-size:15px;line-height:1.7;color:${palette.ink800}">${e(c.closing)}</td></tr>
+<tr><td align="center" style="padding:40px 20px 0;font-family:${sans};font-size:14px;line-height:1.75;font-weight:300;color:${palette.ink}">${e(c.closing)}</td></tr>
 <tr><td align="center" style="padding:10px 0 0;font-family:${serif};font-style:italic;font-size:30px;line-height:1.2;color:${palette.ink}">${e(c.signoff)}</td></tr>
 <tr><td style="padding:36px 0 0"><div style="height:1px;line-height:1px;font-size:1px;background:${palette.cream300}">&nbsp;</div></td></tr>
 <tr><td align="center" style="padding:18px 10px 0;font-family:${sans};font-size:11px;line-height:1.7;color:${palette.inkFaint}">${e(c.notice)}<br><a href="${e(c.unsubUrl)}" style="color:${palette.inkFaint}">${e(c.unsubLabel)}</a> · <a href="${e(c.privacyUrl)}" style="color:${palette.inkFaint}">${e(c.privacyLabel)}</a></td></tr>
