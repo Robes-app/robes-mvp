@@ -333,6 +333,8 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
         color: p.color,
         brand: p.brand,
         hasImage: Boolean(photo),
+        // Her own photo of it, not the catalogue's picture (avatar v16: its length is the photo's).
+        ownPhoto: Boolean(photo && imageAssetId && !p.pictureUrl),
         // How it is worn rides the garment line: a tuck renders as a tuck (legacy 2026-10-01).
         styled: lookStyling[p.id] ?? null,
         shape: shapeOf(p.shape),
@@ -515,7 +517,11 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
           photo = owned ?? proposed ?? null;
         }
         if (photo) references.push(photo);
-        pieces.push({ ...p, hasImage: Boolean(photo) });
+        pieces.push({
+          ...p,
+          hasImage: Boolean(photo),
+          ownPhoto: Boolean(photo && p.imageAssetId && !p.picture),
+        });
       }
       const prompt = buildFrameRenderPrompt(
         gender,

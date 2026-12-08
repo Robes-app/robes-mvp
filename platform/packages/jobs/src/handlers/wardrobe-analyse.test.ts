@@ -117,7 +117,7 @@ describe('wardrobe_analyse handler', () => {
       PIECE,
       expect.objectContaining({
         material: 'polyamide',
-        itemDna: expect.objectContaining({ material_check: true, prompt_version: 6 }),
+        itemDna: expect.objectContaining({ material_check: true, prompt_version: 7 }),
       }),
     );
   });
