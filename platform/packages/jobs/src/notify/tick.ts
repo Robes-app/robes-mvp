@@ -1,7 +1,13 @@
 import { NotificationPrefs } from '@robes/contracts';
 import { notify as copy } from '@robes/copy';
 import type { SystemRepositories } from '@robes/db';
-import { renderEmail, renderWelcomeEmail, signUnsub } from '@robes/emails';
+import {
+  type EmailLink,
+  renderEmail,
+  renderWelcomeEmail,
+  signClick,
+  signUnsub,
+} from '@robes/emails';
 import type { Email, Mailer } from '@robes/mailer';
 import type { JobLogger } from '../logger';
 import { composePush, PUSH_KINDS, type PushSender } from './push';
@@ -65,9 +71,17 @@ function weekOneContent(mail: Extract<Planned, { kind: 'week_one' }>, link: (p: 
   };
 }
 
-// The trial guide on www (the legacy site): the six steps, their videos and the usual questions.
+// The trial guide on www (the legacy site): the six steps' stills. Its pages and videos are reached
+// through the click redirect (EMAIL_LINKS in @robes/emails), so Admin › Emails can count them.
 const SITE = 'https://www.byrobes.com';
-export const TRIAL_URL = `${SITE}/trial`;
+const VIDEOS: readonly EmailLink[] = [
+  'video-1',
+  'video-2',
+  'video-3',
+  'video-4',
+  'video-5',
+  'video-6',
+];
 
 export function composeEmail(
   deps: Pick<NotifyDeps, 'appUrl' | 'unsubSecret' | 'replyTo'>,
@@ -84,12 +98,15 @@ export function composeEmail(
     'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
   };
   const privacyUrl = new URL('/legal/privacy', deps.appUrl).toString();
+  // A link through the app's click redirect: counts her click, then lands on the page.
+  const tracked = (link: EmailLink) =>
+    new URL(`/l/${signClick(deps.unsubSecret, user.id, mail.kind, link)}`, deps.appUrl).toString();
   if (mail.kind === 'welcome') {
     // Her own letter, layout C: the closing already asks her to reply, so no reply line.
     const w = copy.welcome;
     const step = (title: string, i: number) => ({
       title,
-      url: `${SITE}/videos/trial/try-${i + 1}.mp4`,
+      url: tracked(VIDEOS[i] ?? 'trial'),
       image: `${SITE}/videos/trial/try-${i + 1}.jpg`,
     });
     const [lead = '', ...others] = w.steps;
@@ -101,7 +118,7 @@ export function composeEmail(
       next: w.next,
       watch: w.watch,
       rest: others.map((title, i) => step(title, i + 1)),
-      cta: { label: w.cta, url: TRIAL_URL },
+      cta: { label: w.cta, url: tracked('trial') },
       closing: w.closing,
       signoff: w.signoff,
       notice: w.notice,

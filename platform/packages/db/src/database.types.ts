@@ -187,6 +187,14 @@ export interface DayPlaces {
   userId: string;
 }
 
+export interface EmailClicks {
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  kind: string;
+  link: string;
+  userId: string;
+}
+
 export interface EmailSuppressions {
   createdAt: Generated<Timestamp>;
   email: string;
@@ -790,6 +798,7 @@ export interface DB {
   dataExportRequests: DataExportRequests;
   dayNames: DayNames;
   dayPlaces: DayPlaces;
+  emailClicks: EmailClicks;
   emailSuppressions: EmailSuppressions;
   entitlements: Entitlements;
   events: Events;

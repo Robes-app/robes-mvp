@@ -6,6 +6,7 @@ import { avatarCellsRepo } from './avatar-cells';
 import { consentsRepo } from './consents';
 import { dailyLooksRepo } from './daily-looks';
 import { accountDeletionRepo, deletionRepo } from './deletion';
+import { emailClicksRepo } from './email-clicks';
 import { dataExportRepo, exportsRepo } from './exports';
 import { flagsRepo } from './flags';
 import { framesRepo } from './frames';
@@ -54,6 +55,8 @@ export function createRepositories(db: Db) {
     consents: consentsRepo(db),
     dailyLooks: dailyLooksRepo(db),
     deletion: deletionRepo(db),
+    // Her clicks on links in Robes' emails, recorded by the signed redirect (/l/:token).
+    emailClicks: emailClicksRepo(db),
     exports: exportsRepo(db),
     flags: flagsRepo(db),
     frames: framesRepo(db),

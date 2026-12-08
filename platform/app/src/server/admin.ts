@@ -117,6 +117,11 @@ const METRIC_KINDS = [
   'look_render:look',
 ];
 
+// Admin › Emails: what went out and which links were clicked, by whom (audited in the repo).
+export function emailEngagement(actor: AdminActor, days: number) {
+  return guarded(() => repos.adminReads.emailEngagement(actor, days));
+}
+
 export async function metrics(actor: AdminActor, days: number): Promise<AdminMetrics> {
   const m = await guarded(() => repos.adminReads.metrics(actor, days));
   const seen = new Set(m.jobs.map((j) => j.kind));

@@ -1,6 +1,6 @@
 import { createRepositories, createSystemRepositories, type UserId } from '@robes/db';
 import { createTestDb, createTestUser, deleteTestUsers } from '@robes/db/testing';
-import { verifyUnsub } from '@robes/emails';
+import { verifyClick, verifyUnsub } from '@robes/emails';
 import { createMemoryMailer, type Email } from '@robes/mailer';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { JobLogger } from '../src/logger';
@@ -188,12 +188,20 @@ describe('notify tick (legacy notify.js sequence)', () => {
     const [mail] = to(mailer.sent, `${wren}@test.dev`);
     expect(mail?.subject).toBe('Welcome to the Robes trial');
     for (const n of [1, 2, 3, 4, 5, 6]) {
-      expect(mail?.text).toContain(`https://www.byrobes.com/videos/trial/try-${n}.mp4`);
       expect(mail?.html).toContain(`src="https://www.byrobes.com/videos/trial/try-${n}.jpg"`);
     }
+    // Every link goes through the click redirect, signed for her, this email and one page.
+    const clicks = [...(mail?.text ?? '').matchAll(/https:\/\/app\.test\/l\/(\S+)/g)].map((m) =>
+      verifyClick(SECRET, decodeURIComponent(m[1] ?? '')),
+    );
+    expect(clicks.map((c) => c?.url)).toEqual([
+      ...[1, 2, 3, 4, 5, 6].map((n) => `https://www.byrobes.com/videos/trial/try-${n}.mp4`),
+      'https://www.byrobes.com/trial',
+    ]);
+    expect(clicks.every((c) => c?.userId === wren && c.kind === 'welcome')).toBe(true);
     expect(mail?.text).toContain('Start here · Step 1: Choose who Robes styles');
     expect(mail?.text).toContain('6. Plan what’s coming up');
-    expect(mail?.text).toContain('Go to the trial page: https://www.byrobes.com/trial');
+    expect(mail?.text).toContain('Go to the trial page: https://app.test/l/');
     expect(mail?.text).toContain('\nAnnie\n');
     expect(mail?.text).toContain('You’re getting this because you joined the Robes trial.');
     expect(mail?.text).toContain('Welcome to the trial.');
