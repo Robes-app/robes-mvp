@@ -1,7 +1,7 @@
 import { NotificationPrefs } from '@robes/contracts';
 import { notify as copy } from '@robes/copy';
 import type { SystemRepositories } from '@robes/db';
-import { renderEmail, signUnsub } from '@robes/emails';
+import { renderEmail, renderWelcomeEmail, signUnsub } from '@robes/emails';
 import type { Email, Mailer } from '@robes/mailer';
 import type { JobLogger } from '../logger';
 import { composePush, PUSH_KINDS, type PushSender } from './push';
@@ -58,6 +58,10 @@ function weekOneContent(mail: Extract<Planned, { kind: 'week_one' }>, link: (p: 
   };
 }
 
+// The trial guide on www (the legacy site): the six steps, their videos and the usual questions.
+const SITE = 'https://www.byrobes.com';
+export const TRIAL_URL = `${SITE}/trial`;
+
 export function composeEmail(
   deps: Pick<NotifyDeps, 'appUrl' | 'unsubSecret' | 'replyTo'>,
   user: Pick<Recipient, 'id' | 'email'>,
@@ -67,6 +71,47 @@ export function composeEmail(
   const token = signUnsub(deps.unsubSecret, user.id, mail.pref);
   const unsubPage = new URL(`/unsubscribe?t=${encodeURIComponent(token)}`, deps.appUrl).toString();
   const oneClick = new URL(`/api/v1/public/unsub/${encodeURIComponent(token)}`, deps.appUrl);
+  const headers = {
+    // RFC 8058 one-click: mail clients POST here without opening a page.
+    'List-Unsubscribe': `<${oneClick.toString()}>`,
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  };
+  const privacyUrl = new URL('/legal/privacy', deps.appUrl).toString();
+  if (mail.kind === 'welcome') {
+    // Her own letter, layout C: the closing already asks her to reply, so no reply line.
+    const w = copy.welcome;
+    const step = (title: string, i: number) => ({
+      title,
+      url: `${SITE}/videos/trial/try-${i + 1}.mp4`,
+      image: `${SITE}/videos/trial/try-${i + 1}.jpg`,
+    });
+    const [lead = '', ...others] = w.steps;
+    const { html, text } = renderWelcomeEmail({
+      preheader: w.preheader,
+      heading: w.heading,
+      intro: w.intro,
+      first: { ...step(lead, 0), eyebrow: w.startHere, line: w.firstLine },
+      next: w.next,
+      watch: w.watch,
+      rest: others.map((title, i) => step(title, i + 1)),
+      cta: { label: w.cta, url: TRIAL_URL },
+      closing: w.closing,
+      signoff: w.signoff,
+      notice: w.notice,
+      unsubUrl: unsubPage,
+      unsubLabel: copy.unsubLabel,
+      privacyUrl,
+      privacyLabel: copy.privacyLabel,
+    });
+    return {
+      to: user.email,
+      subject: w.subject,
+      html,
+      text,
+      ...(deps.replyTo ? { replyTo: deps.replyTo } : {}),
+      headers,
+    };
+  }
   const content = (() => {
     switch (mail.kind) {
       case 'looks_ready':
@@ -140,7 +185,7 @@ export function composeEmail(
     notice: copy.notice,
     unsubUrl: unsubPage,
     unsubLabel: copy.unsubLabel,
-    privacyUrl: new URL('/legal/privacy', deps.appUrl).toString(),
+    privacyUrl,
     privacyLabel: copy.privacyLabel,
   });
   return {
@@ -149,11 +194,7 @@ export function composeEmail(
     html,
     text,
     ...(deps.replyTo ? { replyTo: deps.replyTo } : {}),
-    // RFC 8058 one-click: mail clients POST here without opening a page.
-    headers: {
-      'List-Unsubscribe': `<${oneClick.toString()}>`,
-      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-    },
+    headers,
   };
 }
 

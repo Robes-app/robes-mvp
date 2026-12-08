@@ -161,12 +161,50 @@ describe('notify tick (legacy notify.js sequence)', () => {
     await deleteTestUsers(db, dan);
   });
 
+  it('welcome: on her first day, whatever her preferences, with the six steps and their videos; once', async () => {
+    const wren = await createTestUser(db, 'Wren Notify');
+    await repos.profiles.completeOnboarding(wren);
+    await db
+      .updateTable('users')
+      .set({ createdAt: new Date(NOW.getTime() - 3_600_000) })
+      .where('id', '=', wren)
+      .execute();
+    const { mailer } = await tick(undefined, { replyTo: 'annie@byrobes.com' });
+    const [mail] = to(mailer.sent, `${wren}@test.dev`);
+    expect(mail?.subject).toBe('Welcome to the Robes trial');
+    for (const n of [1, 2, 3, 4, 5, 6]) {
+      expect(mail?.text).toContain(`https://www.byrobes.com/videos/trial/try-${n}.mp4`);
+      expect(mail?.html).toContain(`src="https://www.byrobes.com/videos/trial/try-${n}.jpg"`);
+    }
+    expect(mail?.text).toContain('Start here · Step 1: Choose who Robes styles');
+    expect(mail?.text).toContain('6. Plan what’s coming up');
+    expect(mail?.text).toContain('Go to the trial page: https://www.byrobes.com/trial');
+    expect(mail?.text).toContain('\nAnnie\n');
+    expect(mail?.text).toContain('You’re getting this because you joined the Robes trial.');
+    expect(mail?.text).toContain('Welcome to the trial.');
+    expect(mail?.text).toContain('Just reply to this email. I read every one.');
+    expect(mail?.text).not.toContain('Reply to this email — it reaches Annie');
+    expect(mail?.replyTo).toBe('annie@byrobes.com');
+    const oneClick = new URL(mail?.headers?.['List-Unsubscribe']?.slice(1, -1) ?? '');
+    const token = decodeURIComponent(oneClick.pathname.split('/').at(-1) ?? '');
+    expect(verifyUnsub(SECRET, token)).toEqual({ userId: wren, pref: 'nudges' });
+    expect(to((await tick()).mailer.sent, `${wren}@test.dev`)).toEqual([]);
+    await deleteTestUsers(db, wren);
+  });
+
   it('first_piece: four hours in with nothing filed, once, replies reaching Annie', async () => {
     const eve = await createTestUser(db, 'Eve Notify');
     await repos.profiles.completeOnboarding(eve);
     await repos.profiles.mergeNotificationPrefs(eve, { nudges: true });
     const joined = new Date(NOW.getTime() - 5 * 3_600_000);
     await db.updateTable('users').set({ createdAt: joined }).where('id', '=', eve).execute();
+    // Her welcome went the day before (a once-ever kind: the date doesn't matter).
+    await system.notifier.claim(eve, 'welcome', 'welcome');
+    await db
+      .updateTable('notifications')
+      .set({ sentAt: new Date(NOW.getTime() - 26 * 3_600_000) })
+      .where('userId', '=', eve)
+      .execute();
     const { mailer } = await tick(undefined, { replyTo: 'annie@byrobes.com' });
     const [mail] = to(mailer.sent, `${eve}@test.dev`);
     expect(mail?.subject).toBe('One piece is enough.');
@@ -181,6 +219,12 @@ describe('notify tick (legacy notify.js sequence)', () => {
     const fay = await createTestUser(db, 'Fay Notify');
     await repos.profiles.completeOnboarding(fay);
     await db.updateTable('users').set({ createdAt: joined }).where('id', '=', fay).execute();
+    await system.notifier.claim(fay, 'welcome', 'welcome');
+    await db
+      .updateTable('notifications')
+      .set({ sentAt: new Date(NOW.getTime() - 26 * 3_600_000) })
+      .where('userId', '=', fay)
+      .execute();
     await repos.wardrobe.create(fay, { label: 'Camel coat' });
     expect(to((await tick()).mailer.sent, `${fay}@test.dev`)).toEqual([]);
     await deleteTestUsers(db, eve, fay);

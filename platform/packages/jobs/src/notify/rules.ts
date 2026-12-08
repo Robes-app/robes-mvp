@@ -4,6 +4,7 @@ import type { UnsubPref } from '@robes/emails';
 // docs/beta-onboarding-7day-brief.md), as pure rules over one person's state. At most one
 // sequence message a day across email and push. Not ported yet: `borrowing`.
 export const SEQUENCE_KINDS = [
+  'welcome',
   'looks_ready',
   'first_piece',
   'pick_one',
@@ -18,6 +19,7 @@ export type NotifyKind = (typeof SEQUENCE_KINDS)[number] | 'morning' | 'wore_it'
 // Sent at most once per person, ever: read against her whole ledger, not the 30-day window
 // (the ledger's unique key is permanent, so a re-pick would only collide and burn the day).
 export const ONCE_KINDS = [
+  'welcome',
   'first_piece',
   'look_waiting',
   'model_nudge',
@@ -38,6 +40,8 @@ export const PIECES_TO_BUILD = 5;
 // The first seven days (7-day brief): each message has a window of account age, so an older or
 // migrated account is never swept in on the first tick.
 export const FIRST_WEEK = {
+  // Annie's welcome (7 Dec 2026): the first tick inside her 08:00–20:00 after she finishes signing up.
+  welcome: { from: 0, until: 2 * DAY },
   first_piece: { from: 4 * HOUR, until: 2 * DAY },
   model_nudge: { from: 2 * DAY, until: 5 * DAY },
   batch_nudge: { from: 4 * DAY, until: 7 * DAY },
@@ -94,6 +98,7 @@ export type Planned =
   | { kind: 'look_waiting'; ref: string; pref: UnsubPref; look: string }
   | { kind: 'five'; ref: string; pref: UnsubPref }
   | { kind: 'week_empty'; ref: string; pref: UnsubPref }
+  | { kind: 'welcome'; ref: string; pref: UnsubPref }
   | { kind: 'first_piece'; ref: string; pref: UnsubPref }
   | { kind: 'pick_one'; ref: string; pref: UnsubPref; piece: string; set?: boolean }
   | {
@@ -209,6 +214,12 @@ export function plan(
   const idea = state.latestIdea;
 
   const candidates: Planned[] = [];
+  // Day 0: Annie's welcome, with the six first steps and their videos (Annie, 7 Dec 2026). It goes
+  // to everyone she has just let in, ahead of anything else that day; not a nudge, so it waits for
+  // no preference, and its unsubscribe link stops the nudges that follow it.
+  if (within('welcome') && !has('welcome')) {
+    candidates.push({ kind: 'welcome', ref: 'welcome', pref: 'nudges' });
+  }
   if (
     idea &&
     // The hero frame renders up front; the other two only when she asks (UX-09).

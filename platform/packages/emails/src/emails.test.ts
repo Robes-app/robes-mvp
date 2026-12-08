@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { renderEmail, signToken, signUnsub, verifyToken, verifyUnsub } from './index';
+import {
+  renderEmail,
+  renderWelcomeEmail,
+  signToken,
+  signUnsub,
+  verifyToken,
+  verifyUnsub,
+} from './index';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const base = {
@@ -32,6 +39,63 @@ describe('renderEmail', () => {
   it('has a plain-text twin with the button and the unsubscribe link', () => {
     const { text } = renderEmail({ ...base, cta: { label: 'See the looks', url: 'https://a/b' } });
     expect(text).toContain('See the looks: https://a/b');
+    expect(text.trim().endsWith('Stop these emails: https://app.test/unsubscribe?t=x')).toBe(true);
+  });
+});
+
+describe('renderWelcomeEmail', () => {
+  const step = (n: number, title = `Step title ${n}`) => ({
+    title,
+    url: `https://www.byrobes.com/v/${n}.mp4`,
+    image: `https://www.byrobes.com/v/${n}.jpg`,
+  });
+  const welcome = {
+    ...base,
+    preheader: 'Watch the first two.',
+    heading: 'Welcome to Robes.',
+    intro: 'Six short videos.',
+    first: { ...step(1), eyebrow: 'Start here · Step 1', line: 'Then add a few pieces.' },
+    next: 'Then, when you’re ready',
+    watch: 'Watch',
+    rest: [2, 3, 4, 5, 6].map((n) => step(n)),
+    cta: { label: 'See all six on one page', url: 'https://www.byrobes.com/trial' },
+    closing: ['Tell me everything.', 'Thanks for being here early.'],
+    signoff: 'Annie',
+  };
+
+  it('leads with the first step and lists the rest, each linking its video with its still', () => {
+    const { html } = renderWelcomeEmail(welcome);
+    expect(html.match(/<img /g)).toHaveLength(6);
+    expect(html.indexOf('v/1.jpg')).toBeLessThan(html.indexOf('v/2.jpg'));
+    expect(html).toContain('href="https://www.byrobes.com/v/4.mp4"');
+    expect(html).toContain('src="https://www.byrobes.com/v/4.jpg"');
+    expect(html).toContain('Watch the first two.');
+    expect(html).toContain('Thanks for being here early.');
+  });
+
+  it('escapes the copy and drops steps that are not http(s)', () => {
+    const { html } = renderWelcomeEmail({
+      ...welcome,
+      intro: '<b>x</b> & "y"',
+      first: { ...welcome.first, url: 'javascript:alert(1)' },
+      rest: [step(2, 'Tell Robes "your" style'), { ...step(3), image: 'data:image/png;base64,x' }],
+    });
+    expect(html).not.toContain('javascript:');
+    expect(html).not.toContain('data:image');
+    expect(html).not.toContain('<b>x');
+    expect(html).toContain('&lt;b&gt;x&lt;/b&gt; &amp; &quot;y&quot;');
+    expect(html).toContain('Tell Robes &quot;your&quot; style');
+    expect(html.match(/<img /g)).toHaveLength(1);
+  });
+
+  it('has a plain-text twin with every video, the button, her name and the unsubscribe link', () => {
+    const { text } = renderWelcomeEmail(welcome);
+    expect(text).toContain(
+      'Start here · Step 1: Step title 1\nThen add a few pieces.\nhttps://www.byrobes.com/v/1.mp4',
+    );
+    expect(text).toContain('6. Step title 6\nhttps://www.byrobes.com/v/6.mp4');
+    expect(text).toContain('See all six on one page: https://www.byrobes.com/trial');
+    expect(text).toContain('\nAnnie\n');
     expect(text.trim().endsWith('Stop these emails: https://app.test/unsubscribe?t=x')).toBe(true);
   });
 });
