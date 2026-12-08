@@ -20,7 +20,7 @@ export interface WelcomeContent {
   // The first step leads, with its eyebrow and a line under its title.
   first: WelcomeStep & { eyebrow: string; line: string };
   // The label over the rest, and the word on each row's link.
-  then: string;
+  next: string;
   watch: string;
   rest: readonly WelcomeStep[];
   cta: { label: string; url: string };
@@ -66,7 +66,7 @@ export function renderWelcomeEmail(c: WelcomeContent): { html: string; text: str
     )
     .join('');
   const list = rows
-    ? `<tr><td style="padding:34px 0 10px;${label};color:${palette.inkSoft}">${e(c.then)}</td></tr>
+    ? `<tr><td style="padding:34px 0 10px;${label};color:${palette.inkSoft}">${e(c.next)}</td></tr>
 <tr><td style="border-top:1px solid ${palette.cream300}"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${rows}</table></td></tr>`
     : '';
   const button = isHttp(c.cta.url)
@@ -97,7 +97,7 @@ ${c.closing.map((p, i) => body(p, i === 0 ? '40px 0 0' : '14px 0 0')).join('\n')
     c.intro,
     '',
     ...(first ? [`${first.eyebrow}: ${first.title}`, first.line, first.url, ''] : []),
-    ...(rest.length ? [c.then, ...rest.map((s, i) => `${i + 2}. ${s.title}\n${s.url}`), ''] : []),
+    ...(rest.length ? [c.next, ...rest.map((s, i) => `${i + 2}. ${s.title}\n${s.url}`), ''] : []),
     `${c.cta.label}: ${c.cta.url}`,
     '',
     ...c.closing.flatMap((p) => [p, '']),

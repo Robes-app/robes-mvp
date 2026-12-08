@@ -55,7 +55,7 @@ describe('renderWelcomeEmail', () => {
     heading: 'Welcome to Robes.',
     intro: 'Six short videos.',
     first: { ...step(1), eyebrow: 'Start here · Step 1', line: 'Then add a few pieces.' },
-    then: 'Then, when you’re ready',
+    next: 'Then, when you’re ready',
     watch: 'Watch',
     rest: [2, 3, 4, 5, 6].map((n) => step(n)),
     cta: { label: 'See all six on one page', url: 'https://www.byrobes.com/trial' },

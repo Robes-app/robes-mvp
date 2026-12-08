@@ -926,7 +926,7 @@ export const notify = {
       'I’m so glad you’re here, and thank you for testing Robes with me. Below are six short videos to help you get started.',
     startHere: 'Start here · Step 1',
     firstLine: 'Then add a few pieces you love. That’s all Robes needs to style your first look.',
-    then: 'Then, when you’re ready',
+    next: 'Then, when you’re ready',
     watch: 'Watch',
     steps: [
       'Choose who Robes styles',

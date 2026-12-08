@@ -91,7 +91,7 @@ export function composeEmail(
       heading: w.heading,
       intro: w.intro,
       first: { ...step(lead, 0), eyebrow: w.startHere, line: w.firstLine },
-      then: w.then,
+      next: w.next,
       watch: w.watch,
       rest: others.map((title, i) => step(title, i + 1)),
       cta: { label: w.cta, url: TRIAL_URL },
