@@ -171,13 +171,16 @@ describe('notify tick (legacy notify.js sequence)', () => {
       .execute();
     const { mailer } = await tick(undefined, { replyTo: 'annie@byrobes.com' });
     const [mail] = to(mailer.sent, `${wren}@test.dev`);
-    expect(mail?.subject).toBe('Welcome to Robes.');
+    expect(mail?.subject).toBe('Welcome to the Robes trial');
     for (const n of [1, 2, 3, 4, 5, 6]) {
       expect(mail?.text).toContain(`https://www.byrobes.com/videos/trial/try-${n}.mp4`);
+      expect(mail?.html).toContain(`src="https://www.byrobes.com/videos/trial/try-${n}.jpg"`);
     }
-    expect(mail?.text).toContain('Choose who Robes styles · Watch');
-    expect(mail?.text).toContain('All six, with answers: https://www.byrobes.com/trial');
+    expect(mail?.text).toContain('Step 1 · Start here: Choose who Robes styles');
+    expect(mail?.text).toContain('Watch all six: https://www.byrobes.com/trial');
     expect(mail?.text).toContain('\nAnnie\n');
+    expect(mail?.text).toContain('You’re getting this because you joined the Robes trial.');
+    expect(mail?.text).not.toContain('Reply to this email');
     expect(mail?.replyTo).toBe('annie@byrobes.com');
     const oneClick = new URL(mail?.headers?.['List-Unsubscribe']?.slice(1, -1) ?? '');
     const token = decodeURIComponent(oneClick.pathname.split('/').at(-1) ?? '');

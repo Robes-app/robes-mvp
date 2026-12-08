@@ -916,10 +916,14 @@ export const notify = {
     footer:
       'Want a line each morning on the days you’ve planned? Turn it on in You › Notifications.',
   },
-  // Annie's welcome (7 Dec 2026): the six first steps, each with its short video on byrobes.com/trial.
+  // Annie's welcome (7 Dec 2026; her final copy and layout B, 8 Dec): six video tiles from byrobes.com/trial.
   welcome: {
-    subject: 'Welcome to Robes.',
-    body: 'I’m so glad you’re here, and thank you for testing Robes with me. The best way in is six small steps, each with a short video so you can see it done first. Short on time? Do the first two: that’s all Robes needs to style your first look.',
+    subject: 'Welcome to the Robes trial',
+    preheader: 'Watch the first two and Robes will style your first look.',
+    heading: 'Welcome to Robes.',
+    subhead: 'Six short videos to get started',
+    step: (n: number): string => `Step ${n}`,
+    startHere: 'Start here',
     steps: [
       'Choose who Robes styles',
       'Add a few pieces you love',
@@ -928,9 +932,11 @@ export const notify = {
       'Dress for an occasion',
       'Plan what’s coming up',
     ],
-    watch: 'Watch',
+    cta: 'Watch all six',
+    closing:
+      'Thank you for joining the Robes trial. I started Robes so getting dressed feels effortless, every day. Your feedback will shape what Robes becomes, so tell me everything: what works, what doesn’t, what you wish it did. Reply here or WhatsApp me directly.',
     signoff: 'Annie',
-    cta: 'All six, with answers',
+    notice: 'You’re getting this because you joined the Robes trial.',
   },
   // The first seven days (legacy docs/beta-onboarding-7day-brief.md).
   firstPiece: {

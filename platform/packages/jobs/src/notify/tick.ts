@@ -1,7 +1,7 @@
 import { NotificationPrefs } from '@robes/contracts';
 import { notify as copy } from '@robes/copy';
 import type { SystemRepositories } from '@robes/db';
-import { renderEmail, signUnsub } from '@robes/emails';
+import { renderEmail, renderWelcomeEmail, signUnsub } from '@robes/emails';
 import type { Email, Mailer } from '@robes/mailer';
 import type { JobLogger } from '../logger';
 import { composePush, PUSH_KINDS, type PushSender } from './push';
@@ -71,6 +71,43 @@ export function composeEmail(
   const token = signUnsub(deps.unsubSecret, user.id, mail.pref);
   const unsubPage = new URL(`/unsubscribe?t=${encodeURIComponent(token)}`, deps.appUrl).toString();
   const oneClick = new URL(`/api/v1/public/unsub/${encodeURIComponent(token)}`, deps.appUrl);
+  const headers = {
+    // RFC 8058 one-click: mail clients POST here without opening a page.
+    'List-Unsubscribe': `<${oneClick.toString()}>`,
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  };
+  const privacyUrl = new URL('/legal/privacy', deps.appUrl).toString();
+  if (mail.kind === 'welcome') {
+    // Her own letter, layout B: the closing already asks her to reply, so no reply line.
+    const w = copy.welcome;
+    const { html, text } = renderWelcomeEmail({
+      preheader: w.preheader,
+      heading: w.heading,
+      subhead: w.subhead,
+      tiles: w.steps.map((title, i) => ({
+        eyebrow: i === 0 ? `${w.step(1)} · ${w.startHere}` : w.step(i + 1),
+        title,
+        url: `${SITE}/videos/trial/try-${i + 1}.mp4`,
+        image: `${SITE}/videos/trial/try-${i + 1}.jpg`,
+      })),
+      cta: { label: w.cta, url: TRIAL_URL },
+      closing: w.closing,
+      signoff: w.signoff,
+      notice: w.notice,
+      unsubUrl: unsubPage,
+      unsubLabel: copy.unsubLabel,
+      privacyUrl,
+      privacyLabel: copy.privacyLabel,
+    });
+    return {
+      to: user.email,
+      subject: w.subject,
+      html,
+      text,
+      ...(deps.replyTo ? { replyTo: deps.replyTo } : {}),
+      headers,
+    };
+  }
   const content = (() => {
     switch (mail.kind) {
       case 'looks_ready':
@@ -101,17 +138,6 @@ export function composeEmail(
           body: copy.weekEmpty.body,
           cta: { label: copy.weekEmpty.cta, url: link('/plan') },
           footer: copy.weekEmpty.footer,
-        };
-      case 'welcome':
-        return {
-          subject: copy.welcome.subject,
-          body: copy.welcome.body,
-          links: copy.welcome.steps.map((step, i) => ({
-            label: `${step} · ${copy.welcome.watch}`,
-            url: `${SITE}/videos/trial/try-${i + 1}.mp4`,
-          })),
-          signoff: copy.welcome.signoff,
-          cta: { label: copy.welcome.cta, url: TRIAL_URL },
         };
       case 'first_piece':
         return {
@@ -150,14 +176,12 @@ export function composeEmail(
   const { html, text } = renderEmail({
     heading: content.subject,
     body: content.body,
-    ...('links' in content && content.links ? { links: content.links } : {}),
-    ...('signoff' in content && content.signoff ? { signoff: content.signoff } : {}),
     cta: content.cta,
     ...(footer.length ? { footer: footer.join('\n\n') } : {}),
     notice: copy.notice,
     unsubUrl: unsubPage,
     unsubLabel: copy.unsubLabel,
-    privacyUrl: new URL('/legal/privacy', deps.appUrl).toString(),
+    privacyUrl,
     privacyLabel: copy.privacyLabel,
   });
   return {
@@ -166,11 +190,7 @@ export function composeEmail(
     html,
     text,
     ...(deps.replyTo ? { replyTo: deps.replyTo } : {}),
-    // RFC 8058 one-click: mail clients POST here without opening a page.
-    headers: {
-      'List-Unsubscribe': `<${oneClick.toString()}>`,
-      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-    },
+    headers,
   };
 }
 
