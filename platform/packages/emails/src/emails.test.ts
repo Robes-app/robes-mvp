@@ -29,6 +29,25 @@ describe('renderEmail', () => {
     expect(html.match(/<img /g)).toHaveLength(3);
   });
 
+  it('lists http(s) links, escaped, and signs off by name, in both twins', () => {
+    const { html, text } = renderEmail({
+      ...base,
+      links: [
+        { label: 'Choose who Robes styles · Watch', url: 'https://www.byrobes.com/v/1.mp4' },
+        { label: '<b>x</b>', url: 'javascript:alert(1)' },
+        { label: 'Tell Robes "your" style', url: 'https://www.byrobes.com/v/3.mp4' },
+      ],
+      signoff: 'Annie',
+    });
+    expect(html).not.toContain('javascript:');
+    expect(html).not.toContain('<b>x');
+    expect(html).toContain('href="https://www.byrobes.com/v/1.mp4"');
+    expect(html).toContain('Tell Robes &quot;your&quot; style');
+    expect(html).toContain('>Annie</td>');
+    expect(text).toContain('Choose who Robes styles · Watch: https://www.byrobes.com/v/1.mp4');
+    expect(text).toContain('\nAnnie\n');
+  });
+
   it('has a plain-text twin with the button and the unsubscribe link', () => {
     const { text } = renderEmail({ ...base, cta: { label: 'See the looks', url: 'https://a/b' } });
     expect(text).toContain('See the looks: https://a/b');

@@ -173,9 +173,42 @@ describe('notify rules', () => {
 describe('the first seven days (legacy 7-day brief)', () => {
   const joined = (hours: number) =>
     user({ createdAt: new Date(MID.getTime() - hours * 3_600_000) });
+  // Her welcome has gone, so the first two days' other messages can be read on their own.
+  const welcomed = (over: Partial<NotifyState> = {}) => state({ onceSent: ['welcome'], ...over });
+
+  it('welcome: on her first day, before anything else, whatever her preferences; once', () => {
+    expect(decide(joined(0), state(), MID)[0]).toMatchObject({
+      kind: 'welcome',
+      ref: 'welcome',
+      pref: 'nudges',
+    });
+    // Not a nudge: it goes with every email preference off.
+    const quiet = user({
+      createdAt: MID,
+      prefs: { looksReady: false, morningCue: false, nudges: false, receipts: false },
+    });
+    expect(decide(quiet, state(), MID)[0]?.kind).toBe('welcome');
+    // Ahead of first_piece and five on the same day.
+    const busy = state({
+      started: false,
+      readyPieces: 5,
+      fifthPieceAt: new Date(MID.getTime() - 2 * DAY),
+    });
+    expect(plan(joined(5), busy, MID).sequence.map((m) => m.kind)).toEqual([
+      'welcome',
+      'first_piece',
+      'five',
+    ]);
+    // Inside her 08:00–20:00 only, and only in her first two days.
+    expect(decide(joined(0), state(), NOW)).toEqual([]);
+    expect(decide(joined(47), state(), MID)[0]?.kind).toBe('welcome');
+    expect(decide(joined(49), state(), MID)).toEqual([]);
+    // Once, ever.
+    expect(decide(joined(5), welcomed(), MID)).toEqual([]);
+  });
 
   it('first_piece: four hours in and nothing filed or styled, once', () => {
-    expect(decide(joined(5), state({ started: false }), MID)[0]).toMatchObject({
+    expect(decide(joined(5), welcomed({ started: false }), MID)[0]).toMatchObject({
       kind: 'first_piece',
       ref: 'first',
       pref: 'nudges',
@@ -185,26 +218,28 @@ describe('the first seven days (legacy 7-day brief)', () => {
       createdAt: new Date(MID.getTime() - 5 * 3_600_000),
       prefs: { ...user().prefs, nudges: false },
     });
-    expect(decide(off, state({ started: false }), MID)).toEqual([]);
-    expect(decide(joined(24 * 30), state({ started: false }), MID)).toEqual([]);
-    expect(decide(joined(3), state({ started: false }), MID)).toEqual([]);
-    expect(decide(joined(5), state({ started: true }), MID)).toEqual([]);
+    expect(decide(off, welcomed({ started: false }), MID)).toEqual([]);
+    expect(decide(joined(24 * 30), welcomed({ started: false }), MID)).toEqual([]);
+    expect(decide(joined(3), welcomed({ started: false }), MID)).toEqual([]);
+    expect(decide(joined(5), welcomed({ started: true }), MID)).toEqual([]);
     // Unknown never mails.
-    expect(decide(joined(5), state(), MID)).toEqual([]);
+    expect(decide(joined(5), welcomed(), MID)).toEqual([]);
     const sent = [{ kind: 'first_piece', ref: 'first', sentAt: new Date(MID.getTime() - 2 * DAY) }];
-    expect(decide(joined(60), state({ started: false, ledger: sent }), MID)).toEqual([]);
+    expect(decide(joined(60), welcomed({ started: false, ledger: sent }), MID)).toEqual([]);
   });
 
   it('pick_one: a day after the three ways, nothing kept — ahead of look_waiting', () => {
     const shown = { ...idea, createdAt: new Date(MID.getTime() - 25 * 3_600_000) };
     const sent = [{ kind: 'looks_ready', ref: 'i1', sentAt: new Date(MID.getTime() - 2 * DAY) }];
-    expect(decide(joined(30), state({ latestIdea: shown, ledger: sent }), MID)[0]).toMatchObject({
-      kind: 'pick_one',
-      ref: 'i1',
-      piece: 'Camel coat',
-    });
+    expect(decide(joined(30), welcomed({ latestIdea: shown, ledger: sent }), MID)[0]).toMatchObject(
+      {
+        kind: 'pick_one',
+        ref: 'i1',
+        piece: 'Camel coat',
+      },
+    );
     const fresh = { ...idea, createdAt: new Date(MID.getTime() - 3_600_000) };
-    expect(decide(joined(30), state({ latestIdea: fresh, ledger: sent }), MID)).toEqual([]);
+    expect(decide(joined(30), welcomed({ latestIdea: fresh, ledger: sent }), MID)).toEqual([]);
   });
 
   it('the push-only nudges need a device: the model on day 2, the batch on day 4', () => {
@@ -294,7 +329,7 @@ describe('the first seven days (legacy 7-day brief)', () => {
       readyPieces: 5,
       fifthPieceAt: new Date(MID.getTime() - 2 * DAY),
     });
-    const { sequence } = plan(joined(5), s, MID);
+    const { sequence } = plan(joined(5), { ...s, onceSent: ['welcome'] }, MID);
     expect(sequence.map((m) => m.kind)).toEqual(['first_piece', 'five']);
   });
 });

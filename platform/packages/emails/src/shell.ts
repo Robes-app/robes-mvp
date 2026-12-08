@@ -7,6 +7,10 @@ export interface EmailContent {
   // Plain text; escaped here. Emphasis is not supported, so copy can never inject markup.
   body: string;
   images?: readonly string[];
+  // A short list of links under the body (Annie's welcome: a step and its video), http(s) only.
+  links?: readonly { label: string; url: string }[];
+  // A name on its own line after the body, as a person signs a letter.
+  signoff?: string;
   cta?: { label: string; url: string };
   footer?: string;
   // Why she's getting it, shown above the unsubscribe link.
@@ -43,6 +47,18 @@ export function renderEmail(c: EmailContent): { html: string; text: string } {
         )
         .join('')}</tr></table></td></tr>`
     : '';
+  const links = (c.links ?? []).filter((l) => isHttp(l.url));
+  const linkRows = links.length
+    ? `<tr><td style="padding:0 0 22px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${links
+        .map(
+          (l) =>
+            `<tr><td style="padding:7px 0;border-top:1px solid ${palette.cream300};font-family:${sans};font-size:15px;line-height:1.5;color:${palette.ink800}"><a href="${e(l.url)}" style="color:${palette.ink};text-decoration:underline">${e(l.label)}</a></td></tr>`,
+        )
+        .join('')}</table></td></tr>`
+    : '';
+  const signoff = c.signoff
+    ? `<tr><td style="padding:0 0 22px;font-family:${serif};font-size:22px;line-height:1.2;font-weight:300;color:${palette.ink}">${e(c.signoff)}</td></tr>`
+    : '';
   const cta = c.cta
     ? `<tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:${palette.ink};border-radius:100px"><a href="${e(c.cta.url)}" style="display:inline-block;padding:13px 26px;font-family:${sans};font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:${palette.white};text-decoration:none">${e(c.cta.label)}</a></td></tr></table></td></tr>`
     : '';
@@ -60,6 +76,8 @@ export function renderEmail(c: EmailContent): { html: string; text: string } {
 <tr><td style="padding:0 0 14px;font-family:${serif};font-size:30px;line-height:1.15;font-weight:300;color:${palette.ink}">${e(c.heading)}</td></tr>
 <tr><td style="padding:0 0 22px;font-family:${sans};font-size:15px;line-height:1.65;color:${palette.ink800}">${e(c.body)}</td></tr>
 ${imageRow}
+${linkRows}
+${signoff}
 ${cta}
 ${footer}
 </table></td></tr>
@@ -70,6 +88,8 @@ ${footer}
     '',
     c.body,
     '',
+    ...(links.length ? [...links.map((l) => `${l.label}: ${l.url}`), ''] : []),
+    ...(c.signoff ? [c.signoff, ''] : []),
     ...(c.cta ? [`${c.cta.label}: ${c.cta.url}`, ''] : []),
     ...(c.footer ? [c.footer, ''] : []),
     ...(c.unsubUrl && c.unsubLabel ? [`${c.unsubLabel}: ${c.unsubUrl}`] : []),

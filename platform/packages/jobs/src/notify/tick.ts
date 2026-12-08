@@ -58,6 +58,10 @@ function weekOneContent(mail: Extract<Planned, { kind: 'week_one' }>, link: (p: 
   };
 }
 
+// The trial guide on www (the legacy site): the six steps, their videos and the usual questions.
+const SITE = 'https://www.byrobes.com';
+export const TRIAL_URL = `${SITE}/trial`;
+
 export function composeEmail(
   deps: Pick<NotifyDeps, 'appUrl' | 'unsubSecret' | 'replyTo'>,
   user: Pick<Recipient, 'id' | 'email'>,
@@ -98,6 +102,17 @@ export function composeEmail(
           cta: { label: copy.weekEmpty.cta, url: link('/plan') },
           footer: copy.weekEmpty.footer,
         };
+      case 'welcome':
+        return {
+          subject: copy.welcome.subject,
+          body: copy.welcome.body,
+          links: copy.welcome.steps.map((step, i) => ({
+            label: `${step} · ${copy.welcome.watch}`,
+            url: `${SITE}/videos/trial/try-${i + 1}.mp4`,
+          })),
+          signoff: copy.welcome.signoff,
+          cta: { label: copy.welcome.cta, url: TRIAL_URL },
+        };
       case 'first_piece':
         return {
           subject: copy.firstPiece.subject,
@@ -135,6 +150,8 @@ export function composeEmail(
   const { html, text } = renderEmail({
     heading: content.subject,
     body: content.body,
+    ...('links' in content && content.links ? { links: content.links } : {}),
+    ...('signoff' in content && content.signoff ? { signoff: content.signoff } : {}),
     cta: content.cta,
     ...(footer.length ? { footer: footer.join('\n\n') } : {}),
     notice: copy.notice,

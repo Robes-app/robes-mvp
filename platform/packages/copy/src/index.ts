@@ -916,6 +916,22 @@ export const notify = {
     footer:
       'Want a line each morning on the days you’ve planned? Turn it on in You › Notifications.',
   },
+  // Annie's welcome (7 Dec 2026): the six first steps, each with its short video on byrobes.com/trial.
+  welcome: {
+    subject: 'Welcome to Robes.',
+    body: 'I’m so glad you’re here, and thank you for testing Robes with me. The best way in is six small steps, each with a short video so you can see it done first. Short on time? Do the first two: that’s all Robes needs to style your first look.',
+    steps: [
+      'Choose who Robes styles',
+      'Add a few pieces you love',
+      'Tell Robes your style',
+      'Recreate a look you love',
+      'Dress for an occasion',
+      'Plan what’s coming up',
+    ],
+    watch: 'Watch',
+    signoff: 'Annie',
+    cta: 'All six, with answers',
+  },
   // The first seven days (legacy docs/beta-onboarding-7day-brief.md).
   firstPiece: {
     subject: 'One piece is enough.',
