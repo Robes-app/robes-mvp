@@ -51,11 +51,24 @@ const tick = (mailer = createMemoryMailer(), extra: { replyTo?: string } = {}) =
   ).then((out) => ({ out, mailer }));
 
 const to = (sent: Email[], email: string) => sent.filter((m) => m.to === email);
+// Everyone on the trial gets Annie's welcome once; these accounts had theirs long ago.
+const welcomed = async (userId: string) => {
+  await system.notifier.claim(userId, 'welcome', 'welcome');
+  await db
+    .updateTable('notifications')
+    .set({ sentAt: new Date(NOW.getTime() - 60 * 86_400_000) })
+    .where('userId', '=', userId)
+    .where('kind', '=', 'welcome')
+    .execute();
+};
 
 beforeAll(async () => {
   ann = await createTestUser(db, 'Niall Notify');
   bea = await createTestUser(db, 'Bea Notify');
-  for (const u of [ann, bea]) await repos.profiles.completeOnboarding(u);
+  for (const u of [ann, bea]) {
+    await repos.profiles.completeOnboarding(u);
+    await welcomed(u);
+  }
   annEmail = `${ann}@test.dev`;
   await db
     .insertInto('emailSuppressions')
@@ -94,6 +107,7 @@ describe('notify tick (legacy notify.js sequence)', () => {
   it('gives the claim back when sending fails, so the next tick retries', async () => {
     const other = await createTestUser(db, 'Cat Notify');
     await repos.profiles.completeOnboarding(other);
+    await welcomed(other);
     await withIdea(other);
     const failing = {
       send: vi.fn(async (m: Email) => {
@@ -118,6 +132,7 @@ describe('notify tick (legacy notify.js sequence)', () => {
   it('pushes looks_ready to her devices instead of mailing it, once, and drops dead devices', async () => {
     const dan = await createTestUser(db, 'Dan Notify');
     await repos.profiles.completeOnboarding(dan);
+    await welcomed(dan);
     const live = `ExponentPushToken[${crypto.randomUUID()}]`;
     const dead = `ExponentPushToken[${crypto.randomUUID()}]`;
     for (const expoToken of [live, dead]) {
@@ -192,6 +207,25 @@ describe('notify tick (legacy notify.js sequence)', () => {
     await deleteTestUsers(db, wren);
   });
 
+  it('welcome: everyone already on the trial gets it once, unless she stopped the nudges', async () => {
+    const ivy = await createTestUser(db, 'Ivy Notify');
+    const jo = await createTestUser(db, 'Jo Notify');
+    const month = new Date(NOW.getTime() - 30 * 86_400_000);
+    for (const u of [ivy, jo]) {
+      await repos.profiles.completeOnboarding(u);
+      await db.updateTable('users').set({ createdAt: month }).where('id', '=', u).execute();
+    }
+    await repos.profiles.mergeNotificationPrefs(jo, { nudges: false });
+    const { mailer } = await tick();
+    expect(to(mailer.sent, `${ivy}@test.dev`).map((m) => m.subject)).toEqual([
+      'Welcome to the Robes trial',
+    ]);
+    expect(to(mailer.sent, `${jo}@test.dev`)).toEqual([]);
+    const again = await tick();
+    expect(to(again.mailer.sent, `${ivy}@test.dev`)).toEqual([]);
+    await deleteTestUsers(db, ivy, jo);
+  });
+
   it('first_piece: four hours in with nothing filed, once, replies reaching Annie', async () => {
     const eve = await createTestUser(db, 'Eve Notify');
     await repos.profiles.completeOnboarding(eve);
@@ -233,6 +267,7 @@ describe('notify tick (legacy notify.js sequence)', () => {
   it('week_one on day six: her week on paper, by the first tier she has not reached', async () => {
     const gil = await createTestUser(db, 'Gil Notify');
     await repos.profiles.completeOnboarding(gil);
+    await welcomed(gil);
     await repos.profiles.mergeNotificationPrefs(gil, { nudges: true });
     const joined = new Date(NOW.getTime() - (6 * 24 + 1) * 3_600_000);
     await db.updateTable('users').set({ createdAt: joined }).where('id', '=', gil).execute();
@@ -256,6 +291,7 @@ describe('notify tick (legacy notify.js sequence)', () => {
   it('a once-ever kind sent long ago never burns the day: the next message goes', async () => {
     const hal = await createTestUser(db, 'Hal Notify');
     await repos.profiles.completeOnboarding(hal);
+    await welcomed(hal);
     await repos.profiles.mergeNotificationPrefs(hal, { nudges: true });
     await db
       .updateTable('users')

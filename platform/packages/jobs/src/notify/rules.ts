@@ -41,6 +41,7 @@ export const PIECES_TO_BUILD = 5;
 // migrated account is never swept in on the first tick.
 export const FIRST_WEEK = {
   // Annie's welcome (7 Dec 2026): the first tick inside her 08:00–20:00 after she finishes signing up.
+  // Past this window it still goes once to everyone on the trial (below).
   welcome: { from: 0, until: 2 * DAY },
   first_piece: { from: 4 * HOUR, until: 2 * DAY },
   model_nudge: { from: 2 * DAY, until: 5 * DAY },
@@ -54,6 +55,8 @@ export interface Recipient {
   email: string;
   timezone: string;
   prefs: { looksReady: boolean; morningCue: boolean; nudges: boolean; receipts: boolean };
+  // She turned the nudges off herself (her stored preferences say so, not the default).
+  stoppedNudges?: boolean;
   createdAt: Date;
 }
 
@@ -216,8 +219,9 @@ export function plan(
   const candidates: Planned[] = [];
   // Day 0: Annie's welcome, with the six first steps and their videos (Annie, 7 Dec 2026). It goes
   // to everyone she has just let in, ahead of anything else that day; not a nudge, so it waits for
-  // no preference, and its unsubscribe link stops the nudges that follow it.
-  if (within('welcome') && !has('welcome')) {
+  // no preference, and its unsubscribe link stops the nudges that follow it. Everyone already on
+  // the trial gets it once too (Annie, 8 Dec 2026), unless she has turned the nudges off herself.
+  if (!has('welcome') && (within('welcome') || !user.stoppedNudges)) {
     candidates.push({ kind: 'welcome', ref: 'welcome', pref: 'nudges' });
   }
   if (

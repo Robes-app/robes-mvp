@@ -32,6 +32,13 @@ export interface NotifyDeps {
 
 type EmailKind = Exclude<Planned, { channel: 'push' }>;
 
+// Nudges are off by default, so only a stored false says she turned them off (the switch in You ›
+// Notifications, or Stop these emails).
+export const stoppedNudges = (stored: unknown): boolean =>
+  typeof stored === 'object' &&
+  stored !== null &&
+  (stored as { nudges?: unknown }).nudges === false;
+
 function weekOneContent(mail: Extract<Planned, { kind: 'week_one' }>, link: (p: string) => string) {
   const c = copy.weekOne;
   const facts = [
@@ -274,6 +281,7 @@ export async function notifyTick(deps: NotifyDeps, now = new Date()) {
         email: row.email,
         timezone: row.timezone,
         prefs: NotificationPrefs.parse(row.notificationPrefs ?? {}),
+        stoppedNudges: stoppedNudges(row.notificationPrefs),
         createdAt: row.createdAt,
       };
       const idea = ideas.get(row.id);
