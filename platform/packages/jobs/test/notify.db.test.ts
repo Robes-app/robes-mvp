@@ -178,10 +178,12 @@ describe('notify tick (legacy notify.js sequence)', () => {
     }
     expect(mail?.text).toContain('Start here · Step 1: Choose who Robes styles');
     expect(mail?.text).toContain('6. Plan what’s coming up');
-    expect(mail?.text).toContain('See all six on one page: https://www.byrobes.com/trial');
+    expect(mail?.text).toContain('Go to the trial page: https://www.byrobes.com/trial');
     expect(mail?.text).toContain('\nAnnie\n');
     expect(mail?.text).toContain('You’re getting this because you joined the Robes trial.');
-    expect(mail?.text).not.toContain('Reply to this email');
+    expect(mail?.text).toContain('Welcome to the trial.');
+    expect(mail?.text).toContain('Just reply to this email. I read every one.');
+    expect(mail?.text).not.toContain('Reply to this email — it reaches Annie');
     expect(mail?.replyTo).toBe('annie@byrobes.com');
     const oneClick = new URL(mail?.headers?.['List-Unsubscribe']?.slice(1, -1) ?? '');
     const token = decodeURIComponent(oneClick.pathname.split('/').at(-1) ?? '');

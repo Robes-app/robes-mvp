@@ -921,7 +921,7 @@ export const notify = {
   welcome: {
     subject: 'Welcome to the Robes trial',
     preheader: 'Watch the first two and Robes will style your first look.',
-    heading: 'Welcome to Robes.',
+    heading: 'Welcome to the trial.',
     intro:
       'I’m so glad you’re here, and thank you for testing Robes with me. Below are six short videos to help you get started.',
     startHere: 'Start here · Step 1',
@@ -936,9 +936,9 @@ export const notify = {
       'Dress for an occasion',
       'Plan what’s coming up',
     ],
-    cta: 'See all six on one page',
+    cta: 'Go to the trial page',
     closing: [
-      'Your feedback shapes Robes, so please share what works, what doesn’t, and what you wish it did. Each and every insight is so valuable.',
+      'Your feedback shapes Robes, so please share what works, what doesn’t, and what you wish it did. Even the small things help. Just reply to this email. I read every one.',
       'Thanks for being here early.',
     ],
     signoff: 'Annie',
