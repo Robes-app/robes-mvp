@@ -916,14 +916,18 @@ export const notify = {
     footer:
       'Want a line each morning on the days you’ve planned? Turn it on in You › Notifications.',
   },
-  // Annie's welcome (7 Dec 2026; her final copy and layout B, 8 Dec): six video tiles from byrobes.com/trial.
+  // Annie's welcome (7 Dec 2026; layout C "Start here" and her copy from the canvas, 8 Dec):
+  // step 1 as the hero, the other five as rows, each linking its video on byrobes.com.
   welcome: {
     subject: 'Welcome to the Robes trial',
     preheader: 'Watch the first two and Robes will style your first look.',
     heading: 'Welcome to Robes.',
-    subhead: 'Six short videos to get started',
-    step: (n: number): string => `Step ${n}`,
-    startHere: 'Start here',
+    intro:
+      'I’m so glad you’re here, and thank you for testing Robes with me. Below are six short videos to help you get started.',
+    startHere: 'Start here · Step 1',
+    firstLine: 'Then add a few pieces you love. That’s all Robes needs to style your first look.',
+    then: 'Then, when you’re ready',
+    watch: 'Watch',
     steps: [
       'Choose who Robes styles',
       'Add a few pieces you love',
@@ -932,9 +936,11 @@ export const notify = {
       'Dress for an occasion',
       'Plan what’s coming up',
     ],
-    cta: 'Watch all six',
-    closing:
-      'Thank you for joining the Robes trial. I started Robes so getting dressed feels effortless, every day. Your feedback will shape what Robes becomes, so tell me everything: what works, what doesn’t, what you wish it did. Reply here or WhatsApp me directly.',
+    cta: 'See all six on one page',
+    closing: [
+      'Your feedback shapes Robes, so please share what works, what doesn’t, and what you wish it did. Each and every insight is so valuable.',
+      'Thanks for being here early.',
+    ],
     signoff: 'Annie',
     notice: 'You’re getting this because you joined the Robes trial.',
   },

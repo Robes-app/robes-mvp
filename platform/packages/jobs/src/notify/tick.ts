@@ -78,18 +78,22 @@ export function composeEmail(
   };
   const privacyUrl = new URL('/legal/privacy', deps.appUrl).toString();
   if (mail.kind === 'welcome') {
-    // Her own letter, layout B: the closing already asks her to reply, so no reply line.
+    // Her own letter, layout C: the closing already asks her to reply, so no reply line.
     const w = copy.welcome;
+    const step = (title: string, i: number) => ({
+      title,
+      url: `${SITE}/videos/trial/try-${i + 1}.mp4`,
+      image: `${SITE}/videos/trial/try-${i + 1}.jpg`,
+    });
+    const [lead = '', ...others] = w.steps;
     const { html, text } = renderWelcomeEmail({
       preheader: w.preheader,
       heading: w.heading,
-      subhead: w.subhead,
-      tiles: w.steps.map((title, i) => ({
-        eyebrow: i === 0 ? `${w.step(1)} · ${w.startHere}` : w.step(i + 1),
-        title,
-        url: `${SITE}/videos/trial/try-${i + 1}.mp4`,
-        image: `${SITE}/videos/trial/try-${i + 1}.jpg`,
-      })),
+      intro: w.intro,
+      first: { ...step(lead, 0), eyebrow: w.startHere, line: w.firstLine },
+      then: w.then,
+      watch: w.watch,
+      rest: others.map((title, i) => step(title, i + 1)),
       cta: { label: w.cta, url: TRIAL_URL },
       closing: w.closing,
       signoff: w.signoff,

@@ -176,8 +176,9 @@ describe('notify tick (legacy notify.js sequence)', () => {
       expect(mail?.text).toContain(`https://www.byrobes.com/videos/trial/try-${n}.mp4`);
       expect(mail?.html).toContain(`src="https://www.byrobes.com/videos/trial/try-${n}.jpg"`);
     }
-    expect(mail?.text).toContain('Step 1 · Start here: Choose who Robes styles');
-    expect(mail?.text).toContain('Watch all six: https://www.byrobes.com/trial');
+    expect(mail?.text).toContain('Start here · Step 1: Choose who Robes styles');
+    expect(mail?.text).toContain('6. Plan what’s coming up');
+    expect(mail?.text).toContain('See all six on one page: https://www.byrobes.com/trial');
     expect(mail?.text).toContain('\nAnnie\n');
     expect(mail?.text).toContain('You’re getting this because you joined the Robes trial.');
     expect(mail?.text).not.toContain('Reply to this email');
