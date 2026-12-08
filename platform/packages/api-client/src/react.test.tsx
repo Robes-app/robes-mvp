@@ -126,6 +126,7 @@ function piece(n: number): Piece {
     notes: null,
     status: 'ready',
     detail: null,
+    length: null,
     heroPosition: null,
     seasonBand: 'year_round',
     seasons: [],

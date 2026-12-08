@@ -7,6 +7,7 @@ import {
   measurePresenceOf,
 } from '@robes/core/style-dna';
 import { detailOf, shapeOf } from '@robes/core/taxonomy';
+import { drawnLength, lengthOf } from '@robes/core/wardrobe';
 import { sql } from 'kysely';
 import type { Db } from '../client';
 import type { UserId } from '../ids';
@@ -80,6 +81,9 @@ export function stylingRepo(db: Db) {
           sql<unknown>`w.item_dna -> 'structural_dna' -> 'silhouette_fit'`.as('shape'),
           // Its one defining detail (wardrobe-analyse v6, or her own words for it).
           sql<unknown>`w.item_dna -> 'structural_dna' -> 'defining_detail'`.as('detail'),
+          // Where its hem falls, as she set it (plan 2026-12-08-piece-length).
+          'w.categoryL3',
+          sql<unknown>`w.item_dna -> 'length_hers'`.as('length'),
         ])
         .where('w.userId', '=', userId)
         .where('w.deletedAt', 'is', null)
@@ -205,6 +209,7 @@ export function stylingRepo(db: Db) {
           label: c.label,
           category: c.category,
           categoryL2: c.categoryL2,
+          categoryL3: c.categoryL3,
           color: c.color,
           brand: c.brand,
           imageAssetId: c.imageAssetId,
@@ -215,6 +220,8 @@ export function stylingRepo(db: Db) {
           seasonBand: c.seasonBand,
           shape: shapeOf(c.shape),
           detail: detailOf(c.detail),
+          // Where its hem falls as she set it, in the drawing's words (avatar v17, style-piece v16).
+          length: drawnLength(c, lengthOf(c.length)),
         })),
         wishes: wishes.map((w) => ({
           id: w.id,

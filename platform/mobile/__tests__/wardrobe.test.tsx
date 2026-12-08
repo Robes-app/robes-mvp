@@ -607,6 +607,97 @@ test('removing a piece goes back and offers Undo, which restores it', async () =
   await waitFor(() => expect(calls.some((c) => c.path.endsWith('/restore'))).toBe(true));
 });
 
+// Plan 2026-12-08-piece-length: the Length drawer is her skirt's lengths, a tap the answer; a name
+// that says another length is offered renamed, and only Rename renames it. Web twin:
+// app/src/components/wardrobe/length-rename.test.ts.
+const skirt = (overrides: Parameters<typeof piece>[0] = {}) =>
+  piece({
+    label: 'Navy satin midi skirt',
+    category: 'Bottoms',
+    categoryL2: 'Skirts',
+    ...overrides,
+  });
+
+test('a length saves on the tap, and Rename offers the name it now reads', async () => {
+  const calls = mockFetch({
+    [`GET /wardrobe/items/${PIECE_ID}`]: skirt(),
+    [`PATCH /wardrobe/items/${PIECE_ID}`]: (init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      return body.label
+        ? skirt({ label: body.label, length: 'ankle' })
+        : skirt({ length: 'ankle' });
+    },
+    'GET /wardrobe/items': { items: [], nextCursor: null },
+  });
+  await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  await fireEvent.press(
+    await screen.findByRole('button', {
+      name: `${wardrobe.piece.rows.length}: ${wardrobe.piece.add}`,
+    }),
+  );
+  // Not set, then the skirt's five lengths.
+  expect(await screen.findByRole('button', { name: wardrobe.length.clear })).toBeTruthy();
+  expect(screen.getByRole('button', { name: wardrobe.length.choices.floor })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: wardrobe.length.choices.longline })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: wardrobe.length.choices.ankle }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+  expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.body)).toEqual([
+    { length: 'ankle' },
+  ]);
+  expect(
+    await screen.findByText(wardrobe.length.renameOffer('Navy satin maxi skirt')),
+  ).toBeTruthy();
+  await act(async () => {
+    await fireEvent.press(screen.getByRole('button', { name: wardrobe.length.rename }));
+  });
+  await waitFor(() => expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(2));
+  expect(calls.filter((c) => c.method === 'PATCH')[1]?.body).toEqual({
+    label: 'Navy satin maxi skirt',
+  });
+  expect(await screen.findByText(wardrobe.length.renamed)).toBeTruthy();
+});
+
+test('a name with no length word is left alone: the length saves and nothing is offered', async () => {
+  const calls = mockFetch({
+    [`GET /wardrobe/items/${PIECE_ID}`]: skirt({ label: 'Navy satin skirt', length: 'midi' }),
+    [`PATCH /wardrobe/items/${PIECE_ID}`]: skirt({ label: 'Navy satin skirt', length: 'ankle' }),
+    'GET /wardrobe/items': { items: [], nextCursor: null },
+  });
+  await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  await fireEvent.press(
+    await screen.findByRole('button', {
+      name: `${wardrobe.piece.rows.length}: ${wardrobe.length.choices.midi}`,
+    }),
+  );
+  await fireEvent.press(await screen.findByRole('button', { name: wardrobe.length.choices.ankle }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+  expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ length: 'ankle' });
+  expect(
+    await screen.findByRole('button', {
+      name: `${wardrobe.piece.rows.length}: ${wardrobe.length.choices.ankle}`,
+    }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: wardrobe.length.rename })).toBeNull();
+});
+
+test('Not set clears her length', async () => {
+  const calls = mockFetch({
+    [`GET /wardrobe/items/${PIECE_ID}`]: skirt({ length: 'midi' }),
+    [`PATCH /wardrobe/items/${PIECE_ID}`]: skirt({ length: null }),
+    'GET /wardrobe/items': { items: [], nextCursor: null },
+  });
+  await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  await fireEvent.press(
+    await screen.findByRole('button', {
+      name: `${wardrobe.piece.rows.length}: ${wardrobe.length.choices.midi}`,
+    }),
+  );
+  await fireEvent.press(await screen.findByRole('button', { name: wardrobe.length.clear }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+  expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ length: null });
+  expect(screen.queryByRole('button', { name: wardrobe.length.rename })).toBeNull();
+});
+
 // Launch audit, 4 Dec: a delete that failed said "Robes couldn't add those photos."
 test('a piece that could not be removed says so', async () => {
   mockFetch({

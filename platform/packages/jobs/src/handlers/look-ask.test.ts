@@ -15,8 +15,15 @@ function setup(
   anchorPieceId: string | null = null,
   proposals: unknown[] = [],
   shop?: (...args: unknown[]) => Promise<unknown[]>,
+  answerWith?: (fake: ReturnType<typeof fakeOutput>) => unknown,
 ) {
-  const ai = createFakeProvider({ [FEATURE]: (req) => fakeOutput(req.system, req.user) });
+  const ai = createFakeProvider({
+    [FEATURE]: (req) => {
+      const fake = fakeOutput(req.system, req.user);
+      return answerWith ? answerWith(fake) : fake;
+    },
+  });
+  const pieces = { setLength: vi.fn(async () => true) };
   const generateJson = vi.spyOn(ai, 'generateJson');
   const lookPrompt = { notice: vi.fn(async () => true), remember: vi.fn(async () => {}) };
   const ledger = { record: vi.fn(async () => {}) };
@@ -73,6 +80,7 @@ function setup(
     } as never,
     lookPrompt,
     ledger,
+    pieces,
     ...(shop ? { shop: shop as never } : {}),
   });
   const writeStage = vi.fn(async () => {});
@@ -102,8 +110,36 @@ function setup(
     });
   const answer = () =>
     (writeStage.mock.calls.at(-1) as unknown as [string, { ask: unknown }])[1].ask;
-  return { run, answer, generateJson, lookPrompt, ledger };
+  return { run, answer, generateJson, lookPrompt, ledger, pieces };
 }
+
+describe('look_ask: a length she gives her own piece is kept on it (look-ask v8)', () => {
+  it('offers her pieces’ own length choices, and none for a proposal', async () => {
+    const { run, generateJson } = setup();
+    await run('the jeans are longer');
+    const system = generateJson.mock.calls[0]?.[0].system ?? '';
+    expect(system).toContain('HOW LONG HER PIECES ARE');
+    expect(system).toContain('[0] cropped, ankle, full');
+    expect(system).not.toMatch(/^\[2\] /m);
+  });
+
+  it('keeps a length of hers on the piece, and nothing for a proposal or a choice not its own', async () => {
+    const { run, pieces } = setup(null, [], undefined, (fake) => ({
+      ...fake,
+      intent: 'styled',
+      styled: [{ i: 0, note: 'full length, to the shoe' }],
+      lengths: [
+        { i: 0, length: 'full' },
+        { i: 0, length: 'cropped' },
+        { i: 2, length: 'ankle' },
+        { i: 0, length: 'midi' },
+      ],
+    }));
+    await expect(run('they are full length')).resolves.toBeDefined();
+    expect(pieces.setLength).toHaveBeenCalledTimes(1);
+    expect(pieces.setLength).toHaveBeenCalledWith(USER, TROUSER, 'full');
+  });
+});
 
 describe('look_ask handler (the look prompt)', () => {
   it('names her rack from her wardrobe and resolves a swap to her piece by key', async () => {

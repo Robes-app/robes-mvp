@@ -117,6 +117,8 @@ export const wardrobe = {
       // The one feature that makes the piece itself ("Strong padded shoulder"): Robes reads it
       // from her photograph, she can put it her way, and drawn looks keep it.
       detail: 'Detail',
+      // Where its hem falls, hers to set (plan 2026-12-08-piece-length); drawn looks keep it.
+      length: 'Length',
       // A wish's retailer, where an owned piece reads Brand (Front Door PRD rev 3 §7.3).
       shop: 'Shop',
       // The Wearing tab's record rows (§7.3): "8 times · last 27 Oct", "3".
@@ -166,6 +168,30 @@ export const wardrobe = {
     print: 'Print',
     plain: 'Plain',
     check: 'Robes wasn’t sure of this colour. Check it.',
+  },
+  // A piece's length (plan 2026-12-08-piece-length): her family's choices, by @robes/core id.
+  length: {
+    title: 'Length',
+    clear: 'Not set',
+    choices: {
+      cropped: 'Cropped',
+      waist: 'Waist',
+      hip: 'Hip',
+      longline: 'Longline',
+      thigh: 'Thigh',
+      knee: 'Knee',
+      midi: 'Midi',
+      ankle: 'Ankle',
+      floor: 'Floor',
+      mini: 'Mini',
+      full: 'Full length',
+      short: 'Short',
+      capri: 'Capri',
+    },
+    // Offered when the name says another length; never applied without her tap.
+    renameOffer: (name: string): string => `Rename it ${name}?`,
+    rename: 'Rename',
+    renamed: 'Renamed.',
   },
   // The material model on a piece (legacy 2026-10-24): one material, the one it is mostly made of.
   // The family and material names live with the list in @robes/core/material.

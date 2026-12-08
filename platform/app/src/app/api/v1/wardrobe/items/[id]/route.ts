@@ -1,6 +1,7 @@
 import { ApiError } from '@robes/api';
 import { Deleted, EmptyInput, Piece, PieceParams, UpdatePieceInput } from '@robes/contracts';
 import { detailOf } from '@robes/core/taxonomy';
+import { lengthChoicesOf } from '@robes/core/wardrobe';
 import { HeroRackFull, verifiedUserId } from '@robes/db';
 import { repos } from '@/server/db';
 import { route } from '@/server/route';
@@ -22,7 +23,16 @@ export const PATCH = route({
   rateLimit: { key: 'wardrobe.update', limit: 120, windowSeconds: 60 },
   handler: async ({ user, input, params }) => {
     const userId = verifiedUserId(user.id);
-    const { heroPosition, hero, wearFor, detail, ...fields } = input;
+    const { heroPosition, hero, wearFor, detail, length, ...fields } = input;
+    // Her length must be one of the piece's own (as it will be after this change): checked before
+    // anything is written.
+    if (length) {
+      const before = await repos.wardrobe.get(userId, params.id);
+      if (!before) throw new ApiError('not_found');
+      if (!lengthChoicesOf({ ...before, ...fields }).includes(length)) {
+        throw new ApiError('invalid_input');
+      }
+    }
     try {
       const updated = await repos.wardrobe.edit(userId, params.id, fields, {
         position: heroPosition,
@@ -35,6 +45,8 @@ export const PATCH = route({
       if (detail !== undefined) {
         await repos.wardrobe.setDetail(userId, params.id, detailOf(detail));
       }
+      // Where its hem falls, as she set it: hers, never a read's.
+      if (length !== undefined) await repos.wardrobe.setLength(userId, params.id, length);
     } catch (err) {
       // The Hero Rack holds ten; nothing was written and the client says so (legacy __waHeroToggle).
       if (err instanceof HeroRackFull) throw new ApiError('conflict');

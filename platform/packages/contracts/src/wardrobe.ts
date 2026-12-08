@@ -2,6 +2,7 @@ import { COLOUR_EXTRA_MAX, COLOUR_FAMILY_IDS, PATTERN_IDS, SHADE_IDS } from '@ro
 import { TAGS_MAX } from '@robes/core/filters';
 import { MATERIAL_IDS } from '@robes/core/material';
 import { DETAIL_MAX, detailOf } from '@robes/core/taxonomy';
+import { LENGTH_IDS } from '@robes/core/wardrobe';
 import { z } from 'zod';
 import { AssetRendition } from './media';
 
@@ -77,6 +78,9 @@ export const Piece = z.object({
   // Its one defining detail ("Strong padded shoulder"): Robes reads it from her photograph and
   // she can put it in her own words; what a drawn look must keep. Defaulted across version skew.
   detail: z.string().nullable().default(null),
+  // Where its hem falls, as she set it (plan 2026-12-08-piece-length); none until she does.
+  // Defaulted across version skew.
+  length: z.enum(LENGTH_IDS).nullable().default(null),
   heroPosition: z.number().int().min(1).max(10).nullable(),
   seasonBand: SeasonBand,
   // The seasons it is for (D12); the band above is derived from them. Defaulted across skew.
@@ -222,6 +226,8 @@ export const UpdatePieceInput = z
       .max(DETAIL_MAX)
       .refine((v) => v === '' || detailOf(v) !== null)
       .nullable(),
+    // Her length for the piece, one of its family's (`lengthChoicesOf`); null clears it.
+    length: z.enum(LENGTH_IDS).nullable(),
   })
   .partial();
 export type UpdatePieceInput = z.infer<typeof UpdatePieceInput>;

@@ -5,6 +5,7 @@ import {
   buildSystem,
   buildUser,
   FEATURE,
+  lengthsOf,
   MAX_OUTPUT_TOKENS,
   normaliseAnswer,
   Output,
@@ -13,6 +14,7 @@ import {
 } from '@robes/ai/prompts/look-ask';
 import { LookAskJobInput, type LookAskResult } from '@robes/contracts';
 import { type RackItem, sameItem, slotOf } from '@robes/core/looks';
+import { isPieceLength, lengthChoicesOf } from '@robes/core/wardrobe';
 import type { SystemRepositories } from '@robes/db';
 import { JobError, type JobHandler } from '../runtime';
 import type { Found, ShopFinder } from '../shop/find';
@@ -92,6 +94,8 @@ export interface LookAskDeps {
   ledger: Pick<SystemRepositories['ledger'], 'record'>;
   // The Shop's catalogue (absent, or its flag off: a new piece stays as Robes wrote it).
   shop?: ShopFinder;
+  // Her length for her own piece, said in the prompt (look-ask v8): kept on the piece.
+  pieces: Pick<SystemRepositories['pieces'], 'setLength'>;
 }
 
 // The look prompt (legacy /api/look/ask): her words read against the rack she sent, an edit back,
@@ -136,6 +140,8 @@ export function createLookAskHandler(deps: LookAskDeps): JobHandler {
                 keep: r.keep || r.pieceId === found.look.anchorPieceId,
                 was: r.was,
                 styled: r.styled,
+                // The lengths she may give it (plan 2026-12-08-piece-length).
+                lengths: lengthChoicesOf(piece),
               },
             },
           ];
@@ -276,6 +282,13 @@ export function createLookAskHandler(deps: LookAskDeps): JobHandler {
       }
       const answer = normaliseAnswer(out, askCtx);
       const keyAt = (i: number) => rows[i]?.key;
+      // A length she gave one of her own pieces is kept on the piece, as its Length row would
+      // keep it (look-ask v8): every later look draws it so. The look's styled note still says it.
+      for (const { i, length } of lengthsOf(out, askCtx)) {
+        const pieceId = rows[i]?.pieceId;
+        if (pieceId && isPieceLength(length))
+          await deps.pieces.setLength(ctx.userId, pieceId, length);
+      }
       // With Shop on, each new piece Robes proposes is looked for in the Shop's catalogue (look
       // prompt PRD S5): found, the row carries the real piece and its shop page; else it stays a
       // piece to find. A piece of hers or a wish is never looked for.

@@ -1,7 +1,7 @@
 import { resolveTaxonomy, type Season, type SeasonBand } from '@robes/core';
 import { familyShadeIds, shade, shadeByName } from '@robes/core/colour';
 import { TAGS_MAX } from '@robes/core/filters';
-import { normaliseSeasons } from '@robes/core/wardrobe';
+import { normaliseSeasons, type PieceLength } from '@robes/core/wardrobe';
 import {
   type ExpressionBuilder,
   type Insertable,
@@ -186,6 +186,13 @@ export function herDetail(detail: string | null) {
       ? sql`'{}'::jsonb`
       : sql`jsonb_build_object('defining_detail', ${detail}::text)`;
   return sql<string>`item_dna || jsonb_build_object('detail_hers', true, 'structural_dna', (coalesce(item_dna -> 'structural_dna', '{}'::jsonb) - 'defining_detail') || ${hers})`;
+}
+
+// item_dna with her length in place of any before it; null takes it out.
+export function herLength(length: PieceLength | null) {
+  return length === null
+    ? sql<string>`coalesce(item_dna, '{}'::jsonb) - 'length_hers'`
+    : sql<string>`coalesce(item_dna, '{}'::jsonb) || jsonb_build_object('length_hers', ${length}::text)`;
 }
 
 export function wardrobeRepo(db: Db) {
@@ -413,6 +420,20 @@ export function wardrobeRepo(db: Db) {
       const res = await db
         .updateTable('wardrobeItems')
         .set({ itemDna: herDetail(detail) })
+        .where('userId', '=', userId)
+        .where('id', '=', id)
+        .where('deletedAt', 'is', null)
+        .executeTakeFirst();
+      return res.numUpdatedRows > 0n;
+    },
+
+    // Her length for the piece (plan 2026-12-08-piece-length; null clears it). It sits beside her
+    // detail in item_dna as `length_hers`: only she sets it, so no read or re-read touches it.
+    // False when the piece is not hers to change.
+    async setLength(userId: UserId, id: string, length: PieceLength | null): Promise<boolean> {
+      const res = await db
+        .updateTable('wardrobeItems')
+        .set({ itemDna: herLength(length) })
         .where('userId', '=', userId)
         .where('id', '=', id)
         .where('deletedAt', 'is', null)
