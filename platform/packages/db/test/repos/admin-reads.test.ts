@@ -69,6 +69,7 @@ describe('admin reads (SEC-11)', () => {
       );
       await expect(adminReads.auditLog(as(actor), { limit: 5 })).rejects.toBeInstanceOf(NotAdmin);
       await expect(adminReads.metrics(as(actor), 7)).rejects.toBeInstanceOf(NotAdmin);
+      await expect(adminReads.emailEngagement(as(actor), 7)).rejects.toBeInstanceOf(NotAdmin);
       await expect(adminReads.userRecords(as(actor), target)).rejects.toBeInstanceOf(NotAdmin);
       await expect(adminReads.generationCall(as(actor), target)).rejects.toBeInstanceOf(NotAdmin);
       await expect(adminReads.feedbackFeed(as(actor), { limit: 5 })).rejects.toBeInstanceOf(
@@ -386,6 +387,54 @@ describe('admin reads (SEC-11)', () => {
     expect(page.items.length).toBeGreaterThan(0);
     expect(page.items.every((a) => a.subjectUserId === target)).toBe(true);
     expect(page.items[0]?.actorEmail).toContain('@test.dev');
+  });
+
+  it('counts emails sent and the clicks on their links, by person, and audits the read', async () => {
+    // Other suites share the database: compare against what was there before.
+    const before = await adminReads.emailEngagement(as(admin), 7);
+    const was = before.kinds.find((k) => k.kind === 'welcome') ?? {
+      sent: 0,
+      clickers: 0,
+      clicks: 0,
+    };
+    const linkWas = (link: string) =>
+      before.links.find((l) => l.kind === 'welcome' && l.link === link) ?? { people: 0, clicks: 0 };
+    await db
+      .insertInto('notifications')
+      .values([
+        { userId: target, kind: 'welcome', ref: 'welcome' },
+        { userId: other, kind: 'welcome', ref: 'welcome' },
+      ])
+      .execute();
+    await repos.emailClicks.record(target, { kind: 'welcome', link: 'video-1' });
+    await repos.emailClicks.record(target, { kind: 'welcome', link: 'video-1' });
+    await repos.emailClicks.record(target, { kind: 'welcome', link: 'trial' });
+    const e = await adminReads.emailEngagement(as(admin), 7);
+    expect(e.kinds.find((k) => k.kind === 'welcome')).toMatchObject({
+      sent: was.sent + 2,
+      clickers: was.clickers + 1,
+      clicks: was.clicks + 3,
+    });
+    const link = (l: string) => e.links.find((r) => r.kind === 'welcome' && r.link === l);
+    expect(link('trial')).toMatchObject({
+      people: linkWas('trial').people + 1,
+      clicks: linkWas('trial').clicks + 1,
+    });
+    expect(link('video-1')).toMatchObject({
+      people: linkWas('video-1').people + 1,
+      clicks: linkWas('video-1').clicks + 2,
+    });
+    expect(e.recent.filter((r) => r.userId === target)).toHaveLength(3);
+    expect((await auditsBy(admin)).at(-1)).toMatchObject({
+      action: 'admin.emails.read',
+      detail: { days: 7 },
+    });
+    await db.deleteFrom('emailClicks').where('userId', '=', target).execute();
+    await db
+      .deleteFrom('notifications')
+      .where('kind', '=', 'welcome')
+      .where('userId', 'in', [target, other])
+      .execute();
   });
 
   it('aggregates the operating metrics, counts only, and audits the read', async () => {

@@ -52,6 +52,16 @@ async function createJob(userId: UserId) {
 }
 
 describe('cross-user isolation', () => {
+  it('emailClicks.record files a click under the person named, never another', async () => {
+    await repos.emailClicks.record(ann, { kind: 'welcome', link: 'trial' });
+    const rows = await db
+      .selectFrom('emailClicks')
+      .select(['userId', 'kind', 'link'])
+      .where('userId', 'in', [ann, bea])
+      .execute();
+    expect(rows).toEqual([{ userId: ann, kind: 'welcome', link: 'trial' }]);
+  });
+
   it('a suggested-look set is read by its owner only (ideas.getSet, styling.getSet)', async () => {
     expect((await repos.ideas.getSet(ann, setId))?.id).toBe(setId);
     expect(await repos.ideas.getSet(bea, setId)).toBeUndefined();

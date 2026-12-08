@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import type { Db } from '../client';
 import { NotAdmin } from '../errors';
 import type { UserId } from '../ids';
+import { collectEmailEngagement } from './admin-emails';
 import { collectMetrics } from './admin-metrics';
 import { collectRecords } from './admin-records';
 import { decodeUserCursor, encodeUserCursor, USER_SORTS, type UserSort } from './admin-user-sort';
@@ -411,6 +412,14 @@ export function adminReadsRepo(db: Db) {
       const m = await collectMetrics(db, days);
       await audit(actor, 'admin.metrics.read', { detail: { days } });
       return m;
+    },
+
+    // Emails sent and clicks on their links (Admin › Emails); names who clicked, so it is audited.
+    async emailEngagement(actor: AdminActor, days: number) {
+      await authorise(actor);
+      const e = await collectEmailEngagement(db, days);
+      await audit(actor, 'admin.emails.read', { detail: { days } });
+      return e;
     },
 
     async flags(actor: AdminActor) {

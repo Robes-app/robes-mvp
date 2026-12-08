@@ -45,6 +45,7 @@ Schema source of truth: `db/migrations`. Retention jobs: `private.run_maintenanc
 | `app.feedback` | `email`, rating, `note`, context, optional photo | Product feedback | Life of account (no purge yet) | Postgres host |
 | `app.waitlist` | `email`, `name`, `instagram_handle`, source, UTM | Pre-launch waitlist and invites | Until unsubscribed or converted (no purge yet) | Postgres host; AWS SES (invites) |
 | `app.notifications` | Kind, channel, provider message id, status | Delivery record, no resends | Life of account (no purge yet) | Postgres host; AWS SES, Expo |
+| `app.email_clicks` | Which link in which Robes email she opened (email kind, link key, time); no IP, device or address | Admin › Emails: whether testers open the welcome's videos and trial page | Life of account (no purge yet) | Postgres host |
 | `app.email_suppressions` | `email`, bounce/complaint reason | Never email a suppressed address | Indefinite, and kept after account deletion so a suppressed address stays suppressed (legitimate interest) | Postgres host; AWS SES |
 | `app.account_deletion_requests`, `app.data_export_requests` | Request status; export file key | SEC-80/81 | Deletion: until completed. Export link: until `expires_at` | Postgres host; AWS S3 (export file) |
 | Export files `exports/{userId}/{requestId}.json` (media bucket) | Everything she holds: profile, consents, style profile, pieces, wishlist, looks, wears, plan, ideas, shares, asset metadata (no image files, sessions or OAuth tokens) | SEC-81 self-serve export | 7 days (S3 lifecycle `exports-7d`; download link signed ≤1 h); deleted with the account | AWS S3 |
@@ -55,7 +56,7 @@ Schema source of truth: `db/migrations`. Retention jobs: `private.run_maintenanc
 | Browser storage | Session cookie (httpOnly, `robes.*`); after consent, PostHog cookie/localStorage (`ph_*`); location flags (`robes.geo.asked`, `robes.geo.ok`, `robes.geo.at`: whether she was asked, allowed it, and when this device last sent its position; no coordinates) | Sign-in; analytics identity; ask for location once | Session lifetime; PostHog storage is cleared on withdrawal or sign-out | None (on device) |
 | Native secure storage | Session token (SecureStore); location flags (`robes.geo.asked`, `robes.geo.at`; no coordinates) | Sign-in; ask for location once | Until sign-out | None (on device) |
 
-Open items: retention for `feedback`, `waitlist`, `notifications` and `audit_log` isn't decided yet. Add a purge to `run_maintenance()` once it is, and update this table.
+Open items: retention for `feedback`, `waitlist`, `notifications`, `email_clicks` and `audit_log` isn't decided yet. Add a purge to `run_maintenance()` once it is, and update this table.
 
 ## 2. Processors (sub-processors)
 

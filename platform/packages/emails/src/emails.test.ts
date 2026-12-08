@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EMAIL_LINKS,
   renderEmail,
   renderWelcomeEmail,
+  signClick,
   signToken,
   signUnsub,
+  verifyClick,
   verifyToken,
   verifyUnsub,
 } from './index';
@@ -131,5 +134,32 @@ describe('purpose tokens', () => {
     const { html, text } = renderEmail({ ...base, unsubUrl: undefined, unsubLabel: undefined });
     expect(html).not.toContain('Stop these emails');
     expect(text).not.toContain('Stop these emails');
+  });
+});
+
+describe('click tokens', () => {
+  it('round-trip to a known page only, for the person and email they were minted for', () => {
+    const token = signClick('secret', USER, 'welcome', 'video-3');
+    expect(verifyClick('secret', token)).toEqual({
+      userId: USER,
+      kind: 'welcome',
+      link: 'video-3',
+      url: EMAIL_LINKS['video-3'],
+    });
+    expect(verifyClick('other', token)).toBeNull();
+    expect(verifyClick('secret', token.replace('video-3', 'video-4'))).toBeNull();
+    expect(
+      verifyClick('secret', token.replace(USER, '22222222-2222-4222-8222-222222222222')),
+    ).toBeNull();
+  });
+
+  it('never redirects to a page that is not on the list, even when signed', () => {
+    const forged = signToken('secret', 'email-click', `${USER}~welcome~evil-site`);
+    expect(verifyClick('secret', forged)).toBeNull();
+    const notUser = signToken('secret', 'email-click', 'nobody~welcome~trial');
+    expect(verifyClick('secret', notUser)).toBeNull();
+    // An unsubscribe token is no click token.
+    expect(verifyClick('secret', signUnsub('secret', USER, 'nudges'))).toBeNull();
+    expect(verifyClick('secret', 'garbage')).toBeNull();
   });
 });
