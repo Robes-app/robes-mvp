@@ -23,6 +23,7 @@ import {
   IconButton,
   Image,
   MIN_TOUCH,
+  maxFontSizeMultiplier,
   Pill,
   Sheet,
   Tabs,
@@ -300,6 +301,7 @@ function BrandsBody({ dna }: { dna: Dna }) {
         <Icon name="search" color={faint} size={16} />
         <TextInput
           accessibilityLabel={twin.wall.searchBrands}
+          maxFontSizeMultiplier={maxFontSizeMultiplier.control}
           placeholder={twin.wall.searchBrands}
           placeholderTextColor={faint}
           value={q}
