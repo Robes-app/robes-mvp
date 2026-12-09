@@ -298,6 +298,8 @@ export const wardrobe = {
     // The star (Shop, Wardrobe & Wishlist PRD, 2 Dec): a favourite. Her favourites are the Hero Rack.
     star: (label: string): string => `Add ${label} to favourites`,
     unstar: (label: string): string => `Remove ${label} from favourites`,
+    // In a picker the star only says a piece is a favourite (sheet taps brief, 9 Dec).
+    favourite: (label: string): string => `${label} is a favourite`,
     starred: 'Added to favourites',
     unstarred: 'Removed from favourites',
     heroFull: 'The Hero Rack holds ten. Remove one first.',

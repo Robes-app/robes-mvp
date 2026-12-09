@@ -142,6 +142,8 @@ export const today = {
     promptLabel: 'What’s on (optional)',
     promptPlaceholder: 'Client lunch, then drinks',
     start: 'Style it',
+    // Before a piece is picked or described.
+    startNone: 'Pick or describe a piece',
     starting: 'Starting…',
     steps: {
       'The Anchor': 'The anchor',
@@ -450,6 +452,8 @@ export const looks = {
     occasionLabel: 'Where to? (optional)',
     occasionPlaceholder: 'Dinner, the office, a wedding',
     start: 'Style it',
+    // Before a piece is picked or described.
+    startNone: 'Pick or describe a piece',
     starting: 'Starting…',
   },
   result: {
