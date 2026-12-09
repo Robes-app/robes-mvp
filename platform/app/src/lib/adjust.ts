@@ -16,6 +16,7 @@ import {
   nameNoBrand,
   noteShort,
   pictureLanding,
+  restatesStyling,
   theName,
   threadHistory,
 } from '@robes/core/looks';
@@ -116,6 +117,13 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
           dispatch({ type: 'question', text: fb.closer });
           toast({ message: errorCopy(err) });
         });
+        return;
+      }
+      // She asked again for how a piece is already worn (Liberty, 9 Dec 2026: "button the coat"
+      // three times over a coat noted "buttoned up"): nothing on the look changes, so the picture
+      // is what is wrong. It is drawn again rather than a change claimed that never shows.
+      if (shown && look.model && restatesStyling(result, editor.rack.styling)) {
+        drawFresh(result.followUp || lastAsk.current.question);
         return;
       }
       const changed = askChanges(result);
@@ -222,6 +230,31 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
     }, DRAW_TIMEOUT_MS);
     return () => clearTimeout(t);
   }, [drawing]);
+
+  // Not styled right (Annie, 9 Dec 2026): the same pieces and notes drawn again from scratch,
+  // Robes' question held until the new picture lands.
+  const drawFresh = (question: string) => {
+    dispatch({ type: 'work', text: d.dressing });
+    hushed.current = true;
+    sawPending.current = false;
+    setDrawing(true);
+    setHeldQuestion(question);
+    editor.redraw(undefined, { fresh: true }).then(
+      (started) => {
+        if (started) return;
+        sawPending.current = false;
+        setDrawing(false);
+        dispatch({ type: 'settle' });
+        askHeld.current();
+      },
+      (err) => {
+        setDrawing(false);
+        dispatch({ type: 'settle' });
+        askHeld.current();
+        toast({ message: errorCopy(err) });
+      },
+    );
+  };
 
   const restyle = (note: string | null) => {
     track('draft_redressed', { surface, asked: note !== null });
@@ -420,6 +453,19 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
     },
     reason: (reason: AskReason) => dispatch({ type: 'reason', reason }),
     restyleAll: () => dispatch({ type: 'restyle' }),
+    // Not styled right, after a thumbs down: only once Robes has drawn the look.
+    canRedrawPicture: look.model !== null,
+    redrawPicture: () => {
+      if (busy || state.verdict !== 'down' || look.model === null) return;
+      track('look_feedback_sent', {
+        surface,
+        reason: 'none',
+        has_text: false,
+        action: 'redraw',
+      });
+      dispatch({ type: 'her', text: fb.redraw.label });
+      drawFresh(fb.closer);
+    },
     // The piece she taps after Which piece? (Q6), by its rack key.
     piece: (key: string) => dispatch({ type: 'piece', key }),
     // Robes made this look from her brief just now (the draft's first send): her words head the
