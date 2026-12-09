@@ -1,7 +1,9 @@
+import type { PieceLength } from '@robes/core/wardrobe';
 import { sql } from 'kysely';
 import type { Db } from '../client';
 import type { UserId } from '../ids';
 import { fillRead, type PieceFill } from './piece-fill';
+import { herLength } from './wardrobe';
 
 export interface PieceAnalysis {
   label: string;
@@ -34,6 +36,12 @@ function keepHerDetail(stored: unknown, readShape: unknown): Record<string, unkn
     detail_hers: true,
     structural_dna: { ...shape, ...(typeof hers === 'string' ? { defining_detail: hers } : {}) },
   };
+}
+
+// Her length for the piece (plan 2026-12-08-piece-length) outlives any read of its photo too.
+function keepHerLength(stored: unknown): Record<string, unknown> {
+  const hers = asRecord(stored).length_hers;
+  return typeof hers === 'string' ? { length_hers: hers } : {};
 }
 
 // What an older piece lacks that the drawing prompts read from its photo: its defining detail
@@ -113,6 +121,20 @@ export function detailRereadRepo(db: Db) {
 // Worker-side access for the wardrobe_analyse job; always scoped by the job owner's id.
 export function pieceAnalysisRepo(db: Db) {
   return {
+    // Her length for her piece, said in a look's prompt ("it goes to my ankles", look-ask v8): the
+    // same answer as the piece page's Length row (plan 2026-12-08-piece-length). False when the
+    // piece is not hers.
+    async setLength(userId: UserId, pieceId: string, length: PieceLength): Promise<boolean> {
+      const res = await db
+        .updateTable('wardrobeItems')
+        .set({ itemDna: herLength(length) })
+        .where('userId', '=', userId)
+        .where('id', '=', pieceId)
+        .where('deletedAt', 'is', null)
+        .executeTakeFirst();
+      return res.numUpdatedRows > 0n;
+    },
+
     forAnalysis(userId: UserId, pieceId: string) {
       return db
         .selectFrom('wardrobeItems as w')
@@ -152,6 +174,7 @@ export function pieceAnalysisRepo(db: Db) {
         ...(current.material ? {} : { material_check }),
         ...(current.brand ? {} : { brand_check }),
         ...keepHerDetail(current.itemDna, rest.structural_dna),
+        ...keepHerLength(current.itemDna),
       };
       await db
         .updateTable('wardrobeItems')

@@ -248,6 +248,7 @@ async function createWorkerContext(): Promise<WorkerContext> {
             styling: system.styling,
             suggested: system.suggested,
             lookPrompt: system.lookPrompt,
+            pieces: system.pieces,
             ledger,
             ...(shop ? { shop } : {}),
           },

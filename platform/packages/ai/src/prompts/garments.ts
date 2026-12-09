@@ -26,6 +26,10 @@ export interface Garment {
   // are Robes' read of it (avatar v16, style-piece v15). A seeded or Shop piece's name is the
   // brand's, and a piece found in her outfit photo was read on her body: those keep their words.
   ownPhoto?: boolean;
+  // Where its hem falls, as she set it on the piece, in the drawing's words ("ankle-length, the
+  // hem at the ankle"; @robes/core drawnLength). Hers, so it outranks the photograph (avatar v17,
+  // style-piece v16).
+  length?: string | null;
 }
 
 const UNDER = new Set(['Tops', 'Dresses']);
@@ -143,4 +147,23 @@ export function photoDecidesLength<
     const detail = p.detail ? withoutLength(p.detail) || null : p.detail;
     return { ...p, name, shape, detail };
   });
+}
+
+// From avatar v17 and style-piece v16 (plan 2026-12-08-piece-length): her own length for a piece
+// rides its garment line as a fact. A hanger photo cannot show where a hem falls on her, and the
+// drawing guessed (Jenny, 7 Dec 2026: an ankle-length skirt drawn mid-calf).
+const LENGTH_TEXT = /^[\p{L}\p{N} ,'’-]{1,80}$/u;
+
+export function withLengths(prompt: string, pieces: readonly Garment[]): string {
+  const said = pieces.map((p) => (p.length && LENGTH_TEXT.test(p.length) ? p.length : null));
+  if (!said.some(Boolean)) return prompt;
+  const lines = prompt.split('\n');
+  const at = garmentLines(lines, pieces.length);
+  said.forEach((length, k) => {
+    if (!length) return;
+    const i = at[k] as number;
+    lines[i] =
+      `${lines[i]} Its length, as she set it: ${length}. That is true, whatever its photograph seems to show.`;
+  });
+  return lines.join('\n');
 }

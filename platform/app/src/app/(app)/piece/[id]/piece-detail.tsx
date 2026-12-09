@@ -5,7 +5,7 @@ import type { UpdatePieceInput } from '@robes/contracts';
 import { lookbook, wardrobe } from '@robes/copy';
 import { dayMonth, longDate } from '@robes/core/calendar';
 import { Icon } from '@robes/icons/web';
-import { Button, ErrorText, Sheet, Skeleton, Tabs, Text } from '@robes/ui';
+import { Button, ErrorText, Sheet, Skeleton, Tabs, Text, useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -14,6 +14,7 @@ import { useAiConsentGate } from '@/components/consent/ai-consent';
 import { SavedTile } from '@/components/looks/look-tiles';
 import { SuggestedRail } from '@/components/looks/suggested-rail';
 import { DeletePieceDialog } from '@/components/wardrobe/delete-piece-dialog';
+import { lengthRenameToast } from '@/components/wardrobe/length-rename';
 import { StarButton } from '@/components/wardrobe/piece-card';
 import { type PieceField, PieceFieldSheet } from '@/components/wardrobe/piece-field-sheet';
 import { PieceFooter, pieceFooterRoom } from '@/components/wardrobe/piece-footer';
@@ -65,10 +66,21 @@ export function PieceDetail({ id }: { id: string }) {
   );
   const piece = query.data;
 
+  const toast = useToast();
   const update = useApiMutation('wardrobe.update', {
-    onSuccess: (data) => {
+    onSuccess: (data, args) => {
       queryClient.setQueryData(queryKeys.call('wardrobe.get', { params: { id } }), data);
       void invalidateWardrobe(queryClient);
+      // A length her name contradicts offers the name renamed; only her tap renames it. Native
+      // twin: the update's onSuccess in mobile/src/features/wardrobe/PieceDetail.tsx.
+      const offer = lengthRenameToast(data, args.input, (label) => {
+        update.mutateAsync({ params: { id }, input: { label } }).then(
+          () => toast({ message: wardrobe.length.renamed }),
+          // The page's own error line says what went wrong.
+          () => {},
+        );
+      });
+      if (offer) toast(offer);
     },
   });
   const remove = useRemovePiece();
