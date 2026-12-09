@@ -124,6 +124,19 @@ export function pieceAnalysisRepo(db: Db) {
     // Her length for her piece, said in a look's prompt ("it goes to my ankles", look-ask v8): the
     // same answer as the piece page's Length row (plan 2026-12-08-piece-length). False when the
     // piece is not hers.
+    // Her piece's name made to agree with a length she said (look-ask, "Full length jeans" →
+    // "Cropped jeans"; core renameFor). False when the piece is not hers.
+    async rename(userId: UserId, pieceId: string, label: string): Promise<boolean> {
+      const res = await db
+        .updateTable('wardrobeItems')
+        .set({ label: label.slice(0, 120) })
+        .where('userId', '=', userId)
+        .where('id', '=', pieceId)
+        .where('deletedAt', 'is', null)
+        .executeTakeFirst();
+      return res.numUpdatedRows > 0n;
+    },
+
     async setLength(userId: UserId, pieceId: string, length: PieceLength): Promise<boolean> {
       const res = await db
         .updateTable('wardrobeItems')
