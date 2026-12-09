@@ -311,6 +311,13 @@ describe("a piece's length, as she set it (plan 2026-12-08-piece-length)", () =>
     expect(await dna(ann, piece.id)).toEqual({ length_hers: 'knee' });
   });
 
+  it('renames her piece to agree with a length she said, hers alone', async () => {
+    const piece = await filed(ann, {});
+    expect(await pieces.rename(bea, piece.id, 'Not yours')).toBe(false);
+    expect(await pieces.rename(ann, piece.id, 'Cropped jeans')).toBe(true);
+    expect((await wardrobe.get(ann, piece.id))?.label).toBe('Cropped jeans');
+  });
+
   it('a later read of the photo never writes over it', async () => {
     const piece = await filed(ann, {});
     await wardrobe.setLength(ann, piece.id, 'ankle');

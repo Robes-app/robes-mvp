@@ -64,8 +64,10 @@ re-read or backfill writes it (reads only write `structural_dna`). `wardrobe.set
   that piece's family's ids (the prompt is given each piece's choices). Proposals never do.
 - `look_ask` writes it to the piece (`setLength`, system repo, her user id) as well as the look's
   styled note. The thread is unchanged: the change is shown, never told.
-- No rename offer from the prompt (the thread carries no toast); the piece page offers it next
-  time she opens the piece. *(Open: an offer in the thread later.)*
+- **Revised (Annie, 9 Dec, testing on staging):** the length is never also a `styled` note on the
+  look's row ("cropped" under the name broke the piece card; look-ask v9, and the job drops a
+  note that was only the length). A name that says another length is renamed from the prompt
+  to say hers ("Full length jeans" → "Cropped jeans"); a name with no length word is left alone.
 
 ## Tests
 

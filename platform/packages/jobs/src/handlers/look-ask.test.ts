@@ -16,6 +16,7 @@ function setup(
   proposals: unknown[] = [],
   shop?: (...args: unknown[]) => Promise<unknown[]>,
   answerWith?: (fake: ReturnType<typeof fakeOutput>) => unknown,
+  moreCloset: object[] = [],
 ) {
   const ai = createFakeProvider({
     [FEATURE]: (req) => {
@@ -23,7 +24,7 @@ function setup(
       return answerWith ? answerWith(fake) : fake;
     },
   });
-  const pieces = { setLength: vi.fn(async () => true) };
+  const pieces = { setLength: vi.fn(async () => true), rename: vi.fn(async () => true) };
   const generateJson = vi.spyOn(ai, 'generateJson');
   const lookPrompt = { notice: vi.fn(async () => true), remember: vi.fn(async () => {}) };
   const ledger = { record: vi.fn(async () => {}) };
@@ -45,6 +46,7 @@ function setup(
       brand: 'Agolde',
       timesWorn: 3,
     },
+    ...moreCloset,
   ];
   const handler = createLookAskHandler({
     ai,
@@ -138,6 +140,70 @@ describe('look_ask: a length she gives her own piece is kept on it (look-ask v8)
     await expect(run('they are full length')).resolves.toBeDefined();
     expect(pieces.setLength).toHaveBeenCalledTimes(1);
     expect(pieces.setLength).toHaveBeenCalledWith(USER, TROUSER, 'full');
+  });
+
+  // Annie, 9 Dec: "cropped" printed under the jeans' name broke the piece card.
+  it('writes no styled note that was only the length, and keeps one on how it is worn', async () => {
+    const lengthOnly = setup(null, [], undefined, (fake) => ({
+      ...fake,
+      intent: 'styled',
+      styled: [{ i: 0, note: 'cropped' }],
+      lengths: [{ i: 0, length: 'cropped' }],
+    }));
+    await lengthOnly.run('they are cropped');
+    expect((lengthOnly.answer() as { styled: unknown[] }).styled).toEqual([]);
+    const worn = setup(null, [], undefined, (fake) => ({
+      ...fake,
+      intent: 'styled',
+      styled: [{ i: 0, note: 'untucked, cropped' }],
+      lengths: [{ i: 0, length: 'cropped' }],
+    }));
+    await worn.run('untuck them, and they are cropped');
+    expect((worn.answer() as { styled: { note: string }[] }).styled).toEqual([
+      { key: TROUSER, note: 'untucked, cropped' },
+    ]);
+  });
+
+  it('renames her piece only when its name says another length', async () => {
+    const plain = setup(null, [], undefined, (fake) => ({
+      ...fake,
+      intent: 'styled',
+      styled: [],
+      lengths: [{ i: 0, length: 'cropped' }],
+    }));
+    await plain.run('they are cropped');
+    expect(plain.pieces.rename).not.toHaveBeenCalled();
+  });
+});
+
+describe('look_ask: a name that says another length says hers (Annie, 9 Dec)', () => {
+  it('"Full length jeans" said cropped becomes "Cropped jeans", on the piece and the row', async () => {
+    const FULL = '99999999-0000-4000-8000-000000000001';
+    const full = {
+      id: FULL,
+      label: 'Full length jeans',
+      category: 'Bottoms',
+      categoryL2: 'Jeans',
+      color: 'black',
+      brand: null,
+      timesWorn: 0,
+    };
+    const { run, pieces, answer } = setup(
+      null,
+      [],
+      undefined,
+      (fake) => ({
+        ...fake,
+        intent: 'styled',
+        styled: [],
+        lengths: [{ i: 0, length: 'cropped' }],
+      }),
+      [full],
+    );
+    await run('they are cropped', { rack: [{ key: FULL, pieceId: FULL, proposal: null }] });
+    expect(pieces.setLength).toHaveBeenCalledWith(USER, FULL, 'cropped');
+    expect(pieces.rename).toHaveBeenCalledWith(USER, FULL, 'Cropped jeans');
+    expect(JSON.stringify(answer())).not.toContain('Full length jeans');
   });
 });
 
