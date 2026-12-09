@@ -331,6 +331,11 @@ export const lookbook = {
         work: (brief: string): string =>
           brief ? `Starting fresh from “${brief}”…` : 'Starting fresh…',
       },
+      // After a thumbs down: the picture does not show how a piece is worn. One tap draws it
+      // again, same pieces, same notes (Annie, 9 Dec 2026).
+      redraw: {
+        label: 'Not styled right',
+      },
       remove: (label: string): string => `Remove ${label}`,
     },
     // The prompt's dock at the foot of a look (look prompt PRD F23): open, it heads the thread;

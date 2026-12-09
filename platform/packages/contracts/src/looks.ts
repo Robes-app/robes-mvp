@@ -382,9 +382,12 @@ export type LookRobesInput = z.infer<typeof LookRobesInput>;
 
 // Redraw Robes' picture (renderOnModel, frame). `note` is the AdjustSheet's Send (D21): her words
 // on how the picture is drawn, kept on the look for every later redraw; an empty one clears it.
-// Absent, the look's own note stands. The pieces never change here.
+// Absent, the look's own note stands. The pieces never change here. `fresh` draws again even when
+// the picture already wears this rack: she said it is not styled right (a thumbs down's Not
+// styled right, or a styling note the piece already carries asked again; Liberty, 9 Dec 2026).
 export const RedrawLookInput = z.object({
   note: z.string().trim().max(PICTURE_NOTE_MAX).optional(),
+  fresh: z.boolean().optional(),
 });
 export type RedrawLookInput = z.infer<typeof RedrawLookInput>;
 

@@ -417,7 +417,9 @@ export async function renderOnModel(
   const renderKey = `${model}:${rack}`;
 
   if (
-    !(await repos.looks.claimRender(userId, lookId, renderKey, { force: input.note !== undefined }))
+    !(await repos.looks.claimRender(userId, lookId, renderKey, {
+      force: input.note !== undefined || input.fresh === true,
+    }))
   ) {
     const again = await repos.looks.renderState(userId, lookId);
     const job = again?.renderJobId

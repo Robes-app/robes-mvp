@@ -535,6 +535,19 @@ describe('a look on her model', () => {
     expect(JSON.stringify(startJob.mock.calls[0])).not.toContain('sleeves');
   });
 
+  // Liberty, 9 Dec 2026: "buttoned up" asked again stood over the same picture.
+  it('draws again for the same rack when she says it is not styled right, the key unchanged', async () => {
+    repos.avatarCells.get.mockImplementation(readyCell);
+    await renderOnModel(USER, req, LOOK);
+    const plain = (repos.looks.claimRender.mock.calls[0] as unknown[])[2];
+    vi.clearAllMocks();
+    await renderOnModel(USER, req, LOOK, { fresh: true });
+    const [, , key, opts] = repos.looks.claimRender.mock.calls[0] as unknown[];
+    expect(key).toBe(plain);
+    expect(opts).toEqual({ force: true });
+    expect(repos.looks.setPictureNote).not.toHaveBeenCalled();
+  });
+
   it('keeps the note already on the look, and an empty one clears it', async () => {
     repos.avatarCells.get.mockImplementation(readyCell);
     look = { status: 'saved', frameAssetId: null, styling: {}, pictureNote: 'hair up' };
