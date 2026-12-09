@@ -48,6 +48,7 @@ export function tracedLedger(
         latencyMs: call.latencyMs,
         costMicros: call.costMicros,
         status: call.status,
+        ...(call.refusal ? { refusal: call.refusal } : {}),
         ...(checks ? { checks } : {}),
         ...(call.prompt || call.response !== undefined
           ? { text: { input: call.prompt, output: call.response } }

@@ -129,6 +129,16 @@ describe('generation tracer', () => {
     ]);
   });
 
+  it('names Gemini’s refusal on an empty answer as $ai_error', async () => {
+    const { client, tracer: t } = tracer('numbers');
+    await t.record('u1', { ...call, status: 'error', refusal: 'IMAGE_SAFETY' });
+    expect(client.captureImmediate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        properties: expect.objectContaining({ $ai_is_error: true, $ai_error: 'IMAGE_SAFETY' }),
+      }),
+    );
+  });
+
   it('sends nothing when she shares nothing', async () => {
     const { client, tracer: t } = tracer('none');
     await t.record('u2', { ...call, text: { input: 'her words' } });
