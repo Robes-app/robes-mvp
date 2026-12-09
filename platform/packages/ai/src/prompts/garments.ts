@@ -53,6 +53,34 @@ export function layersLine(pieces: readonly Garment[]): string {
   return `LAYERS, from the skin out: ${the(first as Garment)}, ${over.join(', ')} — each layer clearly visible where it shows, never left out, and no garment reshaped to make them fit (keep every neckline, collar and length as it is).`;
 }
 
+// A coat, jacket or open top layer with nothing listed under it (9 Dec 2026): asked to show bare
+// skin where it opens, Gemini refused to draw her (eight "Couldn't dress her" that day, every one
+// outerwear with no top) or invented a shirt and blended it into the coat. A piece drawn from words
+// alone may carry no category, so its name decides.
+const OUTER_NAME = /\b(coats?|jackets?|blazers?|trench(es)?|parkas?|puffers?|anoraks?|macs?)\b/i;
+const COVER_NAME =
+  /\b(tops?|tees?|t-shirts?|shirts?|blouses?|jumpers?|sweaters?|sweatshirts?|hoodies?|knits?|polos?|turtlenecks?|camis(oles)?|tanks?|bodysuits?|corsets?|bustiers?|dress(es)?|gowns?|jumpsuits?|playsuits?|swimsuits?|bikinis?)\b/i;
+
+function isOpenLayer(p: Pick<Garment, 'name' | 'category'>): boolean {
+  if (p.category === 'Outerwear') return true;
+  if (p.category === 'Tops') return isTopLayer(p.name);
+  return !p.category && (OUTER_NAME.test(p.name) || isTopLayer(p.name));
+}
+
+function coversTorso(p: Pick<Garment, 'name' | 'category'>): boolean {
+  if (p.category === 'Tops') return !isTopLayer(p.name);
+  if (p.category === 'Dresses' || p.category === 'Swimwear') return true;
+  return !p.category && COVER_NAME.test(p.name) && !OUTER_NAME.test(p.name) && !isTopLayer(p.name);
+}
+
+// The open layers worn with nothing under them; [] when a top, dress or swimsuit is on the look.
+export function bareUnderLayers<P extends Pick<Garment, 'name' | 'category'>>(
+  pieces: readonly P[],
+): P[] {
+  if (pieces.some(coversTorso)) return [];
+  return pieces.filter(isOpenLayer);
+}
+
 const SHAPE_WORD = /^[\p{L}\p{N}][\p{L}\p{N} '’-]{0,29}$/u;
 
 // What a piece's photograph read says of its shape, cleaned: at most four short descriptors.
