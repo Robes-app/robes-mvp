@@ -33,6 +33,13 @@ Renamed from `claude/beta-deployment-setup-wdvxb6` (2026-07-12); this is the bra
 - **All four result pages hide their siblings on render** (`_rbHideResultPages(except)`) — they're equal-z-index (40) fixed overlays, so DOM order (not open order) decides stacking; without the mutual hide a stale later-appended page paints over the one just opened.
 - **Rollback caveat**: weekly plans sync to `lookbook_items` as `type: 'weekly-plan'`. The `signup-flow` build can't render that type — after pointing Railway back, any weekly rows saved during the test show as "Key piece"-labelled cards that dead-end on tap (harmless; delete the rows or redeploy this branch to fix).
 
+### 2026-12-09 — byrobes.com/trial: ready for the App Store feature nomination (Annie)
+The trial link goes to App Store editors with the nomination, so three things a close reader would catch are fixed, and the page names the launch date.
+- **Diary dates** (`#ready` "Your fortnight" and the `#try-6` diary) are December 2026's: Fri 4 · Sat 12 · Thu 17 · Sat 19. They were Fri 5 · Sat 13 · Thu 18 · Sat 20, which are December 2025's weekdays. A dated example must match its year's calendar.
+- **Every `<img>` has alt text**, including those inside `aria-hidden` art or a `role="img"` group (screen readers skip those; a checker still flags an empty alt). Alts describe what is worn, never helper copy.
+- **No photo appears twice on the page.** Swapped in from `/images/site/`: Favourite pieces → `wardrobe-4.jpg`; diary Christmas party → `real-qipao.jpg`, lunch → `real-grey-suit.jpg`, dinner (planned) → `model-black-coat.jpg`; the Feedback photo → `real-bomber.jpg`.
+- **"This week" is "Up next"** (`#up-next`, was `#this-week`): "Robes launches on the App Store on 1 January."
+
 ### 2026-12-07 — byrobes.com/trial: Questions and a Watch video for each task, so the trial is one link (Annie)
 Annie sends testers the trial link herself on WhatsApp; the page now answers the common questions and shows each task being done, so nothing else needs sending. Copy follows the TestFlight comms plan's help articles; the videos are the Motion films "Robes help: …", exported by Annie.
 - **Questions** (`#questions`, linked from the header): native `<details>` in four groups (Getting in, Signing in, Using Robes, Notifications), each with an id (`#q-invite #q-lost #q-expired #q-code #q-web #q-start #q-twin #q-photo #q-dna #q-all #q-notes`); a deep link to a question opens it. Each open fires `robes:stuck` with `q:<topic>`, like the task hints.
