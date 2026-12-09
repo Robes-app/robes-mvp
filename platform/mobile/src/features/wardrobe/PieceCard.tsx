@@ -229,6 +229,7 @@ export function CardRow({
           </Text>
           <Text
             numberOfLines={1}
+            maxFontSizeMultiplier={maxFontSizeMultiplier.name}
             className="mt-0.5 text-ink"
             style={{ fontFamily: fonts.displayRegular, fontSize: 16, lineHeight: 20 }}
           >
@@ -498,6 +499,7 @@ export function CardTile({
             ) : null}
             <Text
               numberOfLines={1}
+              maxFontSizeMultiplier={maxFontSizeMultiplier.name}
               className="text-ink"
               style={{ fontFamily: fonts.displayRegular, fontSize: 16, lineHeight: 19 }}
             >
