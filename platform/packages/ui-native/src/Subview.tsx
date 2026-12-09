@@ -161,7 +161,12 @@ export function OptionRow({
       style={{ height: 48, minHeight: MIN_TOUCH, borderTopWidth: first ? 0 : FINE_EDGE }}
     >
       {icon ? <View>{icon}</View> : null}
-      <Text numberOfLines={1} className="flex-1 text-ink" style={typeStyle('piece-name')}>
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={maxFontSizeMultiplier.name}
+        className="flex-1 text-ink"
+        style={typeStyle('piece-name')}
+      >
         {label}
       </Text>
       <View className="items-center justify-center" style={{ width: 20, height: 20 }}>

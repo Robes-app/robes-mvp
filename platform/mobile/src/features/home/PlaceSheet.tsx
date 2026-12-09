@@ -109,10 +109,11 @@ export function PlaceSheet({
   return (
     <DetentSheet open={open} onClose={onClose} scroll testID="place-sheet">
       <View className="gap-2 pb-2">
-        <View className="h-[44px] flex-row items-center gap-2 rounded-pill border border-rule-mid bg-surface-raised pr-1 pl-3.5">
+        <View className="min-h-11 flex-row items-center gap-2 rounded-pill border border-rule-mid bg-surface-raised pr-1 pl-3.5">
           <Icon name="pin" size={13} color={muted} />
           <TextInput
             accessibilityLabel={copy.search}
+            maxFontSizeMultiplier={maxFontSizeMultiplier.control}
             placeholder={copy.search}
             placeholderTextColor={faint}
             value={q}

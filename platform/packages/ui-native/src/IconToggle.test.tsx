@@ -62,3 +62,23 @@ test('with a label is a pill showing the name, still announced by its state', as
   // Drawn for the eye; the switch's label is what a reader hears.
   expect(screen.getByText('Shop', { includeHiddenElements: true })).toBeTruthy();
 });
+
+test('a labelled pill grows with large text instead of clipping its name', async () => {
+  await render(
+    <IconToggle
+      icon="wardrobe"
+      checked
+      onChange={() => undefined}
+      labelOn="Wardrobe is on"
+      labelOff="Wardrobe is off"
+      label="Wardrobe"
+      testID="w"
+    />,
+  );
+  const pill = screen.getByTestId('w-disc');
+  expect(pill).toHaveStyle({ minHeight: 28 });
+  expect(pill.props.style.height).toBeUndefined();
+  expect(
+    screen.getByText('Wardrobe', { includeHiddenElements: true }).props.maxFontSizeMultiplier,
+  ).toBe(1.5);
+});

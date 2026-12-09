@@ -5,6 +5,7 @@ import {
   FINE_EDGE,
   fonts,
   IconButton,
+  maxFontSizeMultiplier,
   SegmentedControl,
   Tabs,
   Text as UiText,
@@ -109,7 +110,7 @@ export function SearchRow({
   return (
     <View className="mt-4 mb-3 flex-row items-center gap-2.5">
       <View
-        className="h-10 min-w-0 flex-1 flex-row items-center gap-2.5 rounded-pill border-rule-mid bg-surface-raised px-4"
+        className="min-h-10 min-w-0 flex-1 flex-row items-center gap-2.5 rounded-pill border-rule-mid bg-surface-raised px-4"
         style={{ borderWidth: FINE_EDGE }}
       >
         <Icon name="search" size={13} color={muted} />
@@ -122,10 +123,11 @@ export function SearchRow({
           returnKeyType="search"
           autoCorrect={false}
           clearButtonMode="while-editing"
-          // The field takes the pill's whole height, so a descender (the y of "your") is never
-          // clipped (Annie, 15 Nov).
-          className="h-full min-w-0 flex-1 py-0"
-          style={{ fontFamily: fonts.sans, fontSize: 14, color: ink, height: '100%' }}
+          // The field fills the pill, so a descender (the y of "your") is never clipped (Annie,
+          // 15 Nov); with large text the pill grows with it and the words stay centred.
+          maxFontSizeMultiplier={maxFontSizeMultiplier.control}
+          className="min-h-10 min-w-0 flex-1 self-stretch py-1"
+          style={{ fontFamily: fonts.sans, fontSize: 14, color: ink }}
           testID={testID}
         />
       </View>

@@ -2,7 +2,7 @@ import type { PieceImage } from '@robes/contracts';
 import { lookbook as copy, ui } from '@robes/copy';
 import { nameNoBrand, type RackRow } from '@robes/core/looks';
 import { Icon } from '@robes/icons/native';
-import { FINE_EDGE, fonts, Text, useColor } from '@robes/ui-native';
+import { FINE_EDGE, fonts, maxFontSizeMultiplier, Text, useColor } from '@robes/ui-native';
 import { Pressable, View } from 'react-native';
 import { CardRow, Photo } from '@/features/wardrobe/PieceCard';
 
@@ -168,7 +168,11 @@ function SwappedFor({
         <Text tone="faint" style={{ fontSize: 11 }}>
           {copy.rack.swappedIn}
         </Text>
-        <Text numberOfLines={1} style={{ fontFamily: fonts.displayRegular, fontSize: 15 }}>
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={maxFontSizeMultiplier.name}
+          style={{ fontFamily: fonts.displayRegular, fontSize: 15 }}
+        >
           {label}
         </Text>
       </View>

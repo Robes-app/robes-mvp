@@ -121,6 +121,7 @@ export function DashedCard({
         ) : null}
         <RNText
           numberOfLines={1}
+          maxFontSizeMultiplier={maxFontSizeMultiplier.name}
           className="text-ink"
           style={{
             fontFamily: fonts.display,
