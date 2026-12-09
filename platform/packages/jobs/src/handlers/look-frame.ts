@@ -233,6 +233,8 @@ export async function drawSuggestedFrame(
       color: p.color,
       brand: p.brand,
       hasImage: Boolean(photo),
+      // Her own photo of her piece, not a catalogue picture (style-piece v15: its length is the photo's).
+      ownPhoto: Boolean(photo && p.imageAssetId && !p.picture),
       shape: p.shape ?? [],
       detail: p.detail ?? null,
     });
