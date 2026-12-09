@@ -264,6 +264,10 @@ export function suggestedLooksRepo(db: Db) {
           sql<unknown>`w.item_dna -> 'structural_dna' -> 'silhouette_fit'`.as('shape'),
           // Its one defining detail (wardrobe-analyse v6, or her own words for it).
           sql<unknown>`w.item_dna -> 'structural_dna' -> 'defining_detail'`.as('detail'),
+          // Where its hem falls, as she set it (plan 2026-12-08-piece-length).
+          'w.categoryL2',
+          'w.categoryL3',
+          sql<unknown>`w.item_dna -> 'length_hers'`.as('length'),
         ])
         .where('lp.userId', '=', userId)
         .where('lp.lookId', '=', lookId)

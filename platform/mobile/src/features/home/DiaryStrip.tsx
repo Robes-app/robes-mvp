@@ -123,6 +123,9 @@ function DayCell({
     >
       <RNText
         maxFontSizeMultiplier={maxFontSizeMultiplier.label}
+        // One line in the fixed-width cell: large text shrinks to fit rather than breaking "TODAY".
+        numberOfLines={1}
+        adjustsFontSizeToFit
         className={`uppercase ${current ? 'text-ink-muted' : 'text-ink-faint'}`}
         style={{
           fontFamily: current ? fonts.sansMedium : fonts.sansRegular,

@@ -10,7 +10,15 @@ import {
   toggleSource,
 } from '@robes/core/looks';
 import { Icon } from '@robes/icons/native';
-import { Button, fonts, Image, Text, useColor, useToast } from '@robes/ui-native';
+import {
+  Button,
+  fonts,
+  Image,
+  maxFontSizeMultiplier,
+  Text,
+  useColor,
+  useToast,
+} from '@robes/ui-native';
 import { useRouter } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -193,7 +201,11 @@ function PieceChip({ piece, onClose }: { piece: StyleTarget; onClose: () => void
         )}
       </View>
       <View className="min-w-0 flex-1">
-        <Text numberOfLines={1} style={{ fontFamily: fonts.display, fontSize: 16 }}>
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={maxFontSizeMultiplier.name}
+          style={{ fontFamily: fonts.display, fontSize: 16 }}
+        >
           {piece.label}
         </Text>
         <Text

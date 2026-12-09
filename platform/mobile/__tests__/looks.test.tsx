@@ -57,7 +57,8 @@ test('styling a chosen piece sends a piece anchor with the occasion and opens th
 test('describing a piece replaces the chosen one; nothing chosen means no start', async () => {
   mockFetch({ 'GET /wardrobe/items': { items: [], nextCursor: null } });
   await renderWithApi(<StylePiece />);
-  const start = await screen.findByRole('button', { name: looks.stylePiece.start });
+  // Disabled, the button says what it needs (sheet taps brief, 9 Dec).
+  const start = await screen.findByRole('button', { name: looks.stylePiece.startNone });
   expect(start.props.accessibilityState.disabled).toBe(true);
   await fireEvent.changeText(screen.getByLabelText(looks.stylePiece.describe), 'white shirt');
   expect(

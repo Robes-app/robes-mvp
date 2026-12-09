@@ -162,9 +162,13 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     // `note`: her note about the picture (D21; from the prompt, look-ask v5), kept on the look for every later redraw; the
     // pieces never change for it.
     // True when a picture is now being drawn; false when the one shown already wears this rack.
-    redraw: async (note?: string): Promise<boolean> => {
+    // `fresh`: drawn again even if the picture already wears this rack (Not styled right).
+    redraw: async (note?: string, opts: { fresh?: boolean } = {}): Promise<boolean> => {
       await inFlight.current;
-      const input = note === undefined ? {} : { note };
+      const input = {
+        ...(note === undefined ? {} : { note }),
+        ...(opts.fresh ? { fresh: true } : {}),
+      };
       // A look Robes framed redraws its frame, until she dresses it on her model (`shot`): from
       // then on the picture in front is hers, and only it is redrawn (Annie, 1 Dec). A draft is
       // always drawn on her model, as Dress your model draws it: one picture, right the first

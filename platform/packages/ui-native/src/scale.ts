@@ -7,6 +7,8 @@ export const maxFontSizeMultiplier = {
   label: 1.6,
   control: 1.5,
   heading: 1.4,
+  // A piece's name on one line in a row or tile: kept lowest so more of the name stays readable.
+  name: 1.3,
 } as const;
 
 // Families loaded by the app with expo-font (@expo-google-fonts/*).

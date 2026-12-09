@@ -10,6 +10,7 @@ import {
   FINE_EDGE,
   fonts,
   Heading,
+  maxFontSizeMultiplier,
   Skeleton,
   Text,
   useColor,
@@ -192,7 +193,7 @@ export function LookPicker({
             testID="filter-row"
           />
           <View
-            className="mt-3 h-10 flex-row items-center gap-2 rounded-pill border-rule-mid bg-surface-raised px-3.5"
+            className="mt-3 min-h-10 flex-row items-center gap-2 rounded-pill border-rule-mid bg-surface-raised px-3.5"
             style={{ borderWidth: FINE_EDGE }}
           >
             <Icon name="search" size={13} color={muted} />
@@ -202,7 +203,8 @@ export function LookPicker({
               placeholder={copy.drawer.search}
               placeholderTextColor={faint}
               accessibilityLabel={copy.drawer.search}
-              className="min-w-0 flex-1 py-0 text-xs"
+              maxFontSizeMultiplier={maxFontSizeMultiplier.control}
+              className="min-h-10 min-w-0 flex-1 self-stretch py-1 text-xs"
               style={{ fontFamily: fonts.sans, color: ink }}
               testID="look-search"
             />

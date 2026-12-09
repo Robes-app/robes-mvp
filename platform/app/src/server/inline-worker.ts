@@ -82,6 +82,7 @@ const handlers = createHandlers({
     styling: system.styling,
     suggested: system.suggested,
     lookPrompt: system.lookPrompt,
+    pieces: system.pieces,
     ledger: system.ledger,
     ...(shop ? { shop } : {}),
   },

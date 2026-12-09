@@ -229,6 +229,7 @@ export function CardRow({
           </Text>
           <Text
             numberOfLines={1}
+            maxFontSizeMultiplier={maxFontSizeMultiplier.name}
             className="mt-0.5 text-ink"
             style={{ fontFamily: fonts.displayRegular, fontSize: 16, lineHeight: 20 }}
           >
@@ -390,6 +391,24 @@ export function PieceStar({ piece }: { piece: Piece }) {
   );
 }
 
+// The star in a picker (sheet taps brief, 9 Dec): a favourite can't be changed there, so only a
+// favourite shows it, filled and still; any other piece shows nothing rather than a star that
+// does nothing. Web twin: FavouriteMark in app/src/components/wardrobe/piece-card.tsx.
+export function FavouriteMark({ piece }: { piece: Piece }) {
+  const ink = useColor('ink');
+  if (piece.heroPosition === null) return null;
+  return (
+    <View
+      accessible
+      accessibilityLabel={copy.card.favourite(piece.label)}
+      className="items-center justify-center"
+      style={{ width: TOGGLE_WIDTH, height: TOGGLE_HEIGHT }}
+    >
+      <Icon name="star" size={15} color={ink} filled />
+    </View>
+  );
+}
+
 // The picker's tick on a tile's photograph: a 20pt circle top right, the warm fill on the warm
 // edge once ticked.
 function TileTick({ on }: { on: boolean }) {
@@ -412,8 +431,9 @@ function TileTick({ on }: { on: boolean }) {
 // the Shop and the picker's SHOP tab, two across on a phone. White on a hairline, radius 12; the
 // photograph 3:4 on white, inset 6; then the brand in the rose, the serif name on one line and one
 // detail line, with the toggle at their right, outside the photograph. The photograph and the text
-// open the piece; the toggle acts. In a picker (`pick`) the photograph is the pick instead and
-// carries the tick. The tile is its own cell: half the row, 4 from its neighbours. Web twin:
+// open the piece; the toggle acts. In a picker (`pick`) the photograph and the words are the pick
+// instead, and the photograph carries the tick (sheet taps brief, 9 Dec: a tap on the words did
+// nothing). The tile is its own cell: half the row, 4 from its neighbours. Web twin:
 // CardTile in app/src/components/wardrobe/piece-card.tsx.
 export function CardTile({
   piece,
@@ -432,7 +452,7 @@ export function CardTile({
   openLabel?: string;
   // A picture that is not hers (the catalogue's own), in the photograph's place.
   photo?: ReactNode;
-  // The picker's tile: the photograph ticks the piece and nothing opens.
+  // The picker's tile: the photograph and the words tick the piece and nothing opens.
   pick?: { on: boolean; label: string; onToggle: () => void; testID?: string };
   // The photograph's own pressable, where the tile's tap is the system's (HeldTile's preview).
   frame?: (picture: ReactNode) => ReactNode;
@@ -478,11 +498,12 @@ export function CardTile({
           )}
         </View>
         <View className="flex-row items-start" style={{ paddingLeft: 10 }}>
-          {/* The words open the piece as the photograph does; a reader has the photograph's button. */}
+          {/* The words do what the photograph does (open, or tick in a picker); a reader has the
+              photograph's button. */}
           <Pressable
             accessible={false}
-            onPress={pick ? undefined : onOpen}
-            disabled={!!pick || !onOpen}
+            onPress={pick ? pick.onToggle : onOpen}
+            disabled={!pick && !onOpen}
             className="min-w-0 flex-1"
             style={{ paddingTop: 8, paddingBottom: 10, gap: 2, paddingRight: toggle ? 0 : 10 }}
           >
@@ -498,6 +519,7 @@ export function CardTile({
             ) : null}
             <Text
               numberOfLines={1}
+              maxFontSizeMultiplier={maxFontSizeMultiplier.name}
               className="text-ink"
               style={{ fontFamily: fonts.displayRegular, fontSize: 16, lineHeight: 19 }}
             >

@@ -277,12 +277,14 @@ test('3e edits in place: no pencil, each row its one action and a swipe, and no 
   await renderWithApi(<LookScreen id={LOOK_ID} />);
   // Edit look redesign (Annie, 1 Dec): no pencil. At rest a row opens its piece, her piece carries
   // the swap hanger and the sage tick, and a swipe takes it off the look (its Remove is the row's
-  // own action). The grid | list toggle sits on the Pieces · Details line; the small + hanger chip
-  // under the list; no wears on a look's row.
+  // own action). The grid | list toggle sits on the Pieces · Details line; the Rack card under the
+  // list, as on an empty rack (sheet taps brief, 9 Dec); no wears on a look's row.
   await screen.findByTestId('draft-tabs');
   expect(screen.queryByTestId('rack-pencil')).toBeNull();
   expect(screen.queryAllByLabelText(/^\d+ wears?$/)).toHaveLength(0);
-  expect(screen.getByTestId('rack-add')).toBeTruthy();
+  expect([lookbook.draftLook.rackCard.pick, lookbook.draftLook.rackCard.add]).toContain(
+    screen.getByTestId('rack-add').props.accessibilityLabel,
+  );
   expect(screen.getAllByTestId('card-owned', { includeHiddenElements: true })).toHaveLength(2);
   expect(screen.getByRole('button', { name: lookbook.rack.swap('Camel wool coat') })).toBeTruthy();
   expect(screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') })).toBeTruthy();

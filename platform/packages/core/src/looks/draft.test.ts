@@ -34,7 +34,7 @@ describe('the draft composer', () => {
     expect(placePick(rows, 'Tops', true)).toEqual({ swap: 'a' });
     expect(placePick(rows, 'Bottoms', true)).toEqual({ add: true });
     expect(placePick(rows, 'Accessories', true)).toEqual({ add: true });
-    // The rack's own + Add a piece always adds.
+    // The rack's own add slot always adds.
     expect(placePick(rows, 'Tops', false)).toEqual({ add: true });
   });
 

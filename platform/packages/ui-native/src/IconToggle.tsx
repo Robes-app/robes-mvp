@@ -2,7 +2,7 @@ import { Icon, type IconName } from '@robes/icons/native';
 import { Pressable, View } from 'react-native';
 import { useColor } from './color';
 import { cx } from './cx';
-import { MIN_TOUCH } from './scale';
+import { MIN_TOUCH, maxFontSizeMultiplier } from './scale';
 import { Text } from './Text';
 
 export interface IconToggleProps {
@@ -67,7 +67,9 @@ export function IconToggle({
         style={
           label
             ? {
-                height: DISC,
+                // At least the disc, growing with large text so the name is never clipped.
+                minHeight: DISC,
+                paddingVertical: 4,
                 borderWidth: 1,
                 flexDirection: 'row',
                 gap: 6,
@@ -81,7 +83,11 @@ export function IconToggle({
           <Icon name={icon} size={15} color={checked ? ink : muted} />
         </View>
         {label ? (
-          <Text aria-hidden style={{ fontSize: 13, color: checked ? ink : muted }}>
+          <Text
+            aria-hidden
+            maxFontSizeMultiplier={maxFontSizeMultiplier.control}
+            style={{ fontSize: 13, color: checked ? ink : muted }}
+          >
             {label}
           </Text>
         ) : null}

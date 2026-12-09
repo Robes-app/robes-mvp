@@ -84,6 +84,7 @@ export function WardrobeGrid<T extends GridItem>({
         <Icon name="search" size={13} color={muted} />
         <TextInput
           accessibilityLabel={copy.search}
+          maxFontSizeMultiplier={maxFontSizeMultiplier.control}
           placeholder={copy.search}
           placeholderTextColor={muted}
           value={query}

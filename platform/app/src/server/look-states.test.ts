@@ -136,6 +136,14 @@ describe('redrawing Robes’ frame with her picture note', () => {
     });
   });
 
+  it('draws the frame again for the same rack when she says it is not styled right', async () => {
+    await requestFrame(USER, req, 'l1', { fresh: true });
+    expect(repos.looks.setPictureNote).not.toHaveBeenCalled();
+    expect(repos.looks.claimFrame).toHaveBeenCalledWith(USER, 'l1', frameKey(['p1'], [], {}), {
+      force: true,
+    });
+  });
+
   it('keeps the note on the look for a later redraw', async () => {
     repos.looks.get.mockResolvedValue({ ...framed, pictureNote: 'hair up' });
     await requestFrame(USER, req, 'l1');

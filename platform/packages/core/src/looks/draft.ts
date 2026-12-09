@@ -34,7 +34,7 @@ export function filledSlots(categories: readonly string[]): Set<HotspotSlot> {
 }
 
 // A pick from the sheet: it swaps the row already holding its slot, else it joins the look. The
-// rack's own "+ Add a piece" always adds (`fromSlot` false).
+// rack's own add slot (the Rack card) always adds (`fromSlot` false).
 export function placePick<R extends { key: string; category: string }>(
   rows: readonly R[],
   category: string,

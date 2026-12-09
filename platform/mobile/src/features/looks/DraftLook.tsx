@@ -135,6 +135,10 @@ const PICKS_FALLBACK_MS = 1200;
 const UPDATED_MS = 2600;
 const TABS = [lookbook.savedLook.tabs.pieces, lookbook.savedLook.tabs.details] as const;
 type Tab = (typeof TABS)[number];
+// Details on a look not yet made (sheet taps brief, 9 Dec): the form, empty and ready to fill.
+const NO_DETAILS = { name: '', tags: [], seasons: [], timesWorn: 0, lastWornOn: null };
+// Where a draft made from that empty form opens: on Details, with the row she tapped.
+type DetailsOpening = { subview: 'tags' | 'seasons' | null };
 
 // `sheet` over the screen that opened it; `page` on a deep link; `saved` is a saved look's own
 // page (Felix 3e: the back disc on the photo, Schedule look at the foot — Update look in its place
@@ -284,7 +288,7 @@ function GridHint({ onList }: { onList: () => void }) {
 }
 
 // The Rack (PRD §4.6): the rows or the tiles, and the add slot under them; its controls sit on the
-// Pieces · Details line. Before the first piece the Rack card stands alone.
+// Pieces · Details line. Before the first piece the Rack card stands alone; after it, under them.
 function Rack({
   rows,
   imageOf,
@@ -309,17 +313,17 @@ function Rack({
   if (rows.length === 0) return <RackCard hasWardrobe={hasWardrobe} onPress={onAdd} />;
   return (
     <View className="gap-2.5" testID="the-rack">
-      {/* Once a piece hangs, the add slot is the small + hanger chip under the rows, on a draft as
-          on a saved look; the big card is only for an empty rack (Annie, 15 Nov). */}
+      {/* Once a piece hangs the Rack card stands under the rows as the add slot, the same card an
+          empty rack shows (sheet taps brief, 9 Dec; supersedes the + hanger chip of 15 Nov). */}
       {layout === 'grid' ? (
         <>
           <GridHint onList={onList} />
           <RackGrid rows={rows} imageOf={imageOf} {...(onOpen ? { onOpen } : {})} />
-          <PieceList onAdd={onAdd}>{null}</PieceList>
         </>
       ) : (
-        <PieceList onAdd={onAdd}>{children}</PieceList>
+        <PieceList>{children}</PieceList>
       )}
+      <RackCard hasWardrobe={hasWardrobe} onPress={onAdd} testID="rack-add" />
     </View>
   );
 }
@@ -374,6 +378,7 @@ export function DraftLook({
   const [lookId, setLookId] = useState<string | null>(id === 'new' ? null : id);
   // Her words, when Robes made this draft from them just now: they head its thread.
   const [brief, setBrief] = useState<DraftBrief | null>(null);
+  const [details, setDetails] = useState<DetailsOpening | null>(null);
   const query = useApi(
     'looks.get',
     { params: { id: lookId ?? '' } },
@@ -396,8 +401,9 @@ export function DraftLook({
         pick={pick}
         presentation={presentation}
         onClose={onClose}
-        onCreated={(made, said) => {
+        onCreated={(made, said, opening) => {
           if (said) setBrief(said);
+          if (opening) setDetails(opening);
           setLookId(made.id);
           // The draft carries on under its own address, in the same sheet.
           router.setParams({ id: made.id });
@@ -441,6 +447,7 @@ export function DraftLook({
       arrived={arrived}
       {...(images ? { images } : {})}
       {...(brief ? { brief } : {})}
+      {...(details ? { details } : {})}
       {...(from ? { from } : {})}
       presentation={presentation}
       onClose={onClose}
@@ -687,7 +694,8 @@ function NewDraft({
   presentation: DraftPresentation;
   onClose: () => void;
   // `from`: her brief, and the occasion Robes read in it, when Robes made the draft from it.
-  onCreated: (look: Look, from?: DraftBrief) => void;
+  // `opening`: made from the empty Details form, it opens on Details.
+  onCreated: (look: Look, from?: DraftBrief, opening?: DetailsOpening) => void;
 }) {
   const api = useApiClient();
   const toast = useToast();
@@ -712,13 +720,16 @@ function NewDraft({
   const [folded, setFolded] = useState(job !== undefined);
   const [busy, setBusy] = useState(job !== undefined);
   const [full, setFull] = useState<{ input: CreateLookInput; oldest: string } | null>(null);
+  const [tab, setTab] = useState<Tab>(TABS[0]);
+  // The Details row she tapped before the draft existed; the draft it makes opens on it.
+  const detailsOpening = useRef<DetailsOpening | null>(null);
 
   const create = async (input: CreateLookInput) => {
     setBusy(true);
     try {
       const made = await api.call('looks.create', { input });
       refresh(made);
-      onCreated(made);
+      onCreated(made, undefined, detailsOpening.current ?? undefined);
     } catch (err) {
       setBusy(false);
       if (!isDraftsFull(err)) {
@@ -730,6 +741,12 @@ function NewDraft({
         .catch(() => null);
       setFull({ input, oldest: drafts?.items.at(-1)?.name ?? lookbook.draftTile.untitled });
     }
+  };
+  // Her first detail makes the draft, with no pieces yet; it opens on Details where she was.
+  const startFromDetails = (subview: DetailsOpening['subview'], name?: string) => {
+    if (busy) return;
+    detailsOpening.current = { subview };
+    void create({ status: 'draft', pieces: [], ...(name ? { name } : {}) });
   };
   // The first pieces make the draft; a wish from the picker rides as a proposal already hers.
   const start = (pieces: Piece[], wishes: Wish[] = []) =>
@@ -1016,9 +1033,18 @@ function NewDraft({
         ) : null}
       </View>
       <View className="gap-3 px-5 pt-3">
-        <Tabs items={TABS} value={TABS[0]} onChange={() => undefined} testID="draft-tabs" />
+        {/* Details opens before the look has pieces (sheet taps brief, 9 Dec: the tab stayed on
+            Pieces and nothing said why). */}
+        <Tabs items={TABS} value={tab} onChange={setTab} testID="draft-tabs" />
         {waiting ? (
           <FindingRows pieces={found} />
+        ) : tab === TABS[1] ? (
+          <LookDetails
+            look={NO_DETAILS}
+            onTags={() => startFromDetails('tags')}
+            onSeasons={() => startFromDetails('seasons')}
+            onCaption={(name) => startFromDetails(null, name)}
+          />
         ) : (
           <RackCard
             hasWardrobe={hasWardrobe}
@@ -1082,6 +1108,7 @@ function DraftBody({
   forDay,
   images,
   brief,
+  details,
   from,
   schedule,
   arrived,
@@ -1094,6 +1121,8 @@ function DraftBody({
   // Her words, when Robes made this draft from them just now (the draft's first send), and the
   // occasion Robes read in them.
   brief?: DraftBrief;
+  // Made from the empty Details form: it opens on Details, with the row she tapped.
+  details?: DetailsOpening;
   // Style a piece: the piece she goes back to once the draft is saved or let go (the sheet
   // closes onto it).
   from?: string;
@@ -1292,10 +1321,17 @@ function DraftBody({
     'suggested',
     () => adjust.changeCount(),
   );
-  const [tab, setTab] = useState<Tab>(TABS[0]);
+  const [tab, setTab] = useState<Tab>(details ? TABS[1] : TABS[0]);
   const [picker, setPicker] = useState<PickerMode | null>(null);
   const { features } = useFeatures();
   const [subview, setSubview] = useState<'tags' | 'seasons' | 'worn' | null>(null);
+  // The row she tapped on the empty Details form rises once the screen is in.
+  const detailsRow = useRef(details?.subview ?? null);
+  useEffect(() => {
+    if (!arrived || !detailsRow.current) return;
+    setSubview(detailsRow.current);
+    detailsRow.current = null;
+  }, [arrived]);
   const diaryAfterWorn = useRef(false);
   // Asked for (`schedule`, Schedule look, Worn's Add a date), it rises once the screen is in.
   const [diaryAsked, setDiary] = useState(schedule);
