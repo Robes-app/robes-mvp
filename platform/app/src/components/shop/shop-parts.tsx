@@ -231,6 +231,7 @@ export function ShopTile({
       selected={pick?.on === true}
       {...(pick
         ? {
+            onPick: pick.onToggle,
             photo: (
               <PickPhoto
                 on={pick.on}

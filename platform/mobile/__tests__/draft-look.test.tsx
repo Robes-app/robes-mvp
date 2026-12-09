@@ -180,6 +180,61 @@ test('a new look is a draft from the pieces she picks, then it carries on in the
 // Annie and Felix, 12 Nov: the draft sheet's prompt box sat under the foot and would not scroll.
 // The native sheet stretched the body's ScrollView over the whole sheet once it could reach it
 // through views flattened away; the sheet's frame and the body's view stay views of their own.
+test('in the picker the words pick too, only a favourite shows its star, and the button says what it needs', async () => {
+  mockFetch({
+    ...BASE,
+    'GET /wardrobe/items': {
+      items: [
+        piece({ heroPosition: 1 }),
+        piece({ id: SCARF, label: 'Silk scarf', category: 'Accessories' }),
+      ],
+      nextCursor: null,
+    },
+  });
+  await renderWithApi(<DraftLook id="new" presentation="sheet" onClose={() => undefined} />);
+  await fireEvent.press(await screen.findByRole('button', { name: copy.rackCard.pick }));
+  expect(await screen.findByTestId('piece-picker')).toBeTruthy();
+  await screen.findByRole('checkbox', { name: diary.flyout.pick('Silk scarf') });
+  // Nothing picked: the disabled button says what it needs.
+  expect(screen.getByText(copy.picker.cta(0))).toBeTruthy();
+  expect(copy.picker.cta(0)).toBe('Select pieces to add');
+  // The favourite's star is shown, still; the other piece has none to tap.
+  expect(screen.getByLabelText(wardrobe.card.favourite('Camel wool coat'))).toBeTruthy();
+  expect(screen.queryByRole('button', { name: wardrobe.card.star('Camel wool coat') })).toBeNull();
+  expect(screen.queryByLabelText(wardrobe.card.favourite('Silk scarf'))).toBeNull();
+  // A tap on the piece's name picks it, as the photograph does.
+  await fireEvent.press(screen.getByText('Silk scarf'));
+  expect(screen.getByText(copy.picker.cta(1))).toBeTruthy();
+  expect(
+    screen.getByRole('checkbox', { name: diary.flyout.pick('Silk scarf') }).props.accessibilityState
+      .checked,
+  ).toBe(true);
+});
+
+test('Details opens on a new draft, and a row tapped there makes the draft and opens on it', async () => {
+  const calls = mockFetch({
+    ...BASE,
+    'GET /wardrobe/items': { items: [piece()], nextCursor: null },
+    'POST /looks': draftOf({ pieces: [] }),
+    [`GET /looks/${LOOK_ID}`]: draftOf({ pieces: [] }),
+  });
+  await renderWithApi(<DraftLook id="new" presentation="sheet" onClose={() => undefined} />);
+  await fireEvent.press(await screen.findByRole('tab', { name: lookbook.savedLook.tabs.details }));
+  // The form, empty and ready to fill; nothing is made until she fills it.
+  expect(await screen.findByTestId('look-details')).toBeTruthy();
+  expect(screen.getByText(lookbook.savedLook.details.captionPlaceholder)).toBeTruthy();
+  expect(calls.some((c) => c.method === 'POST')).toBe(false);
+  await fireEvent.press(screen.getByTestId('details-seasons'));
+  await waitFor(() => expect(mockRouter.setParams).toHaveBeenCalledWith({ id: LOOK_ID }));
+  expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ status: 'draft', pieces: [] });
+  // The draft opens on Details, with Seasons up.
+  expect(await screen.findByTestId('seasons-view')).toBeTruthy();
+  expect(
+    screen.getByRole('tab', { name: lookbook.savedLook.tabs.details }).props.accessibilityState
+      .selected,
+  ).toBe(true);
+});
+
 test('the draft sheet keeps its ScrollView between its head and its foot', async () => {
   mockFetch({ ...BASE, 'GET /wardrobe/items': { items: [piece()], nextCursor: null } });
   await renderWithApi(<DraftLook id="new" presentation="sheet" onClose={() => undefined} />);
@@ -380,11 +435,12 @@ test('adding from the Shop: each tick files a wish, and the look receives the wi
   await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
   expect(await screen.findByTestId('draft-picture')).toBeTruthy();
   await fireEvent.press(await screen.findByTestId('rack-add'));
-  // Her own pieces are the shared tile too: the photograph is the pick, the star its own act.
+  // Her own pieces are the shared tile too: the photograph is the pick. A star can't be changed
+  // here, so a piece that is not a favourite shows none (sheet taps brief, 9 Dec).
   await fireEvent.press(
     await screen.findByRole('checkbox', { name: diary.flyout.pick('Silk scarf') }),
   );
-  expect(screen.getByRole('button', { name: wardrobe.card.star('Silk scarf') })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: wardrobe.card.star('Silk scarf') })).toBeNull();
   await fireEvent.press(await screen.findByRole('tab', { name: wardrobe.segments.shop }));
   // The add's own words on the box, no starters, and nothing until she asks.
   expect(screen.getByLabelText(wardrobe.shop.label)).toBeTruthy();
@@ -1410,9 +1466,9 @@ test('a wish from the picker hangs on the rack as a piece to find', async () => 
   });
   await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
   expect(await screen.findByTestId('the-rack')).toBeTruthy();
-  // With a piece on the rack, the add slot is the small + hanger chip, not the big card (Annie,
-  // 15 Nov); the card is only for an empty rack.
-  expect(screen.queryByTestId('rack-card-add')).toBeNull();
+  // With a piece on the rack, the Rack card stands under it as the add slot, the card an empty
+  // rack shows (sheet taps brief, 9 Dec).
+  expect(screen.queryByTestId('rack-card')).toBeNull();
   // The + opens the picker once her wardrobe's count is in (before it, Add pieces): wait for it.
   await waitFor(() => expect(calls.some((c) => c.path.endsWith('/wardrobe/summary'))).toBe(true));
   await act(async () => {

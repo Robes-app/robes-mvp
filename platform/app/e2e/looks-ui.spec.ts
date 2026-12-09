@@ -124,6 +124,11 @@ test('a new look is a draft; the look prompt swaps a piece and names what it rep
   // name field (D16: the name is the Caption in Details).
   await expect(page).toHaveURL(/\/looks\/draft\/new$/);
   await expect(page.getByLabel('Name this look')).toHaveCount(0);
+  // Details opens before a piece hangs: the form, empty and ready to fill (sheet taps brief).
+  await page.getByRole('tab', { name: 'Details' }).click();
+  await expect(page.getByTestId('look-details')).toBeVisible();
+  await expect(page.getByText('Add a caption')).toBeVisible();
+  await page.getByRole('tab', { name: 'Pieces' }).click();
   // The Rack card opens the piece picker (PRD rev 3 §4.6); Add 1 piece makes the draft.
   await page.getByRole('button', { name: 'Pick from your wardrobe' }).click();
   const picker = page.getByTestId('piece-picker');
@@ -257,7 +262,7 @@ test('the draft look at 390: her model, the piece picker, and the done disc', as
   );
   await expect(picker.getByRole('button', { name: 'Photograph one' })).toBeVisible();
   await expect(picker.getByText('Adds straight in')).toBeVisible();
-  await expect(picker.getByRole('button', { name: 'Add pieces' })).toBeDisabled();
+  await expect(picker.getByRole('button', { name: 'Select pieces to add' })).toBeDisabled();
   await picker.getByRole('searchbox').fill('silk');
   await expect(picker.getByRole('button', { name: 'Include Cream silk shirt' })).toBeVisible();
   await expect(picker.getByRole('button', { name: 'Include White wide-leg trouser' })).toBeHidden();
@@ -269,9 +274,10 @@ test('the draft look at 390: her model, the piece picker, and the done disc', as
   await expect(page).toHaveURL(/\/looks\/draft\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('list', { name: 'The rack · 1 piece' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
-  // With a piece hanging, the small + hanger chip adds the next (Annie, 15 Nov).
-  await page.getByRole('button', { name: '+ Add a piece' }).click();
-  await picker.getByRole('button', { name: 'Include White wide-leg trouser' }).click();
+  // With a piece hanging, the Rack card under the list adds the next, as on an empty rack; a click
+  // on a piece's name picks it, as its photograph does (sheet taps brief, 9 Dec).
+  await page.getByRole('button', { name: 'Pick from your wardrobe' }).click();
+  await picker.getByText('White wide-leg trouser', { exact: true }).click();
   await picker.getByRole('button', { name: 'Add 1 piece' }).click();
   await expect(page.getByRole('list', { name: 'The rack · 2 pieces' })).toBeVisible();
   await expect(page.getByText('Draft look')).toBeVisible();
