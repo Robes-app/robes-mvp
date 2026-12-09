@@ -222,7 +222,10 @@ export function Feedback({
   canRestyle,
   pieces,
 }: {
-  adjust: Pick<Adjust, 'state' | 'thumb' | 'reason' | 'restyleAll' | 'piece'>;
+  adjust: Pick<
+    Adjust,
+    'state' | 'thumb' | 'reason' | 'restyleAll' | 'piece' | 'canRedrawPicture' | 'redrawPicture'
+  >;
   // The look carries a weather (a draft for a day, its chip standing): F14.
   weather: boolean;
   canRestyle: boolean;
@@ -269,7 +272,10 @@ export function Answers({
   canRestyle,
   pieces,
 }: {
-  adjust: Pick<Adjust, 'state' | 'reason' | 'restyleAll' | 'piece'>;
+  adjust: Pick<
+    Adjust,
+    'state' | 'reason' | 'restyleAll' | 'piece' | 'canRedrawPicture' | 'redrawPicture'
+  >;
   weather: boolean;
   canRestyle: boolean;
   pieces: readonly WhichPiece[];
@@ -277,9 +283,11 @@ export function Answers({
   const { verdict, restyle, choosingPiece } = adjust.state;
   if (verdict !== 'down') return null;
   const open = openReasons(adjust.state, { weather });
+  // Not styled right: the picture, not the outfit (Annie, 9 Dec 2026). One tap draws it again.
+  const redraw = adjust.canRedrawPicture && adjust.state.reasons.length === 0 && !restyle;
   return (
     <>
-      {open.length > 0 || (canRestyle && !restyle) ? (
+      {open.length > 0 || (canRestyle && !restyle) || redraw ? (
         <View className="flex-row flex-wrap pl-9" style={{ gap: 6 }} testID="feedback-reasons">
           {open.map((r) => (
             <ReasonChip
@@ -290,6 +298,14 @@ export function Answers({
               testID={`reason-${r}`}
             />
           ))}
+          {redraw ? (
+            <ReasonChip
+              label={fb.redraw.label}
+              on={false}
+              onPress={adjust.redrawPicture}
+              testID="reason-redraw"
+            />
+          ) : null}
           {canRestyle && !restyle ? (
             <ReasonChip
               label={fb.restyle.label}

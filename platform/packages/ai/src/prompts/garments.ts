@@ -22,6 +22,14 @@ export interface Garment {
   // Its one defining detail (wardrobe-analyse v6, or her own words for it): the feature without
   // which a drawing of it goes flat. Rides the garment line from style-piece v12 and avatar v8.
   detail?: string | null;
+  // True when the photograph sent is her own photo of her own piece, whose name, shape and detail
+  // are Robes' read of it (avatar v16, style-piece v15). A seeded or Shop piece's name is the
+  // brand's, and a piece found in her outfit photo was read on her body: those keep their words.
+  ownPhoto?: boolean;
+  // Where its hem falls, as she set it on the piece, in the drawing's words ("ankle-length, the
+  // hem at the ankle"; @robes/core drawnLength). Hers, so it outranks the photograph (avatar v17,
+  // style-piece v16).
+  length?: string | null;
 }
 
 const UNDER = new Set(['Tops', 'Dresses']);
@@ -43,6 +51,34 @@ export function layersLine(pieces: readonly Garment[]): string {
       : `then ${the(p)} over it`,
   );
   return `LAYERS, from the skin out: ${the(first as Garment)}, ${over.join(', ')} — each layer clearly visible where it shows, never left out, and no garment reshaped to make them fit (keep every neckline, collar and length as it is).`;
+}
+
+// A coat, jacket or open top layer with nothing listed under it (9 Dec 2026): asked to show bare
+// skin where it opens, Gemini refused to draw her (eight "Couldn't dress her" that day, every one
+// outerwear with no top) or invented a shirt and blended it into the coat. A piece drawn from words
+// alone may carry no category, so its name decides.
+const OUTER_NAME = /\b(coats?|jackets?|blazers?|trench(es)?|parkas?|puffers?|anoraks?|macs?)\b/i;
+const COVER_NAME =
+  /\b(tops?|tees?|t-shirts?|shirts?|blouses?|jumpers?|sweaters?|sweatshirts?|hoodies?|knits?|polos?|turtlenecks?|camis(oles)?|tanks?|bodysuits?|corsets?|bustiers?|dress(es)?|gowns?|jumpsuits?|playsuits?|swimsuits?|bikinis?)\b/i;
+
+function isOpenLayer(p: Pick<Garment, 'name' | 'category'>): boolean {
+  if (p.category === 'Outerwear') return true;
+  if (p.category === 'Tops') return isTopLayer(p.name);
+  return !p.category && (OUTER_NAME.test(p.name) || isTopLayer(p.name));
+}
+
+function coversTorso(p: Pick<Garment, 'name' | 'category'>): boolean {
+  if (p.category === 'Tops') return !isTopLayer(p.name);
+  if (p.category === 'Dresses' || p.category === 'Swimwear') return true;
+  return !p.category && COVER_NAME.test(p.name) && !OUTER_NAME.test(p.name) && !isTopLayer(p.name);
+}
+
+// The open layers worn with nothing under them; [] when a top, dress or swimsuit is on the look.
+export function bareUnderLayers<P extends Pick<Garment, 'name' | 'category'>>(
+  pieces: readonly P[],
+): P[] {
+  if (pieces.some(coversTorso)) return [];
+  return pieces.filter(isOpenLayer);
 }
 
 const SHAPE_WORD = /^[\p{L}\p{N}][\p{L}\p{N} '’-]{0,29}$/u;
@@ -102,5 +138,60 @@ export function dressGarments(prompt: string, pieces: readonly Garment[]): strin
   });
   const layers = layersLine(pieces);
   if (layers) lines.splice((at[at.length - 1] as number) + 1, 0, layers);
+  return lines.join('\n');
+}
+
+// From avatar v16 and style-piece v15 (Jenny, 7 Dec 2026): her ribbed turtleneck was read
+// "Cropped" and drawn with her midriff out, her velvet jacket was named "cropped" and drawn so,
+// and her ankle-length satin skirt was named "midi" and drawn mid-calf. All three were
+// photographed on a hanger, where the read cannot see where a hem falls on a body, and their
+// photographs were sent: the drawing should have taken each length from them, but the name, the
+// shape words and the defining detail ("draw it unmistakably") said otherwise. Where her own photo
+// of her piece rides along (`ownPhoto`), its length is the photograph's alone: these words leave
+// its name, shape and detail. "Mini" stays: a hanger shows plainly that a piece is short. Shoes,
+// bags and accessories keep their words ("mid-calf" boots, a "maxi" bag).
+const LENGTH_WORD =
+  /\b(?:cropped|crop|midi|maxi|long-?line|(?:full|floor|ankle|knee|mid|calf|tea|hip|waist)[- ]length|ankle[- ]grazing|mid[- ]calf)(?:[- ]length)?\b/gi;
+const KEEPS_LENGTH = /^(shoes|bags|accessories|jewell?ery)$/i;
+
+function withoutLength(s: string): string {
+  const out = s
+    .replace(LENGTH_WORD, ' ')
+    .replace(/\s+([,.;:])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s,;:-]+|[\s,;:-]+$/g, '');
+  return out ? out.charAt(0).toUpperCase() + out.slice(1) : '';
+}
+
+// Each garment drawn from her own photo of it, with the length words taken out of its name, shape
+// and detail; a name that would be left empty keeps its words. Every other piece is unchanged.
+export function photoDecidesLength<
+  T extends Garment & { hasImage: boolean; category?: string | null },
+>(pieces: readonly T[]): T[] {
+  return pieces.map((p) => {
+    if (!p.hasImage || !p.ownPhoto || KEEPS_LENGTH.test(p.category ?? '')) return p;
+    const name = withoutLength(p.name) || p.name;
+    const shape = p.shape ? p.shape.map(withoutLength).filter(Boolean) : p.shape;
+    const detail = p.detail ? withoutLength(p.detail) || null : p.detail;
+    return { ...p, name, shape, detail };
+  });
+}
+
+// From avatar v17 and style-piece v16 (plan 2026-12-08-piece-length): her own length for a piece
+// rides its garment line as a fact. A hanger photo cannot show where a hem falls on her, and the
+// drawing guessed (Jenny, 7 Dec 2026: an ankle-length skirt drawn mid-calf).
+const LENGTH_TEXT = /^[\p{L}\p{N} ,'’-]{1,80}$/u;
+
+export function withLengths(prompt: string, pieces: readonly Garment[]): string {
+  const said = pieces.map((p) => (p.length && LENGTH_TEXT.test(p.length) ? p.length : null));
+  if (!said.some(Boolean)) return prompt;
+  const lines = prompt.split('\n');
+  const at = garmentLines(lines, pieces.length);
+  said.forEach((length, k) => {
+    if (!length) return;
+    const i = at[k] as number;
+    lines[i] =
+      `${lines[i]} Its length, as she set it: ${length}. That is true, whatever its photograph seems to show.`;
+  });
   return lines.join('\n');
 }

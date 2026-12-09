@@ -21,7 +21,9 @@ const user = (over: Partial<Recipient> = {}): Recipient => ({
   createdAt: new Date(NOW.getTime() - 30 * DAY),
   ...over,
 });
+// Her welcome has gone (every account gets one once); the welcome's own tests start without it.
 const state = (over: Partial<NotifyState> = {}): NotifyState => ({
+  onceSent: ['welcome'],
   ledger: [],
   latestIdea: null,
   readyPieces: 0,
@@ -173,9 +175,54 @@ describe('notify rules', () => {
 describe('the first seven days (legacy 7-day brief)', () => {
   const joined = (hours: number) =>
     user({ createdAt: new Date(MID.getTime() - hours * 3_600_000) });
+  const welcomed = (over: Partial<NotifyState> = {}) => state(over);
+  const fresh = (over: Partial<NotifyState> = {}) => state({ onceSent: [], ...over });
+
+  it('welcome: on her first day, before anything else, whatever her preferences; once', () => {
+    expect(decide(joined(0), fresh(), MID)[0]).toMatchObject({
+      kind: 'welcome',
+      ref: 'welcome',
+      pref: 'nudges',
+    });
+    // Not a nudge: it goes with every email preference off.
+    const quiet = user({
+      createdAt: MID,
+      prefs: { looksReady: false, morningCue: false, nudges: false, receipts: false },
+    });
+    expect(decide(quiet, fresh(), MID)[0]?.kind).toBe('welcome');
+    // Ahead of first_piece and five on the same day.
+    const busy = fresh({
+      started: false,
+      readyPieces: 5,
+      fifthPieceAt: new Date(MID.getTime() - 2 * DAY),
+    });
+    expect(plan(joined(5), busy, MID).sequence.map((m) => m.kind)).toEqual([
+      'welcome',
+      'first_piece',
+      'five',
+    ]);
+    // Inside her 08:00–20:00 only.
+    expect(decide(joined(0), fresh(), NOW)).toEqual([]);
+    expect(decide(joined(47), fresh(), MID)[0]?.kind).toBe('welcome');
+    // Once, ever.
+    expect(decide(joined(5), welcomed(), MID)).toEqual([]);
+  });
+
+  it('welcome: everyone already on the trial gets it once, unless she turned the nudges off', () => {
+    expect(decide(joined(49), fresh(), MID)[0]?.kind).toBe('welcome');
+    expect(decide(user(), fresh(), MID)[0]?.kind).toBe('welcome');
+    // Nudges off by default is no answer from her; turned off by her, it is.
+    const offByDefault = user({ prefs: { ...user().prefs, nudges: false } });
+    expect(decide(offByDefault, fresh(), MID)[0]?.kind).toBe('welcome');
+    expect(decide(user({ stoppedNudges: true }), fresh(), MID)).toEqual([]);
+    // In her first two days it goes whatever she has set.
+    expect(decide(joined(5), fresh(), MID)[0]?.kind).toBe('welcome');
+    expect(decide({ ...joined(5), stoppedNudges: true }, fresh(), MID)[0]?.kind).toBe('welcome');
+    expect(decide(user(), welcomed(), MID).map((m) => m.kind)).not.toContain('welcome');
+  });
 
   it('first_piece: four hours in and nothing filed or styled, once', () => {
-    expect(decide(joined(5), state({ started: false }), MID)[0]).toMatchObject({
+    expect(decide(joined(5), welcomed({ started: false }), MID)[0]).toMatchObject({
       kind: 'first_piece',
       ref: 'first',
       pref: 'nudges',
@@ -185,26 +232,28 @@ describe('the first seven days (legacy 7-day brief)', () => {
       createdAt: new Date(MID.getTime() - 5 * 3_600_000),
       prefs: { ...user().prefs, nudges: false },
     });
-    expect(decide(off, state({ started: false }), MID)).toEqual([]);
-    expect(decide(joined(24 * 30), state({ started: false }), MID)).toEqual([]);
-    expect(decide(joined(3), state({ started: false }), MID)).toEqual([]);
-    expect(decide(joined(5), state({ started: true }), MID)).toEqual([]);
+    expect(decide(off, welcomed({ started: false }), MID)).toEqual([]);
+    expect(decide(joined(24 * 30), welcomed({ started: false }), MID)).toEqual([]);
+    expect(decide(joined(3), welcomed({ started: false }), MID)).toEqual([]);
+    expect(decide(joined(5), welcomed({ started: true }), MID)).toEqual([]);
     // Unknown never mails.
-    expect(decide(joined(5), state(), MID)).toEqual([]);
+    expect(decide(joined(5), welcomed(), MID)).toEqual([]);
     const sent = [{ kind: 'first_piece', ref: 'first', sentAt: new Date(MID.getTime() - 2 * DAY) }];
-    expect(decide(joined(60), state({ started: false, ledger: sent }), MID)).toEqual([]);
+    expect(decide(joined(60), welcomed({ started: false, ledger: sent }), MID)).toEqual([]);
   });
 
   it('pick_one: a day after the three ways, nothing kept — ahead of look_waiting', () => {
     const shown = { ...idea, createdAt: new Date(MID.getTime() - 25 * 3_600_000) };
     const sent = [{ kind: 'looks_ready', ref: 'i1', sentAt: new Date(MID.getTime() - 2 * DAY) }];
-    expect(decide(joined(30), state({ latestIdea: shown, ledger: sent }), MID)[0]).toMatchObject({
-      kind: 'pick_one',
-      ref: 'i1',
-      piece: 'Camel coat',
-    });
+    expect(decide(joined(30), welcomed({ latestIdea: shown, ledger: sent }), MID)[0]).toMatchObject(
+      {
+        kind: 'pick_one',
+        ref: 'i1',
+        piece: 'Camel coat',
+      },
+    );
     const fresh = { ...idea, createdAt: new Date(MID.getTime() - 3_600_000) };
-    expect(decide(joined(30), state({ latestIdea: fresh, ledger: sent }), MID)).toEqual([]);
+    expect(decide(joined(30), welcomed({ latestIdea: fresh, ledger: sent }), MID)).toEqual([]);
   });
 
   it('the push-only nudges need a device: the model on day 2, the batch on day 4', () => {
@@ -263,12 +312,12 @@ describe('the first seven days (legacy 7-day brief)', () => {
   it('one-time kinds read her whole ledger, not the 30-day window', () => {
     const five = state({ readyPieces: 5, fifthPieceAt: new Date(MID.getTime() - 40 * DAY) });
     expect(decide(user(), five, MID)[0]?.kind).toBe('five');
-    expect(decide(user(), { ...five, onceSent: ['five'] }, MID)).toEqual([]);
+    expect(decide(user(), { ...five, onceSent: ['welcome', 'five'] }, MID)).toEqual([]);
     const waiting = state({
       looks: 1,
       hasModel: false,
       newestLook: { id: 'l9', name: 'A newer look' },
-      onceSent: ['look_waiting'],
+      onceSent: ['welcome', 'look_waiting'],
       plan: [{ date: '2026-09-25', lookName: 'x', activity: null, slot: 'day' }],
     });
     expect(decide(user(), waiting, MID)).toEqual([]);
@@ -282,10 +331,14 @@ describe('the first seven days (legacy 7-day brief)', () => {
       looks: 1,
       hasModel: false,
       newestLook: { id: 'l1', name: 'Office' },
-      onceSent: ['look_waiting'],
+      onceSent: ['welcome', 'look_waiting'],
       plan: [{ date: '2026-09-25', lookName: 'x', activity: null, slot: 'day' }],
     });
     expect(decide(old, s, MID)).toEqual([]);
+    // Only Annie's welcome reaches her, if she has not had it.
+    expect(decide(old, { ...s, onceSent: ['look_waiting'] }, MID).map((m) => m.kind)).toEqual([
+      'welcome',
+    ]);
   });
 
   it('plan() ranks every eligible message so a collision falls through to the next', () => {
@@ -294,7 +347,7 @@ describe('the first seven days (legacy 7-day brief)', () => {
       readyPieces: 5,
       fifthPieceAt: new Date(MID.getTime() - 2 * DAY),
     });
-    const { sequence } = plan(joined(5), s, MID);
+    const { sequence } = plan(joined(5), { ...s, onceSent: ['welcome'] }, MID);
     expect(sequence.map((m) => m.kind)).toEqual(['first_piece', 'five']);
   });
 });

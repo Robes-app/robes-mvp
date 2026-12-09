@@ -237,6 +237,29 @@ describe('look_render on her model', () => {
     }
   });
 
+  // Jenny, 7 Dec 2026: a hanger shot read "cropped" and drawn so (avatar v16).
+  it('takes the read’s length words off a piece drawn from her own photo of it', async () => {
+    const { run, generateImage } = setup({
+      pieces: [
+        {
+          id: 'piece-jacket',
+          label: 'Black cropped velvet jacket',
+          category: 'Outerwear',
+          color: 'Black',
+          brand: null,
+          imageAssetId: ASSET,
+          assetStatus: 'ready',
+          shape: ['Cropped', 'Tailored'],
+        },
+      ],
+    });
+    await expect(run()).resolves.toEqual({ status: 'succeeded' });
+    const prompt = generateImage.mock.calls[0]?.[0]?.prompt ?? '';
+    expect(prompt).toContain('- IMAGE 2: the Black velvet jacket');
+    expect(prompt).toContain('Its shape: Tailored.');
+    expect(prompt).not.toMatch(/cropped/i);
+  });
+
   it('draws a look whose pieces are all found in her photograph, none filed', async () => {
     const { run, generateImage } = setup({
       pieces: [],

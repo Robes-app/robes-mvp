@@ -161,7 +161,11 @@ export async function requestFrame(
       .parse(look.styling ?? {}),
     pictureNote,
   );
-  if (!(await repos.looks.claimFrame(userId, id, key, { force: input.note !== undefined }))) {
+  if (
+    !(await repos.looks.claimFrame(userId, id, key, {
+      force: input.note !== undefined || input.fresh === true,
+    }))
+  ) {
     const again = await repos.looks.renderState(userId, id);
     const job = again?.renderJobId
       ? await repos.jobs.getForUser(userId, again.renderJobId)

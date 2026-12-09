@@ -11,6 +11,7 @@ const LINKS = [
   ['/admin', copy.nav.overview],
   ['/admin/users', copy.nav.users],
   ['/admin/metrics', copy.nav.metrics],
+  ['/admin/emails', copy.nav.emails],
   ['/admin/costs', copy.nav.costs],
   ['/admin/flags', copy.nav.flags],
   ['/admin/feedback', copy.nav.feedback],

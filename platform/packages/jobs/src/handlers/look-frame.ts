@@ -49,6 +49,8 @@ export interface FrameRackPiece {
   shape?: readonly string[];
   // Its one defining detail (wardrobe-analyse v6, or her words for it); none for a proposal.
   detail?: string | null;
+  // Where its hem falls as she set it, in the drawing's words (style-piece v16); none for a proposal.
+  length?: string | null;
 }
 
 type Ctx = { jobId: string; userId: UserId; signal: AbortSignal };
@@ -233,8 +235,11 @@ export async function drawSuggestedFrame(
       color: p.color,
       brand: p.brand,
       hasImage: Boolean(photo),
+      // Her own photo of her piece, not a catalogue picture (style-piece v15: its length is the photo's).
+      ownPhoto: Boolean(photo && p.imageAssetId && !p.picture),
       shape: p.shape ?? [],
       detail: p.detail ?? null,
+      length: p.length ?? null,
     });
   }
   const feature = `${FEATURE}.image`;

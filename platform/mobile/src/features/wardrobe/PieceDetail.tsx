@@ -15,6 +15,7 @@ import {
   Tabs,
   Text,
   useColor,
+  useToast,
 } from '@robes/ui-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -28,6 +29,7 @@ import { SuggestedRail } from '@/features/looks/SuggestedRail';
 import { errorMessage } from '@/lib/errors';
 import { cutoutUri, renditionUri } from '@/lib/images';
 import { DeletePieceDialog } from './DeletePieceDialog';
+import { lengthRenameToast } from './length-rename';
 import { NoPhoto } from './PieceCard';
 import { type PieceField, PieceFieldSheet } from './PieceFieldSheet';
 import { BarToggle, PieceHeader } from './PieceHeader';
@@ -86,9 +88,20 @@ export function PieceDetail({ id }: { id: string }) {
   const reread = useReread();
   const remove = useDeletePiece();
   const star = useStarPiece();
+  const toast = useToast();
   const update = useApiMutation('wardrobe.update', {
-    onSuccess: async (saved) => {
+    onSuccess: async (saved, args) => {
       queryClient.setQueryData(queryKeys.call('wardrobe.get', { params: { id: saved.id } }), saved);
+      // A length her name contradicts offers the name renamed; only her tap renames it. Web twin:
+      // the update's onSuccess in app/src/app/(app)/piece/[id]/piece-detail.tsx.
+      const offer = lengthRenameToast(saved, args.input, (label) => {
+        update.mutateAsync({ params: { id: saved.id }, input: { label } }).then(
+          () => toast.show({ message: copy.length.renamed }),
+          // The page's own error line says what went wrong.
+          () => {},
+        );
+      });
+      if (offer) toast.show(offer);
       await queryClient.invalidateQueries({ queryKey: queryKeys.route('wardrobe.list') });
     },
   });

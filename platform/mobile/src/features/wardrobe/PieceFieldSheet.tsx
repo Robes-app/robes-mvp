@@ -20,6 +20,8 @@ import {
 } from '@robes/core/taxonomy';
 import {
   currencyForLocale,
+  lengthChoicesOf,
+  type PieceLength,
   PRICE_CURRENCIES,
   parsePriceInput,
   suggestPieceName,
@@ -64,6 +66,8 @@ export type PieceField =
   | 'notes'
   // Its one defining detail, in her words (owned pieces only).
   | 'detail'
+  // Where its hem falls, from its kind's own lengths (owned pieces only).
+  | 'length'
   // A wish's retailer (Front Door PRD rev 3 §7.3), where an owned piece has its brand.
   | 'shop';
 
@@ -81,6 +85,7 @@ const TITLES: Record<PieceField, string> = {
   price: copy.rows.price,
   notes: copy.rows.notes,
   detail: copy.rows.detail,
+  length: wardrobe.length.title,
   shop: copy.rows.shop,
 };
 
@@ -106,6 +111,8 @@ export type FieldPiece = PieceValues & {
   sourceLabel?: string | null;
   // An owned piece's defining detail.
   detail?: string | null;
+  // An owned piece's length, as she set it.
+  length?: PieceLength | null;
 };
 
 // What a drawer writes: a piece's fields, and a wish's Shop (the retailer) on a wish's page.
@@ -289,6 +296,14 @@ export function PieceFieldSheet({
             <CategoryList piece={piece} drill={drill} onDrill={setDrill} onPick={commit} />
           ) : field === 'season' ? (
             <SeasonOptions seasons={piece.seasons ?? []} onSave={onSave} />
+          ) : field === 'length' ? (
+            <LengthOptions
+              piece={piece}
+              // Her length as it stands is already the answer: it only closes.
+              onPick={(length) =>
+                length === (piece.length ?? null) ? onClose() : commit({ length })
+              }
+            />
           ) : field === 'material' ? (
             <MaterialPicker
               value={piece.material}
@@ -584,6 +599,37 @@ function CategoryList({
           selected={home === cat}
           trailing={chevron}
           onPress={() => onDrill({ sheetL1: cat, l2: null })}
+        />
+      ))}
+    </View>
+  );
+}
+
+// Her piece's own lengths (plan 2026-12-08-piece-length): Not set, then its kind's choices, one
+// list as the category drill's, each tap the answer. Web twin: LengthOptions in
+// components/wardrobe/piece-field-sheet.tsx.
+function LengthOptions({
+  piece,
+  onPick,
+}: {
+  piece: FieldPiece;
+  onPick: (length: PieceLength | null) => void;
+}) {
+  const current = piece.length ?? null;
+  return (
+    <View>
+      <OptionRow
+        italic
+        label={wardrobe.length.clear}
+        selected={current === null}
+        onPress={() => onPick(null)}
+      />
+      {lengthChoicesOf(piece).map((id) => (
+        <OptionRow
+          key={id}
+          label={wardrobe.length.choices[id]}
+          selected={current === id}
+          onPress={() => onPick(id)}
         />
       ))}
     </View>

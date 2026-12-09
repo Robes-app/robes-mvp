@@ -25,6 +25,7 @@ import {
   twinSpec,
 } from '@robes/core/avatar';
 import { categoryFromWords, detailOf, shapeOf } from '@robes/core/taxonomy';
+import { drawnLength, lengthOf } from '@robes/core/wardrobe';
 import type { StoredFrame, SystemRepositories, UserId } from '@robes/db';
 import { mediaKeys } from '@robes/media';
 import type { MediaStorage } from '@robes/media/storage';
@@ -333,10 +334,14 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
         color: p.color,
         brand: p.brand,
         hasImage: Boolean(photo),
+        // Her own photo of it, not the catalogue's picture (avatar v16: its length is the photo's).
+        ownPhoto: Boolean(photo && imageAssetId && !p.pictureUrl),
         // How it is worn rides the garment line: a tuck renders as a tuck (legacy 2026-10-01).
         styled: lookStyling[p.id] ?? null,
         shape: shapeOf(p.shape),
         detail: detailOf(p.detail),
+        // Where its hem falls as she set it, in the drawing's words (avatar v17).
+        length: drawnLength(p, lengthOf(p.length)),
       });
     }
     const photos = await proposalPhotos(
@@ -444,6 +449,8 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
         styled: styling[p.id] ?? null,
         shape: shapeOf(p.shape),
         detail: detailOf(p.detail),
+        // Where its hem falls as she set it, in the drawing's words (avatar v17).
+        length: drawnLength(p, lengthOf(p.length)),
       })),
       ...proposals.map((p) => ({
         name: p.name,
@@ -515,7 +522,11 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
           photo = owned ?? proposed ?? null;
         }
         if (photo) references.push(photo);
-        pieces.push({ ...p, hasImage: Boolean(photo) });
+        pieces.push({
+          ...p,
+          hasImage: Boolean(photo),
+          ownPhoto: Boolean(photo && p.imageAssetId && !p.picture),
+        });
       }
       const prompt = buildFrameRenderPrompt(
         gender,

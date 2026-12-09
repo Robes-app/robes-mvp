@@ -5,7 +5,7 @@ import { shopSend } from '@robes/core/shop';
 import { formatPrice } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/native';
 import { shadowNative } from '@robes/tokens';
-import { Eyebrow, FINE_EDGE, fonts, Text, useColor } from '@robes/ui-native';
+import { Eyebrow, FINE_EDGE, fonts, maxFontSizeMultiplier, Text, useColor } from '@robes/ui-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -204,9 +204,14 @@ export function ShopStarters({ shop }: { shop: ShopSearch }) {
             }}
             hitSlop={{ top: 6, bottom: 6 }}
             className="justify-center rounded-pill border border-selected-line bg-surface-raised"
-            style={{ height: 32, paddingHorizontal: 13 }}
+            // At least 32pt, growing with large text so the words are never clipped.
+            style={{ minHeight: 32, paddingVertical: 6, paddingHorizontal: 13 }}
           >
-            <Text className="text-ink" style={{ fontFamily: fonts.sans, fontSize: 12 }}>
+            <Text
+              maxFontSizeMultiplier={maxFontSizeMultiplier.control}
+              className="text-ink"
+              style={{ fontFamily: fonts.sans, fontSize: 12 }}
+            >
               {starter}
             </Text>
           </Pressable>

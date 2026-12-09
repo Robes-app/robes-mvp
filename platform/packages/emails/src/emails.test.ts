@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { renderEmail, signToken, signUnsub, verifyToken, verifyUnsub } from './index';
+import {
+  EMAIL_LINKS,
+  renderEmail,
+  renderWelcomeEmail,
+  signClick,
+  signToken,
+  signUnsub,
+  verifyClick,
+  verifyToken,
+  verifyUnsub,
+} from './index';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const base = {
@@ -36,6 +46,63 @@ describe('renderEmail', () => {
   });
 });
 
+describe('renderWelcomeEmail', () => {
+  const step = (n: number, title = `Step title ${n}`) => ({
+    title,
+    url: `https://www.byrobes.com/v/${n}.mp4`,
+    image: `https://www.byrobes.com/v/${n}.jpg`,
+  });
+  const welcome = {
+    ...base,
+    preheader: 'Watch the first two.',
+    heading: 'Welcome to Robes.',
+    intro: 'Six short videos.',
+    first: { ...step(1), eyebrow: 'Start here · Step 1', line: 'Then add a few pieces.' },
+    next: 'Then, when you’re ready',
+    watch: 'Watch',
+    rest: [2, 3, 4, 5, 6].map((n) => step(n)),
+    cta: { label: 'See all six on one page', url: 'https://www.byrobes.com/trial' },
+    closing: ['Tell me everything.', 'Thanks for being here early.'],
+    signoff: 'Annie',
+  };
+
+  it('leads with the first step and lists the rest, each linking its video with its still', () => {
+    const { html } = renderWelcomeEmail(welcome);
+    expect(html.match(/<img /g)).toHaveLength(6);
+    expect(html.indexOf('v/1.jpg')).toBeLessThan(html.indexOf('v/2.jpg'));
+    expect(html).toContain('href="https://www.byrobes.com/v/4.mp4"');
+    expect(html).toContain('src="https://www.byrobes.com/v/4.jpg"');
+    expect(html).toContain('Watch the first two.');
+    expect(html).toContain('Thanks for being here early.');
+  });
+
+  it('escapes the copy and drops steps that are not http(s)', () => {
+    const { html } = renderWelcomeEmail({
+      ...welcome,
+      intro: '<b>x</b> & "y"',
+      first: { ...welcome.first, url: 'javascript:alert(1)' },
+      rest: [step(2, 'Tell Robes "your" style'), { ...step(3), image: 'data:image/png;base64,x' }],
+    });
+    expect(html).not.toContain('javascript:');
+    expect(html).not.toContain('data:image');
+    expect(html).not.toContain('<b>x');
+    expect(html).toContain('&lt;b&gt;x&lt;/b&gt; &amp; &quot;y&quot;');
+    expect(html).toContain('Tell Robes &quot;your&quot; style');
+    expect(html.match(/<img /g)).toHaveLength(1);
+  });
+
+  it('has a plain-text twin with every video, the button, her name and the unsubscribe link', () => {
+    const { text } = renderWelcomeEmail(welcome);
+    expect(text).toContain(
+      'Start here · Step 1: Step title 1\nThen add a few pieces.\nhttps://www.byrobes.com/v/1.mp4',
+    );
+    expect(text).toContain('6. Step title 6\nhttps://www.byrobes.com/v/6.mp4');
+    expect(text).toContain('See all six on one page: https://www.byrobes.com/trial');
+    expect(text).toContain('\nAnnie\n');
+    expect(text.trim().endsWith('Stop these emails: https://app.test/unsubscribe?t=x')).toBe(true);
+  });
+});
+
 describe('unsubscribe tokens', () => {
   it('round-trips and names exactly one preference', () => {
     const token = signUnsub('secret', USER, 'nudges');
@@ -67,5 +134,32 @@ describe('purpose tokens', () => {
     const { html, text } = renderEmail({ ...base, unsubUrl: undefined, unsubLabel: undefined });
     expect(html).not.toContain('Stop these emails');
     expect(text).not.toContain('Stop these emails');
+  });
+});
+
+describe('click tokens', () => {
+  it('round-trip to a known page only, for the person and email they were minted for', () => {
+    const token = signClick('secret', USER, 'welcome', 'video-3');
+    expect(verifyClick('secret', token)).toEqual({
+      userId: USER,
+      kind: 'welcome',
+      link: 'video-3',
+      url: EMAIL_LINKS['video-3'],
+    });
+    expect(verifyClick('other', token)).toBeNull();
+    expect(verifyClick('secret', token.replace('video-3', 'video-4'))).toBeNull();
+    expect(
+      verifyClick('secret', token.replace(USER, '22222222-2222-4222-8222-222222222222')),
+    ).toBeNull();
+  });
+
+  it('never redirects to a page that is not on the list, even when signed', () => {
+    const forged = signToken('secret', 'email-click', `${USER}~welcome~evil-site`);
+    expect(verifyClick('secret', forged)).toBeNull();
+    const notUser = signToken('secret', 'email-click', 'nobody~welcome~trial');
+    expect(verifyClick('secret', notUser)).toBeNull();
+    // An unsubscribe token is no click token.
+    expect(verifyClick('secret', signUnsub('secret', USER, 'nudges'))).toBeNull();
+    expect(verifyClick('secret', 'garbage')).toBeNull();
   });
 });

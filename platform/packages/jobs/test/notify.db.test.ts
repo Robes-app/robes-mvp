@@ -1,6 +1,6 @@
 import { createRepositories, createSystemRepositories, type UserId } from '@robes/db';
 import { createTestDb, createTestUser, deleteTestUsers } from '@robes/db/testing';
-import { verifyUnsub } from '@robes/emails';
+import { verifyClick, verifyUnsub } from '@robes/emails';
 import { createMemoryMailer, type Email } from '@robes/mailer';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { JobLogger } from '../src/logger';
@@ -51,11 +51,24 @@ const tick = (mailer = createMemoryMailer(), extra: { replyTo?: string } = {}) =
   ).then((out) => ({ out, mailer }));
 
 const to = (sent: Email[], email: string) => sent.filter((m) => m.to === email);
+// Everyone on the trial gets Annie's welcome once; these accounts had theirs long ago.
+const welcomed = async (userId: string) => {
+  await system.notifier.claim(userId, 'welcome', 'welcome');
+  await db
+    .updateTable('notifications')
+    .set({ sentAt: new Date(NOW.getTime() - 60 * 86_400_000) })
+    .where('userId', '=', userId)
+    .where('kind', '=', 'welcome')
+    .execute();
+};
 
 beforeAll(async () => {
   ann = await createTestUser(db, 'Niall Notify');
   bea = await createTestUser(db, 'Bea Notify');
-  for (const u of [ann, bea]) await repos.profiles.completeOnboarding(u);
+  for (const u of [ann, bea]) {
+    await repos.profiles.completeOnboarding(u);
+    await welcomed(u);
+  }
   annEmail = `${ann}@test.dev`;
   await db
     .insertInto('emailSuppressions')
@@ -94,6 +107,7 @@ describe('notify tick (legacy notify.js sequence)', () => {
   it('gives the claim back when sending fails, so the next tick retries', async () => {
     const other = await createTestUser(db, 'Cat Notify');
     await repos.profiles.completeOnboarding(other);
+    await welcomed(other);
     await withIdea(other);
     const failing = {
       send: vi.fn(async (m: Email) => {
@@ -118,6 +132,7 @@ describe('notify tick (legacy notify.js sequence)', () => {
   it('pushes looks_ready to her devices instead of mailing it, once, and drops dead devices', async () => {
     const dan = await createTestUser(db, 'Dan Notify');
     await repos.profiles.completeOnboarding(dan);
+    await welcomed(dan);
     const live = `ExponentPushToken[${crypto.randomUUID()}]`;
     const dead = `ExponentPushToken[${crypto.randomUUID()}]`;
     for (const expoToken of [live, dead]) {
@@ -161,12 +176,77 @@ describe('notify tick (legacy notify.js sequence)', () => {
     await deleteTestUsers(db, dan);
   });
 
+  it('welcome: on her first day, whatever her preferences, with the six steps and their videos; once', async () => {
+    const wren = await createTestUser(db, 'Wren Notify');
+    await repos.profiles.completeOnboarding(wren);
+    await db
+      .updateTable('users')
+      .set({ createdAt: new Date(NOW.getTime() - 3_600_000) })
+      .where('id', '=', wren)
+      .execute();
+    const { mailer } = await tick(undefined, { replyTo: 'annie@byrobes.com' });
+    const [mail] = to(mailer.sent, `${wren}@test.dev`);
+    expect(mail?.subject).toBe('Welcome to the Robes trial');
+    for (const n of [1, 2, 3, 4, 5, 6]) {
+      expect(mail?.html).toContain(`src="https://www.byrobes.com/videos/trial/try-${n}.jpg"`);
+    }
+    // Every link goes through the click redirect, signed for her, this email and one page.
+    const clicks = [...(mail?.text ?? '').matchAll(/https:\/\/app\.test\/l\/(\S+)/g)].map((m) =>
+      verifyClick(SECRET, decodeURIComponent(m[1] ?? '')),
+    );
+    expect(clicks.map((c) => c?.url)).toEqual([
+      ...[1, 2, 3, 4, 5, 6].map((n) => `https://www.byrobes.com/videos/trial/try-${n}.mp4`),
+      'https://www.byrobes.com/trial',
+    ]);
+    expect(clicks.every((c) => c?.userId === wren && c.kind === 'welcome')).toBe(true);
+    expect(mail?.text).toContain('Start here · Step 1: Choose who Robes styles');
+    expect(mail?.text).toContain('6. Plan what’s coming up');
+    expect(mail?.text).toContain('Go to the trial page: https://app.test/l/');
+    expect(mail?.text).toContain('\nAnnie\n');
+    expect(mail?.text).toContain('You’re getting this because you joined the Robes trial.');
+    expect(mail?.text).toContain('Welcome to the trial.');
+    expect(mail?.text).toContain('Just reply to this email. I read every one.');
+    expect(mail?.text).not.toContain('Reply to this email — it reaches Annie');
+    expect(mail?.replyTo).toBe('annie@byrobes.com');
+    const oneClick = new URL(mail?.headers?.['List-Unsubscribe']?.slice(1, -1) ?? '');
+    const token = decodeURIComponent(oneClick.pathname.split('/').at(-1) ?? '');
+    expect(verifyUnsub(SECRET, token)).toEqual({ userId: wren, pref: 'nudges' });
+    expect(to((await tick()).mailer.sent, `${wren}@test.dev`)).toEqual([]);
+    await deleteTestUsers(db, wren);
+  });
+
+  it('welcome: everyone already on the trial gets it once, unless she stopped the nudges', async () => {
+    const ivy = await createTestUser(db, 'Ivy Notify');
+    const jo = await createTestUser(db, 'Jo Notify');
+    const month = new Date(NOW.getTime() - 30 * 86_400_000);
+    for (const u of [ivy, jo]) {
+      await repos.profiles.completeOnboarding(u);
+      await db.updateTable('users').set({ createdAt: month }).where('id', '=', u).execute();
+    }
+    await repos.profiles.mergeNotificationPrefs(jo, { nudges: false });
+    const { mailer } = await tick();
+    expect(to(mailer.sent, `${ivy}@test.dev`).map((m) => m.subject)).toEqual([
+      'Welcome to the Robes trial',
+    ]);
+    expect(to(mailer.sent, `${jo}@test.dev`)).toEqual([]);
+    const again = await tick();
+    expect(to(again.mailer.sent, `${ivy}@test.dev`)).toEqual([]);
+    await deleteTestUsers(db, ivy, jo);
+  });
+
   it('first_piece: four hours in with nothing filed, once, replies reaching Annie', async () => {
     const eve = await createTestUser(db, 'Eve Notify');
     await repos.profiles.completeOnboarding(eve);
     await repos.profiles.mergeNotificationPrefs(eve, { nudges: true });
     const joined = new Date(NOW.getTime() - 5 * 3_600_000);
     await db.updateTable('users').set({ createdAt: joined }).where('id', '=', eve).execute();
+    // Her welcome went the day before (a once-ever kind: the date doesn't matter).
+    await system.notifier.claim(eve, 'welcome', 'welcome');
+    await db
+      .updateTable('notifications')
+      .set({ sentAt: new Date(NOW.getTime() - 26 * 3_600_000) })
+      .where('userId', '=', eve)
+      .execute();
     const { mailer } = await tick(undefined, { replyTo: 'annie@byrobes.com' });
     const [mail] = to(mailer.sent, `${eve}@test.dev`);
     expect(mail?.subject).toBe('One piece is enough.');
@@ -181,6 +261,12 @@ describe('notify tick (legacy notify.js sequence)', () => {
     const fay = await createTestUser(db, 'Fay Notify');
     await repos.profiles.completeOnboarding(fay);
     await db.updateTable('users').set({ createdAt: joined }).where('id', '=', fay).execute();
+    await system.notifier.claim(fay, 'welcome', 'welcome');
+    await db
+      .updateTable('notifications')
+      .set({ sentAt: new Date(NOW.getTime() - 26 * 3_600_000) })
+      .where('userId', '=', fay)
+      .execute();
     await repos.wardrobe.create(fay, { label: 'Camel coat' });
     expect(to((await tick()).mailer.sent, `${fay}@test.dev`)).toEqual([]);
     await deleteTestUsers(db, eve, fay);
@@ -189,6 +275,7 @@ describe('notify tick (legacy notify.js sequence)', () => {
   it('week_one on day six: her week on paper, by the first tier she has not reached', async () => {
     const gil = await createTestUser(db, 'Gil Notify');
     await repos.profiles.completeOnboarding(gil);
+    await welcomed(gil);
     await repos.profiles.mergeNotificationPrefs(gil, { nudges: true });
     const joined = new Date(NOW.getTime() - (6 * 24 + 1) * 3_600_000);
     await db.updateTable('users').set({ createdAt: joined }).where('id', '=', gil).execute();
@@ -212,6 +299,7 @@ describe('notify tick (legacy notify.js sequence)', () => {
   it('a once-ever kind sent long ago never burns the day: the next message goes', async () => {
     const hal = await createTestUser(db, 'Hal Notify');
     await repos.profiles.completeOnboarding(hal);
+    await welcomed(hal);
     await repos.profiles.mergeNotificationPrefs(hal, { nudges: true });
     await db
       .updateTable('users')

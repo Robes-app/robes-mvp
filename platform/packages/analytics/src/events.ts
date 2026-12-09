@@ -183,7 +183,7 @@ export const EVENTS = {
       surface: askSurface,
       reason: z.enum([...ASK_REASONS, 'several', 'none']),
       has_text: z.boolean(),
-      action: z.enum(['adjust', 'restyle']),
+      action: z.enum(['adjust', 'restyle', 'redraw']),
     })
     .strict(),
 

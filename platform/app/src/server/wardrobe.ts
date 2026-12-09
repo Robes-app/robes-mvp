@@ -4,6 +4,7 @@ import { type BatchPiecesOutput, Piece, type PieceImage, shopPictureImage } from
 import { wardrobe as copy } from '@robes/copy';
 import { shopPicture } from '@robes/core/shop';
 import { detailOf } from '@robes/core/taxonomy';
+import { lengthOf } from '@robes/core/wardrobe';
 import type { UserId } from '@robes/db';
 import { mediaKeys } from '@robes/media';
 import { toImage } from './asset-urls';
@@ -54,6 +55,7 @@ async function toPiece(
       (row.itemDna as { structural_dna?: { defining_detail?: unknown } } | null)?.structural_dna
         ?.defining_detail,
     ),
+    length: lengthOf((row.itemDna as { length_hers?: unknown } | null)?.length_hers),
     heroPosition: row.heroPosition,
     seasonBand: row.seasonBand,
     seasons: row.seasons,

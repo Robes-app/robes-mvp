@@ -568,6 +568,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
       pictureUrl?: string | null;
       shape?: readonly string[] | null;
       detail?: string | null;
+      length?: string | null;
     }[],
     userId: UserId,
   ): Promise<FrameRackPiece[]> =>
@@ -596,6 +597,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           ...(photo ? { photo } : {}),
           shape: hers?.shape ?? [],
           detail: hers?.detail ?? null,
+          length: hers?.length ?? null,
         };
       }),
     );

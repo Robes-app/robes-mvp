@@ -4,7 +4,7 @@ import type { PieceValues, Season } from '@robes/contracts';
 import { filters as filterCopy, wardrobe } from '@robes/copy';
 import { pattern, shade } from '@robes/core/colour';
 import { material } from '@robes/core/material';
-import { suggestPieceName } from '@robes/core/wardrobe';
+import { lengthChoicesOf, type PieceLength, suggestPieceName } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/web';
 import { Eyebrow, Text } from '@robes/ui';
 import { type ReactNode, useId } from 'react';
@@ -146,6 +146,8 @@ export type RecordValues = PieceValues & {
   brandCheck?: boolean;
   // An owned piece's defining detail; absent where the record has none to show (a wish, Review).
   detail?: string | null;
+  // An owned piece's length, as she set it; absent where the record has none to show.
+  length?: PieceLength | null;
 };
 
 // The page's tabs (PRD rev 3 §7.3): which of the record's rows show.
@@ -297,6 +299,15 @@ export function RecordRows({
             value={v(values.detail)}
             onClick={open('detail')}
             edit
+          />
+        ) : null}
+        {/* Her length (plan 2026-12-08-piece-length), on an owned piece whose kind has lengths.
+            Native twin: the Length row in mobile/src/features/wardrobe/PieceRows.tsx. */}
+        {values.length !== undefined && !wish && lengthChoicesOf(values).length ? (
+          <PieceRow
+            label={copy.rows.length}
+            value={v(values.length ? wardrobe.length.choices[values.length] : null)}
+            onClick={open('length')}
           />
         ) : null}
         {sizeRow}

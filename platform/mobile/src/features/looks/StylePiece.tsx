@@ -141,7 +141,7 @@ export function StylePiece({ initialPieceId }: { initialPieceId?: string }) {
             loading={start.isPending}
             loadingLabel={copy.stylePiece.starting}
           >
-            {copy.stylePiece.start}
+            {anchor ? copy.stylePiece.start : copy.stylePiece.startNone}
           </Button>
         </PrimaryScope>
       </ScrollView>
