@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  createDestinationWeather,
   createLiveWeather,
   createPlaceSearch,
   createRangeWeather,
@@ -9,6 +10,7 @@ import {
   parseForecast,
   parseGeocode,
   parseRangeDays,
+  placeIsWide,
   RANGE_TTL_MS,
 } from './weather';
 
@@ -295,8 +297,8 @@ describe('the place picker', () => {
     const fetchFn = vi.fn(async (_url: string) => ({ ok: true, json: async () => hits }));
     const placesFor = createPlaceSearch(fetchFn);
     expect(await placesFor('the Paris')).toEqual([
-      { city: 'Paris', country: 'France', lat: 48.86, lon: 2.35 },
-      { city: 'Paris', country: 'United States', lat: 33.66, lon: -95.55 },
+      { city: 'Paris', country: 'France', lat: 48.86, lon: 2.35, wide: false },
+      { city: 'Paris', country: 'United States', lat: 33.66, lon: -95.55, wide: false },
     ]);
     expect(fetchFn.mock.calls[0]?.[0]).toContain('name=Paris&count=10');
     await placesFor('paris');
@@ -306,5 +308,109 @@ describe('the place picker', () => {
       throw new Error('down');
     });
     expect(await failing('Paris')).toEqual([]);
+  });
+
+  // A tester picked Costa Rica on 9 Dec 2026: its centre point read 14–23°C in December, so Robes
+  // put her in wool for a sunset dinner by the water.
+  const costaRica = {
+    results: [
+      {
+        name: 'Costa Rica',
+        country: 'Costa Rica',
+        latitude: 10.0,
+        longitude: -84.0,
+        feature_code: 'PCLI',
+        population: 5_000_000,
+      },
+      {
+        name: 'Costa Rica',
+        country: 'Mexico',
+        latitude: 24.59,
+        longitude: -107.39,
+        feature_code: 'PPL',
+        population: 20_000,
+      },
+    ],
+  };
+
+  it('marks a country too wide for one forecast, and finds it again from the chip', async () => {
+    const fetchFn = vi.fn(async (_url: string) => ({ ok: true, json: async () => costaRica }));
+    const placesFor = createPlaceSearch(fetchFn);
+    expect(await placesFor('Costa Rica')).toEqual([
+      { city: 'Costa Rica', country: 'Costa Rica', lat: 10, lon: -84, wide: true },
+      { city: 'Costa Rica', country: 'Mexico', lat: 24.59, lon: -107.39, wide: false },
+    ]);
+    expect(await placeIsWide(placesFor, { city: 'Costa Rica', lat: 10, lon: -84 })).toBe(true);
+    expect(await placeIsWide(placesFor, { city: 'Costa Rica', lat: 24.59, lon: -107.39 })).toBe(
+      false,
+    );
+    expect(await placeIsWide(placesFor, { city: 'Costa Rica', lat: 1, lon: 1 })).toBe(false);
+  });
+});
+
+describe('a place she names', () => {
+  it('names a country with no reading, so Robes dresses for its climate', async () => {
+    const fetchFn = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url.includes('geocoding')
+          ? {
+              results: [
+                {
+                  name: 'Costa Rica',
+                  country: 'Costa Rica',
+                  latitude: 10,
+                  longitude: -84,
+                  feature_code: 'PCLI',
+                  population: 5_000_000,
+                },
+              ],
+            }
+          : forecast,
+    }));
+    const destination = createDestinationWeather(fetchFn);
+    expect(
+      await destination({
+        name: 'Costa Rica',
+        date: '2026-12-09',
+        home: { city: 'Dublin', lat: 53.35, lon: -6.26 },
+        now: new Date('2026-12-09T12:00:00Z'),
+      }),
+    ).toEqual({
+      place: 'Costa Rica, Costa Rica',
+      tempRange: null,
+      condition: null,
+      seasonal: false,
+    });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('still reads a city’s forecast', async () => {
+    const fetchFn = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url.includes('geocoding')
+          ? {
+              results: [
+                {
+                  name: 'Lisbon',
+                  country: 'Portugal',
+                  latitude: 38.72,
+                  longitude: -9.14,
+                  feature_code: 'PPLC',
+                  population: 500_000,
+                },
+              ],
+            }
+          : forecast,
+    }));
+    const destination = createDestinationWeather(fetchFn);
+    const there = await destination({
+      name: 'Lisbon',
+      date: '2026-12-09',
+      home: { city: 'Dublin', lat: 53.35, lon: -6.26 },
+      now: new Date('2026-12-09T12:00:00Z'),
+    });
+    expect(there).toMatchObject({ place: 'Lisbon, Portugal', tempRange: '11–17°C' });
   });
 });

@@ -1,5 +1,11 @@
 import type { Weather } from '@robes/ai/prompts/daily';
-import { acceptableHit, type GeoHit, geocodeQuery, pickDestination } from '@robes/core/landscape';
+import {
+  acceptableHit,
+  type GeoHit,
+  geocodeQuery,
+  pickDestination,
+  wideHit,
+} from '@robes/core/landscape';
 import { weatherCondition } from '@robes/core/weather';
 
 // Today's weather for the daily prompt (Open-Meteo, no key). Fixed hosts only; every failure is
@@ -284,6 +290,8 @@ export interface PlaceFound {
   country: string | null;
   lat: number;
   lon: number;
+  // A country, state or region: no one forecast speaks for it (`wideHit`).
+  wide: boolean;
 }
 export const PLACE_HITS = 8;
 
@@ -310,6 +318,7 @@ export function createPlaceSearch(fetchFn: Fetch = fetch as unknown as Fetch) {
             country: h.country || null,
             lat: Math.round(h.lat * 100) / 100,
             lon: Math.round(h.lon * 100) / 100,
+            wide: wideHit(h),
           }));
       }
     } catch {
@@ -321,6 +330,18 @@ export function createPlaceSearch(fetchFn: Fetch = fetch as unknown as Fetch) {
   };
 }
 export type PlacesFor = ReturnType<typeof createPlaceSearch>;
+
+// Whether a place she picked from the search is too wide for one forecast. The chip sends only the
+// name and the point, as every app build has, so the point is matched against the search again
+// (cached); a place the search no longer returns is read as a point, as before.
+export async function placeIsWide(
+  placesFor: PlacesFor,
+  p: { city: string; lat: number; lon: number },
+): Promise<boolean> {
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.006;
+  const hits = await placesFor(p.city);
+  return hits.some((h) => h.wide && near(h.lat, p.lat) && near(h.lon, p.lon));
+}
 
 const ARCHIVE = 'https://archive-api.open-meteo.com/v1/archive';
 
@@ -578,6 +599,10 @@ export function createDestinationWeather(fetchFn: Fetch = fetch as unknown as Fe
           condition: null,
           seasonal: false,
         };
+      }
+      // A country or region is named with no reading: Robes dresses for its climate then.
+      if (hit && result && !wideHit(hit)) {
+        const named: DestinationWeather = result;
         const daily = 'temperature_2m_max,temperature_2m_min,weather_code';
         const live = `${FORECAST}?latitude=${hit.lat}&longitude=${hit.lon}&daily=${daily}&start_date=${q.date}&end_date=${q.date}&timezone=auto`;
         const last = shiftYear(q.date);
@@ -605,7 +630,7 @@ export function createDestinationWeather(fetchFn: Fetch = fetch as unknown as Fe
           }
           if (range) {
             result = {
-              ...result,
+              ...named,
               tempRange: range.tempRange,
               condition: range.condition || null,
               seasonal: step.seasonal,
