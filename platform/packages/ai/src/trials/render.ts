@@ -77,6 +77,22 @@ export const RENDER_TRIALS: readonly RenderTrial[] = [
     figure: 'an average frame, a full bust.',
   },
   {
+    id: 'midi-skirt-jacket',
+    why: 'Jenny, 9 Dec: her midi skirt drawn shorter each time she added a piece. Mid-calf in every draw, with the jacket on.',
+    gender: 'woman',
+    pieces: [
+      piece('Black long-sleeve scoop neck top', 'Tops'),
+      piece('Black velvet midi pencil skirt', 'Bottoms', {
+        length: 'midi, the hem at mid-calf',
+      }),
+      piece('Black cropped velvet jacket', 'Outerwear', {
+        length: 'cropped, the hem above the natural waist',
+      }),
+      piece('Black pointed court shoes', 'Shoes'),
+    ],
+    figure: 'an average frame, a full bust.',
+  },
+  {
     id: 'coat-open-note',
     why: 'Her note says open with nothing under it: v18 still draws it done up.',
     gender: 'woman',

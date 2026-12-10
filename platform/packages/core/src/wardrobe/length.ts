@@ -196,3 +196,39 @@ export function renameFor(p: LengthPiece, length: PieceLength): string | null {
   const first = word === name.slice(0, word.length) && /^[A-Z]/.test(word);
   return first ? swapped.charAt(0).toUpperCase() + swapped.slice(1) : swapped;
 }
+
+// The length her piece's name says, within its family, or null: "Black velvet midi pencil skirt"
+// is midi, "Cropped jeans" cropped, "Maxi coat" ankle. A word outside the family says nothing
+// ("cropped" on a skirt).
+const NAMED: Record<string, PieceLength> = {
+  cropped: 'cropped',
+  crop: 'cropped',
+  midi: 'midi',
+  maxi: 'ankle',
+  mini: 'mini',
+  longline: 'longline',
+  'long-line': 'longline',
+  capri: 'capri',
+  'knee-length': 'knee',
+  'knee length': 'knee',
+  'ankle-length': 'ankle',
+  'ankle length': 'ankle',
+  'floor-length': 'floor',
+  'floor length': 'floor',
+  'full-length': 'full',
+  'full length': 'full',
+};
+
+export function nameLength(p: LengthPiece): PieceLength | null {
+  const family = lengthFamilyOf(p);
+  const word = NAME_WORD.exec(p.label ?? '')?.[0]?.toLowerCase();
+  const length = word ? NAMED[word] : undefined;
+  return family && length && LENGTH_FAMILIES[family].includes(length) ? length : null;
+}
+
+// The length every drawing of the piece holds to (Annie, 10 Dec 2026, after Jenny's midi skirt
+// was drawn shorter each time she added a piece): hers when she has set one, else the one its name
+// says, so a rename changes it. A piece with neither is left to its photograph.
+export function pieceLength(p: LengthPiece, hers: unknown): PieceLength | null {
+  return lengthOf(hers) ?? nameLength(p);
+}

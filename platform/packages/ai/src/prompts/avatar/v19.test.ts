@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as v18 from './v18';
 import {
+  baseShorts,
   buildFrameRenderPrompt,
   buildRenderPrompt,
   CLOSED_ON_LINE,
@@ -72,11 +73,54 @@ describe('avatar v19 — a coat keeps its own belt, and done up means done up (1
   });
 
   it('leaves a coat over a top open as styled, with v18’s bare-skin rule for its neckline', () => {
-    const p = buildRenderPrompt('woman', [polo, trench, boots], twin);
+    const look = [polo, trousers, trench, boots];
+    const p = buildRenderPrompt('woman', look, twin);
     expect(p).not.toContain('FASTENED');
     expect(p).not.toContain(CLOSED_ON_LINE);
-    expect(p).toBe(
-      v18.buildRenderPrompt('woman', [polo, trench, boots], twin).replace(NO_BELT, OWN_BELT),
+    expect(p).toBe(v18.buildRenderPrompt('woman', look, twin).replace(NO_BELT, OWN_BELT));
+  });
+});
+
+describe('avatar v19 — nothing on her legs: she keeps the base shorts (Annie, 10 Dec 2026)', () => {
+  const biker = {
+    name: 'Double-breasted leather biker jacket',
+    category: 'Outerwear',
+    hasImage: true,
+  };
+  const trainers = { name: 'Metallic logo runner trainers', category: 'Shoes', hasImage: true };
+  const skirt = { name: 'Black velvet midi pencil skirt', category: 'Bottoms', hasImage: true };
+  const gownish = { name: 'Pale yellow balloon sleeve gown', category: 'Dresses', hasImage: true };
+  const named = { name: 'Wide-leg trousers', hasImage: false };
+
+  it('keeps the base shorts for a jacket alone, with shoes, and under a long coat', () => {
+    for (const pieces of [[biker], [biker, trainers], [trench, boots]]) {
+      const p = buildRenderPrompt('woman', pieces, twin);
+      expect(p).toContain(baseShorts('woman'));
+      expect(p.split('\n').filter((l) => l.startsWith('BASE SHORTS'))).toHaveLength(1);
+    }
+    expect(buildFrameRenderPrompt('woman', [biker, trainers], null, twin)).toContain(
+      baseShorts('woman'),
     );
+    expect(baseShorts('woman')).toContain('under a coat long enough to cover them');
+  });
+
+  it('comes after the garment list and its FASTENED line', () => {
+    const lines = buildRenderPrompt('woman', [biker, trainers], twin).split('\n');
+    const at = lines.findIndex((l) => l.startsWith('BASE SHORTS'));
+    expect(lines[at - 1]?.startsWith('FASTENED: ')).toBe(true);
+  });
+
+  it('says nothing once a bottom, a dress or a named pair of trousers is on the look', () => {
+    for (const pieces of [
+      [biker, skirt],
+      [gownish, boots],
+      [biker, named],
+    ]) {
+      expect(buildRenderPrompt('woman', pieces, twin)).not.toContain('BASE SHORTS');
+    }
+  });
+
+  it('speaks of him on a man', () => {
+    expect(baseShorts('man')).toContain('his legs');
   });
 });

@@ -237,8 +237,10 @@ describe('look_render on her model', () => {
     }
   });
 
-  // Jenny, 7 Dec 2026: a hanger shot read "cropped" and drawn so (avatar v16).
-  it('takes the read’s length words off a piece drawn from her own photo of it', async () => {
+  // Jenny, 7 Dec 2026: a hanger shot read "cropped" (avatar v16 takes the read's words off). From
+  // 10 Dec the name's own length is drawn as a fact until she renames it or sets hers (Annie:
+  // her midi skirt was drawn shorter with every piece she added).
+  it('takes the read’s shape words off her own photo’s piece and draws the length its name says', async () => {
     const { run, generateImage } = setup({
       pieces: [
         {
@@ -257,7 +259,31 @@ describe('look_render on her model', () => {
     const prompt = generateImage.mock.calls[0]?.[0]?.prompt ?? '';
     expect(prompt).toContain('- IMAGE 2: the Black velvet jacket');
     expect(prompt).toContain('Its shape: Tailored.');
-    expect(prompt).not.toMatch(/cropped/i);
+    expect(prompt).toContain(
+      'Its length, as she set it: cropped, the hem above the natural waist.',
+    );
+    expect(prompt.match(/cropped/gi)).toHaveLength(1);
+  });
+
+  it('draws her own length over the one its name says', async () => {
+    const { run, generateImage } = setup({
+      pieces: [
+        {
+          id: 'piece-skirt',
+          label: 'Black velvet midi pencil skirt',
+          category: 'Bottoms',
+          color: 'Black',
+          brand: null,
+          imageAssetId: ASSET,
+          assetStatus: 'ready',
+          length: 'ankle',
+        },
+      ],
+    });
+    await expect(run()).resolves.toEqual({ status: 'succeeded' });
+    const prompt = generateImage.mock.calls[0]?.[0]?.prompt ?? '';
+    expect(prompt).toContain('ankle-length, the hem at the ankle.');
+    expect(prompt).not.toContain('midi');
   });
 
   it('draws a look whose pieces are all found in her photograph, none filed', async () => {
