@@ -130,6 +130,18 @@ import {
 } from './plan';
 import { CreateShareInput, Share, SharedLook, ShareParams } from './shares';
 import { ShopItem, ShopProductParams, ShopResults, ShopSearchInput, ShopWishInput } from './shop';
+import {
+  PatchStylistLookInput,
+  StylistBench,
+  StylistClaim,
+  StylistFrameOutput,
+  StylistLook,
+  StylistLookParams,
+  StylistMembers,
+  StylistSetParams,
+  StylistStyle,
+  StylistUserParams,
+} from './stylist';
 import { TagList, TagParams } from './tags';
 import {
   DailyItemParams,
@@ -178,7 +190,7 @@ import {
 export const API_BASE_PATH = '/api/v1';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-export type RouteAuth = 'public' | 'user' | 'admin';
+export type RouteAuth = 'public' | 'user' | 'admin' | 'stylist';
 
 export interface JsonRouteDef {
   method: HttpMethod;
@@ -1229,6 +1241,70 @@ export const routes = {
     params: AdminUserParams,
     input: EmptyInput,
     output: AdminUserRecords,
+  },
+  // The styling workbench (plan 2026-12-10-stylist-first-looks §6): admins and stylists.
+  'stylist.members': {
+    method: 'GET',
+    path: '/admin/styling/members',
+    auth: 'stylist',
+    input: EmptyInput,
+    output: StylistMembers,
+  },
+  'stylist.claim': {
+    method: 'POST',
+    path: '/admin/styling/:userId/claim',
+    auth: 'stylist',
+    params: StylistUserParams,
+    input: EmptyInput,
+    output: StylistClaim,
+  },
+  'stylist.style': {
+    method: 'GET',
+    path: '/admin/styling/:userId/style',
+    auth: 'stylist',
+    params: StylistUserParams,
+    input: EmptyInput,
+    output: StylistStyle,
+  },
+  'stylist.sets.get': {
+    method: 'GET',
+    path: '/admin/styling/sets/:setId',
+    auth: 'stylist',
+    params: StylistSetParams,
+    input: EmptyInput,
+    output: StylistBench,
+  },
+  'stylist.sets.shop': {
+    method: 'GET',
+    path: '/admin/styling/sets/:setId/shop',
+    auth: 'stylist',
+    params: StylistSetParams,
+    input: ShopSearchInput,
+    output: ShopResults,
+  },
+  'stylist.sets.abandon': {
+    method: 'POST',
+    path: '/admin/styling/sets/:setId/abandon',
+    auth: 'stylist',
+    params: StylistSetParams,
+    input: EmptyInput,
+    output: Ok,
+  },
+  'stylist.looks.update': {
+    method: 'PATCH',
+    path: '/admin/styling/looks/:id',
+    auth: 'stylist',
+    params: StylistLookParams,
+    input: PatchStylistLookInput,
+    output: StylistLook,
+  },
+  'stylist.looks.frame': {
+    method: 'POST',
+    path: '/admin/styling/looks/:id/frame',
+    auth: 'stylist',
+    params: StylistLookParams,
+    input: EmptyInput,
+    output: StylistFrameOutput,
   },
   'admin.generations.get': {
     method: 'GET',

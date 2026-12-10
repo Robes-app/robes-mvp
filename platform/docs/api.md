@@ -12,7 +12,7 @@ Legacy behaviour for every capability: `reference/legacy-api-and-ai.md` (per-rou
 
 ```ts
 export const POST = route({
-  auth: 'user',                                   // 'user' | 'admin' | 'public' (public requires listing in §3)
+  auth: 'user',                                   // 'user' | 'admin' | 'stylist' | 'public' (public requires listing in §3)
   input: GenerateLooksInput,                      // zod; body for POST/PATCH, query for GET
   output: JobAccepted,                            // zod; response validated in dev/test, typed always
   rateLimit: { key: 'looks.generate', limit: 10, window: '1m' },
@@ -55,7 +55,7 @@ export const POST = route({
 | `POST /api/v1/webhooks/resend-inbound` | Svix signature (no shared-secret query param) |
 | `POST /api/v1/webhooks/revenuecat` (M8) | Authorization header secret |
 
-Anything else without `auth: 'user' | 'admin'` fails the route-manifest test (SEC-01).
+Anything else without `auth: 'user' | 'admin' | 'stylist'` fails the route-manifest test (SEC-01).
 
 ## 4. Generation contract
 
@@ -174,3 +174,16 @@ Legacy route → new endpoint. "Job" = returns 202 + job.
 | New | Legacy |
 |---|---|
 | `GET /admin/users` · `GET /admin/users/:id` · `GET /admin/users/:id/records` · `GET /admin/generations/:id` (one call, prompt included) · `GET /admin/feedback` · `GET /admin/artifacts/:id` · `GET /admin/costs` · `GET /admin/metrics` (new: aggregates only) · `PATCH /admin/flags/:key` · `POST /admin/users/:id/entitlements` | `admin.html` direct REST under `is_admin()` policies, `admin_user_overview` RPC |
+
+### Styling workbench (`auth: 'stylist'`: admins and stylists; every call writes `audit_log`)
+Plan 2026-12-10-stylist-first-looks §6. A stylist reaches these and no other admin route; the repository (`repos.stylist`) re-checks the role on every call. A member's id in a path names whose account is read, and the set or look row names it everywhere else.
+| Route | Does |
+|---|---|
+| `GET /admin/styling/members` | members with a piece and a yes to `ai_processing`, no set sent yet; who holds an open set |
+| `POST /admin/styling/:userId/claim` | opens her set of three looks (409 while another stylist holds it, or once one was sent) |
+| `GET /admin/styling/:userId/style` | her style, read-only: inspiration, looks she kept with wears, her diary, suggestions saved or passed, verdicts, brief, Style DNA |
+| `GET /admin/styling/sets/:setId` | the workbench: three looks with their drawings (stale once the rack changes), her pieces with wears, her wishlist, her model |
+| `GET /admin/styling/sets/:setId/shop` | the Shop as her own search runs (her market, level, brands); `shop` flag |
+| `POST /admin/styling/sets/:setId/abandon` | stands an open set down |
+| `PATCH /admin/styling/looks/:id` | rack, name (22), note, tags, seasons; her pieces and wishes only (400 names the rest) |
+| `POST /admin/styling/looks/:id/frame` | draws the look on her (`look_render`, target `stylist`): her job, no quota of hers, 10/min |

@@ -109,7 +109,7 @@ export function breaksFor(app: AppContract): string[] {
   return problems;
 }
 
-const AUTH_RANK: Record<string, number> = { public: 0, user: 1, admin: 2 };
+const AUTH_RANK: Record<string, number> = { public: 0, user: 1, stylist: 2, admin: 2 };
 
 interface Ctx {
   path: string;

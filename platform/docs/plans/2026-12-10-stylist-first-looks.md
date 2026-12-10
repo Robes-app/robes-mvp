@@ -222,7 +222,7 @@ On the set: which looks were saved / deleted, hearts on pieces to find, and her 
 look?" verdicts, all read from her looks and memory as they stand. This is the activation readout
 (§8).
 
-## 6. API (all `auth: 'admin'` or `'stylist'`, audited, rate-limited)
+## 6. API (all `auth: 'stylist'`, which admits admins and stylists; audited, rate-limited)
 
 | Route | Does |
 |---|---|
@@ -232,7 +232,7 @@ look?" verdicts, all read from her looks and memory as they stand. This is the a
 | `GET /admin/styling/sets/:setId` | workbench read: her pieces, twin state, the three rows |
 | `PATCH /admin/styling/looks/:id` | rack, name, note, tags, seasons |
 | `POST /admin/styling/looks/:id/frame` | claims the drawing and queues `look_render` (target `stylist`) |
-| `GET /admin/styling/shop` | Shop search in her currency / sizes |
+| `GET /admin/styling/sets/:setId/shop` | Shop search in her market and level, as her own search runs (the set names whose; `shop` flag) |
 | `POST /admin/styling/sets/:setId/send` | 5.5 |
 | `POST /admin/styling/sets/:setId/abandon` | drops the set (frames deleted with it) |
 | `POST /admin/styling/looks/:id/draft` | "Draft with Robes" (later, PR 7) |
@@ -285,7 +285,7 @@ Ops numbers: time from claim to sent, Liberty's minutes per set, frames drawn pe
 | 1 | ☑ Migration (§4), `stylist` role, `repos.stylist` (claim, read, patch, abandon), exports + data inventory | pgTAP: role can't be self-granted; repo scoped by her id; cascade on delete |
 | 2 | ☑ Shared proposal builder in `@robes/core/looks` (S4), seeds and style-piece moved onto it | unit: byte-identical proposals for existing callers |
 | 3 | ☑ The drawing: `look_render` target `stylist` (reuses `drawSuggestedFrame`, shared `frameRack`), claim · job · release on `repos.stylist`, `stylistFrames` for the worker, `stylist.frame.image` ledger feature, her `ai_processing` yes | handler tests with the fake provider: twin vs Robes model, consent off, superseded, failure |
-| 4 | Admin routes (§6) + contracts, including the style read (`adminReads.wears`, passed suggestions) | route tests: 403s, audit rows, rate limits; style read returns only her rows |
+| 4 | ☑ Staff routes (§6, `auth: 'stylist'`: admins and stylists) + contracts (`contracts/src/stylist.ts`); the style read is `repos.stylist.style` (her diary and passed suggestions included), the bench `repos.stylist.bench` | route tests: 403s, audit rows, rate limits; style read returns only her rows |
 | 5 | List, style panel and workbench UI (`/admin/styling`) | Playwright: claim → read her style → build three → draw (fake) → send |
 | 6 | Send (`mintSet` `source` option, frames moved, tags), `'stylist'` in `ROBES_SOURCES` | e2e: member sees three signed suggestions; Save files proposals to the wishlist once; frame stale after an edit |
 | 7 | "Draft with Robes" (`key_piece` in workbench mode): admin tooling, for when volume needs it | handler test: writes rows, never `looks` |

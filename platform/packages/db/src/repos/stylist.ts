@@ -84,6 +84,41 @@ export type StylistFrameClaim =
       jobId: string | null;
     };
 
+// The style panel's bounds (plan §5.3): enough to read her taste, never her whole history.
+const STYLE_LIMITS = {
+  inspiration: 24,
+  kept: 40,
+  wears: 60,
+  suggestions: 40,
+  memory: 40,
+  brief: 60,
+} as const;
+// The members list: newest first; the workbench is for new members (§5.1).
+const MEMBERS_LIMIT = 200;
+// A suggestion Robes made (looks-entity's ROBES_SOURCES), and the looks she made herself.
+const ROBES_LOOK_SOURCES = ['generated', 'today', 'travel', 'seed'] as const;
+const HER_LOOK_SOURCES = ['manual', 'wear', 'variant'] as const;
+
+// A photo as { id, status, renditions } (the app signs it), from a column naming its asset.
+const photoOf = (column: string) =>
+  sql<unknown>`(select json_build_object('id', a.id, 'status', a.status, 'renditions', a.renditions)
+    from app.assets a where a.id = ${sql.raw(column)} and a.deleted_at is null)`;
+// Her latest answer to Google Gemini reading her photos (consents are append-only).
+const aiYes = (userColumn: string) =>
+  sql<boolean>`coalesce((select c.granted from app.consents c where c.user_id = ${sql.raw(userColumn)}
+    and c.kind = 'ai_processing' order by c.created_at desc limit 1), false)`;
+// The names of a look's pieces, in rack order, then its pieces to find.
+const lookPieceNames = sql<string[]>`array(
+  select w.label from app.look_pieces lp
+  join app.wardrobe_items w on w.id = lp.wardrobe_item_id and w.user_id = lp.user_id
+  where lp.look_id = looks.id and lp.user_id = looks.user_id order by lp.position)
+  || array(select p ->> 'name' from jsonb_array_elements(
+    case when jsonb_typeof(looks.proposals) = 'array' then looks.proposals else '[]'::jsonb end) p)`;
+const wearsOf = sql<string>`(select count(*) from app.wears x
+  where x.look_id = looks.id and x.user_id = looks.user_id)`;
+const lastWornOf = sql<string | null>`(select max(x.worn_on)::text from app.wears x
+  where x.look_id = looks.id and x.user_id = looks.user_id)`;
+
 export function stylistRepo(db: Db) {
   async function authorise(actor: AdminActor): Promise<void> {
     const row = await db
@@ -97,7 +132,12 @@ export function stylistRepo(db: Db) {
   async function audit(
     actor: AdminActor,
     action: string,
-    subject: { userId: string; table: string; id: string; detail?: Record<string, unknown> },
+    subject: {
+      userId: string | null;
+      table: string;
+      id: string | null;
+      detail?: Record<string, unknown>;
+    },
   ): Promise<void> {
     await db
       .insertInto('auditLog')
@@ -124,7 +164,303 @@ export function stylistRepo(db: Db) {
     return { ...set, looks };
   }
 
+  // What the workbench draws from: her pieces with their wears, her wishlist, and her twin.
+  async function wardrobeOf(userId: string) {
+    const [pieces, wishlist, member] = await Promise.all([
+      db
+        .selectFrom('wardrobeItems')
+        .select([
+          'id',
+          'label',
+          'category',
+          'color',
+          'brand',
+          'heroPosition',
+          'pictureUrl',
+          photoOf('wardrobe_items.image_asset_id').as('image'),
+          sql<string>`(select count(*) from app.wears x where x.user_id = wardrobe_items.user_id
+            and wardrobe_items.id = any(x.piece_ids))`.as('wears'),
+        ])
+        .where('userId', '=', userId)
+        .where('deletedAt', 'is', null)
+        .orderBy('createdAt', 'desc')
+        .execute(),
+      db
+        .selectFrom('wishlistItems')
+        .select([
+          'id',
+          'label',
+          'category',
+          'color',
+          'brand',
+          'price',
+          'currency',
+          'sourceUrl',
+          'pictureUrl',
+          photoOf('wishlist_items.image_asset_id').as('image'),
+        ])
+        .where('userId', '=', userId)
+        .where('deletedAt', 'is', null)
+        .where('promotedItemId', 'is', null)
+        .orderBy('createdAt', 'desc')
+        .execute(),
+      db
+        .selectFrom('users as u')
+        .leftJoin('profiles as p', 'p.id', 'u.id')
+        .leftJoin('avatars as av', 'av.userId', 'u.id')
+        .select(['u.id', 'p.firstName', 'p.currency', 'p.genderIdentity', 'av.twinAssetId'])
+        .where('u.id', '=', userId)
+        .executeTakeFirstOrThrow(),
+    ]);
+    return { pieces, wishlist, member };
+  }
+
+  // A set's looks with their drawings' photos.
+  async function looksOf(set: StylistSet) {
+    return db
+      .selectFrom('stylistLooks')
+      .selectAll()
+      .select(photoOf('stylist_looks.frame_asset_id').as('frame'))
+      .where('setId', '=', set.id)
+      .where('userId', '=', set.userId)
+      .orderBy('position')
+      .execute();
+  }
+
   return {
+    // Members a stylist could style (§5.1): a piece filed, a yes to Gemini reading her photos,
+    // and no set sent yet. An open set shows who holds it. One audit row for the list.
+    async members(actor: AdminActor) {
+      await authorise(actor);
+      const rows = await db
+        .selectFrom('users as u')
+        .leftJoin('profiles as p', 'p.id', 'u.id')
+        .leftJoin('avatars as av', 'av.userId', 'u.id')
+        .leftJoin('stylistSets as s', (j) =>
+          j.onRef('s.userId', '=', 'u.id').on('s.status', '=', 'open'),
+        )
+        .leftJoin('users as holder', 'holder.id', 's.claimedBy')
+        .select([
+          'u.id',
+          'u.createdAt',
+          'p.firstName',
+          'av.twinAssetId',
+          's.id as setId',
+          's.claimedBy',
+          'holder.name as claimedByName',
+          sql<string>`(select count(*) from app.wardrobe_items w
+            where w.user_id = u.id and w.deleted_at is null)`.as('pieces'),
+          sql<string>`(select count(*) from app.looks l where l.user_id = u.id
+            and l.deleted_at is null and l.status = 'saved' and l.source <> 'capture')`.as('looks'),
+          sql<string>`(select count(*) from app.looks l where l.user_id = u.id
+            and l.deleted_at is null and l.source = 'capture')`.as('inspiration'),
+        ])
+        .where(aiYes('u.id'))
+        .where(({ exists, selectFrom }) =>
+          exists(
+            selectFrom('wardrobeItems as w')
+              .select('w.id')
+              .whereRef('w.userId', '=', 'u.id')
+              .where('w.deletedAt', 'is', null),
+          ),
+        )
+        .where(({ not, exists, selectFrom }) =>
+          not(
+            exists(
+              selectFrom('stylistSets as sent')
+                .select('sent.id')
+                .whereRef('sent.userId', '=', 'u.id')
+                .where('sent.status', '=', 'sent'),
+            ),
+          ),
+        )
+        .orderBy('u.createdAt', 'desc')
+        .limit(MEMBERS_LIMIT)
+        .execute();
+      await audit(actor, 'stylist.members.read', {
+        userId: null,
+        table: 'users',
+        id: null,
+        detail: { count: rows.length },
+      });
+      return rows.map((r) => ({
+        ...r,
+        pieces: Number(r.pieces),
+        looks: Number(r.looks),
+        inspiration: Number(r.inspiration),
+      }));
+    },
+
+    // Her style, read-only (§5.3, S10): what she was inspired by, made, kept and wore, what she
+    // said to Robes (her verdicts, and the brief lines she kept or struck as Not me), and her
+    // Style DNA. Undefined when there's no account. Audited.
+    async style(actor: AdminActor, userId: string) {
+      await authorise(actor);
+      const exists = await db
+        .selectFrom('users')
+        .select('id')
+        .where('id', '=', userId)
+        .executeTakeFirst();
+      if (!exists) return undefined;
+      const [profile, colouring, brief, inspiration, kept, wears, suggestions, memory] =
+        await Promise.all([
+          db
+            .selectFrom('profiles')
+            .select([
+              'firstName',
+              'genderIdentity',
+              'styleArchetypes',
+              'styleIcons',
+              'styleBrands',
+              'homeCity',
+              'currency',
+              'investmentLevel',
+              'heightCm',
+              'sizeUk',
+              'shoeUk',
+            ])
+            .where('id', '=', userId)
+            .executeTakeFirst(),
+          db
+            .selectFrom('styleProfiles')
+            .select(['season', 'undertone', 'contrast'])
+            .where('userId', '=', userId)
+            .executeTakeFirst(),
+          db
+            .selectFrom('styleBriefLines')
+            .select(['id', 'list', 'state', 'text'])
+            .where('userId', '=', userId)
+            .orderBy('list')
+            .orderBy('createdAt', 'desc')
+            .limit(STYLE_LIMITS.brief)
+            .execute(),
+          db
+            .selectFrom('looks')
+            .select([
+              'id',
+              'name',
+              'createdAt',
+              photoOf('looks.photo_asset_id').as('image'),
+              lookPieceNames.as('pieces'),
+            ])
+            .where('userId', '=', userId)
+            .where('deletedAt', 'is', null)
+            .where('source', '=', 'capture')
+            .orderBy('createdAt', 'desc')
+            .limit(STYLE_LIMITS.inspiration)
+            .execute(),
+          db
+            .selectFrom('looks')
+            .select([
+              'id',
+              'name',
+              'source',
+              'createdAt',
+              photoOf(
+                'coalesce(looks.render_asset_id, looks.photo_asset_id, looks.frame_asset_id)',
+              ).as('image'),
+              lookPieceNames.as('pieces'),
+              wearsOf.as('wears'),
+              lastWornOf.as('lastWornOn'),
+            ])
+            .where('userId', '=', userId)
+            .where('deletedAt', 'is', null)
+            .where('status', '=', 'saved')
+            .where('source', 'in', HER_LOOK_SOURCES)
+            .orderBy(wearsOf, 'desc')
+            .orderBy('createdAt', 'desc')
+            .limit(STYLE_LIMITS.kept)
+            .execute(),
+          db
+            .selectFrom('wears')
+            .leftJoin('looks', (j) =>
+              j.onRef('looks.id', '=', 'wears.lookId').onRef('looks.userId', '=', 'wears.userId'),
+            )
+            .select([
+              'wears.id',
+              sql<string>`wears.worn_on::text`.as('wornOn'),
+              'looks.name as lookName',
+              sql<
+                string[]
+              >`array(select w.label from unnest(wears.piece_ids) with ordinality as x(id, n)
+                join app.wardrobe_items w on w.id = x.id and w.user_id = wears.user_id order by x.n)`.as(
+                'pieces',
+              ),
+            ])
+            .where('wears.userId', '=', userId)
+            .orderBy('wears.wornOn', 'desc')
+            .limit(STYLE_LIMITS.wears)
+            .execute(),
+          // A suggestion she saved, or deleted (soft): passed.
+          db
+            .selectFrom('looks')
+            .select([
+              'id',
+              'name',
+              'source',
+              'createdAt',
+              sql<'saved' | 'passed'>`case when looks.status = 'saved' and looks.deleted_at is null
+                then 'saved' else 'passed' end`.as('verdict'),
+              photoOf('coalesce(looks.render_asset_id, looks.frame_asset_id)').as('image'),
+            ])
+            .where('userId', '=', userId)
+            .where('source', 'in', ROBES_LOOK_SOURCES)
+            .where((eb) =>
+              eb.or([
+                eb.and([eb('status', '=', 'saved'), eb('deletedAt', 'is', null)]),
+                eb.and([eb('status', '=', 'suggested'), eb('deletedAt', 'is not', null)]),
+              ]),
+            )
+            .orderBy('createdAt', 'desc')
+            .limit(STYLE_LIMITS.suggestions)
+            .execute(),
+          db
+            .selectFrom('styleMemory')
+            .select(['id', 'kind', 'subject', 'body', 'verdict', 'createdAt'])
+            .where('userId', '=', userId)
+            .where('verdict', 'is not', null)
+            .orderBy('createdAt', 'desc')
+            .limit(STYLE_LIMITS.memory)
+            .execute(),
+        ]);
+      await audit(actor, 'stylist.style.read', { userId, table: 'users', id: userId });
+      return {
+        profile: profile ?? null,
+        colouring: colouring ?? null,
+        brief,
+        inspiration,
+        kept: kept.map((l) => ({ ...l, wears: Number(l.wears) })),
+        wears,
+        suggestions,
+        memory,
+      };
+    },
+
+    // The workbench (§5.2): a set with its looks and their drawings, and her wardrobe to style
+    // from. Null when there's no set. Audited as a read of the set.
+    async bench(actor: AdminActor, setId: string) {
+      await authorise(actor);
+      const set = await db
+        .selectFrom('stylistSets')
+        .selectAll()
+        .where('id', '=', setId)
+        .executeTakeFirst();
+      if (!set) return null;
+      const [looks, wardrobe] = await Promise.all([looksOf(set), wardrobeOf(set.userId)]);
+      await audit(actor, 'stylist.set.read', {
+        userId: set.userId,
+        table: 'stylist_sets',
+        id: set.id,
+      });
+      return {
+        set,
+        looks,
+        pieces: wardrobe.pieces.map((p) => ({ ...p, wears: Number(p.wears) })),
+        wishlist: wardrobe.wishlist,
+        member: wardrobe.member,
+      };
+    },
+
     // Opens the account's set and its three empty looks, claimed by the actor. Claiming a set the
     // actor already holds returns it. Another stylist's open set is refused (StylistSetTaken), and
     // so is an account that has had its set (StylistSetSent, S9). Null when there's no account.
@@ -220,7 +556,7 @@ export function stylistRepo(db: Db) {
       actor: AdminActor,
       lookId: string,
       patch: StylistLookPatch,
-    ): Promise<StylistLook | null> {
+    ): Promise<(StylistLook & { frame: unknown }) | null> {
       await authorise(actor);
       const look = await db
         .selectFrom('stylistLooks as l')
@@ -251,6 +587,26 @@ export function stylistRepo(db: Db) {
         const not = ids.filter((id) => !hers.has(id));
         if (not.length) throw new NotHerPiece(not);
       }
+      // A piece to find that stands for a wish names one of hers, still on her wishlist.
+      const wishIds = [
+        ...new Set(
+          (patch.proposals ?? []).flatMap((p) =>
+            typeof p.wishlistItemId === 'string' ? [p.wishlistItemId] : [],
+          ),
+        ),
+      ];
+      if (wishIds.length) {
+        const wishes = await db
+          .selectFrom('wishlistItems')
+          .select('id')
+          .where('userId', '=', look.userId)
+          .where('id', 'in', wishIds)
+          .where('deletedAt', 'is', null)
+          .execute();
+        const hers = new Set(wishes.map((r) => r.id));
+        const not = wishIds.filter((id) => !hers.has(id));
+        if (not.length) throw new NotHerPiece(not);
+      }
 
       const row = await db
         .updateTable('stylistLooks')
@@ -265,6 +621,7 @@ export function stylistRepo(db: Db) {
         .where('id', '=', lookId)
         .where('userId', '=', look.userId)
         .returningAll()
+        .returning(photoOf('stylist_looks.frame_asset_id').as('frame'))
         .executeTakeFirstOrThrow();
       // What changed, never the words or pieces themselves.
       await audit(actor, 'stylist.look.update', {
@@ -384,6 +741,25 @@ export function stylistRepo(db: Db) {
         .where('renderStatus', '=', 'pending')
         .where('renderJobId', 'is', null)
         .execute();
+    },
+
+    // Whose account a Shop search on an open set is for, so it runs in her market, sizes and
+    // level (§5.2). Null unless the set is open. Audited without her words or the stylist's.
+    async shopFor(actor: AdminActor, setId: string): Promise<string | null> {
+      await authorise(actor);
+      const set = await db
+        .selectFrom('stylistSets')
+        .select(['id', 'userId'])
+        .where('id', '=', setId)
+        .where('status', '=', 'open')
+        .executeTakeFirst();
+      if (!set) return null;
+      await audit(actor, 'stylist.shop.search', {
+        userId: set.userId,
+        table: 'stylist_sets',
+        id: set.id,
+      });
+      return set.userId;
     },
 
     // Stands an open set down. Its looks stay as the record; the account can be claimed again.
