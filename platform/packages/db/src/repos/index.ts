@@ -30,6 +30,7 @@ import { pushDeliveryRepo, pushTokensRepo } from './push-tokens';
 import { rateLimitRepo } from './rate-limits';
 import { seedsRepo } from './seeds';
 import { publicSharesRepo, sharesRepo } from './shares';
+import { shopProductsRepo } from './shop-products';
 import { styleBriefRepo, styleDnaRepo, styleMemoryRepo } from './style-dna';
 import { styleAnalysisRepo, styleProfileRepo } from './style-profile';
 import { stylingRepo } from './styling';
@@ -72,6 +73,8 @@ export function createRepositories(db: Db) {
     capacity: { isExhausted: ledgerRepo(db).isExhausted },
     plan: planRepo(db),
     profiles: profilesRepo(db),
+    // The catalogue's records of Shop pieces, an hour at a time; no user rows.
+    shopProducts: shopProductsRepo(db),
     uiState: uiStateRepo(db),
     // Public signups (SEC-60): insert-only for callers; confirmation by signed link.
     waitlist: waitlistRepo(db),

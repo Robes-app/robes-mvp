@@ -513,6 +513,15 @@ export interface Shares {
   viewCount: Generated<number>;
 }
 
+export interface ShopProducts {
+  country: string;
+  currency: string;
+  expiresAt: Timestamp;
+  item: Json;
+  productId: string;
+  readAt: Generated<Timestamp>;
+}
+
 export interface StyleBriefLines {
   because: string | null;
   chip: string | null;
@@ -776,6 +785,7 @@ export interface WishlistItems {
   price: Numeric | null;
   print: string | null;
   promotedItemId: string | null;
+  shopProductId: string | null;
   size: string | null;
   sourceLabel: string | null;
   sourceType: Generated<string>;
@@ -822,6 +832,7 @@ export interface DB {
   rateLimits: RateLimits;
   sessions: Sessions;
   shares: Shares;
+  shopProducts: ShopProducts;
   styleBriefLines: StyleBriefLines;
   styleMemory: StyleMemory;
   styleProfiles: StyleProfiles;
