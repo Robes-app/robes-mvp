@@ -55,6 +55,16 @@ export class NotHerTag extends Error {
     super('not_her_tag');
   }
 }
+// Send waits until every look is ready (plan 2026-12-10 §5.5): named, at least one of her pieces
+// and none she has since deleted, and drawn on her for the rack as it stands.
+export type StylistNotReadyReason = 'name' | 'pieces' | 'picture';
+export class StylistSetNotReady extends Error {
+  constructor(
+    readonly looks: readonly { position: number; reasons: readonly StylistNotReadyReason[] }[],
+  ) {
+    super('stylist_set_not_ready');
+  }
+}
 // A rack may hold only the account's own pieces, as they stand (not deleted).
 export class NotHerPiece extends Error {
   constructor(readonly pieceIds: readonly string[]) {

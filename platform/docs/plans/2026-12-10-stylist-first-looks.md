@@ -205,10 +205,12 @@ and `modelReference` unchanged, its rack from the same `frameRack` a suggestion'
 
 ### 5.5 Send
 One transaction in a new `repos.stylist.send(actor, setId)`:
-1. Re-check ownership of every `pieceId` (`ownedOnly`). A piece she deleted since drops out. If a
-   look is left with none of her pieces, Send fails with a reason and nothing is written.
-2. `mintSet(userId, newSetId, specs, undefined, { status: 'suggested', source: 'stylist' })`: extend
-   `mintSet` with a `source` option and `nameProvisional: false`.
+1. Every look is ready, or Send fails naming each look's needs (`StylistSetNotReady`) and nothing
+   is written: a name, at least one of her pieces and none she has deleted since (a dropped piece
+   would leave the picture showing what she no longer has), and a drawing of the rack as it stands.
+2. Each look is inserted as `status 'suggested'`, `source 'stylist'`, `nameProvisional: false`,
+   with its pieces, proposals, note and seasons, under one new set record (`artifacts`, `idea`,
+   `data.source = 'stylist'`). Not through `mintSet`, which writes neither a frame nor a final name.
 3. Set each new look's `frame_asset_id` + `frame_key` from its workbench row (the same `frameKey`
    the API computes, so a later edit of hers marks the picture stale as for any look).
 4. Tags as seeds land them (`wear_for`, `source 'inferred'`; a tag she deleted stays deleted).
@@ -287,7 +289,7 @@ Ops numbers: time from claim to sent, Liberty's minutes per set, frames drawn pe
 | 3 | ☑ The drawing: `look_render` target `stylist` (reuses `drawSuggestedFrame`, shared `frameRack`), claim · job · release on `repos.stylist`, `stylistFrames` for the worker, `stylist.frame.image` ledger feature, her `ai_processing` yes | handler tests with the fake provider: twin vs Robes model, consent off, superseded, failure |
 | 4 | ☑ Staff routes (§6, `auth: 'stylist'`: admins and stylists) + contracts (`contracts/src/stylist.ts`); the style read is `repos.stylist.style` (her diary and passed suggestions included), the bench `repos.stylist.bench` | route tests: 403s, audit rows, rate limits; style read returns only her rows |
 | 5 | ☑ List, style panel and workbench UI (`/admin/styling`; a stylist's /admin shows Styling alone, every other admin page still `requireAdmin`) | Playwright: claim → read her style → build three → draw (fake) → send |
-| 6 | Send (`mintSet` `source` option, frames moved, tags), `'stylist'` in `ROBES_SOURCES` | e2e: member sees three signed suggestions; Save files proposals to the wishlist once; frame stale after an edit |
+| 6 | ☑ Send: `repos.stylist.send` in one transaction (its own insert, not `mintSet`: it lands a drawn frame, Liberty's name and tags, which `mintSet` never writes), a set record per send, `'stylist'` in `ROBES_SOURCES`, ↻ refused on a stylist's look (no brief to restyle from); the workbench's Send names what a look still needs | repo: not-ready reasons, deleted piece and tag, once, audit, her picture's key matches her look's; server: 400/409 mapping; unit: `sendNeeds` |
 | 7 | "Draft with Robes" (`key_piece` in workbench mode): admin tooling, for when volume needs it | handler test: writes rows, never `looks` |
 | 8 | Flag on for Liberty, analytics events, admin readout (5.6) | |
 

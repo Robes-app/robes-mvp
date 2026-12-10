@@ -184,6 +184,7 @@ Plan 2026-12-10-stylist-first-looks §6. A stylist reaches these and no other ad
 | `GET /admin/styling/:userId/style` | her style, read-only: inspiration, looks she kept with wears, her diary, suggestions saved or passed, verdicts, brief, Style DNA |
 | `GET /admin/styling/sets/:setId` | the workbench: three looks with their drawings (stale once the rack changes), her pieces with wears, her wishlist, her model |
 | `GET /admin/styling/sets/:setId/shop` | the Shop as her own search runs (her market, level, brands); `shop` flag |
+| `POST /admin/styling/sets/:setId/send` | lands the three looks in her Suggested, signed Robes (`source 'stylist'`), once; 400 names each look's needs (a name, her pieces, a drawing of the rack as it stands), 409 once sent or stood down; 10/min |
 | `POST /admin/styling/sets/:setId/abandon` | stands an open set down |
 | `PATCH /admin/styling/looks/:id` | rack, name (22), note, tags, seasons; her pieces and wishes only (400 names the rest) |
 | `POST /admin/styling/looks/:id/frame` | draws the look on her (`look_render`, target `stylist`): her job, no quota of hers, 10/min |

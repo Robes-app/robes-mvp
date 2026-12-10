@@ -387,6 +387,24 @@ export const admin = {
       saveFailed: 'That didn’t save.',
       notHers: 'That piece is no longer hers.',
       closed: 'This set is closed.',
+      send: 'Send to her',
+      sending: 'Sending…',
+      // What a look still needs before the set can go (§5.5), as the disabled button says it.
+      needs: (look: number, what: readonly ('name' | 'pieces' | 'picture')[]): string => {
+        const words = what.map((w) =>
+          w === 'name' ? 'a name' : w === 'pieces' ? 'her pieces' : 'a drawing',
+        );
+        const list =
+          words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0];
+        return `Look ${look} needs ${list}`;
+      },
+      sendTitle: 'Send these looks to her?',
+      sendMessage: 'They land in her Suggested, signed Robes. A set goes once.',
+      sendConfirm: 'Send',
+      sent: 'In her Suggested.',
+      notReady: 'Something changed. Check each look.',
+      sentAt: (when: string): string => `Sent ${when}`,
+      abandoned: 'Stood down',
       abandon: 'Stand down',
       abandonTitle: 'Stand this set down?',
       abandonMessage: 'She can be styled again.',

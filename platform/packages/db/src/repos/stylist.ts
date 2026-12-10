@@ -9,7 +9,9 @@ import {
   NotHerPiece,
   NotHerTag,
   StylistLookEmpty,
+  type StylistNotReadyReason,
   StylistSetClosed,
+  StylistSetNotReady,
   StylistSetSent,
   StylistSetTaken,
 } from '../errors';
@@ -97,7 +99,7 @@ const STYLE_LIMITS = {
 // The members list: newest first; the workbench is for new members (§5.1).
 const MEMBERS_LIMIT = 200;
 // A suggestion Robes made (looks-entity's ROBES_SOURCES), and the looks she made herself.
-const ROBES_LOOK_SOURCES = ['generated', 'today', 'travel', 'seed'] as const;
+const ROBES_LOOK_SOURCES = ['generated', 'today', 'travel', 'seed', 'stylist'] as const;
 const HER_LOOK_SOURCES = ['manual', 'wear', 'variant'] as const;
 
 // A photo as { id, status, renditions } (the app signs it), from a column naming its asset.
@@ -793,6 +795,156 @@ export function stylistRepo(db: Db) {
         id: set.id,
       });
       return set.userId;
+    },
+
+    // Sends an open set (plan §5.5): its three looks land in her Suggested as Robes' own, named,
+    // drawn and tagged as Liberty left them, and the set is marked sent. One transaction: every look
+    // is ready or nothing is written (StylistSetNotReady names what each still needs). Null when
+    // there's no set; StylistSetClosed once it is sent or stood down. Her new looks' ids, in order.
+    async send(actor: AdminActor, setId: string): Promise<string[] | null> {
+      await authorise(actor);
+      const sent = await db.transaction().execute(async (trx) => {
+        // Serialises two sends of one set: the second waits, then finds it sent.
+        const set = await trx
+          .selectFrom('stylistSets')
+          .selectAll()
+          .where('id', '=', setId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!set) return null;
+        if (set.status !== 'open') throw new StylistSetClosed();
+        const userId = set.userId;
+        const looks = await trx
+          .selectFrom('stylistLooks')
+          .selectAll()
+          .where('setId', '=', set.id)
+          .where('userId', '=', userId)
+          .orderBy('position')
+          .execute();
+        const racks = looks.map((l) => rackOf(l));
+        const ids = [...new Set(racks.flatMap((r) => r.pieces.map((p) => p.pieceId)))];
+        const owned = ids.length
+          ? await trx
+              .selectFrom('wardrobeItems')
+              .select('id')
+              .where('userId', '=', userId)
+              .where('id', 'in', ids)
+              .where('deletedAt', 'is', null)
+              .execute()
+          : [];
+        const hers = new Set(owned.map((r) => r.id));
+        const notReady = looks.flatMap((l, i) => {
+          const rack = racks[i] ?? { pieces: [], proposals: [] };
+          const reasons: StylistNotReadyReason[] = [];
+          if (!l.name.trim()) reasons.push('name');
+          // A piece she has deleted since would leave the picture showing what she no longer has.
+          if (rack.pieces.length === 0 || rack.pieces.some((p) => !hers.has(p.pieceId))) {
+            reasons.push('pieces');
+          }
+          if (!l.frameAssetId || l.renderStatus !== 'ready' || l.frameKey !== stylistFrameKey(l)) {
+            reasons.push('picture');
+          }
+          return reasons.length ? [{ position: l.position, reasons }] : [];
+        });
+        if (looks.length !== STYLIST_SET_SIZE || notReady.length) {
+          throw new StylistSetNotReady(notReady);
+        }
+        // The record her looks carry as their set, as a generation's do (looks.set_id).
+        const record = await trx
+          .insertInto('artifacts')
+          .values({
+            userId,
+            type: 'idea',
+            title: '',
+            data: JSON.stringify({ source: 'stylist', mode: 'piece', prompt: null, anchor: null }),
+            expiresAt: null,
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        const lookIds: string[] = [];
+        for (const [i, l] of looks.entries()) {
+          const rack = racks[i] ?? { pieces: [], proposals: [] };
+          const key = stylistFrameKey(l);
+          const row = await trx
+            .insertInto('looks')
+            .values({
+              userId,
+              name: l.name.trim(),
+              // Liberty named it: it is offered as hers to keep, never renamed on save (S3).
+              nameProvisional: false,
+              note: l.note,
+              source: 'stylist',
+              status: 'suggested',
+              setId: record.id,
+              setIndex: l.position,
+              seasons: l.seasons,
+              proposals: rack.proposals.length ? JSON.stringify(rack.proposals) : null,
+              // The drawing she sees is the one Liberty approved, keyed as a frame Robes drew.
+              frameAssetId: l.frameAssetId,
+              frameKey: key,
+              renderKey: `frame:${key}`,
+              renderStatus: 'ready',
+              stoodOn: l.stoodOn,
+              stoodOnCell: l.stoodOnCell,
+              // The first look first in her Lookbook: newest first, so it is a second newer.
+              createdAt: sql`now() - make_interval(secs => ${i})`,
+            })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+          await trx
+            .insertInto('lookPieces')
+            .values(
+              rack.pieces.map((p, position) => ({
+                lookId: row.id,
+                userId,
+                wardrobeItemId: p.pieceId,
+                role: p.role,
+                position,
+              })),
+            )
+            .execute();
+          // Her own tags, as seeds land them; one she deleted since stays deleted.
+          if (l.tags.length) {
+            const tags = await trx
+              .selectFrom('tags')
+              .select('id')
+              .where('userId', '=', userId)
+              .where('kind', '=', 'wear_for')
+              .where('deletedAt', 'is', null)
+              .where(
+                sql<string>`slug`,
+                'in',
+                l.tags.map((t) => sql<string>`private.tag_slug(${t})`),
+              )
+              .execute();
+            if (tags.length) {
+              await trx
+                .insertInto('tagLooks')
+                .values(
+                  tags.map((t) => ({ userId, lookId: row.id, tagId: t.id, source: 'inferred' })),
+                )
+                .onConflict((oc) => oc.columns(['tagId', 'lookId']).doNothing())
+                .execute();
+            }
+          }
+          lookIds.push(row.id);
+        }
+        await trx
+          .updateTable('stylistSets')
+          .set({ status: 'sent', sentAt: sql`now()`, sentSetId: record.id })
+          .where('id', '=', set.id)
+          .where('userId', '=', userId)
+          .execute();
+        return { userId, lookIds };
+      });
+      if (!sent) return null;
+      await audit(actor, 'stylist.send', {
+        userId: sent.userId,
+        table: 'stylist_sets',
+        id: setId,
+        detail: { looks: sent.lookIds },
+      });
+      return sent.lookIds;
     },
 
     // Stands an open set down. Its looks stay as the record; the account can be claimed again.

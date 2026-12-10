@@ -21,6 +21,7 @@ import {
   NotHerTag,
   StylistLookEmpty,
   StylistSetClosed,
+  StylistSetNotReady,
   StylistSetSent,
   StylistSetTaken,
   stylistFrameKey,
@@ -55,6 +56,10 @@ async function staff<T>(run: () => Promise<T>): Promise<T> {
       throw new ApiError('invalid_input', { details: { tags: err.labels } });
     }
     if (err instanceof StylistLookEmpty) throw new ApiError('invalid_input');
+    // Which looks still need what, so the workbench can say (§5.5).
+    if (err instanceof StylistSetNotReady) {
+      throw new ApiError('invalid_input', { details: { looks: err.looks } });
+    }
     throw err;
   }
 }
@@ -279,6 +284,13 @@ export async function shopFor(actor: AdminActor, setId: string, q: string): Prom
   const userId = await staff(() => repos.stylist.shopFor(actor, setId));
   if (!userId) throw new ApiError('not_found');
   return searchShop(verifiedUserId(userId), q);
+}
+
+// Send (§5.5): her three looks land in her Suggested, signed Robes; the workbench reads as sent.
+// No bell, push or email: outreach is by hand (Annie, 10 Dec).
+export async function send(actor: AdminActor, setId: string): Promise<StylistBench> {
+  if (!(await staff(() => repos.stylist.send(actor, setId)))) throw new ApiError('not_found');
+  return bench(actor, setId);
 }
 
 export async function abandon(actor: AdminActor, setId: string): Promise<{ ok: true }> {

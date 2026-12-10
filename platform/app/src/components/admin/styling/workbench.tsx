@@ -16,10 +16,13 @@ import { AlertDialog, Button, Field, Pill, useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useState } from 'react';
+import { when } from '../dates';
+import { sendNeeds } from './send-ready';
 
 // The workbench (plan 2026-12-10-stylist-first-looks §5.2): three looks built from her wardrobe,
 // her wishlist, pieces to find and the Shop, each drawn on her. Every change is saved as it is
-// made; the page asks again only while a drawing is out.
+// made; the page asks again only while a drawing is out. Send lands the three in her Suggested
+// (§5.5), once every look is ready.
 
 const b = copy.styling.bench;
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const satisfies readonly Season[];
@@ -76,7 +79,10 @@ export function Workbench({ initial }: { initial: StylistBench }) {
   });
   const [active, setActive] = useState(0);
   const [abandoning, setAbandoning] = useState(false);
+  const [sending, setSending] = useState(false);
   const open = data.set.status === 'open';
+  const needs = sendNeeds(data);
+  const firstNeed = needs[0];
   const piecesById = new Map(data.pieces.map((p) => [p.id, p]));
   const activeLook = data.looks[active] ?? data.looks[0];
 
@@ -84,10 +90,9 @@ export function Workbench({ initial }: { initial: StylistBench }) {
     qc.setQueryData<StylistBench>(benchKey, (old) =>
       old ? { ...old, looks: old.looks.map((l) => (l.id === look.id ? look : l)) } : old,
     );
-  const failed = (code: string | undefined) =>
-    toast({
-      message: code === 'invalid_input' ? b.notHers : code === 'conflict' ? b.closed : b.saveFailed,
-    });
+  const failedMessage = (code: string | undefined) =>
+    code === 'invalid_input' ? b.notHers : code === 'conflict' ? b.closed : b.saveFailed;
+  const failed = (code: string | undefined) => toast({ message: failedMessage(code) });
 
   const update = useApiMutation('stylist.looks.update', {
     onSuccess: replace,
@@ -107,6 +112,17 @@ export function Workbench({ initial }: { initial: StylistBench }) {
               ? b.drawRefused
               : b.saveFailed,
       }),
+  });
+  const send = useApiMutation('stylist.sets.send', {
+    onSuccess: (sent) => {
+      qc.setQueryData(benchKey, sent);
+      toast({ message: b.sent });
+    },
+    onError: (e) => {
+      // The server's own check, if the page was behind it: refresh to show what changed.
+      qc.invalidateQueries({ queryKey: benchKey });
+      toast({ message: e.code === 'invalid_input' ? b.notReady : failedMessage(e.code) });
+    },
   });
   const abandon = useApiMutation('stylist.sets.abandon', {
     onSuccess: () => router.push('/admin/styling'),
@@ -148,6 +164,11 @@ export function Workbench({ initial }: { initial: StylistBench }) {
 
   return (
     <div className="flex flex-col gap-8">
+      {data.set.status === 'sent' ? (
+        <p className="type-eyebrow text-accent-warm">{b.sentAt(when(data.set.sentAt, ''))}</p>
+      ) : data.set.status === 'abandoned' ? (
+        <p className="type-eyebrow text-ink-muted">{b.abandoned}</p>
+      ) : null}
       <div className="grid gap-4 lg:grid-cols-3">
         {data.looks.map((look, i) => (
           <LookColumn
@@ -250,11 +271,37 @@ export function Workbench({ initial }: { initial: StylistBench }) {
             />
           </div>
 
-          <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              variant="primary"
+              disabled={Boolean(firstNeed) || send.isPending}
+              loading={send.isPending}
+              loadingLabel={b.sending}
+              onClick={() => setSending(true)}
+            >
+              {firstNeed ? b.needs(firstNeed.look, firstNeed.needs) : b.send}
+            </Button>
             <Button variant="quiet" onClick={() => setAbandoning(true)}>
               {b.abandon}
             </Button>
           </div>
+          <AlertDialog
+            open={sending}
+            title={b.sendTitle}
+            message={b.sendMessage}
+            onDismiss={() => setSending(false)}
+            actions={[
+              {
+                label: b.sendConfirm,
+                variant: 'primary',
+                onClick: () => {
+                  setSending(false);
+                  send.mutate({ params: { setId: data.set.id } });
+                },
+              },
+              { label: b.keep, variant: 'outline', onClick: () => setSending(false) },
+            ]}
+          />
           <AlertDialog
             open={abandoning}
             title={b.abandonTitle}

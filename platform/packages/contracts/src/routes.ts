@@ -1282,6 +1282,14 @@ export const routes = {
     input: ShopSearchInput,
     output: ShopResults,
   },
+  'stylist.sets.send': {
+    method: 'POST',
+    path: '/admin/styling/sets/:setId/send',
+    auth: 'stylist',
+    params: StylistSetParams,
+    input: EmptyInput,
+    output: StylistBench,
+  },
   'stylist.sets.abandon': {
     method: 'POST',
     path: '/admin/styling/sets/:setId/abandon',

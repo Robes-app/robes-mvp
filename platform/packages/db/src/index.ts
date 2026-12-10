@@ -8,7 +8,9 @@ export {
   NotHerTag,
   QuotaExceeded,
   StylistLookEmpty,
+  type StylistNotReadyReason,
   StylistSetClosed,
+  StylistSetNotReady,
   StylistSetSent,
   StylistSetTaken,
 } from './errors';

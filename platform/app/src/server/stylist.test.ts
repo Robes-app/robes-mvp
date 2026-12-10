@@ -4,6 +4,7 @@ import {
   NotHerPiece,
   StylistLookEmpty,
   StylistSetClosed,
+  StylistSetNotReady,
   StylistSetTaken,
   verifiedUserId,
 } from '@robes/db';
@@ -22,6 +23,7 @@ const repos = {
     releaseFrame: vi.fn(),
     shopFor: vi.fn(),
     abandon: vi.fn(),
+    send: vi.fn(),
   },
   capacity: { isExhausted: vi.fn() },
 };
@@ -86,17 +88,55 @@ describe('the workbench refusals', () => {
     repos.stylist.style.mockResolvedValue(undefined);
     repos.stylist.bench.mockResolvedValue(null);
     repos.stylist.abandon.mockResolvedValue(false);
+    repos.stylist.send.mockResolvedValue(null);
     repos.stylist.shopFor.mockResolvedValue(null);
     for (const p of [
       stylist.claim(actor, her),
       stylist.style(actor, her),
       stylist.bench(actor, setId),
       stylist.abandon(actor, setId),
+      stylist.send(actor, setId),
       stylist.shopFor(actor, setId, 'loafers'),
     ]) {
       await expect(p).rejects.toMatchObject({ code: 'not_found' });
     }
     expect(searchShop).not.toHaveBeenCalled();
+  });
+});
+
+describe('sending the set', () => {
+  it('says which looks still need what, as bad input, and reads nothing', async () => {
+    repos.stylist.send.mockRejectedValue(
+      new StylistSetNotReady([{ position: 1, reasons: ['name', 'picture'] }]),
+    );
+    await expect(stylist.send(actor, setId)).rejects.toMatchObject({
+      code: 'invalid_input',
+      extra: { details: { looks: [{ position: 1, reasons: ['name', 'picture'] }] } },
+    });
+    repos.stylist.send.mockRejectedValue(new StylistSetClosed());
+    await expect(stylist.send(actor, setId)).rejects.toMatchObject({ code: 'conflict' });
+    expect(repos.stylist.bench).not.toHaveBeenCalled();
+  });
+
+  it('answers with the workbench as sent', async () => {
+    repos.stylist.send.mockResolvedValue([lookId]);
+    const sentAt = new Date('2026-12-10T18:00:00Z');
+    repos.stylist.bench.mockResolvedValue({
+      set: { id: setId, userId: her, status: 'sent', sentAt, claimedBy: actor.admin },
+      member: { firstName: 'Dee', twinAssetId: null },
+      tags: [],
+      looks: [],
+      pieces: [],
+      wishlist: [],
+    });
+    const out = await stylist.send(actor, setId);
+    expect(repos.stylist.send).toHaveBeenCalledWith(actor, setId);
+    expect(out.set).toEqual({
+      id: setId,
+      status: 'sent',
+      sentAt: sentAt.toISOString(),
+      mine: true,
+    });
   });
 });
 
