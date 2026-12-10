@@ -11,12 +11,14 @@ import {
   StylistMembers,
   StylistStyle,
 } from '@robes/contracts';
+import { drawerOrder } from '@robes/core/filters';
 import { proposalOf } from '@robes/core/looks';
 import { styleTypesOf } from '@robes/core/style-dna';
 import {
   type AdminActor,
   NotAdmin,
   NotHerPiece,
+  NotHerTag,
   StylistLookEmpty,
   StylistSetClosed,
   StylistSetSent,
@@ -48,6 +50,9 @@ async function staff<T>(run: () => Promise<T>): Promise<T> {
     if (err instanceof StylistSetClosed) throw new ApiError('conflict');
     if (err instanceof NotHerPiece) {
       throw new ApiError('invalid_input', { details: { pieceIds: err.pieceIds } });
+    }
+    if (err instanceof NotHerTag) {
+      throw new ApiError('invalid_input', { details: { tags: err.labels } });
     }
     if (err instanceof StylistLookEmpty) throw new ApiError('invalid_input');
     throw err;
@@ -196,6 +201,9 @@ export async function bench(actor: AdminActor, setId: string): Promise<StylistBe
       mine: r.set.claimedBy === actor.admin,
     },
     member: { id: userId, name: r.member.firstName, model: modelOf(r.member.twinAssetId) },
+    tags: drawerOrder(
+      r.tags.map((t) => ({ label: t.label, isSeed: t.isSeed, createdAt: iso(t.createdAt) })),
+    ).map((t) => t.label),
     looks: await Promise.all(r.looks.map(lookOut)),
     pieces: await Promise.all(
       r.pieces.map(async (p) => ({

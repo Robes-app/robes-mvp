@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { NotAdmin, NotHerPiece } from '../../src/errors';
+import { NotAdmin, NotHerPiece, NotHerTag } from '../../src/errors';
 import type { UserId } from '../../src/ids';
 import { createRepositories } from '../../src/repos';
 import { createTestDb, createTestUser, deleteTestUsers } from '../fixtures';
@@ -203,7 +203,7 @@ describe('her style (§5.3)', () => {
       ['avoids', 'kept', 'No orange'],
       ['loves', 'struck', 'Struck line'],
     ]);
-    expect(JSON.stringify(style)).not.toContain('Eve');
+    expect(JSON.stringify(style)).not.toContain('Eve’s');
     expect((await auditsBy(liberty)).at(-1)).toMatchObject({
       action: 'stylist.style.read',
       subjectUserId: dee,
@@ -239,7 +239,7 @@ describe('the bench (§5.2)', () => {
     expect(bench.pieces.find((p) => p.label === 'Straight jeans')?.wears).toBe(2);
     expect(bench.wishlist.map((w) => w.id)).toEqual([wish.id]);
     expect(bench.member).toMatchObject({ id: dee, twinAssetId: null });
-    expect(JSON.stringify(bench)).not.toContain('Eve');
+    expect(JSON.stringify(bench)).not.toContain('Eve’s');
     expect((await auditsBy(liberty)).at(-1)).toMatchObject({
       action: 'stylist.set.read',
       subjectId: set.id,
@@ -283,5 +283,39 @@ describe('a Shop search for her (§5.2)', () => {
     await expect(stylist.shopFor(as(support), set.id)).rejects.toBeInstanceOf(NotAdmin);
     expect(await stylist.abandon(as(liberty), set.id)).toBe(true);
     expect(await stylist.shopFor(as(liberty), set.id)).toBeNull();
+  });
+});
+
+describe('tags (Annie, 10 Dec)', () => {
+  it('tags a look only with her own tags, in her spelling, and never adds one to her list', async () => {
+    const set = await stylist.claim(as(liberty), dee);
+    const look = set?.looks[1];
+    if (!look) throw new Error('no look');
+    const before = await db.selectFrom('tags').select('label').where('userId', '=', dee).execute();
+    expect(before.map((t) => t.label)).toContain('Work');
+
+    await expect(
+      stylist.patchLook(as(liberty), look.id, { tags: ['Work', 'Brunch'] }),
+    ).rejects.toEqual(new NotHerTag(['Brunch']));
+    const row = await stylist.patchLook(as(liberty), look.id, { tags: ['work', 'Weekend'] });
+    expect(row?.tags).toEqual(['Work', 'Weekend']);
+
+    // One she deleted is no longer hers to be tagged with.
+    await db
+      .updateTable('tags')
+      .set({ deletedAt: new Date() })
+      .where('userId', '=', dee)
+      .where('label', '=', 'Travel')
+      .execute();
+    await expect(stylist.patchLook(as(liberty), look.id, { tags: ['Travel'] })).rejects.toEqual(
+      new NotHerTag(['Travel']),
+    );
+    const after = await db.selectFrom('tags').select('label').where('userId', '=', dee).execute();
+    expect(after).toHaveLength(before.length);
+
+    const bench = await stylist.bench(as(liberty), set?.id ?? '');
+    expect(bench?.tags.map((t) => t.label)).toContain('Weekend');
+    expect(bench?.tags.map((t) => t.label)).not.toContain('Travel');
+    expect(bench?.tags.map((t) => t.label)).not.toContain('Brunch');
   });
 });

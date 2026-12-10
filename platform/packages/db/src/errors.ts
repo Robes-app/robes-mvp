@@ -48,6 +48,13 @@ export class StylistLookEmpty extends Error {
     super('stylist_look_empty');
   }
 }
+// A workbench look is tagged only with tags she has (her list, as it stands): a stylist never
+// adds one to it (plan 2026-12-10-stylist-first-looks, Annie 10 Dec).
+export class NotHerTag extends Error {
+  constructor(readonly labels: readonly string[]) {
+    super('not_her_tag');
+  }
+}
 // A rack may hold only the account's own pieces, as they stand (not deleted).
 export class NotHerPiece extends Error {
   constructor(readonly pieceIds: readonly string[]) {

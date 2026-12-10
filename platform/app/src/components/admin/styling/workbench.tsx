@@ -15,7 +15,7 @@ import { SINGLE_SLOTS, slotOf } from '@robes/core/looks';
 import { AlertDialog, Button, Field, Pill, useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type ReactNode, useState } from 'react';
 
 // The workbench (plan 2026-12-10-stylist-first-looks §5.2): three looks built from her wardrobe,
 // her wishlist, pieces to find and the Shop, each drawn on her. Every change is saved as it is
@@ -23,7 +23,7 @@ import { type FormEvent, useState } from 'react';
 
 const b = copy.styling.bench;
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const satisfies readonly Season[];
-const ROLES = ['canvas', 'anchor', 'texture', 'exclamation'] as const;
+const TAGS_MAX = 2;
 const NAME_MAX = 22;
 const POLL_MS = 4000;
 
@@ -157,6 +157,7 @@ export function Workbench({ initial }: { initial: StylistBench }) {
             active={i === active}
             open={open}
             piecesById={piecesById}
+            herTags={data.tags}
             onActivate={() => setActive(i)}
             onPatch={(input) => patch(look, input)}
             onDraw={() => draw.mutate({ params: { id: look.id } })}
@@ -283,6 +284,7 @@ function LookColumn({
   active,
   open,
   piecesById,
+  herTags,
   onActivate,
   onPatch,
   onDraw,
@@ -293,6 +295,7 @@ function LookColumn({
   active: boolean;
   open: boolean;
   piecesById: Map<string, Piece>;
+  herTags: readonly string[];
   onActivate: () => void;
   onPatch: (input: Patch) => void;
   onDraw: () => void;
@@ -300,7 +303,6 @@ function LookColumn({
 }) {
   const [name, setName] = useState(look.name);
   const [note, setNote] = useState(look.note ?? '');
-  const [tags, setTags] = useState(look.tags.join(', '));
   const label = b.look(index + 1);
   const empty = look.pieces.length + look.proposals.length === 0;
   const pending = look.frame.status === 'pending';
@@ -393,31 +395,6 @@ function LookColumn({
               >
                 <Thumb src={piece?.image ?? null} />
                 <span className="min-w-0 flex-1 truncate font-sans text-sm text-ink">{name}</span>
-                <select
-                  aria-label={b.role(name)}
-                  disabled={!open}
-                  value={r.role ?? ''}
-                  onChange={(e) =>
-                    onPatch({
-                      pieces: look.pieces.map((x) =>
-                        x.pieceId === r.pieceId
-                          ? {
-                              ...x,
-                              role: (e.target.value || null) as StylistRackPiece['role'],
-                            }
-                          : x,
-                      ),
-                    })
-                  }
-                  className="min-h-11 rounded-[6px] border-[0.5px] border-rule-mid bg-surface-raised px-1 font-sans text-xs text-ink"
-                >
-                  <option value="">{b.noRole}</option>
-                  {ROLES.map((role) => (
-                    <option key={role} value={role}>
-                      {b.roles[role]}
-                    </option>
-                  ))}
-                </select>
                 {open ? (
                   <Button
                     variant="quiet"
@@ -467,27 +444,29 @@ function LookColumn({
         ))}
       </div>
 
-      <Field
-        label={b.tags}
-        value={tags}
-        disabled={!open}
-        hint={b.tagsHint}
-        onChange={(e) => setTags(e.target.value)}
-        onBlur={() => {
-          const next = [
-            ...new Set(
-              tags
-                .split(',')
-                .map((t) => t.trim())
-                .filter(Boolean),
-            ),
-          ].slice(0, 2);
-          if (next.join(',') !== look.tags.join(',')) onPatch({ tags: next });
-          setTags(next.join(', '));
-        }}
-      />
-      <fieldset className="flex flex-wrap gap-1.5">
-        <legend className="sr-only">{b.seasons}</legend>
+      <PillGroup label={b.tags} hint={herTags.length ? b.tagsHint : b.noTags}>
+        {herTags.map((tag) => {
+          const on = look.tags.some((t) => t.toLowerCase() === tag.toLowerCase());
+          return (
+            <Pill
+              key={tag}
+              size="sm"
+              selected={on}
+              disabled={!open || (!on && look.tags.length >= TAGS_MAX)}
+              onClick={() =>
+                onPatch({
+                  tags: on
+                    ? look.tags.filter((t) => t.toLowerCase() !== tag.toLowerCase())
+                    : [...look.tags, tag],
+                })
+              }
+            >
+              {tag}
+            </Pill>
+          );
+        })}
+      </PillGroup>
+      <PillGroup label={b.seasons} hint={b.seasonsHint}>
         {SEASONS.map((season) => {
           const on = look.seasons.includes(season);
           return (
@@ -508,8 +487,29 @@ function LookColumn({
             </Pill>
           );
         })}
-      </fieldset>
+      </PillGroup>
     </section>
+  );
+}
+
+// A labelled row of pills, its label set as a field's is, its one line of help under it.
+function PillGroup({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint: string;
+  children: ReactNode;
+}) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 font-sans text-xs font-medium uppercase tracking-[0.18em] text-ink-muted">
+        {label}
+      </legend>
+      <div className="flex flex-wrap gap-1.5">{children}</div>
+      <p className="font-sans text-sm text-ink-muted">{hint}</p>
+    </fieldset>
   );
 }
 

@@ -133,6 +133,8 @@ export const StylistBench = z.object({
     mine: z.boolean(),
   }),
   member: z.object({ id, name: z.string().nullable(), model: StylistModel }),
+  // Her tags, in her drawer's order: a look is tagged from these alone.
+  tags: z.array(z.string()),
   looks: z.array(StylistLook),
   pieces: z.array(
     z.object({

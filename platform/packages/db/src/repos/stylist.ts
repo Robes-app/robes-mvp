@@ -7,6 +7,7 @@ import type { StylistLooks, StylistSets } from '../database.types';
 import {
   NotAdmin,
   NotHerPiece,
+  NotHerTag,
   StylistLookEmpty,
   StylistSetClosed,
   StylistSetSent,
@@ -166,7 +167,7 @@ export function stylistRepo(db: Db) {
 
   // What the workbench draws from: her pieces with their wears, her wishlist, and her twin.
   async function wardrobeOf(userId: string) {
-    const [pieces, wishlist, member] = await Promise.all([
+    const [pieces, wishlist, member, tags] = await Promise.all([
       db
         .selectFrom('wardrobeItems')
         .select([
@@ -211,8 +212,16 @@ export function stylistRepo(db: Db) {
         .select(['u.id', 'p.firstName', 'p.currency', 'p.genderIdentity', 'av.twinAssetId'])
         .where('u.id', '=', userId)
         .executeTakeFirstOrThrow(),
+      // Her tags as her drawer lists them: the only ones a workbench look may carry.
+      db
+        .selectFrom('tags')
+        .select(['id', 'label', 'isSeed', 'createdAt'])
+        .where('userId', '=', userId)
+        .where('kind', '=', 'wear_for')
+        .where('deletedAt', 'is', null)
+        .execute(),
     ]);
-    return { pieces, wishlist, member };
+    return { pieces, wishlist, member, tags };
   }
 
   // A set's looks with their drawings' photos.
@@ -458,6 +467,7 @@ export function stylistRepo(db: Db) {
         pieces: wardrobe.pieces.map((p) => ({ ...p, wears: Number(p.wears) })),
         wishlist: wardrobe.wishlist,
         member: wardrobe.member,
+        tags: wardrobe.tags,
       };
     },
 
@@ -587,6 +597,29 @@ export function stylistRepo(db: Db) {
         const not = ids.filter((id) => !hers.has(id));
         if (not.length) throw new NotHerPiece(not);
       }
+      // Tags are hers, as her list holds them now; the stored label is her own spelling.
+      let tags: string[] | undefined;
+      if (patch.tags) {
+        const wanted = [...new Set(patch.tags.map((t) => t.trim()).filter(Boolean))];
+        const rows = wanted.length
+          ? await db
+              .selectFrom('tags')
+              .select(['label', sql<string>`lower(label)`.as('folded')])
+              .where('userId', '=', look.userId)
+              .where('kind', '=', 'wear_for')
+              .where('deletedAt', 'is', null)
+              .where(
+                sql<string>`lower(label)`,
+                'in',
+                wanted.map((t) => t.toLowerCase()),
+              )
+              .execute()
+          : [];
+        const byFold = new Map(rows.map((r) => [r.folded, r.label]));
+        const not = wanted.filter((t) => !byFold.has(t.toLowerCase()));
+        if (not.length) throw new NotHerTag(not);
+        tags = [...new Set(wanted.map((t) => byFold.get(t.toLowerCase()) ?? t))];
+      }
       // A piece to find that stands for a wish names one of hers, still on her wishlist.
       const wishIds = [
         ...new Set(
@@ -615,7 +648,7 @@ export function stylistRepo(db: Db) {
           ...(patch.note !== undefined ? { note: patch.note?.trim() || null } : {}),
           ...(pieces ? { pieces: JSON.stringify(pieces) } : {}),
           ...(patch.proposals ? { proposals: JSON.stringify(patch.proposals) } : {}),
-          ...(patch.tags ? { tags: [...new Set(patch.tags.map((t) => t.trim()))] } : {}),
+          ...(tags ? { tags } : {}),
           ...(patch.seasons ? { seasons: [...new Set(patch.seasons)] } : {}),
         })
         .where('id', '=', lookId)

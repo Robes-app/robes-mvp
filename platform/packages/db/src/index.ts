@@ -5,6 +5,7 @@ export {
   HeroRackFull,
   NotAdmin,
   NotHerPiece,
+  NotHerTag,
   QuotaExceeded,
   StylistLookEmpty,
   StylistSetClosed,
