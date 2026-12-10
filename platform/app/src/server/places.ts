@@ -25,14 +25,17 @@ export async function searchPlaces(
   const day = date ?? todayIn(profile.timezone, now);
   const found = await placesFor(q);
   const items = await Promise.all(
-    found.map(async (p) => {
-      const wx = await weatherFor({
-        city: p.city,
-        lat: p.lat,
-        lon: p.lon,
-        date: day,
-        month: monthLong(day),
-      });
+    found.map(async ({ wide, ...p }) => {
+      // A country or region shows no range: its centre point's forecast is not where she will be.
+      const wx = wide
+        ? null
+        : await weatherFor({
+            city: p.city,
+            lat: p.lat,
+            lon: p.lon,
+            date: day,
+            month: monthLong(day),
+          });
       return {
         ...p,
         weather: wx?.tempRange ? { tempRange: wx.tempRange, code: wx.code } : null,

@@ -7,7 +7,7 @@ import {
   measurePresenceOf,
 } from '@robes/core/style-dna';
 import { detailOf, shapeOf } from '@robes/core/taxonomy';
-import { drawnLength, lengthOf } from '@robes/core/wardrobe';
+import { drawnLength, pieceLength } from '@robes/core/wardrobe';
 import { sql } from 'kysely';
 import type { Db } from '../client';
 import type { UserId } from '../ids';
@@ -84,6 +84,8 @@ export function stylingRepo(db: Db) {
           // Where its hem falls, as she set it (plan 2026-12-08-piece-length).
           'w.categoryL3',
           sql<unknown>`w.item_dna -> 'length_hers'`.as('length'),
+          // When it was added: a name's length is trusted only from the 9 Dec read (pieceLength).
+          'w.createdAt',
         ])
         .where('w.userId', '=', userId)
         .where('w.deletedAt', 'is', null)
@@ -220,8 +222,8 @@ export function stylingRepo(db: Db) {
           seasonBand: c.seasonBand,
           shape: shapeOf(c.shape),
           detail: detailOf(c.detail),
-          // Where its hem falls as she set it, in the drawing's words (avatar v17, style-piece v16).
-          length: drawnLength(c, lengthOf(c.length)),
+          // Where its hem falls, hers or as its name says, in the drawing’s words (avatar v17, style-piece v16).
+          length: drawnLength(c, pieceLength(c, c.length)),
         })),
         wishes: wishes.map((w) => ({
           id: w.id,

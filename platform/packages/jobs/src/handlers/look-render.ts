@@ -25,7 +25,7 @@ import {
   twinSpec,
 } from '@robes/core/avatar';
 import { categoryFromWords, detailOf, shapeOf } from '@robes/core/taxonomy';
-import { drawnLength, lengthOf } from '@robes/core/wardrobe';
+import { drawnLength, pieceLength } from '@robes/core/wardrobe';
 import type { StoredFrame, SystemRepositories, UserId } from '@robes/db';
 import { mediaKeys } from '@robes/media';
 import type { MediaStorage } from '@robes/media/storage';
@@ -340,8 +340,8 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
         styled: lookStyling[p.id] ?? null,
         shape: shapeOf(p.shape),
         detail: detailOf(p.detail),
-        // Where its hem falls as she set it, in the drawing's words (avatar v17).
-        length: drawnLength(p, lengthOf(p.length)),
+        // Where its hem falls, hers or as its name says, in the drawing’s words (avatar v17).
+        length: drawnLength(p, pieceLength(p, p.length)),
       });
     }
     const photos = await proposalPhotos(
@@ -449,8 +449,8 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
         styled: styling[p.id] ?? null,
         shape: shapeOf(p.shape),
         detail: detailOf(p.detail),
-        // Where its hem falls as she set it, in the drawing's words (avatar v17).
-        length: drawnLength(p, lengthOf(p.length)),
+        // Where its hem falls, hers or as its name says, in the drawing’s words (avatar v17).
+        length: drawnLength(p, pieceLength(p, p.length)),
       })),
       ...proposals.map((p) => ({
         name: p.name,

@@ -81,6 +81,18 @@ export function bareUnderLayers<P extends Pick<Garment, 'name' | 'category'>>(
   return pieces.filter(isOpenLayer);
 }
 
+// Nothing on the look covers her legs (Annie, 10 Dec 2026): a jacket on its own, or with shoes, was
+// drawn over invented jeans, leggings or leather trousers. She keeps the plain shorts of her
+// reference portrait instead. A piece drawn from words alone may carry no category, so its name
+// decides.
+const LEGS_NAME =
+  /\b(trousers?|pants|jeans|skirts?|shorts|leggings|joggers|chinos|culottes|dress(es)?|gowns?|jumpsuits?|playsuits?|swimsuits?|bikinis?)\b/i;
+const LEGS = new Set(['Bottoms', 'Dresses', 'Swimwear']);
+
+export function legsBare(pieces: readonly Pick<Garment, 'name' | 'category'>[]): boolean {
+  return !pieces.some((p) => LEGS.has(p.category ?? '') || (!p.category && LEGS_NAME.test(p.name)));
+}
+
 const SHAPE_WORD = /^[\p{L}\p{N}][\p{L}\p{N} '’-]{0,29}$/u;
 
 // What a piece's photograph read says of its shape, cleaned: at most four short descriptors.

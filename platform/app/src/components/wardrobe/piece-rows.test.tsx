@@ -31,7 +31,9 @@ test('a skirt shows its Length row: its label once set, Add while it is not', ()
   expect(set.indexOf(wardrobe.piece.rows.detail)).toBeLessThan(
     set.indexOf(wardrobe.piece.rows.length),
   );
-  expect(lengthButton(html(skirt))).toContain(`>${wardrobe.piece.add}<`);
+  expect(lengthButton(html({ ...skirt, createdAt: '2026-12-10T09:00:00.000Z' }))).toContain(
+    `>${wardrobe.piece.add}<`,
+  );
 });
 
 test('shoes, a wish and a record with no length to show (Review) have no Length row', () => {
@@ -43,4 +45,16 @@ test('shoes, a wish and a record with no length to show (Review) have no Length 
   expect(lengthRow(html({ ...skirt, length: 'midi' }, true))).toBe(false);
   const { length: _, ...review } = skirt;
   expect(lengthRow(html(review))).toBe(false);
+});
+
+// Annie, 10 Dec 2026: a length an older read guessed from a hanger photo is asked about.
+test('an older name’s length asks "Is this midi?" with Check, until she sets one', () => {
+  const old = { ...skirt, createdAt: '2026-12-07T16:11:40.000Z' };
+  const asked = lengthButton(html(old));
+  expect(asked).toContain(`>${wardrobe.length.ask('midi')}<`);
+  expect(asked).toContain(`>${wardrobe.piece.check}<`);
+  expect(asked).toContain(wardrobe.length.check);
+  const set = lengthButton(html({ ...old, length: 'ankle' }));
+  expect(set).toContain(`>${wardrobe.length.choices.ankle}<`);
+  expect(set).not.toContain(wardrobe.length.check);
 });
