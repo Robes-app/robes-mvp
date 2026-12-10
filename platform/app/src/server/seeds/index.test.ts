@@ -76,6 +76,27 @@ describe('landingsOf', () => {
     // The piece's still is its own catalog picture, keyed by the proposal it belongs to.
     expect(look?.stills[proposal.key]?.catalogBase).toBe('catalog/seeds/xmas-2026/xmas-01-1');
   });
+
+  it('reads exactly as the shape seeds stored before the shared builder (plan 2026-12-10, S4)', () => {
+    const [look] = landingsOf(DROP, 'EUR');
+    const stored = look?.proposals[0] ?? {};
+    // What landingsOf wrote by hand until the builder: an unlinked piece carried nulls.
+    const before = {
+      key: stored.key,
+      name: 'Merlot Sequin Midi Skirt',
+      category: 'Bottoms',
+      color: '',
+      brand: 'Freemans',
+      retailerHint: '',
+      pricePoint: '',
+      role: null,
+      wishlisted: false,
+      wishlistItemId: null,
+      capture: null,
+      url: 'https://www.freemans.ie/skirt',
+    };
+    expect(Proposal.parse(stored)).toEqual(Proposal.parse(before));
+  });
 });
 
 describe('landSeeds', () => {

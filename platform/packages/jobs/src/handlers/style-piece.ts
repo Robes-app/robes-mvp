@@ -34,6 +34,7 @@ import {
   newProposalKey,
   noteShort,
   oneOfEach,
+  proposalOf,
   robesLookName,
 } from '@robes/core/looks';
 import type { SuggestedSpec, SystemRepositories, UserId } from '@robes/db';
@@ -313,21 +314,8 @@ export function specFromWay(
       if (!pieces.some((x) => x.pieceId === p.pieceId)) pieces.push({ pieceId: p.pieceId, role });
       continue;
     }
-    proposals.push({
-      key: newProposalKey(),
-      name: p.name,
-      category: p.category,
-      color: p.color,
-      brand: p.brand,
-      retailerHint: p.retailerHint,
-      pricePoint: p.pricePoint,
-      ...(p.url ? { url: p.url } : {}),
-      ...(p.picture ? { picture: p.picture } : {}),
-      role: role ?? 'canvas',
-      // A piece from her wishlist (Shop on, v7) is already hers to find.
-      wishlisted: Boolean(p.wishlistItemId),
-      wishlistItemId: p.wishlistItemId ?? null,
-    });
+    // A piece from her wishlist (Shop on, v7) is already hers to find (`proposalOf`).
+    proposals.push({ ...proposalOf({ ...p, role: role ?? 'canvas' }) });
   }
   if (o.anchorPieceId && !pieces.some((x) => x.pieceId === o.anchorPieceId)) {
     pieces.unshift({ pieceId: o.anchorPieceId, role: 'anchor' });

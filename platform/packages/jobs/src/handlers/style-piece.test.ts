@@ -1,9 +1,10 @@
 import { AiError, createFakeProvider } from '@robes/ai';
 import { fakeOutput } from '@robes/ai/prompts/style-piece';
+import { Proposal } from '@robes/contracts';
 import { SHOP_IMAGE_ORIGIN } from '@robes/core/shop';
 import { verifiedUserId } from '@robes/db';
 import { describe, expect, it, vi } from 'vitest';
-import { createStylePieceHandler, holdWish, type specFromWay } from './style-piece';
+import { createStylePieceHandler, holdWish, specFromWay } from './style-piece';
 
 const USER = verifiedUserId('11111111-1111-4111-8111-111111111111');
 const PIECE = '22222222-2222-4222-8222-222222222222';
@@ -1098,5 +1099,76 @@ describe('shopPieces (real pieces for the ones Robes proposes)', () => {
     const find = vi.fn();
     await shopPieces([[piece({})]], her, 'owned', find as never);
     expect(find).not.toHaveBeenCalled();
+  });
+});
+
+describe('specFromWay (plan 2026-12-10, S4: one builder for pieces to find)', () => {
+  it('stores each piece to find exactly as before the shared builder, read through the contract', () => {
+    const piece = (o: Record<string, unknown>) =>
+      ({
+        name: 'Tan loafers',
+        category: 'Shoes',
+        color: 'Tan',
+        colorHex: null,
+        role: 'The Texture',
+        brand: 'Gucci',
+        retailerHint: 'Net-a-Porter',
+        pricePoint: '€650',
+        pieceId: null,
+        ...o,
+      }) as Parameters<typeof specFromWay>[0]['pieces'][number];
+    const spec = specFromWay(
+      {
+        title: 'Quiet confidence',
+        scene: 'A gallery morning.',
+        pieces: [
+          piece({ pieceId: PIECE, name: 'Camel coat', role: 'The Anchor' }),
+          piece({
+            url: 'https://shop.example/loafers',
+            picture: `${SHOP_IMAGE_ORIGIN}/loafers.png`,
+          }),
+          piece({ name: 'Silk scarf', category: 'Accessories', role: null, wishlistItemId: WISH }),
+        ],
+      },
+      0,
+      { anchorPieceId: null, dateHint: null },
+    );
+    expect(spec.pieces).toEqual([{ pieceId: PIECE, role: 'anchor' }]);
+    const [loafers, scarf] = spec.proposals;
+    // What specFromWay wrote by hand until the builder.
+    const before = [
+      {
+        key: loafers?.key,
+        name: 'Tan loafers',
+        category: 'Shoes',
+        color: 'Tan',
+        brand: 'Gucci',
+        retailerHint: 'Net-a-Porter',
+        pricePoint: '€650',
+        url: 'https://shop.example/loafers',
+        picture: `${SHOP_IMAGE_ORIGIN}/loafers.png`,
+        role: 'texture',
+        wishlisted: false,
+        wishlistItemId: null,
+      },
+      {
+        key: scarf?.key,
+        name: 'Silk scarf',
+        category: 'Accessories',
+        color: 'Tan',
+        brand: 'Gucci',
+        retailerHint: 'Net-a-Porter',
+        pricePoint: '€650',
+        role: 'canvas',
+        wishlisted: true,
+        wishlistItemId: WISH,
+      },
+    ];
+    expect(spec.proposals.map((p) => Proposal.parse(p))).toEqual(
+      before.map((p) => Proposal.parse(p)),
+    );
+    // Nothing of the model's own piece rides into the stored row.
+    expect(Object.keys(loafers ?? {})).not.toContain('colorHex');
+    expect(Object.keys(loafers ?? {})).not.toContain('pieceId');
   });
 });
