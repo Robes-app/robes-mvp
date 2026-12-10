@@ -1,0 +1,648 @@
+'use client';
+
+import { queryKeys, useApi, useApiMutation } from '@robes/api-client/react';
+import {
+  LEGACY_CATEGORY,
+  type Proposal,
+  type Season,
+  type StylistBench,
+  type StylistLook,
+  type StylistProposalInput,
+  type StylistRackPiece,
+} from '@robes/contracts';
+import { admin as copy, filters } from '@robes/copy';
+import { SINGLE_SLOTS, slotOf } from '@robes/core/looks';
+import { AlertDialog, Button, Field, Pill, useToast } from '@robes/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
+import { type FormEvent, useState } from 'react';
+
+// The workbench (plan 2026-12-10-stylist-first-looks §5.2): three looks built from her wardrobe,
+// her wishlist, pieces to find and the Shop, each drawn on her. Every change is saved as it is
+// made; the page asks again only while a drawing is out.
+
+const b = copy.styling.bench;
+const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const satisfies readonly Season[];
+const ROLES = ['canvas', 'anchor', 'texture', 'exclamation'] as const;
+const NAME_MAX = 22;
+const POLL_MS = 4000;
+
+type Piece = StylistBench['pieces'][number];
+type Patch = {
+  name?: string;
+  note?: string | null;
+  pieces?: StylistRackPiece[];
+  proposals?: StylistProposalInput[];
+  tags?: string[];
+  seasons?: Season[];
+};
+
+// A stored piece to find as the workbench sends it back (the fields it may set).
+const asInput = (p: Proposal): StylistProposalInput => ({
+  key: p.key,
+  name: p.name,
+  category: p.category,
+  color: p.color,
+  brand: p.brand,
+  retailerHint: p.retailerHint,
+  pricePoint: p.pricePoint,
+  role: p.role,
+  wishlistItemId: p.wishlistItemId,
+  ...(p.url ? { url: p.url } : {}),
+  ...(p.picture ? { picture: p.picture } : {}),
+});
+
+function Thumb({ src, alt = '' }: { src: string | null; alt?: string }) {
+  return (
+    <span className="block size-12 shrink-0 overflow-hidden rounded-[6px] bg-surface-sunk">
+      {src ? (
+        // biome-ignore lint/performance/noImgElement: a short-lived signed URL the image optimiser can't fetch
+        <img src={src} alt={alt} loading="lazy" className="size-full object-cover" />
+      ) : null}
+    </span>
+  );
+}
+
+export function Workbench({ initial }: { initial: StylistBench }) {
+  const router = useRouter();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const args = { params: { setId: initial.set.id } };
+  const benchKey = queryKeys.call('stylist.sets.get', args);
+  const { data = initial } = useApi('stylist.sets.get', args, {
+    initialData: initial,
+    refetchInterval: (q) =>
+      q.state.data?.looks.some((l) => l.frame.status === 'pending') ? POLL_MS : false,
+  });
+  const [active, setActive] = useState(0);
+  const [abandoning, setAbandoning] = useState(false);
+  const open = data.set.status === 'open';
+  const piecesById = new Map(data.pieces.map((p) => [p.id, p]));
+  const activeLook = data.looks[active] ?? data.looks[0];
+
+  const replace = (look: StylistLook) =>
+    qc.setQueryData<StylistBench>(benchKey, (old) =>
+      old ? { ...old, looks: old.looks.map((l) => (l.id === look.id ? look : l)) } : old,
+    );
+  const failed = (code: string | undefined) =>
+    toast({
+      message: code === 'invalid_input' ? b.notHers : code === 'conflict' ? b.closed : b.saveFailed,
+    });
+
+  const update = useApiMutation('stylist.looks.update', {
+    onSuccess: replace,
+    onError: (e) => failed(e.code),
+  });
+  const patch = (look: StylistLook, input: Patch) =>
+    update.mutate({ params: { id: look.id }, input });
+
+  const draw = useApiMutation('stylist.looks.frame', {
+    onSuccess: () => qc.invalidateQueries({ queryKey: benchKey }),
+    onError: (e) =>
+      toast({
+        message:
+          e.code === 'capacity'
+            ? b.busy
+            : e.code === 'invalid_input'
+              ? b.drawRefused
+              : b.saveFailed,
+      }),
+  });
+  const abandon = useApiMutation('stylist.sets.abandon', {
+    onSuccess: () => router.push('/admin/styling'),
+    onError: () => toast({ message: b.saveFailed }),
+  });
+
+  const togglePiece = (piece: Piece) => {
+    if (!activeLook) return;
+    const on = activeLook.pieces.some((p) => p.pieceId === piece.id);
+    patch(activeLook, {
+      pieces: on
+        ? activeLook.pieces.filter((p) => p.pieceId !== piece.id)
+        : [...activeLook.pieces, { pieceId: piece.id, role: null }],
+    });
+  };
+  const addProposal = (look: StylistLook, p: StylistProposalInput) =>
+    patch(look, { proposals: [...look.proposals.map(asInput), p] });
+  const toggleWish = (wish: StylistBench['wishlist'][number]) => {
+    if (!activeLook) return;
+    const on = activeLook.proposals.some((p) => p.wishlistItemId === wish.id);
+    if (on) {
+      patch(activeLook, {
+        proposals: activeLook.proposals.filter((p) => p.wishlistItemId !== wish.id).map(asInput),
+      });
+      return;
+    }
+    addProposal(activeLook, {
+      name: wish.label,
+      category: LEGACY_CATEGORY.catch('Other').parse(wish.category),
+      color: wish.color ?? '',
+      brand: wish.brand ?? '',
+      retailerHint: '',
+      pricePoint: wish.price ?? '',
+      role: null,
+      wishlistItemId: wish.id,
+      ...(wish.url ? { url: wish.url } : {}),
+    });
+  };
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="grid gap-4 lg:grid-cols-3">
+        {data.looks.map((look, i) => (
+          <LookColumn
+            key={look.id}
+            look={look}
+            index={i}
+            active={i === active}
+            open={open}
+            piecesById={piecesById}
+            onActivate={() => setActive(i)}
+            onPatch={(input) => patch(look, input)}
+            onDraw={() => draw.mutate({ params: { id: look.id } })}
+            drawing={draw.isPending && draw.variables?.params.id === look.id}
+          />
+        ))}
+      </div>
+
+      {open ? (
+        <>
+          <fieldset className="flex flex-wrap items-center gap-2">
+            <legend className="sr-only">{b.addTo}</legend>
+            <span aria-hidden className="type-eyebrow text-accent-warm">
+              {b.addTo}
+            </span>
+            {data.looks.map((look, i) => (
+              <Pill key={look.id} selected={i === active} onClick={() => setActive(i)}>
+                {look.name || b.look(i + 1)}
+              </Pill>
+            ))}
+          </fieldset>
+
+          <section aria-label={b.pieces} className="flex flex-col gap-2">
+            <h2 className="type-eyebrow text-accent-warm">{b.pieces}</h2>
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
+              {data.pieces.map((p) => {
+                const on = Boolean(activeLook?.pieces.some((r) => r.pieceId === p.id));
+                return (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      aria-label={b.add(p.label, active + 1)}
+                      onClick={() => togglePiece(p)}
+                      className={`flex w-full flex-col overflow-hidden rounded-tile border-[0.5px] text-left ${
+                        on
+                          ? 'border-selected-line bg-selected'
+                          : 'border-rule-mid bg-surface-raised'
+                      }`}
+                    >
+                      <span className="block aspect-[4/5] w-full bg-surface-sunk">
+                        {p.image ? (
+                          // biome-ignore lint/performance/noImgElement: a short-lived signed URL
+                          <img
+                            src={p.image}
+                            alt=""
+                            loading="lazy"
+                            className="size-full object-cover"
+                          />
+                        ) : null}
+                      </span>
+                      <span className="px-2 py-1.5 font-sans">
+                        <span className="block truncate text-sm text-ink">{p.label}</span>
+                        <span className="block truncate text-xs text-ink-muted">
+                          {copy.styling.style.worn(p.wears, null)}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          {data.wishlist.length ? (
+            <section aria-label={b.wishlist} className="flex flex-col gap-2">
+              <h2 className="type-eyebrow text-accent-warm">{b.wishlist}</h2>
+              <ul className="flex flex-wrap gap-2">
+                {data.wishlist.map((w) => (
+                  <li key={w.id}>
+                    <Pill
+                      selected={Boolean(
+                        activeLook?.proposals.some((p) => p.wishlistItemId === w.id),
+                      )}
+                      onClick={() => toggleWish(w)}
+                    >
+                      {[w.brand, w.label].filter(Boolean).join(' ')}
+                    </Pill>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <FindForm onAdd={(p) => activeLook && addProposal(activeLook, p)} />
+            <ShopSearch
+              setId={data.set.id}
+              onAdd={(p) => activeLook && addProposal(activeLook, p)}
+            />
+          </div>
+
+          <div>
+            <Button variant="quiet" onClick={() => setAbandoning(true)}>
+              {b.abandon}
+            </Button>
+          </div>
+          <AlertDialog
+            open={abandoning}
+            title={b.abandonTitle}
+            message={b.abandonMessage}
+            onDismiss={() => setAbandoning(false)}
+            actions={[
+              {
+                label: b.abandonConfirm,
+                variant: 'danger',
+                onClick: () => {
+                  setAbandoning(false);
+                  abandon.mutate({ params: { setId: data.set.id } });
+                },
+              },
+              { label: b.keep, variant: 'outline', onClick: () => setAbandoning(false) },
+            ]}
+          />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function LookColumn({
+  look,
+  index,
+  active,
+  open,
+  piecesById,
+  onActivate,
+  onPatch,
+  onDraw,
+  drawing,
+}: {
+  look: StylistLook;
+  index: number;
+  active: boolean;
+  open: boolean;
+  piecesById: Map<string, Piece>;
+  onActivate: () => void;
+  onPatch: (input: Patch) => void;
+  onDraw: () => void;
+  drawing: boolean;
+}) {
+  const [name, setName] = useState(look.name);
+  const [note, setNote] = useState(look.note ?? '');
+  const [tags, setTags] = useState(look.tags.join(', '));
+  const label = b.look(index + 1);
+  const empty = look.pieces.length + look.proposals.length === 0;
+  const pending = look.frame.status === 'pending';
+  const drawn = Boolean(look.frame.image) && !look.frame.stale;
+  // One of each (a second pair of shoes, a second bag): flagged, never fixed for her.
+  const slots = [
+    ...look.pieces.map((p) => {
+      const piece = piecesById.get(p.pieceId);
+      return slotOf({ name: piece?.label ?? '', category: piece?.category });
+    }),
+    ...look.proposals.map((p) => slotOf({ name: p.name, category: p.category })),
+  ];
+  const twice = SINGLE_SLOTS.filter((slot) => slots.filter((x) => x === slot).length > 1);
+
+  return (
+    <section
+      aria-label={label}
+      className={`flex min-w-0 flex-col gap-3 rounded-tile border-[0.5px] p-3 ${
+        active ? 'border-selected-line bg-selected' : 'border-rule-mid bg-surface-raised'
+      }`}
+    >
+      <button
+        type="button"
+        onClick={onActivate}
+        aria-pressed={active}
+        className="type-eyebrow flex min-h-11 items-center text-left text-accent-warm"
+      >
+        {label}
+      </button>
+
+      <div className="relative aspect-[4/5] overflow-hidden rounded-[8px] bg-surface-sunk">
+        {look.frame.image ? (
+          // biome-ignore lint/performance/noImgElement: a short-lived signed URL
+          <img
+            src={look.frame.image}
+            alt={look.name || label}
+            className={`size-full object-cover ${look.frame.stale || pending ? 'opacity-50' : ''}`}
+          />
+        ) : null}
+        {look.frame.stale ? (
+          <span className="absolute top-2 left-2 rounded-pill bg-surface-raised px-2 py-0.5 font-sans text-xs text-ink">
+            {b.stale}
+          </span>
+        ) : null}
+      </div>
+      {look.frame.status === 'failed' && !pending ? (
+        <p className="font-sans text-sm text-danger">{b.drawFailed}</p>
+      ) : null}
+      {open ? (
+        <Button
+          variant="outline"
+          disabled={empty || pending || drawn}
+          loading={drawing || pending}
+          loadingLabel={b.drawing}
+          onClick={onDraw}
+        >
+          {look.frame.image ? b.redraw : b.draw}
+        </Button>
+      ) : null}
+
+      <Field
+        label={b.name}
+        value={name}
+        maxLength={NAME_MAX}
+        disabled={!open}
+        hint={b.nameLeft(NAME_MAX - name.length)}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={() => name.trim() !== look.name && onPatch({ name })}
+      />
+      <Field
+        label={b.note}
+        value={note}
+        maxLength={2000}
+        disabled={!open}
+        onChange={(e) => setNote(e.target.value)}
+        onBlur={() => note.trim() !== (look.note ?? '') && onPatch({ note: note || null })}
+      />
+
+      <div className="flex flex-col gap-1.5">
+        <h3 className="font-sans text-xs text-ink-muted">{b.rack}</h3>
+        {empty ? <p className="font-sans text-sm text-ink-muted">{b.emptyRack}</p> : null}
+        <ul className="flex flex-col gap-1.5">
+          {look.pieces.map((r) => {
+            const piece = piecesById.get(r.pieceId);
+            const name = piece?.label ?? '';
+            return (
+              <li
+                key={r.pieceId}
+                className="flex items-center gap-2 rounded-[8px] border-[0.5px] border-rule-mid bg-surface-raised p-1.5"
+              >
+                <Thumb src={piece?.image ?? null} />
+                <span className="min-w-0 flex-1 truncate font-sans text-sm text-ink">{name}</span>
+                <select
+                  aria-label={b.role(name)}
+                  disabled={!open}
+                  value={r.role ?? ''}
+                  onChange={(e) =>
+                    onPatch({
+                      pieces: look.pieces.map((x) =>
+                        x.pieceId === r.pieceId
+                          ? {
+                              ...x,
+                              role: (e.target.value || null) as StylistRackPiece['role'],
+                            }
+                          : x,
+                      ),
+                    })
+                  }
+                  className="min-h-11 rounded-[6px] border-[0.5px] border-rule-mid bg-surface-raised px-1 font-sans text-xs text-ink"
+                >
+                  <option value="">{b.noRole}</option>
+                  {ROLES.map((role) => (
+                    <option key={role} value={role}>
+                      {b.roles[role]}
+                    </option>
+                  ))}
+                </select>
+                {open ? (
+                  <Button
+                    variant="quiet"
+                    aria-label={b.remove(name)}
+                    onClick={() =>
+                      onPatch({ pieces: look.pieces.filter((x) => x.pieceId !== r.pieceId) })
+                    }
+                  >
+                    ×
+                  </Button>
+                ) : null}
+              </li>
+            );
+          })}
+          {look.proposals.map((p) => (
+            <li
+              key={p.key}
+              className="flex items-center gap-2 rounded-[8px] border-[0.5px] border-dashed border-selected-line bg-surface-raised p-1.5"
+            >
+              <Thumb src={p.picture ?? null} />
+              <span className="min-w-0 flex-1 font-sans text-sm">
+                <span className="block truncate text-ink">{p.name}</span>
+                <span className="block truncate text-xs text-ink-muted">
+                  {[p.brand, p.pricePoint, b.toFind].filter(Boolean).join(' · ')}
+                </span>
+              </span>
+              {open ? (
+                <Button
+                  variant="quiet"
+                  aria-label={b.remove(p.name)}
+                  onClick={() =>
+                    onPatch({
+                      proposals: look.proposals.filter((x) => x.key !== p.key).map(asInput),
+                    })
+                  }
+                >
+                  ×
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        {twice.map((slot) => (
+          <p key={slot} className="font-sans text-sm text-danger">
+            {b.twice(slot)}
+          </p>
+        ))}
+      </div>
+
+      <Field
+        label={b.tags}
+        value={tags}
+        disabled={!open}
+        hint={b.tagsHint}
+        onChange={(e) => setTags(e.target.value)}
+        onBlur={() => {
+          const next = [
+            ...new Set(
+              tags
+                .split(',')
+                .map((t) => t.trim())
+                .filter(Boolean),
+            ),
+          ].slice(0, 2);
+          if (next.join(',') !== look.tags.join(',')) onPatch({ tags: next });
+          setTags(next.join(', '));
+        }}
+      />
+      <fieldset className="flex flex-wrap gap-1.5">
+        <legend className="sr-only">{b.seasons}</legend>
+        {SEASONS.map((season) => {
+          const on = look.seasons.includes(season);
+          return (
+            <Pill
+              key={season}
+              size="sm"
+              selected={on}
+              disabled={!open}
+              onClick={() =>
+                onPatch({
+                  seasons: on
+                    ? look.seasons.filter((x) => x !== season)
+                    : [...look.seasons, season],
+                })
+              }
+            >
+              {filters.seasons[season]}
+            </Pill>
+          );
+        })}
+      </fieldset>
+    </section>
+  );
+}
+
+// A piece Robes would propose by name: what to look for, never a product.
+function FindForm({ onAdd }: { onAdd: (p: StylistProposalInput) => void }) {
+  const f = b.find;
+  const [form, setForm] = useState({ name: '', category: 'Tops', color: '', brand: '', price: '' });
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
+    setForm((x) => ({ ...x, [k]: e.target.value }));
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!form.name.trim()) return;
+    onAdd({
+      name: form.name.trim(),
+      category: LEGACY_CATEGORY.catch('Other').parse(form.category),
+      color: form.color.trim(),
+      brand: form.brand.trim(),
+      retailerHint: '',
+      pricePoint: form.price.trim(),
+      role: null,
+      wishlistItemId: null,
+    });
+    setForm((x) => ({ ...x, name: '', color: '', brand: '', price: '' }));
+  };
+  return (
+    <section aria-label={f.title} className="flex flex-col gap-2">
+      <h2 className="type-eyebrow text-accent-warm">{f.title}</h2>
+      <form onSubmit={submit} className="grid grid-cols-2 gap-2">
+        <Field label={f.name} value={form.name} maxLength={120} onChange={set('name')} required />
+        <label className="flex flex-col gap-2 font-sans text-xs font-medium uppercase tracking-[0.18em] text-ink-muted">
+          {f.category}
+          <select
+            value={form.category}
+            onChange={set('category')}
+            className="min-h-12 rounded-[8px] border-[0.5px] border-rule-mid bg-surface-raised px-2 text-sm font-normal tracking-normal normal-case text-ink"
+          >
+            {LEGACY_CATEGORY.options.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Field label={f.colour} value={form.color} maxLength={40} onChange={set('color')} />
+        <Field label={f.brand} value={form.brand} maxLength={60} onChange={set('brand')} />
+        <Field label={f.price} value={form.price} maxLength={20} onChange={set('price')} />
+        <div className="flex items-end">
+          <Button type="submit" variant="outline">
+            {f.add}
+          </Button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+// The Shop as her own search runs (her market, level and brands): a result is added as Robes'
+// Shop pieces are, with its page and picture.
+function ShopSearch({ setId, onAdd }: { setId: string; onAdd: (p: StylistProposalInput) => void }) {
+  const sh = b.shop;
+  const [text, setText] = useState('');
+  const [q, setQ] = useState('');
+  const results = useApi(
+    'stylist.sets.shop',
+    { params: { setId }, input: { q } },
+    { enabled: q.length >= 2, retry: false, staleTime: 60_000 },
+  );
+  return (
+    <section aria-label={sh.title} className="flex flex-col gap-2">
+      <h2 className="type-eyebrow text-accent-warm">{sh.title}</h2>
+      <form
+        className="flex items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setQ(text.trim());
+        }}
+      >
+        <Field
+          label={sh.search}
+          type="search"
+          value={text}
+          maxLength={120}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <Button type="submit" variant="outline" loading={results.isFetching}>
+          {sh.go}
+        </Button>
+      </form>
+      {results.error ? (
+        <p className="font-sans text-sm text-danger">
+          {results.error.code === 'disabled' ? sh.off : sh.failed}
+        </p>
+      ) : results.data && results.data.items.length === 0 ? (
+        <p className="font-sans text-sm text-ink-muted">{sh.none}</p>
+      ) : null}
+      <ul className="flex flex-col gap-1.5">
+        {results.data?.items.map((item) => (
+          <li
+            key={item.id}
+            className="flex items-center gap-2 rounded-[8px] border-[0.5px] border-rule-mid bg-surface-raised p-1.5"
+          >
+            <Thumb src={item.image} />
+            <span className="min-w-0 flex-1 font-sans text-sm">
+              <span className="block truncate text-ink">{item.name}</span>
+              <span className="block truncate text-xs text-ink-muted">
+                {[item.brand, `${item.price} ${item.currency}`, item.retailer]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </span>
+            <Button
+              variant="outline"
+              aria-label={sh.add(item.name)}
+              onClick={() =>
+                onAdd({
+                  name: item.name.slice(0, 120),
+                  category: item.category,
+                  color: '',
+                  brand: (item.brand ?? '').slice(0, 60),
+                  retailerHint: item.retailer.slice(0, 60),
+                  pricePoint: `${Math.round(item.price)} ${item.currency}`,
+                  role: null,
+                  wishlistItemId: null,
+                  url: item.url,
+                  ...(item.image ? { picture: item.image } : {}),
+                })
+              }
+            >
+              +
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

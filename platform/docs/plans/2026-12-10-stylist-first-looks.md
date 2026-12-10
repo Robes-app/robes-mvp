@@ -286,7 +286,7 @@ Ops numbers: time from claim to sent, Liberty's minutes per set, frames drawn pe
 | 2 | ☑ Shared proposal builder in `@robes/core/looks` (S4), seeds and style-piece moved onto it | unit: byte-identical proposals for existing callers |
 | 3 | ☑ The drawing: `look_render` target `stylist` (reuses `drawSuggestedFrame`, shared `frameRack`), claim · job · release on `repos.stylist`, `stylistFrames` for the worker, `stylist.frame.image` ledger feature, her `ai_processing` yes | handler tests with the fake provider: twin vs Robes model, consent off, superseded, failure |
 | 4 | ☑ Staff routes (§6, `auth: 'stylist'`: admins and stylists) + contracts (`contracts/src/stylist.ts`); the style read is `repos.stylist.style` (her diary and passed suggestions included), the bench `repos.stylist.bench` | route tests: 403s, audit rows, rate limits; style read returns only her rows |
-| 5 | List, style panel and workbench UI (`/admin/styling`) | Playwright: claim → read her style → build three → draw (fake) → send |
+| 5 | ☑ List, style panel and workbench UI (`/admin/styling`; a stylist's /admin shows Styling alone, every other admin page still `requireAdmin`) | Playwright: claim → read her style → build three → draw (fake) → send |
 | 6 | Send (`mintSet` `source` option, frames moved, tags), `'stylist'` in `ROBES_SOURCES` | e2e: member sees three signed suggestions; Save files proposals to the wishlist once; frame stale after an edit |
 | 7 | "Draft with Robes" (`key_piece` in workbench mode): admin tooling, for when volume needs it | handler test: writes rows, never `looks` |
 | 8 | Flag on for Liberty, analytics events, admin readout (5.6) | |

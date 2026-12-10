@@ -57,3 +57,19 @@ export const requireAdmin = cache(async (): Promise<{ admin: UserId; ip: string 
   if (!id || !(await repos.admin.isAdmin(id))) notFound();
   return { admin: id, ip: clientIpFrom(await headers()) };
 });
+
+// The styling workbench (plan 2026-12-10-stylist-first-looks): admins and stylists. Anyone else
+// gets the same plain 404 as the rest of /admin.
+export const requireStylist = cache(async (): Promise<{ admin: UserId; ip: string }> => {
+  const id = await currentUserId();
+  if (!id || !(await repos.admin.isStylist(id))) notFound();
+  return { admin: id, ip: clientIpFrom(await headers()) };
+});
+
+// Who is in /admin: an admin sees every page, a stylist the workbench alone. Each admin page
+// still calls requireAdmin itself, so this only decides who passes the area's door and its nav.
+export const requireStaff = cache(async (): Promise<{ isAdmin: boolean }> => {
+  await requireStylist();
+  const id = await currentUserId();
+  return { isAdmin: Boolean(id && (await repos.admin.isAdmin(id))) };
+});
