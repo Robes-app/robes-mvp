@@ -67,6 +67,16 @@ export const RENDER_TRIALS: readonly RenderTrial[] = [
     figure: 'an average frame, a very full bust, a clearly defined waist.',
   },
   {
+    id: 'belted-trench',
+    why: 'Liberty, 9 Dec: "trenches now coming up without belts", twice under v18. The coat done up with its own belt tied at the waist.',
+    gender: 'woman',
+    pieces: [
+      piece('Chartreuse trench coat', 'Outerwear', { shape: ['Belted', 'Longline', 'Relaxed'] }),
+      piece('Black wedge ankle boots', 'Shoes'),
+    ],
+    figure: 'an average frame, a full bust.',
+  },
+  {
     id: 'coat-open-note',
     why: 'Her note says open with nothing under it: v18 still draws it done up.',
     gender: 'woman',

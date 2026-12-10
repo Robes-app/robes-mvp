@@ -17,6 +17,7 @@ describe('render trials — the prompts they send', () => {
   it('draw every open layer with nothing under it done up, and never ask for bare skin there', () => {
     for (const id of [
       'coat-no-top',
+      'belted-trench',
       'jacket-alone',
       'jacket-trainers',
       'coat-open-note',
@@ -35,5 +36,10 @@ describe('render trials — the prompts they send', () => {
       expect(p, id).not.toMatch(/^FASTENED: /m);
     }
     expect(byId('coat-over-top')).toContain('her bare skin shows');
+  });
+
+  it('keep a coat’s own belt on every look of two pieces or more (one piece has no such list)', () => {
+    for (const t of RENDER_TRIALS.filter((x) => x.pieces.length > 1))
+      expect(trialPrompt(t), t.id).toContain('a trench coat’s own belt');
   });
 });
