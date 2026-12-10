@@ -630,9 +630,10 @@ test('a length saves on the tap, and Rename offers the name it now reads', async
     'GET /wardrobe/items': { items: [], nextCursor: null },
   });
   await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  // An older piece named "midi": its Length row asks about the name's guess (Annie, 10 Dec 2026).
   await fireEvent.press(
     await screen.findByRole('button', {
-      name: `${wardrobe.piece.rows.length}: ${wardrobe.piece.add}`,
+      name: `${wardrobe.piece.rows.length}: ${wardrobe.length.ask('midi')}. ${wardrobe.length.check}`,
     }),
   );
   // Not set, then the skirt's five lengths.

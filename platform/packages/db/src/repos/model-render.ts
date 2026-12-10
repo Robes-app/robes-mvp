@@ -43,6 +43,8 @@ export function modelRenderRepo(db: Db) {
           'w.categoryL2',
           'w.categoryL3',
           sql<unknown>`w.item_dna -> 'length_hers'`.as('length'),
+          // When it was added: a name's length is trusted only from the 9 Dec read (pieceLength).
+          'w.createdAt',
         ])
         .where('lp.userId', '=', userId)
         .where('lp.lookId', '=', lookId)
