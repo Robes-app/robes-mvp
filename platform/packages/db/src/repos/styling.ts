@@ -84,6 +84,8 @@ export function stylingRepo(db: Db) {
           // Where its hem falls, as she set it (plan 2026-12-08-piece-length).
           'w.categoryL3',
           sql<unknown>`w.item_dna -> 'length_hers'`.as('length'),
+          // When it was added: a name's length is trusted only from the 9 Dec read (pieceLength).
+          'w.createdAt',
         ])
         .where('w.userId', '=', userId)
         .where('w.deletedAt', 'is', null)

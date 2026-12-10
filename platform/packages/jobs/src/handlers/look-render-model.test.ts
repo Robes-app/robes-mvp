@@ -237,27 +237,37 @@ describe('look_render on her model', () => {
     }
   });
 
-  // Jenny, 7 Dec 2026: a hanger shot read "cropped" (avatar v16 takes the read's words off). From
-  // 10 Dec the name's own length is drawn as a fact until she renames it or sets hers (Annie:
-  // her midi skirt was drawn shorter with every piece she added).
-  it('takes the read’s shape words off her own photo’s piece and draws the length its name says', async () => {
+  // Jenny, 7 Dec 2026: a hanger shot read "cropped" and drawn so (avatar v16 takes the read's words
+  // off). A name's length is drawn as a fact only from the 9 Dec read on (Annie, 10 Dec: before it
+  // Robes guessed lengths from hanger photos); an older one is left to the photograph.
+  const jacket = {
+    id: 'piece-jacket',
+    label: 'Black cropped velvet jacket',
+    category: 'Outerwear',
+    color: 'Black',
+    brand: null,
+    imageAssetId: ASSET,
+    assetStatus: 'ready',
+    shape: ['Cropped', 'Tailored'],
+  };
+
+  it('takes an older read’s length words off a piece drawn from her own photo of it', async () => {
     const { run, generateImage } = setup({
-      pieces: [
-        {
-          id: 'piece-jacket',
-          label: 'Black cropped velvet jacket',
-          category: 'Outerwear',
-          color: 'Black',
-          brand: null,
-          imageAssetId: ASSET,
-          assetStatus: 'ready',
-          shape: ['Cropped', 'Tailored'],
-        },
-      ],
+      pieces: [{ ...jacket, createdAt: new Date('2026-12-07T16:29:48Z') }],
     });
     await expect(run()).resolves.toEqual({ status: 'succeeded' });
     const prompt = generateImage.mock.calls[0]?.[0]?.prompt ?? '';
     expect(prompt).toContain('- IMAGE 2: the Black velvet jacket');
+    expect(prompt).toContain('Its shape: Tailored.');
+    expect(prompt).not.toMatch(/cropped/i);
+  });
+
+  it('draws the length a newer read’s name says, as a fact', async () => {
+    const { run, generateImage } = setup({
+      pieces: [{ ...jacket, createdAt: new Date('2026-12-10T09:00:00Z') }],
+    });
+    await expect(run()).resolves.toEqual({ status: 'succeeded' });
+    const prompt = generateImage.mock.calls[0]?.[0]?.prompt ?? '';
     expect(prompt).toContain('Its shape: Tailored.');
     expect(prompt).toContain(
       'Its length, as she set it: cropped, the hem above the natural waist.',

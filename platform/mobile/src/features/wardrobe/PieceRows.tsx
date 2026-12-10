@@ -2,7 +2,12 @@ import type { PieceValues, Season } from '@robes/contracts';
 import { filters as filterCopy, wardrobe } from '@robes/copy';
 import { pattern, shade } from '@robes/core/colour';
 import { material } from '@robes/core/material';
-import { lengthChoicesOf, type PieceLength, suggestPieceName } from '@robes/core/wardrobe';
+import {
+  lengthChoicesOf,
+  lengthToConfirm,
+  type PieceLength,
+  suggestPieceName,
+} from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/native';
 import { Eyebrow, fonts, maxFontSizeMultiplier, Text, useColor } from '@robes/ui-native';
 import type { ReactNode } from 'react';
@@ -162,6 +167,8 @@ export type RecordValues = PieceValues & {
   detail?: string | null;
   // An owned piece's length, as she set it; absent where the record has none to show.
   length?: PieceLength | null;
+  // When it was added: an older name's length is a guess the Length row asks about (lengthToConfirm).
+  createdAt?: string;
 };
 
 // The page's tabs (PRD rev 3 §7.3): which of the record's rows show.
@@ -215,6 +222,8 @@ export function RecordRows({
   const extras = extraShades.map((x) => x.name).join(' · ');
   const print = pattern(values.print);
   const v = (value: string | null | undefined) => (reading ? wardrobe.add.review.reading : value);
+  // "Is this midi?": an older name's length, until she sets her own (Annie, 10 Dec 2026).
+  const lengthAsk = values.length !== undefined && !wish ? lengthToConfirm(values) : null;
   const open = (field: PieceField) => (reading ? undefined : () => onField(field));
   const brandRow = wish ? (
     // A wish keeps its brand and adds the shop it's from (Annie, 9 Nov; canvas 3b draws Shop).
@@ -319,7 +328,14 @@ export function RecordRows({
         {values.length !== undefined && !wish && lengthChoicesOf(values).length ? (
           <PieceRow
             label={copy.rows.length}
-            value={v(values.length ? wardrobe.length.choices[values.length] : null)}
+            value={v(
+              lengthAsk
+                ? wardrobe.length.ask(wardrobe.length.asked[lengthAsk])
+                : values.length
+                  ? wardrobe.length.choices[values.length]
+                  : null,
+            )}
+            check={lengthAsk && !reading ? wardrobe.length.check : undefined}
             onPress={open('length')}
           />
         ) : null}

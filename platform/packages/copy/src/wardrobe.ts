@@ -188,6 +188,25 @@ export const wardrobe = {
       short: 'Short',
       capri: 'Capri',
     },
+    // A length an older name guessed from a hanger photo, asked about on the piece's Length row
+    // until she sets one (Annie, 10 Dec 2026): "Is this midi?", with the rose Check mark.
+    ask: (length: string): string => `Is this ${length}?`,
+    asked: {
+      cropped: 'cropped',
+      waist: 'waist length',
+      hip: 'hip length',
+      longline: 'longline',
+      thigh: 'thigh length',
+      knee: 'knee length',
+      midi: 'midi',
+      ankle: 'ankle length',
+      floor: 'floor length',
+      mini: 'mini',
+      full: 'full length',
+      short: 'short',
+      capri: 'capri',
+    },
+    check: 'Robes guessed this length from the photo. Check it.',
     // Offered when the name says another length; never applied without her tap.
     renameOffer: (name: string): string => `Rename it ${name}?`,
     rename: 'Rename',
