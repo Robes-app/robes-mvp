@@ -24,3 +24,27 @@ export class HeroRackFull extends Error {
     super('hero_rack_full');
   }
 }
+
+// Stylist first looks (plan 2026-12-10): the account has a set open with another stylist, or has
+// had its set already (a set lands once, S9); a set or look that isn't open can't be changed.
+export class StylistSetTaken extends Error {
+  constructor(readonly claimedBy: string | null) {
+    super('stylist_set_taken');
+  }
+}
+export class StylistSetSent extends Error {
+  constructor() {
+    super('stylist_set_sent');
+  }
+}
+export class StylistSetClosed extends Error {
+  constructor() {
+    super('stylist_set_closed');
+  }
+}
+// A rack may hold only the account's own pieces, as they stand (not deleted).
+export class NotHerPiece extends Error {
+  constructor(readonly pieceIds: readonly string[]) {
+    super('not_her_piece');
+  }
+}

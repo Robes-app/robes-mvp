@@ -566,6 +566,36 @@ export interface StyleProfiles {
   userOverrides: Generated<Json>;
 }
 
+export interface StylistLooks {
+  createdAt: Generated<Timestamp>;
+  frameAssetId: string | null;
+  frameKey: string | null;
+  id: Generated<string>;
+  name: Generated<string>;
+  note: string | null;
+  pieces: Generated<Json>;
+  position: number;
+  proposals: Generated<Json>;
+  renderJobId: string | null;
+  renderStatus: string | null;
+  seasons: Generated<string[]>;
+  setId: string;
+  tags: Generated<string[]>;
+  updatedAt: Generated<Timestamp>;
+  userId: string;
+}
+
+export interface StylistSets {
+  claimedBy: string | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  sentAt: Timestamp | null;
+  sentSetId: string | null;
+  status: Generated<string>;
+  updatedAt: Generated<Timestamp>;
+  userId: string;
+}
+
 export interface TagLooks {
   createdAt: Generated<Timestamp>;
   lookId: string;
@@ -825,6 +855,8 @@ export interface DB {
   styleBriefLines: StyleBriefLines;
   styleMemory: StyleMemory;
   styleProfiles: StyleProfiles;
+  stylistLooks: StylistLooks;
+  stylistSets: StylistSets;
   tagLooks: TagLooks;
   tagPieces: TagPieces;
   tags: Tags;

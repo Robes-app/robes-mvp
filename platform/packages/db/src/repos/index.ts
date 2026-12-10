@@ -33,6 +33,7 @@ import { publicSharesRepo, sharesRepo } from './shares';
 import { styleBriefRepo, styleDnaRepo, styleMemoryRepo } from './style-dna';
 import { styleAnalysisRepo, styleProfileRepo } from './style-profile';
 import { stylingRepo } from './styling';
+import { stylistRepo } from './stylist';
 import { suggestedLooksRepo } from './suggested';
 import { tagsRepo } from './tags';
 import { tripsRepo } from './trips';
@@ -85,6 +86,8 @@ export function createRepositories(db: Db) {
     // Her Style DNA, the brief in her words and the memory (legacy Settings + style memory).
     styleDna: styleDnaRepo(db),
     styleMemory: styleMemoryRepo(db),
+    // Stylist first looks: staff-only; every method re-checks the actor's role and audits.
+    stylist: stylistRepo(db),
     // Her tag list, shared by her looks and pieces (tags cleanup, 26 Nov).
     tags: tagsRepo(db),
     usage: usageRepo(db),
@@ -189,6 +192,14 @@ export {
   type TastePatch,
 } from './style-dna';
 export type { StyleOverrides } from './style-profile';
+export {
+  STYLIST_SET_SIZE,
+  type StylistLook,
+  type StylistLookPatch,
+  type StylistRackPiece,
+  type StylistSet,
+  type StylistSetWithLooks,
+} from './stylist';
 export type { SuggestedSpec } from './suggested';
 export type { TripLookToPin } from './trips';
 export type { ListPiecesQuery, PieceFields, ReadPieceRow } from './wardrobe';
