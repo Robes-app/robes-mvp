@@ -242,6 +242,7 @@ async function createWorkerContext(): Promise<WorkerContext> {
             frames: system.frames,
             model: system.modelRender,
             suggested: system.suggested,
+            stylist: system.stylistFrames,
             ledger,
             ...(onGenerated ? { onGenerated } : {}),
           },

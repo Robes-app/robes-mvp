@@ -33,7 +33,7 @@ import { publicSharesRepo, sharesRepo } from './shares';
 import { styleBriefRepo, styleDnaRepo, styleMemoryRepo } from './style-dna';
 import { styleAnalysisRepo, styleProfileRepo } from './style-profile';
 import { stylingRepo } from './styling';
-import { stylistRepo } from './stylist';
+import { stylistFramesRepo, stylistRepo } from './stylist';
 import { suggestedLooksRepo } from './suggested';
 import { tagsRepo } from './tags';
 import { tripsRepo } from './trips';
@@ -128,6 +128,8 @@ export function createSystemRepositories(db: Db) {
     frames: framesRepo(db),
     styling: stylingRepo(db),
     suggested: suggestedLooksRepo(db),
+    // A stylist's look drawn on her (look_render, target 'stylist'; plan 2026-12-10).
+    stylistFrames: stylistFramesRepo(db),
     // The look prompt's narrow door into her brief and memory (owned by the style memory): a rule
     // she says waits as a Robes-noticed line; each ask is a memory entry.
     lookPrompt: {
@@ -194,11 +196,13 @@ export {
 export type { StyleOverrides } from './style-profile';
 export {
   STYLIST_SET_SIZE,
+  type StylistFrameClaim,
   type StylistLook,
   type StylistLookPatch,
   type StylistRackPiece,
   type StylistSet,
   type StylistSetWithLooks,
+  stylistFrameKey,
 } from './stylist';
 export type { SuggestedSpec } from './suggested';
 export type { TripLookToPin } from './trips';

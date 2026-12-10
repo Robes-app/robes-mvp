@@ -1,17 +1,21 @@
 import { isIP } from 'node:net';
+import { frameKey } from '@robes/core/looks';
 import type { Season } from '@robes/core/taxonomy';
-import type { Selectable } from 'kysely';
+import { type Selectable, sql } from 'kysely';
 import type { Db } from '../client';
 import type { StylistLooks, StylistSets } from '../database.types';
 import {
   NotAdmin,
   NotHerPiece,
+  StylistLookEmpty,
   StylistSetClosed,
   StylistSetSent,
   StylistSetTaken,
 } from '../errors';
+import type { UserId } from '../ids';
 import type { AdminActor } from './admin-reads';
 import type { LookRole } from './looks';
+import { RACK_PIECE_COLUMNS } from './suggested';
 
 // Stylist first looks (plan 2026-12-10-stylist-first-looks): Liberty claims an account, builds its
 // three looks here and, later, sends them as suggestions. These rows are never her looks (S1).
@@ -24,6 +28,8 @@ import type { LookRole } from './looks';
 const STYLING_ROLES = new Set(['admin', 'stylist']);
 // A set holds three looks (positions 0, 1, 2), made empty with the claim.
 export const STYLIST_SET_SIZE = 3;
+// A drawing asked for longer ago than this is taken to have died; the look can be drawn again.
+const FRAME_CLAIM_MINUTES = 10;
 
 export type StylistSet = Selectable<StylistSets>;
 export type StylistLook = Selectable<StylistLooks>;
@@ -46,6 +52,37 @@ export interface StylistLookPatch {
   tags?: readonly string[];
   seasons?: readonly Season[];
 }
+
+// A look's rack as stored (pieces and proposals are jsonb arrays the repo and contract wrote).
+function rackOf(look: Pick<StylistLook, 'pieces' | 'proposals'>) {
+  const pieces = (Array.isArray(look.pieces) ? look.pieces : []) as unknown as StylistRackPiece[];
+  const proposals = (Array.isArray(look.proposals) ? look.proposals : []) as unknown as {
+    key?: string;
+    name: string;
+    brand?: string | null;
+  }[];
+  return { pieces, proposals };
+}
+
+// The key of the rack a drawing shows, as a sent look will compute it (`frameKey`).
+export function stylistFrameKey(look: Pick<StylistLook, 'pieces' | 'proposals'>): string {
+  const { pieces, proposals } = rackOf(look);
+  return frameKey(
+    pieces.map((p) => p.pieceId),
+    proposals,
+    {},
+  );
+}
+
+export type StylistFrameClaim =
+  | { claimed: true; userId: string; frameKey: string }
+  | {
+      claimed: false;
+      userId: string;
+      frameKey: string;
+      status: 'pending' | 'ready';
+      jobId: string | null;
+    };
 
 export function stylistRepo(db: Db) {
   async function authorise(actor: AdminActor): Promise<void> {
@@ -239,6 +276,116 @@ export function stylistRepo(db: Db) {
       return row;
     },
 
+    // Asks for a drawing of a look's rack as it stands now (plan 2026-12-10, PR 3). Claimed: the
+    // caller starts the job (`frameJob` once it is queued, `releaseFrame` if it can't be). Not
+    // claimed: that rack is drawn already, or drawing (its job, once recorded). Null when there's
+    // no look; StylistSetClosed once its set is sent or stood down; StylistLookEmpty with nothing
+    // on the rack to draw.
+    async claimFrame(actor: AdminActor, lookId: string): Promise<StylistFrameClaim | null> {
+      await authorise(actor);
+      const look = await db
+        .selectFrom('stylistLooks as l')
+        .innerJoin('stylistSets as s', (j) =>
+          j.onRef('s.id', '=', 'l.setId').onRef('s.userId', '=', 'l.userId'),
+        )
+        .select([
+          'l.id',
+          'l.userId',
+          'l.pieces',
+          'l.proposals',
+          'l.frameKey',
+          'l.frameAssetId',
+          'l.renderJobId',
+          's.status',
+        ])
+        .where('l.id', '=', lookId)
+        .executeTakeFirst();
+      if (!look) return null;
+      if (look.status !== 'open') throw new StylistSetClosed();
+      const { pieces, proposals } = rackOf(look);
+      if (pieces.length + proposals.length === 0) throw new StylistLookEmpty();
+      const key = stylistFrameKey(look);
+      if (look.frameAssetId && look.frameKey === key) {
+        return {
+          claimed: false,
+          userId: look.userId,
+          frameKey: key,
+          status: 'ready',
+          jobId: look.renderJobId,
+        };
+      }
+      const renderKey = `frame:${key}`;
+      const claimed = await db
+        .updateTable('stylistLooks')
+        .set({
+          renderKey,
+          renderStatus: 'pending',
+          renderJobId: null,
+          renderClaimedAt: sql`now()`,
+        })
+        .where('id', '=', lookId)
+        .where('userId', '=', look.userId)
+        .where((eb) =>
+          eb.or([
+            eb('renderKey', 'is', null),
+            eb('renderKey', '<>', renderKey),
+            eb('renderStatus', 'is distinct from', 'pending'),
+            eb(
+              'renderClaimedAt',
+              '<',
+              sql<Date>`now() - make_interval(mins => ${FRAME_CLAIM_MINUTES})`,
+            ),
+          ]),
+        )
+        .returning('id')
+        .executeTakeFirst();
+      if (!claimed) {
+        const now = await db
+          .selectFrom('stylistLooks')
+          .select('renderJobId')
+          .where('id', '=', lookId)
+          .executeTakeFirst();
+        return {
+          claimed: false,
+          userId: look.userId,
+          frameKey: key,
+          status: 'pending',
+          jobId: now?.renderJobId ?? null,
+        };
+      }
+      await audit(actor, 'stylist.frame.request', {
+        userId: look.userId,
+        table: 'stylist_looks',
+        id: lookId,
+      });
+      return { claimed: true, userId: look.userId, frameKey: key };
+    },
+
+    // The job drawing a claimed rack, recorded so a second ask returns it.
+    async frameJob(actor: AdminActor, lookId: string, key: string, jobId: string): Promise<void> {
+      await authorise(actor);
+      await db
+        .updateTable('stylistLooks')
+        .set({ renderJobId: jobId })
+        .where('id', '=', lookId)
+        .where('renderKey', '=', `frame:${key}`)
+        .where('renderStatus', '=', 'pending')
+        .execute();
+    },
+
+    // Nothing started: the claim is given back, so the look can be asked for again.
+    async releaseFrame(actor: AdminActor, lookId: string, key: string): Promise<void> {
+      await authorise(actor);
+      await db
+        .updateTable('stylistLooks')
+        .set({ renderKey: null, renderStatus: null, renderClaimedAt: null })
+        .where('id', '=', lookId)
+        .where('renderKey', '=', `frame:${key}`)
+        .where('renderStatus', '=', 'pending')
+        .where('renderJobId', 'is', null)
+        .execute();
+    },
+
     // Stands an open set down. Its looks stay as the record; the account can be claimed again.
     // False when the set isn't open (sent or already abandoned) or doesn't exist.
     async abandon(actor: AdminActor, setId: string): Promise<boolean> {
@@ -257,6 +404,123 @@ export function stylistRepo(db: Db) {
         id: setId,
       });
       return true;
+    },
+  };
+}
+
+// Worker side of a stylist's drawing (look_render, target 'stylist'): scoped by the job owner's
+// id (the account the look is for), addressed by the look's id; never exposed to routes.
+export function stylistFramesRepo(db: Db) {
+  return {
+    // The look as it stands, its pieces as a drawing reads them (in rack order, hers and not
+    // deleted), and whether she has said yes to Google Gemini reading her photos: this drawing is
+    // not one she started, so it waits on that yes as an upload does. Undefined unless the look's
+    // set is still open.
+    async look(userId: UserId, lookId: string) {
+      const look = await db
+        .selectFrom('stylistLooks as l')
+        .innerJoin('stylistSets as s', (j) =>
+          j.onRef('s.id', '=', 'l.setId').onRef('s.userId', '=', 'l.userId'),
+        )
+        .select([
+          'l.id',
+          'l.name',
+          'l.note',
+          'l.position',
+          'l.pieces',
+          'l.proposals',
+          'l.renderKey',
+        ])
+        .where('l.userId', '=', userId)
+        .where('l.id', '=', lookId)
+        .where('s.status', '=', 'open')
+        .executeTakeFirst();
+      if (!look) return undefined;
+      const rack = rackOf(look);
+      const ids = rack.pieces.map((p) => p.pieceId);
+      const rows = ids.length
+        ? await db
+            .selectFrom('wardrobeItems as w')
+            .leftJoin('assets as a', (j) =>
+              j.onRef('a.id', '=', 'w.imageAssetId').onRef('a.userId', '=', 'w.userId'),
+            )
+            .select(RACK_PIECE_COLUMNS)
+            .where('w.userId', '=', userId)
+            .where('w.id', 'in', ids)
+            .where('w.deletedAt', 'is', null)
+            .execute()
+        : [];
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      const pieces = rack.pieces.flatMap((p) => {
+        const row = byId.get(p.pieceId);
+        return row ? [{ ...row, role: p.role }] : [];
+      });
+      const consent = await db
+        .selectFrom('consents')
+        .select('granted')
+        .where('userId', '=', userId)
+        .where('kind', '=', 'ai_processing')
+        .orderBy('createdAt', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return { look, pieces, aiProcessing: consent?.granted === true };
+    },
+
+    // Lands a drawing only while the look still wants the rack it was drawn for, its set is still
+    // open, and (drawn on her twin) she still has one. False when it didn't land.
+    async setFrame(
+      userId: UserId,
+      lookId: string,
+      key: string,
+      assetId: string,
+      stoodOn: 'twin' | 'cell' | 'robes' | null,
+      stoodOnCell: string | null,
+    ): Promise<boolean> {
+      const res = await db
+        .updateTable('stylistLooks')
+        .set({
+          frameAssetId: assetId,
+          frameKey: key,
+          renderStatus: 'ready',
+          renderClaimedAt: null,
+          stoodOn,
+          stoodOnCell: stoodOn === 'twin' ? null : stoodOnCell,
+        })
+        .where('userId', '=', userId)
+        .where('id', '=', lookId)
+        .where('renderKey', '=', `frame:${key}`)
+        .where(({ exists, selectFrom }) =>
+          exists(
+            selectFrom('stylistSets as s')
+              .select('s.id')
+              .whereRef('s.id', '=', 'stylistLooks.setId')
+              .where('s.userId', '=', userId)
+              .where('s.status', '=', 'open'),
+          ),
+        )
+        .$if(stoodOn === 'twin', (q) =>
+          q.where(({ exists, selectFrom }) =>
+            exists(
+              selectFrom('avatars')
+                .select('avatars.userId')
+                .where('avatars.userId', '=', userId)
+                .where('avatars.twinAssetId', 'is not', null),
+            ),
+          ),
+        )
+        .executeTakeFirst();
+      return res.numUpdatedRows > 0n;
+    },
+
+    async failFrame(userId: UserId, lookId: string, key: string): Promise<void> {
+      await db
+        .updateTable('stylistLooks')
+        .set({ renderStatus: 'failed', renderClaimedAt: null })
+        .where('userId', '=', userId)
+        .where('id', '=', lookId)
+        .where('renderKey', '=', `frame:${key}`)
+        .where('renderStatus', '=', 'pending')
+        .execute();
     },
   };
 }

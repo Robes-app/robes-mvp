@@ -42,6 +42,12 @@ export class StylistSetClosed extends Error {
     super('stylist_set_closed');
   }
 }
+// A look with nothing on its rack has nothing to draw.
+export class StylistLookEmpty extends Error {
+  constructor() {
+    super('stylist_look_empty');
+  }
+}
 // A rack may hold only the account's own pieces, as they stand (not deleted).
 export class NotHerPiece extends Error {
   constructor(readonly pieceIds: readonly string[]) {

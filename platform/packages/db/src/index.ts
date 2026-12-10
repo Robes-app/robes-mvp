@@ -6,6 +6,7 @@ export {
   NotAdmin,
   NotHerPiece,
   QuotaExceeded,
+  StylistLookEmpty,
   StylistSetClosed,
   StylistSetSent,
   StylistSetTaken,

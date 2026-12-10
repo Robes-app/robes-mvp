@@ -107,6 +107,31 @@ describe('stylist workbench schema', () => {
       );
     }));
 
+  it('records what a drawing stands on as looks do, and a bounded render key', () =>
+    inTx(async (q) => {
+      await setup(q);
+      await q('insert into app.stylist_looks (set_id, user_id, position) values ($1, $2, 0)', [
+        SET_A,
+        USER_A,
+      ]);
+      await q(
+        "update app.stylist_looks set stood_on = 'robes', stood_on_cell = 'w-r1' where set_id = $1",
+        [SET_A],
+      );
+      await expectPgError(
+        q,
+        '23514',
+        "update app.stylist_looks set stood_on = 'mannequin' where set_id = $1",
+        [SET_A],
+      );
+      await expectPgError(
+        q,
+        '23514',
+        "update app.stylist_looks set render_key = repeat('k', 401) where set_id = $1",
+        [SET_A],
+      );
+    }));
+
   it('goes with the account', () =>
     inTx(async (q) => {
       await setup(q);

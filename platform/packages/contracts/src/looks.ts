@@ -627,5 +627,12 @@ export const LookRenderInput = z.discriminatedUnion('target', [
     lookId: z.uuid(),
     frameKey: z.string().min(1).max(400),
   }),
+  // A look Robes' stylist is building for her, drawn on her before it is sent (plan 2026-12-10).
+  // Started by the styling workbench only; job input never reaches an app.
+  z.object({
+    target: z.literal('stylist'),
+    stylistLookId: z.uuid(),
+    frameKey: z.string().min(1).max(400),
+  }),
 ]);
 export type LookRenderInput = z.infer<typeof LookRenderInput>;

@@ -64,9 +64,9 @@ member's quota, (d) the send step, (e) a list of members to pick from.
   precondition for sending. Drawing on her twin sends her photos to Gemini, so it waits on
   `photo_analysis` / `ai_processing`, as every draw does. Without the yes, the frame stands on a
   Robes model.
-- **S7. Liberty's draws are Robes' cost, not hers.** Frames drawn from the workbench are charged to
-  an internal ledger metric (`stylist.image`) and capacity-checked like any family, never against
-  her generation quota.
+- **S7. Liberty's draws are Robes' cost, not hers.** A drawing from the workbench carries no quota
+  of hers; its calls are their own ledger feature (`stylist.frame.image`), so the cost reads apart
+  from her own styling's.
 - **S8. Liberty chooses who to style.** No readiness threshold (Annie, 10 Dec): the list shows
   every member with pieces, and Liberty picks.
 - **S9. Once only.** An account gets one stylist set (like `user_seeds`): deleting the three never
@@ -187,12 +187,21 @@ Pictures are signed thumbs, as on the admin user page today. Every open of the p
 `audit_log` (§7). Nothing in the panel is copied into the stylist tables: a look Liberty is
 inspired by stays hers.
 
-### 5.4 The frame job (`stylist_frame`)
-A new job kind beside `look_render`, reusing `drawSuggestedFrame` and `modelReference` unchanged.
-The input carries intent only (`{ stylistLookId }`). The worker reads the row and her pieces by her
-id (SEC-16), records the actor on the ledger and in `audit_log`, and charges quota to `stylist.image`
-(S7). It writes the asset under her id and sets `frame_asset_id` / `frame_key` on the workbench
-row, never on `looks`.
+### 5.4 The drawing (`look_render`, target `stylist`)
+*As built (PR 3).* Not a new job kind: a new kind would widen the job-status enum installed phone
+builds read, while job input never reaches an app. So `look_render` takes a `stylist` target
+(`{ stylistLookId, frameKey }`), built only by the workbench, and draws with `drawSuggestedFrame`
+and `modelReference` unchanged, its rack from the same `frameRack` a suggestion's frame uses.
+- **Claim first, as a suggestion's frame is.** `repos.stylist.claimFrame` keys the drawing by the
+  rack (`render_key = frame:<frameKey>`), so an edit made while it draws leaves the picture stale,
+  never wrong; `frameJob` records the job, `releaseFrame` gives a claim back when nothing started,
+  and a claim older than ten minutes is free.
+- **Lands only while it is still wanted**: the rack unchanged, the set open, and (on her twin) a
+  twin still on file. The look records what it stood on (`stood_on`, `stood_on_cell`) so the sent
+  look carries it.
+- **Her yes first**: the job reads her latest `ai_processing` answer and draws nothing without it.
+- **Robes' cost (S7)**: the job carries no quota of hers; its calls are their own ledger feature,
+  `stylist.frame.image`, which is how the cost is read. No new usage metric.
 
 ### 5.5 Send
 One transaction in a new `repos.stylist.send(actor, setId)`:
@@ -222,7 +231,7 @@ look?" verdicts, all read from her looks and memory as they stand. This is the a
 | `GET /admin/styling/:userId/style` | her style (5.3) |
 | `GET /admin/styling/sets/:setId` | workbench read: her pieces, twin state, the three rows |
 | `PATCH /admin/styling/looks/:id` | rack, name, note, tags, seasons |
-| `POST /admin/styling/looks/:id/frame` | queues `stylist_frame` |
+| `POST /admin/styling/looks/:id/frame` | claims the drawing and queues `look_render` (target `stylist`) |
 | `GET /admin/styling/shop` | Shop search in her currency / sizes |
 | `POST /admin/styling/sets/:setId/send` | 5.5 |
 | `POST /admin/styling/sets/:setId/abandon` | drops the set (frames deleted with it) |
@@ -273,9 +282,9 @@ Ops numbers: time from claim to sent, Liberty's minutes per set, frames drawn pe
 
 | PR | Scope | Tests |
 |---|---|---|
-| 1 | Migration (§4), `stylist` role, `repos.stylist` (claim, read, patch, abandon), exports + data inventory | pgTAP: role can't be self-granted; repo scoped by her id; cascade on delete |
-| 2 | Shared proposal builder in `@robes/core/looks` (S4), seeds and style-piece moved onto it | unit: byte-identical proposals for existing callers |
-| 3 | `stylist_frame` job (reuses `drawSuggestedFrame`), `stylist.image` ledger metric, consent fallback | handler tests with the fake provider: twin vs Robes model, consent off |
+| 1 | ☑ Migration (§4), `stylist` role, `repos.stylist` (claim, read, patch, abandon), exports + data inventory | pgTAP: role can't be self-granted; repo scoped by her id; cascade on delete |
+| 2 | ☑ Shared proposal builder in `@robes/core/looks` (S4), seeds and style-piece moved onto it | unit: byte-identical proposals for existing callers |
+| 3 | ☑ The drawing: `look_render` target `stylist` (reuses `drawSuggestedFrame`, shared `frameRack`), claim · job · release on `repos.stylist`, `stylistFrames` for the worker, `stylist.frame.image` ledger feature, her `ai_processing` yes | handler tests with the fake provider: twin vs Robes model, consent off, superseded, failure |
 | 4 | Admin routes (§6) + contracts, including the style read (`adminReads.wears`, passed suggestions) | route tests: 403s, audit rows, rate limits; style read returns only her rows |
 | 5 | List, style panel and workbench UI (`/admin/styling`) | Playwright: claim → read her style → build three → draw (fake) → send |
 | 6 | Send (`mintSet` `source` option, frames moved, tags), `'stylist'` in `ROBES_SOURCES` | e2e: member sees three signed suggestions; Save files proposals to the wishlist once; frame stale after an edit |

@@ -576,10 +576,14 @@ export interface StylistLooks {
   pieces: Generated<Json>;
   position: number;
   proposals: Generated<Json>;
+  renderClaimedAt: Timestamp | null;
   renderJobId: string | null;
+  renderKey: string | null;
   renderStatus: string | null;
   seasons: Generated<string[]>;
   setId: string;
+  stoodOn: string | null;
+  stoodOnCell: string | null;
   tags: Generated<string[]>;
   updatedAt: Generated<Timestamp>;
   userId: string;
