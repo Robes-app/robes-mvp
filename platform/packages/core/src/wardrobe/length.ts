@@ -196,3 +196,62 @@ export function renameFor(p: LengthPiece, length: PieceLength): string | null {
   const first = word === name.slice(0, word.length) && /^[A-Z]/.test(word);
   return first ? swapped.charAt(0).toUpperCase() + swapped.slice(1) : swapped;
 }
+
+// The length her piece's name says, within its family, or null: "Black velvet midi pencil skirt"
+// is midi, "Cropped jeans" cropped, "Maxi coat" ankle. A word outside the family says nothing
+// ("cropped" on a skirt).
+const NAMED: Record<string, PieceLength> = {
+  cropped: 'cropped',
+  crop: 'cropped',
+  midi: 'midi',
+  maxi: 'ankle',
+  mini: 'mini',
+  longline: 'longline',
+  'long-line': 'longline',
+  capri: 'capri',
+  'knee-length': 'knee',
+  'knee length': 'knee',
+  'ankle-length': 'ankle',
+  'ankle length': 'ankle',
+  'floor-length': 'floor',
+  'floor length': 'floor',
+  'full-length': 'full',
+  'full length': 'full',
+};
+
+export function nameLength(p: LengthPiece): PieceLength | null {
+  const family = lengthFamilyOf(p);
+  const word = NAME_WORD.exec(p.label ?? '')?.[0]?.toLowerCase();
+  const length = word ? NAMED[word] : undefined;
+  return family && length && LENGTH_FAMILIES[family].includes(length) ? length : null;
+}
+
+// From when a name's length can be trusted (wardrobe-analyse v7 reached production's workers at
+// 21:22 UTC on 9 Dec 2026): since then a read names a length only when her photo shows the piece
+// worn. Before it, Robes guessed lengths from hanger photos (Jenny's 7 Dec scan named eight skirts
+// "midi", among them an ankle-length satin skirt), so an older name's word is a guess she confirms.
+export const NAME_LENGTH_TRUSTED_FROM = '2026-12-09T21:22:00Z';
+
+export interface DatedLengthPiece extends LengthPiece {
+  createdAt?: Date | string | null;
+}
+
+function nameTrusted(p: DatedLengthPiece): boolean {
+  if (!p.createdAt) return false;
+  const at = new Date(p.createdAt).getTime();
+  return Number.isFinite(at) && at >= Date.parse(NAME_LENGTH_TRUSTED_FROM);
+}
+
+// The length every drawing of the piece holds to (Annie, 10 Dec 2026, after Jenny's midi skirt
+// was drawn shorter each time she added a piece): hers when she has set one, else the one its name
+// says when the name can be trusted, so a rename changes it. Otherwise its photograph decides.
+export function pieceLength(p: DatedLengthPiece, hers: unknown): PieceLength | null {
+  return lengthOf(hers) ?? (nameTrusted(p) ? nameLength(p) : null);
+}
+
+// The length to ask her to confirm on the piece's page ("Is this midi?"): an older name's guess,
+// until she sets a length of her own.
+export function lengthToConfirm(p: DatedLengthPiece & { length?: unknown }): PieceLength | null {
+  if (lengthOf(p.length) || nameTrusted(p)) return null;
+  return nameLength(p);
+}

@@ -609,6 +609,15 @@ export function acceptableHit(h: GeoHit): boolean {
   return AREA_CODES.test(code);
 }
 
+// A place too wide for one forecast: a country, a state or province, a region. The geocoder gives it
+// a centre point, often in hills far from where she will be (Costa Rica's read 14–23°C in December,
+// its coasts are 23–32°C; tester, 9 Dec 2026), so it is dressed for its climate, never that point.
+const WIDE_CODES = /^(PCL|ADM[12]|RGN|AREA|TERR|CONT|DSRT|PEN)/;
+
+export function wideHit(h: Pick<GeoHit, 'featureCode'>): boolean {
+  return WIDE_CODES.test(h.featureCode.toUpperCase());
+}
+
 export function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
   const rad = Math.PI / 180;
   const dLat = (b.lat - a.lat) * rad;
