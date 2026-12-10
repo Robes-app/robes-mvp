@@ -6,6 +6,7 @@ import {
   createDestinationWeather,
   createHandlers,
   createJobAi,
+  createPlaceSearch,
   createShopFinder,
   createTripWeather,
   createWeather,
@@ -62,6 +63,7 @@ const handlers = createHandlers({
     cells: system.modelRender,
     forecast: createDayForecast(),
     destination: createDestinationWeather(),
+    places: createPlaceSearch(),
     ledger: system.ledger,
     ...(shop ? { shop } : {}),
     // Stand-in for the S3 event → RenditionFn, as for uploads.

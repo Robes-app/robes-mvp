@@ -117,6 +117,7 @@ export {
   type LiveWeatherFor,
   type PlaceFound,
   type PlacesFor,
+  placeIsWide,
   type RangeDay,
   type RangeWeatherFor,
   type TripWeatherFor,
