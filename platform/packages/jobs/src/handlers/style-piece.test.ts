@@ -136,6 +136,11 @@ function setup(
       ? { place: 'Lisbon, Portugal', tempRange: '15–21°C', condition: 'clear', seasonal: false }
       : null,
   );
+  const places = vi.fn(async (q: string) =>
+    q === 'Costa Rica'
+      ? [{ city: 'Costa Rica', country: 'Costa Rica', lat: 10, lon: -84, wide: true }]
+      : [],
+  );
   const generateJson = vi.spyOn(ai, 'generateJson');
   const generateImage = vi.spyOn(ai, 'generateImage');
   const handler = createStylePieceHandler({
@@ -147,6 +152,7 @@ function setup(
     onGenerated,
     forecast,
     destination,
+    places,
     now: () => new Date('2026-10-15T09:00:00Z'),
     ...(shop ? { shop: shop as never } : {}),
   });
@@ -348,6 +354,23 @@ describe('key_piece handler (suggested looks)', () => {
     await run({ mode: 'prompt', prompt: 'the office', date: '2026-10-17', weather: false });
     expect(forecast).not.toHaveBeenCalled();
     expect(generateJson.mock.calls[2]?.[0]?.user).not.toContain('9–14°C');
+  });
+
+  it('dresses a country on the chip for its climate, never its centre point’s forecast', async () => {
+    // A tester, 9 Dec 2026: Costa Rica's centre read 14–23°C and drizzle, so a sunset dinner by
+    // the water came back in a wool sweater.
+    const { run, generateJson, forecast } = setup();
+    await run({
+      mode: 'prompt',
+      prompt: 'Sunset dinner overlooking the water',
+      place: { city: 'Costa Rica', country: 'Costa Rica', lat: 10, lon: -84 },
+    });
+    expect(forecast).not.toHaveBeenCalledWith(expect.objectContaining({ city: 'Costa Rica' }));
+    const user = generateJson.mock.calls[0]?.[0]?.user ?? '';
+    expect(user).toContain(
+      'She is dressing for Costa Rica, Costa Rica in October. Dress her for its climate then, not for where she is now.',
+    );
+    expect(user).not.toContain('Forecast there');
   });
 
   it('renders THE PLACE for a landscape, keeping her weather only as a guide', async () => {
