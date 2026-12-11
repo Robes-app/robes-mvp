@@ -110,14 +110,16 @@ export function createNativeAnalytics(
 
 // What an API failure carries to PostHog: which request, what it answered, and the id the
 // server's log holds it under (6 Dec: a "Robes couldn't find that" named no request).
+// A field the failure doesn't carry (an error wrapped outside a call) is left out, never null.
 export function apiErrorProps(error: ApiClientError): Record<string, unknown> {
-  return {
+  const props: Record<string, unknown> = {
     api_route: error.route,
     api_path: error.path,
     api_status: error.status,
     api_code: error.code,
     api_request_id: error.requestId,
   };
+  return Object.fromEntries(Object.entries(props).filter(([, v]) => v !== null));
 }
 
 export const nativeAnalytics = createNativeAnalytics(POSTHOG);

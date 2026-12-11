@@ -1,8 +1,10 @@
 'use client';
 
+import { failureShown, isGone } from '@robes/api-client';
 import { useApi } from '@robes/api-client/react';
+import { ui } from '@robes/copy';
 import { pictureLanding } from '@robes/core/looks';
-import { ErrorText, Skeleton } from '@robes/ui';
+import { Button, EmptyState, Skeleton } from '@robes/ui';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DraftLook } from '@/components/looks/draft-look';
 import { usePushedView } from '@/components/shell/app-shell';
@@ -15,7 +17,9 @@ export function LookView({ id }: { id: string }) {
     { params: { id } },
     {
       // Until the picture has landed, renditions and all (pictureLanding).
-      refetchInterval: (q) => (pictureLanding(q.state.data) ? 3_000 : false),
+      // Never for a look the server says is gone.
+      refetchInterval: (q) =>
+        !isGone(q.state.error) && pictureLanding(q.state.data) ? 3_000 : false,
     },
   );
   const search = useSearchParams();
@@ -24,8 +28,19 @@ export function LookView({ id }: { id: string }) {
   const router = useRouter();
   // A look is a pushed view on a phone: the back pill alone, no masthead and no dock (redline).
   usePushedView();
-  if (query.isError) {
-    return <ErrorText>{errorCopy(query.error)}</ErrorText>;
+  // A refetch that fails keeps the look; a failure that takes the page offers Retry
+  // (failureShown; native twin: LookScreen.tsx).
+  if (failureShown(query)) {
+    return (
+      <EmptyState
+        title={errorCopy(query.error)}
+        action={
+          <Button variant="outline" onClick={() => void query.refetch()}>
+            {ui.retry}
+          </Button>
+        }
+      />
+    );
   }
   if (!query.data) return <LookSkeleton />;
   return (

@@ -961,18 +961,38 @@ test('deleting an unused tag goes at once; one in use asks first, naming what ca
 
 // Annie, 6 Dec (iOS 0.10.0): a look just saved opened on "Robes couldn't find that" with no way
 // out, and she had to quit the app. A failed refetch keeps the look on screen.
-test('a saved look stays on screen when a refetch of it fails', async () => {
-  let reads = 0;
+test('a saved look stays on screen when a refetch of it fails, and the failure is reported', async () => {
+  const reportError = jest.spyOn(nativeAnalytics, 'reportError');
+  let failing = false;
   mockFetch({
-    [`GET /looks/${LOOK_ID}`]: () => (++reads === 1 ? look() : errorReply(404, 'not_found')),
+    [`GET /looks/${LOOK_ID}`]: () => (failing ? errorReply(500, 'internal') : look()),
     'GET /looks': { items: [], nextCursor: null },
   });
   const { queryClient } = await renderWithApi(<LookScreen id={LOOK_ID} />);
   expect(await screen.findByTestId('saved-look')).toBeTruthy();
+  failing = true;
   await act(() => queryClient.refetchQueries());
-  expect(reads).toBeGreaterThan(1);
   expect(screen.getByTestId('saved-look')).toBeTruthy();
-  expect(screen.queryByText('Robes couldn’t find that.')).toBeNull();
+  expect(reportError).toHaveBeenCalledWith(
+    expect.objectContaining({ code: 'internal', route: 'looks.get' }),
+  );
+});
+
+// A look the server says is gone (deleted elsewhere) leaves the screen for the failure, with
+// Retry, rather than standing there to be edited.
+test('a look that is gone on a refetch gives way to the failure, with Retry', async () => {
+  let gone = false;
+  mockFetch({
+    [`GET /looks/${LOOK_ID}`]: () => (gone ? errorReply(404, 'not_found') : look()),
+    'GET /looks': { items: [], nextCursor: null },
+  });
+  const { queryClient } = await renderWithApi(<LookScreen id={LOOK_ID} />);
+  expect(await screen.findByTestId('saved-look')).toBeTruthy();
+  gone = true;
+  await act(() => queryClient.refetchQueries());
+  expect(await screen.findByText('Robes couldn’t find that.')).toBeTruthy();
+  expect(screen.queryByTestId('saved-look')).toBeNull();
+  expect(screen.getByRole('button', { name: ui.retry })).toBeTruthy();
 });
 
 // A look that can't be read at all offers Retry, never a bare line.

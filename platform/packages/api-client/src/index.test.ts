@@ -5,7 +5,9 @@ import {
   ApiClientError,
   buildPath,
   createApiClient,
+  failureShown,
   IDEMPOTENCY_HEADER,
+  reportedPath,
   serializeQuery,
 } from './index';
 
@@ -93,6 +95,26 @@ describe('call', () => {
       route: 'looks.get',
       path: `/api/v1/looks/${id}`,
     });
+  });
+
+  // A report reaches PostHog and the logs: a push token in the path stays as its name.
+  it('keeps a token out of the failure it reports', () => {
+    expect(reportedPath('/me/push-tokens/:token', { token: 'ExponentPushToken[abc]' })).toBe(
+      '/api/v1/me/push-tokens/:token',
+    );
+    expect(reportedPath('/looks/:id/images/:imageId', { id: 'l1', imageId: 'i1' })).toBe(
+      '/api/v1/looks/l1/images/i1',
+    );
+  });
+
+  it('shows a failure over data only when the server says it is gone', () => {
+    const fail = (code: 'not_found' | 'forbidden' | 'internal') =>
+      new ApiClientError({ status: 500, code });
+    expect(failureShown({ isError: true, error: fail('internal'), data: undefined })).toBe(true);
+    expect(failureShown({ isError: true, error: fail('internal'), data: {} })).toBe(false);
+    expect(failureShown({ isError: true, error: fail('not_found'), data: {} })).toBe(true);
+    expect(failureShown({ isError: true, error: fail('forbidden'), data: {} })).toBe(true);
+    expect(failureShown({ isError: false, error: null, data: {} })).toBe(false);
   });
 
   it('maps an ErrorBody to ApiClientError with request id and Retry-After', async () => {
