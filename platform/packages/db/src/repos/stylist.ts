@@ -113,13 +113,15 @@ const photoOf = (column: string) =>
 const aiYes = (userColumn: string) =>
   sql<boolean>`coalesce((select c.granted from app.consents c where c.user_id = ${sql.raw(userColumn)}
     and c.kind = 'ai_processing' order by c.created_at desc limit 1), false)`;
-// The names of a look's pieces, in rack order, then its pieces to find.
+// The names of a look's pieces, in rack order, then its pieces to find. A piece to find without
+// a name is left out: one in a tester's inspiration took the Styling page down (11 Dec 2026).
 const lookPieceNames = sql<string[]>`array(
   select w.label from app.look_pieces lp
   join app.wardrobe_items w on w.id = lp.wardrobe_item_id and w.user_id = lp.user_id
   where lp.look_id = looks.id and lp.user_id = looks.user_id order by lp.position)
   || array(select p ->> 'name' from jsonb_array_elements(
-    case when jsonb_typeof(looks.proposals) = 'array' then looks.proposals else '[]'::jsonb end) p)`;
+    case when jsonb_typeof(looks.proposals) = 'array' then looks.proposals else '[]'::jsonb end) p
+    where jsonb_typeof(p -> 'name') = 'string' and p ->> 'name' <> '')`;
 const wearsOf = sql<string>`(select count(*) from app.wears x
   where x.look_id = looks.id and x.user_id = looks.user_id)`;
 const lastWornOf = sql<string | null>`(select max(x.worn_on)::text from app.wears x

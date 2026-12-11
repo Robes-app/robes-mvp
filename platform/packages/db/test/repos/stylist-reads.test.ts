@@ -214,6 +214,35 @@ describe('her style (§5.3)', () => {
   });
 });
 
+describe('her style read from older looks', () => {
+  it('lists only the named pieces of a look, never failing on one without a name (11 Dec 2026)', async () => {
+    const hal = await createTestUser(db, 'Hal Member');
+    try {
+      await db
+        .insertInto('looks')
+        .values({
+          userId: hal,
+          name: 'Street snap',
+          source: 'capture',
+          status: 'draft',
+          proposals: JSON.stringify([
+            { name: 'Striped tee', category: 'Tops' },
+            { category: 'Bottoms' },
+            { name: '' },
+            { name: 7 },
+            'loose',
+            null,
+          ]),
+        })
+        .execute();
+      const style = await stylist.style(as(liberty), hal);
+      expect(style?.inspiration.map((l) => l.pieces)).toEqual([['Striped tee']]);
+    } finally {
+      await deleteTestUsers(db, hal);
+    }
+  });
+});
+
 describe('the bench (§5.2)', () => {
   it('reads the set, its looks and only her wardrobe, audited', async () => {
     const wish = await db
