@@ -362,6 +362,8 @@ export const admin = {
       toFind: 'To find',
       pieces: 'Her pieces',
       wishlist: 'Her wishlist',
+      // A piece on a look that joins her wishlist when the look is sent.
+      onSend: 'On Send',
       add: (name: string, look: number): string => `${name}, look ${look}`,
       find: {
         title: 'Add to wishlist',

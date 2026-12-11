@@ -29,6 +29,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'rea
 import { z } from 'zod';
 import { PHOTO_ACCEPT, putPhoto } from '@/lib/upload';
 import { when } from '../dates';
+import { comingWishes, wishKey } from './coming-wishes';
 import { sendNeeds } from './send-ready';
 
 // The workbench (plan 2026-12-10-stylist-first-looks §5.2): three looks built from her wardrobe,
@@ -164,6 +165,19 @@ export function Workbench({ initial }: { initial: StylistBench }) {
   };
   const addProposal = (look: StylistLook, p: StylistProposalInput) =>
     patch(look, { proposals: [...look.proposals.map(asInput), p] });
+  const coming = comingWishes(data.looks);
+  // A piece joining her wishlist at Send goes on, or comes off, the look being worked in as her
+  // wishes do: the same piece, under its own key on this look.
+  const toggleComing = (key: string, proposal: Proposal) => {
+    if (!activeLook) return;
+    const on = activeLook.proposals.some((p) => wishKey(p) === key);
+    const { key: _key, ...rest } = asInput(proposal);
+    patch(activeLook, {
+      proposals: on
+        ? activeLook.proposals.filter((p) => wishKey(p) !== key).map(asInput)
+        : [...activeLook.proposals.map(asInput), rest],
+    });
+  };
   const toggleWish = (wish: StylistBench['wishlist'][number]) => {
     if (!activeLook) return;
     const on = activeLook.proposals.some((p) => p.wishlistItemId === wish.id);
@@ -247,10 +261,23 @@ export function Workbench({ initial }: { initial: StylistBench }) {
             </ul>
           </section>
 
-          {data.wishlist.length ? (
+          {data.wishlist.length || coming.length ? (
             <section aria-label={b.wishlist} className="flex flex-col gap-2">
               <h2 className="type-eyebrow text-accent-warm">{b.wishlist}</h2>
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
+                {/* Joining her wishlist at Send, from the looks (Annie, 11 Dec). */}
+                {coming.map((w) => (
+                  <li key={w.key}>
+                    <PickTile
+                      label={b.add(w.proposal.name, active + 1)}
+                      name={w.proposal.name}
+                      meta={[w.proposal.brand, b.onSend].filter(Boolean).join(' · ')}
+                      image={w.image}
+                      on={Boolean(activeLook?.proposals.some((p) => wishKey(p) === w.key))}
+                      onClick={() => toggleComing(w.key, w.proposal)}
+                    />
+                  </li>
+                ))}
                 {data.wishlist.map((w) => (
                   <li key={w.id}>
                     <PickTile
@@ -635,8 +662,8 @@ function PickTile({
   );
 }
 
-// A piece for her to buy, added to the look as Robes proposes one: when she saves the look it is
-// filed to her wishlist with its shop link, price and the stylist's note (Annie, 11 Dec).
+// A piece for her to buy, added to the look as Robes proposes one: when the look is sent it is
+// filed to her wishlist with its shop link, price, photo and the stylist's note (Annie, 11 Dec).
 const ShopLink = z.url({ protocol: /^https$/ }).max(2048);
 const EMPTY_FIND = { name: '', category: 'Tops', brand: '', url: '', price: '', note: '' };
 type Still = { assetId: string; image: string | null };
