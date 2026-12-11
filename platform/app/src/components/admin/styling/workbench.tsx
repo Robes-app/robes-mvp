@@ -94,6 +94,7 @@ export function Workbench({ initial }: { initial: StylistBench }) {
       return next;
     });
   const piecesById = new Map(data.pieces.map((p) => [p.id, p]));
+  const wishImages = new Map(data.wishlist.map((w) => [w.id, w.image]));
   const activeLook = data.looks[active] ?? data.looks[0];
 
   const replace = (look: StylistLook) =>
@@ -188,6 +189,7 @@ export function Workbench({ initial }: { initial: StylistBench }) {
             active={i === active}
             open={open}
             piecesById={piecesById}
+            wishImages={wishImages}
             herTags={data.tags}
             onActivate={() => setActive(i)}
             onPatch={(input) => patch(look, input)}
@@ -217,59 +219,35 @@ export function Workbench({ initial }: { initial: StylistBench }) {
           <section aria-label={b.pieces} className="flex flex-col gap-2">
             <h2 className="type-eyebrow text-accent-warm">{b.pieces}</h2>
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
-              {data.pieces.map((p) => {
-                const on = Boolean(activeLook?.pieces.some((r) => r.pieceId === p.id));
-                return (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      aria-pressed={on}
-                      aria-label={b.add(p.label, active + 1)}
-                      onClick={() => togglePiece(p)}
-                      className={`flex w-full flex-col overflow-hidden rounded-tile border-[0.5px] text-left ${
-                        on
-                          ? 'border-selected-line bg-selected'
-                          : 'border-rule-mid bg-surface-raised'
-                      }`}
-                    >
-                      <span className="block aspect-[4/5] w-full bg-surface-sunk">
-                        {p.image ? (
-                          // biome-ignore lint/performance/noImgElement: a short-lived signed URL
-                          <img
-                            src={p.image}
-                            alt=""
-                            loading="lazy"
-                            className="size-full object-cover"
-                          />
-                        ) : null}
-                      </span>
-                      <span className="px-2 py-1.5 font-sans">
-                        <span className="block truncate text-sm text-ink">{p.label}</span>
-                        <span className="block truncate text-xs text-ink-muted">
-                          {copy.styling.style.worn(p.wears, null)}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
+              {data.pieces.map((p) => (
+                <li key={p.id}>
+                  <PickTile
+                    label={b.add(p.label, active + 1)}
+                    name={p.label}
+                    meta={copy.styling.style.worn(p.wears, null)}
+                    image={p.image}
+                    on={Boolean(activeLook?.pieces.some((r) => r.pieceId === p.id))}
+                    onClick={() => togglePiece(p)}
+                  />
+                </li>
+              ))}
             </ul>
           </section>
 
           {data.wishlist.length ? (
             <section aria-label={b.wishlist} className="flex flex-col gap-2">
               <h2 className="type-eyebrow text-accent-warm">{b.wishlist}</h2>
-              <ul className="flex flex-wrap gap-2">
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
                 {data.wishlist.map((w) => (
                   <li key={w.id}>
-                    <Pill
-                      selected={Boolean(
-                        activeLook?.proposals.some((p) => p.wishlistItemId === w.id),
-                      )}
+                    <PickTile
+                      label={b.add(w.label, active + 1)}
+                      name={w.label}
+                      meta={[w.brand, w.price].filter(Boolean).join(' · ')}
+                      image={w.image}
+                      on={Boolean(activeLook?.proposals.some((p) => p.wishlistItemId === w.id))}
                       onClick={() => toggleWish(w)}
-                    >
-                      {[w.brand, w.label].filter(Boolean).join(' ')}
-                    </Pill>
+                    />
                   </li>
                 ))}
               </ul>
@@ -284,7 +262,8 @@ export function Workbench({ initial }: { initial: StylistBench }) {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          {/* Pinned to the foot of the screen, so Send is always in reach (Annie, 11 Dec). */}
+          <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-3 border-t-[0.5px] border-rule-mid bg-surface px-1 py-3">
             <Button
               variant="primary"
               disabled={toSend.length === 0 || Boolean(firstNeed) || send.isPending}
@@ -351,6 +330,7 @@ function LookColumn({
   active,
   open,
   piecesById,
+  wishImages,
   herTags,
   onActivate,
   onPatch,
@@ -364,6 +344,7 @@ function LookColumn({
   active: boolean;
   open: boolean;
   piecesById: Map<string, Piece>;
+  wishImages: Map<string, string | null>;
   herTags: readonly string[];
   onActivate: () => void;
   onPatch: (input: Patch) => void;
@@ -494,7 +475,12 @@ function LookColumn({
               key={p.key}
               className="flex items-center gap-2 rounded-[8px] border-[0.5px] border-dashed border-selected-line bg-surface-raised p-1.5"
             >
-              <Thumb src={p.picture ?? null} />
+              <Thumb
+                src={
+                  p.picture ??
+                  (p.wishlistItemId ? (wishImages.get(p.wishlistItemId) ?? null) : null)
+                }
+              />
               <span className="min-w-0 flex-1 font-sans text-sm">
                 <span className="block truncate text-ink">{p.name}</span>
                 <span className="block truncate text-xs text-ink-muted">
@@ -594,6 +580,47 @@ function PillGroup({
 }
 
 // A piece Robes would propose by name: what to look for, never a product.
+// One of her pieces or wishes to add to the look in hand: her photo, its name and one line, the
+// warm fill while it is on that look.
+function PickTile({
+  label,
+  name,
+  meta,
+  image,
+  on,
+  onClick,
+}: {
+  label: string;
+  name: string;
+  meta: string;
+  image: string | null;
+  on: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={label}
+      onClick={onClick}
+      className={`flex w-full flex-col overflow-hidden rounded-tile border-[0.5px] text-left ${
+        on ? 'border-selected-line bg-selected' : 'border-rule-mid bg-surface-raised'
+      }`}
+    >
+      <span className="block aspect-[4/5] w-full bg-surface-sunk">
+        {image ? (
+          // biome-ignore lint/performance/noImgElement: a short-lived signed URL
+          <img src={image} alt="" loading="lazy" className="size-full object-cover" />
+        ) : null}
+      </span>
+      <span className="px-2 py-1.5 font-sans">
+        <span className="block truncate text-sm text-ink">{name}</span>
+        <span className="block truncate text-xs text-ink-muted">{meta}</span>
+      </span>
+    </button>
+  );
+}
+
 // A piece for her to buy, added to the look as Robes proposes one: when she saves the look it is
 // filed to her wishlist with its shop link, price and the stylist's note (Annie, 11 Dec).
 const ShopLink = z.url({ protocol: /^https$/ }).max(2048);
@@ -703,6 +730,17 @@ function ShopSearch({ setId, onAdd }: { setId: string; onAdd: (p: StylistProposa
         <Button type="submit" variant="outline" loading={results.isFetching}>
           {sh.go}
         </Button>
+        {text || q ? (
+          <Button
+            variant="quiet"
+            onClick={() => {
+              setText('');
+              setQ('');
+            }}
+          >
+            {sh.clear}
+          </Button>
+        ) : null}
       </form>
       {results.error ? (
         <p className="font-sans text-sm text-danger">
@@ -711,8 +749,9 @@ function ShopSearch({ setId, onAdd }: { setId: string; onAdd: (p: StylistProposa
       ) : results.data && results.data.items.length === 0 ? (
         <p className="font-sans text-sm text-ink-muted">{sh.none}</p>
       ) : null}
-      <ul className="flex flex-col gap-1.5">
-        {results.data?.items.map((item) => (
+      {/* Held to a box of its own, so a long search never pushes the rest of the page away. */}
+      <ul className="flex max-h-[26rem] flex-col gap-1.5 overflow-y-auto">
+        {(q ? (results.data?.items ?? []) : []).map((item) => (
           <li
             key={item.id}
             className="flex items-center gap-2 rounded-[8px] border-[0.5px] border-rule-mid bg-surface-raised p-1.5"

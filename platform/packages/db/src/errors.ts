@@ -55,9 +55,10 @@ export class NotHerTag extends Error {
     super('not_her_tag');
   }
 }
-// Send waits until every look is ready (plan 2026-12-10 §5.5): named, at least one of her pieces
-// and none she has since deleted, and drawn on her for the rack as it stands.
-export type StylistNotReadyReason = 'name' | 'pieces' | 'picture';
+// Send waits until every look ticked is ready (plan 2026-12-10 §5.5): named, something on its rack
+// (her pieces, pieces to find, or both: Annie, 11 Dec), none of her pieces deleted since, and drawn
+// on her for the rack as it stands.
+export type StylistNotReadyReason = 'name' | 'pieces' | 'deleted' | 'picture';
 export class StylistSetNotReady extends Error {
   constructor(
     readonly looks: readonly { position: number; reasons: readonly StylistNotReadyReason[] }[],

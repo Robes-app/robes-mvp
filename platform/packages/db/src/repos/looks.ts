@@ -138,7 +138,7 @@ async function fileProposal(
   return { ...p, wishlisted: true, wishlistItemId: wish.id };
 }
 
-async function fileProposals(
+export async function fileProposals(
   trx: Transaction<DB>,
   userId: UserId,
   raw: unknown,

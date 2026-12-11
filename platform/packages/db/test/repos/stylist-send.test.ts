@@ -127,14 +127,14 @@ describe('sending a stylist’s set', () => {
     );
     await draw(b);
 
-    // A piece she has deleted since, and a rack with none of her pieces, are never sent.
+    // A piece she has deleted since is never sent.
     await db
       .updateTable('wardrobeItems')
       .set({ deletedAt: new Date() })
       .where('id', '=', tee)
       .execute();
     await expect(stylist.send(as(liberty), setId, lookIds)).rejects.toEqual(
-      new StylistSetNotReady([{ position: 1, reasons: ['pieces'] }]),
+      new StylistSetNotReady([{ position: 1, reasons: ['deleted'] }]),
     );
     await db.updateTable('wardrobeItems').set({ deletedAt: null }).where('id', '=', tee).execute();
     expect(await hersNow()).toEqual([]);
@@ -237,15 +237,19 @@ describe('sending a stylist’s set', () => {
     );
   });
 
-  it('files a piece to find, with Liberty’s note, to her wishlist when she saves the look', async () => {
-    const [first] = await hersNow();
-    if (!first) throw new Error('nothing sent');
-    expect(await repos.looks.save(dee, first.id)).toMatchObject({ status: 'saved' });
-    const wishes = (await repos.wishlist.list(dee, { limit: 10 })).items;
-    expect(wishes.find((w) => w.label === 'Loafers')).toMatchObject({
-      brand: 'Gucci',
-      note: 'No socks.',
-    });
+  it('files a piece to find, with Liberty’s note, to her wishlist as it is sent, once (Annie, 11 Dec)', async () => {
+    const loafers = async () =>
+      (await repos.wishlist.list(dee, { limit: 10 })).items.filter((w) => w.label === 'Loafers');
+    const [wish] = await loafers();
+    expect(wish).toMatchObject({ brand: 'Gucci', note: 'No socks.' });
+    const look = (await hersNow()).find((l) => Array.isArray(l.proposals) && l.proposals.length);
+    if (!look || !wish) throw new Error('nothing sent');
+    expect(look.proposals).toEqual([
+      expect.objectContaining({ key: 'p-loafers1', wishlisted: true, wishlistItemId: wish.id }),
+    ]);
+    // Her save never files it twice.
+    expect(await repos.looks.save(dee, look.id)).toMatchObject({ status: 'saved' });
+    expect(await loafers()).toHaveLength(1);
   });
 
   it('is not found for a set that does not exist, or a look that is not its own', async () => {
@@ -269,7 +273,20 @@ describe('sending a stylist’s set', () => {
       pieces: [{ pieceId: skirt, role: null }],
     });
     await draw(one, 'robes', eve);
-    // Look two half built and look three empty: neither ticked, neither checked.
+    // A look of pieces to find alone is sendable (Annie, 11 Dec); an empty rack is not.
+    await stylist.patchLook(as(liberty), three, {
+      name: 'To find',
+      proposals: [{ key: 'p-bag00001', name: 'Tote', category: 'Bags', brand: 'Toteme' }],
+    });
+    await draw(three, 'robes', eve);
+    await stylist.patchLook(as(liberty), three, { proposals: [] });
+    await expect(stylist.send(as(liberty), set.id, [three])).rejects.toEqual(
+      new StylistSetNotReady([{ position: 2, reasons: ['pieces', 'picture'] }]),
+    );
+    await stylist.patchLook(as(liberty), three, {
+      proposals: [{ key: 'p-bag00001', name: 'Tote', category: 'Bags', brand: 'Toteme' }],
+    });
+    // Look two half built and look three left: neither ticked, neither checked.
     await stylist.patchLook(as(liberty), two, { name: 'Not yet' });
 
     const sent = await stylist.send(as(liberty), set.id, [one]);

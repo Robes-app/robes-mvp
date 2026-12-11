@@ -170,7 +170,8 @@ Web only (admin is web-only). Three regions:
   look makes it the one "Adding to" names, a bar that stays in view over her pieces (Annie, 11 Dec).
 
 **Send** takes the looks ticked ("Send this look"), one to three (Annie, 11 Dec), each with a name,
-at least one of her own pieces, and a frame that isn't stale. The others stay on the workbench and
+something on its rack (her pieces, pieces to find, or both; Annie, 11 Dec), and a frame that isn't
+stale. The others stay on the workbench and
 can't follow later (a set goes once).
 
 ### 5.3 Her style: past looks and inspiration (read-only, S10)
@@ -216,13 +217,16 @@ One transaction in a new `repos.stylist.send(actor, setId)`:
    checked and sent; the others stay on the workbench as the record, and since a set goes once
    (S9) they can't follow later. Each sent row names the look it became (`sent_look_id`).
 1. Every ticked look is ready, or Send fails naming each look's needs (`StylistSetNotReady`) and nothing
-   is written: a name, at least one of her pieces and none she has deleted since (a dropped piece
+   is written: a name, something on its rack (her pieces or pieces to find; Annie, 11 Dec), none of her pieces deleted since (a dropped piece
    would leave the picture showing what she no longer has), and a drawing of the rack as it stands.
 2. Each look is inserted as `status 'suggested'`, `source 'stylist'`, `nameProvisional: false`,
    with its pieces, proposals, note and seasons, under one new set record (`artifacts`, `idea`,
    `data.source = 'stylist'`). Not through `mintSet`, which writes neither a frame nor a final name.
 3. Set each new look's `frame_asset_id` + `frame_key` from its workbench row (the same `frameKey`
    the API computes, so a later edit of hers marks the picture stale as for any look).
+3a. Every piece to find on a sent look (a Shop result or one Liberty added) is filed to her
+   wishlist as it lands (`fileProposals`, as `looks.save` does, so her Save never files it twice;
+   Annie, 11 Dec). Only at Send: a set never sent leaves nothing in her account.
 4. Tags as seeds land them (`wear_for`, `source 'inferred'`; a tag she deleted stays deleted).
 5. `stylist_sets.status = 'sent'`, `sent_at`, `sent_set_id`; `audit_log` row.
 

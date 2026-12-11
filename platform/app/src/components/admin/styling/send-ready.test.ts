@@ -38,7 +38,12 @@ describe('what a set needs before it is sent', () => {
 
   it('asks again for a rack holding a piece she has since deleted', () => {
     expect(sendNeeds({ looks: [look(0)], pieces: [] as never })).toEqual([
-      { look: 1, needs: ['pieces'] },
+      { look: 1, needs: ['deleted'] },
     ]);
+  });
+
+  it('takes a rack of pieces to find alone (Annie, 11 Dec)', () => {
+    const proposals = [{ key: 'p-loafers1', name: 'Loafers', category: 'Shoes' }] as never;
+    expect(sendNeeds({ looks: [look(0, { pieces: [], proposals })], pieces })).toEqual([]);
   });
 });

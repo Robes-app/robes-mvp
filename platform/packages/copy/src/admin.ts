@@ -378,6 +378,7 @@ export const admin = {
         title: 'Shop',
         search: 'Search for her',
         go: 'Search',
+        clear: 'Clear',
         off: 'The Shop is off.',
         none: 'Nothing found.',
         failed: 'The Shop didn’t answer. Try again.',
@@ -399,9 +400,14 @@ export const admin = {
       lookSent: 'Sent',
       sending: 'Sending…',
       // What a look still needs before the set can go (§5.5), as the disabled button says it.
-      needs: (look: number, what: readonly ('name' | 'pieces' | 'picture')[]): string => {
+      needs: (
+        look: number,
+        what: readonly ('name' | 'pieces' | 'deleted' | 'picture')[],
+      ): string => {
+        // A piece she deleted since is said on its own: it has to come off before anything else.
+        if (what.includes('deleted')) return `Look ${look} has a piece she deleted`;
         const words = what.map((w) =>
-          w === 'name' ? 'a name' : w === 'pieces' ? 'her pieces' : 'a drawing',
+          w === 'name' ? 'a name' : w === 'pieces' ? 'pieces' : 'a drawing',
         );
         const list =
           words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0];
@@ -412,8 +418,8 @@ export const admin = {
       // A set is sent once (S9): a look left unticked stays on the workbench.
       sendMessage: (others: boolean): string =>
         others
-          ? 'They land in her Suggested, signed Robes. The others can’t be sent later.'
-          : 'They land in her Suggested, signed Robes.',
+          ? 'They land in her Suggested, signed Robes, and pieces to find go to her wishlist. The others can’t be sent later.'
+          : 'They land in her Suggested, signed Robes, and pieces to find go to her wishlist.',
       sendConfirm: 'Send',
       sent: 'In her Suggested.',
       notReady: 'Something changed. Check each look.',

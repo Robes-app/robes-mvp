@@ -17,7 +17,7 @@ import {
 } from '../errors';
 import type { UserId } from '../ids';
 import type { AdminActor } from './admin-reads';
-import type { LookRole } from './looks';
+import { fileProposals, type LookRole } from './looks';
 import { RACK_PIECE_COLUMNS } from './suggested';
 
 // Stylist first looks (plan 2026-12-10-stylist-first-looks): Liberty claims an account, builds its
@@ -819,7 +819,8 @@ export function stylistRepo(db: Db) {
           .executeTakeFirst();
         if (!set) return null;
         if (set.status !== 'open') throw new StylistSetClosed();
-        const userId = set.userId;
+        // The member the set is for, read from the locked row: never from the request.
+        const userId = set.userId as UserId;
         const wanted = [...new Set(lookIds)];
         if (wanted.length === 0) return null;
         const looks = await trx
@@ -847,10 +848,9 @@ export function stylistRepo(db: Db) {
           const rack = racks[i] ?? { pieces: [], proposals: [] };
           const reasons: StylistNotReadyReason[] = [];
           if (!l.name.trim()) reasons.push('name');
+          if (rack.pieces.length + rack.proposals.length === 0) reasons.push('pieces');
           // A piece she has deleted since would leave the picture showing what she no longer has.
-          if (rack.pieces.length === 0 || rack.pieces.some((p) => !hers.has(p.pieceId))) {
-            reasons.push('pieces');
-          }
+          if (rack.pieces.some((p) => !hers.has(p.pieceId))) reasons.push('deleted');
           if (!l.frameAssetId || l.renderStatus !== 'ready' || l.frameKey !== stylistFrameKey(l)) {
             reasons.push('picture');
           }
@@ -873,6 +873,10 @@ export function stylistRepo(db: Db) {
         for (const [i, l] of looks.entries()) {
           const rack = racks[i] ?? { pieces: [], proposals: [] };
           const key = stylistFrameKey(l);
+          // Every piece to find (from the Shop or Liberty's own) goes to her wishlist as it lands,
+          // as a Shop tick does (Annie, 11 Dec); a wish of hers already is one. Only on Send, so a
+          // set stood down leaves nothing in her account.
+          const proposals = (await fileProposals(trx, userId, rack.proposals)) ?? rack.proposals;
           const row = await trx
             .insertInto('looks')
             .values({
@@ -886,7 +890,7 @@ export function stylistRepo(db: Db) {
               setId: record.id,
               setIndex: l.position,
               seasons: l.seasons,
-              proposals: rack.proposals.length ? JSON.stringify(rack.proposals) : null,
+              proposals: proposals.length ? JSON.stringify(proposals) : null,
               // The drawing she sees is the one Liberty approved, keyed as a frame Robes drew.
               frameAssetId: l.frameAssetId,
               frameKey: key,
