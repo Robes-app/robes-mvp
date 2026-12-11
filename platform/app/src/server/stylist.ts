@@ -3,6 +3,7 @@ import { ApiError } from '@robes/api';
 import {
   type PatchStylistLookInput,
   Proposal,
+  type SendStylistSetInput,
   type ShopResults,
   StylistBench,
   type StylistClaim,
@@ -102,6 +103,7 @@ async function lookOut(row: LookRow): Promise<StylistLook> {
       stale: Boolean(row.frameAssetId) && row.frameKey !== stylistFrameKey(row),
       model: row.stoodOn ? (row.stoodOn === 'twin' ? 'twin' : 'robes') : null,
     },
+    sent: row.sentLookId !== null,
   });
 }
 
@@ -286,10 +288,15 @@ export async function shopFor(actor: AdminActor, setId: string, q: string): Prom
   return searchShop(verifiedUserId(userId), q);
 }
 
-// Send (§5.5): her three looks land in her Suggested, signed Robes; the workbench reads as sent.
+// Send (§5.5): the looks ticked land in her Suggested, signed Robes; the workbench reads as sent.
 // No bell, push or email: outreach is by hand (Annie, 10 Dec).
-export async function send(actor: AdminActor, setId: string): Promise<StylistBench> {
-  if (!(await staff(() => repos.stylist.send(actor, setId)))) throw new ApiError('not_found');
+export async function send(
+  actor: AdminActor,
+  setId: string,
+  input: SendStylistSetInput,
+): Promise<StylistBench> {
+  const sent = await staff(() => repos.stylist.send(actor, setId, input.lookIds));
+  if (!sent) throw new ApiError('not_found');
   return bench(actor, setId);
 }
 

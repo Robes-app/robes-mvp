@@ -12,17 +12,18 @@ import {
 } from '@robes/contracts';
 import { admin as copy, filters } from '@robes/copy';
 import { SINGLE_SLOTS, slotOf } from '@robes/core/looks';
-import { AlertDialog, Button, Field, Pill, useToast } from '@robes/ui';
+import { AlertDialog, Button, Field, Pill, Select, Switch, TextArea, useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useState } from 'react';
+import { z } from 'zod';
 import { when } from '../dates';
 import { sendNeeds } from './send-ready';
 
 // The workbench (plan 2026-12-10-stylist-first-looks §5.2): three looks built from her wardrobe,
 // her wishlist, pieces to find and the Shop, each drawn on her. Every change is saved as it is
-// made; the page asks again only while a drawing is out. Send lands the three in her Suggested
-// (§5.5), once every look is ready.
+// made; the page asks again only while a drawing is out. Send lands the looks ticked, one to three,
+// in her Suggested (§5.5; Annie, 11 Dec), once each of them is ready.
 
 const b = copy.styling.bench;
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const satisfies readonly Season[];
@@ -80,9 +81,18 @@ export function Workbench({ initial }: { initial: StylistBench }) {
   const [active, setActive] = useState(0);
   const [abandoning, setAbandoning] = useState(false);
   const [sending, setSending] = useState(false);
+  // The looks ticked to send: none until Liberty picks.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const open = data.set.status === 'open';
-  const needs = sendNeeds(data);
-  const firstNeed = needs[0];
+  const toSend = data.looks.filter((l) => picked.has(l.id));
+  const firstNeed = sendNeeds({ looks: toSend, pieces: data.pieces })[0];
+  const pick = (id: string, on: boolean) =>
+    setPicked((was) => {
+      const next = new Set(was);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   const piecesById = new Map(data.pieces.map((p) => [p.id, p]));
   const activeLook = data.looks[active] ?? data.looks[0];
 
@@ -182,6 +192,8 @@ export function Workbench({ initial }: { initial: StylistBench }) {
             onActivate={() => setActive(i)}
             onPatch={(input) => patch(look, input)}
             onDraw={() => draw.mutate({ params: { id: look.id } })}
+            picked={picked.has(look.id)}
+            onPick={(on) => pick(look.id, on)}
             drawing={draw.isPending && draw.variables?.params.id === look.id}
           />
         ))}
@@ -189,14 +201,15 @@ export function Workbench({ initial }: { initial: StylistBench }) {
 
       {open ? (
         <>
-          <fieldset className="flex flex-wrap items-center gap-2">
+          {/* Stays in view over her pieces, so it's plain which look a tap adds to (Annie, 11 Dec). */}
+          <fieldset className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-2 border-b-[0.5px] border-rule-mid bg-surface px-1 py-2">
             <legend className="sr-only">{b.addTo}</legend>
             <span aria-hidden className="type-eyebrow text-accent-warm">
               {b.addTo}
             </span>
             {data.looks.map((look, i) => (
               <Pill key={look.id} selected={i === active} onClick={() => setActive(i)}>
-                {look.name || b.look(i + 1)}
+                {b.lookNamed(i + 1, look.name)}
               </Pill>
             ))}
           </fieldset>
@@ -274,12 +287,16 @@ export function Workbench({ initial }: { initial: StylistBench }) {
           <div className="flex flex-wrap items-center gap-3">
             <Button
               variant="primary"
-              disabled={Boolean(firstNeed) || send.isPending}
+              disabled={toSend.length === 0 || Boolean(firstNeed) || send.isPending}
               loading={send.isPending}
               loadingLabel={b.sending}
               onClick={() => setSending(true)}
             >
-              {firstNeed ? b.needs(firstNeed.look, firstNeed.needs) : b.send}
+              {toSend.length === 0
+                ? b.pickToSend
+                : firstNeed
+                  ? b.needs(firstNeed.look, firstNeed.needs)
+                  : b.send(toSend.length)}
             </Button>
             <Button variant="quiet" onClick={() => setAbandoning(true)}>
               {b.abandon}
@@ -287,8 +304,8 @@ export function Workbench({ initial }: { initial: StylistBench }) {
           </div>
           <AlertDialog
             open={sending}
-            title={b.sendTitle}
-            message={b.sendMessage}
+            title={b.sendTitle(toSend.length)}
+            message={b.sendMessage(toSend.length < data.looks.length)}
             onDismiss={() => setSending(false)}
             actions={[
               {
@@ -296,7 +313,10 @@ export function Workbench({ initial }: { initial: StylistBench }) {
                 variant: 'primary',
                 onClick: () => {
                   setSending(false);
-                  send.mutate({ params: { setId: data.set.id } });
+                  send.mutate({
+                    params: { setId: data.set.id },
+                    input: { lookIds: toSend.map((l) => l.id) },
+                  });
                 },
               },
               { label: b.keep, variant: 'outline', onClick: () => setSending(false) },
@@ -336,6 +356,8 @@ function LookColumn({
   onPatch,
   onDraw,
   drawing,
+  picked,
+  onPick,
 }: {
   look: StylistLook;
   index: number;
@@ -347,6 +369,8 @@ function LookColumn({
   onPatch: (input: Patch) => void;
   onDraw: () => void;
   drawing: boolean;
+  picked: boolean;
+  onPick: (on: boolean) => void;
 }) {
   const [name, setName] = useState(look.name);
   const [note, setNote] = useState(look.note ?? '');
@@ -365,8 +389,12 @@ function LookColumn({
   const twice = SINGLE_SLOTS.filter((slot) => slots.filter((x) => x === slot).length > 1);
 
   return (
+    // Working in a look makes it the one her pieces, wishes and finds are added to (Annie, 11 Dec:
+    // typing in Look 2 left Look 1 active, and pieces kept landing there).
     <section
       aria-label={label}
+      onFocusCapture={onActivate}
+      onPointerDownCapture={onActivate}
       className={`flex min-w-0 flex-col gap-3 rounded-tile border-[0.5px] p-3 ${
         active ? 'border-selected-line bg-selected' : 'border-rule-mid bg-surface-raised'
       }`}
@@ -379,6 +407,11 @@ function LookColumn({
       >
         {label}
       </button>
+      {open ? (
+        <Switch label={b.sendThis} checked={picked} onChange={onPick} />
+      ) : look.sent ? (
+        <p className="type-eyebrow text-accent-warm">{b.lookSent}</p>
+      ) : null}
 
       <div className="relative aspect-[4/5] overflow-hidden rounded-[8px] bg-surface-sunk">
         {look.frame.image ? (
@@ -561,49 +594,75 @@ function PillGroup({
 }
 
 // A piece Robes would propose by name: what to look for, never a product.
+// A piece for her to buy, added to the look as Robes proposes one: when she saves the look it is
+// filed to her wishlist with its shop link, price and the stylist's note (Annie, 11 Dec).
+const ShopLink = z.url({ protocol: /^https$/ }).max(2048);
+const EMPTY_FIND = { name: '', category: 'Tops', brand: '', url: '', price: '', note: '' };
+
 function FindForm({ onAdd }: { onAdd: (p: StylistProposalInput) => void }) {
   const f = b.find;
-  const [form, setForm] = useState({ name: '', category: 'Tops', color: '', brand: '', price: '' });
-  const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
+  const [form, setForm] = useState(EMPTY_FIND);
+  const [badLink, setBadLink] = useState(false);
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => {
+    if (k === 'url') setBadLink(false);
     setForm((x) => ({ ...x, [k]: e.target.value }));
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
+    const url = form.url.trim();
+    if (url && !ShopLink.safeParse(url).success) {
+      setBadLink(true);
+      return;
+    }
     onAdd({
       name: form.name.trim(),
       category: LEGACY_CATEGORY.catch('Other').parse(form.category),
-      color: form.color.trim(),
+      color: '',
       brand: form.brand.trim(),
       retailerHint: '',
       pricePoint: form.price.trim(),
       role: null,
       wishlistItemId: null,
+      ...(url ? { url } : {}),
+      ...(form.note.trim() ? { note: form.note.trim() } : {}),
     });
-    setForm((x) => ({ ...x, name: '', color: '', brand: '', price: '' }));
+    setForm((x) => ({ ...EMPTY_FIND, category: x.category }));
   };
   return (
     <section aria-label={f.title} className="flex flex-col gap-2">
       <h2 className="type-eyebrow text-accent-warm">{f.title}</h2>
       <form onSubmit={submit} className="grid grid-cols-2 gap-2">
         <Field label={f.name} value={form.name} maxLength={120} onChange={set('name')} required />
-        <label className="flex flex-col gap-2 font-sans text-xs font-medium uppercase tracking-[0.18em] text-ink-muted">
-          {f.category}
-          <select
-            value={form.category}
-            onChange={set('category')}
-            className="min-h-12 rounded-[8px] border-[0.5px] border-rule-mid bg-surface-raised px-2 text-sm font-normal tracking-normal normal-case text-ink"
-          >
-            {LEGACY_CATEGORY.options.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Field label={f.colour} value={form.color} maxLength={40} onChange={set('color')} />
+        <Select
+          label={f.category}
+          value={form.category}
+          onChange={set('category')}
+          options={LEGACY_CATEGORY.options.map((c) => ({ value: c, label: c }))}
+        />
         <Field label={f.brand} value={form.brand} maxLength={60} onChange={set('brand')} />
         <Field label={f.price} value={form.price} maxLength={20} onChange={set('price')} />
-        <div className="flex items-end">
+        <div className="col-span-2">
+          <Field
+            label={f.link}
+            type="url"
+            inputMode="url"
+            value={form.url}
+            maxLength={2048}
+            onChange={set('url')}
+            error={badLink ? f.badLink : undefined}
+          />
+        </div>
+        <div className="col-span-2">
+          <TextArea
+            label={f.note}
+            rows={3}
+            value={form.note}
+            maxLength={500}
+            onChange={set('note')}
+          />
+        </div>
+        <div>
           <Button type="submit" variant="outline">
             {f.add}
           </Button>

@@ -581,6 +581,7 @@ export interface StylistLooks {
   renderKey: string | null;
   renderStatus: string | null;
   seasons: Generated<string[]>;
+  sentLookId: string | null;
   setId: string;
   stoodOn: string | null;
   stoodOnCell: string | null;

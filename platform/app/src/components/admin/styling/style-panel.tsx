@@ -1,5 +1,6 @@
 import type { StylistStyle } from '@robes/contracts';
 import { admin as copy } from '@robes/copy';
+import { Icon } from '@robes/icons/web';
 import { day } from '@/components/admin/dates';
 import { Chip, Empty, Facts, Panel, Section, Tile, TileGrid } from '@/components/admin/user-parts';
 
@@ -42,11 +43,19 @@ export function StylePanel({ style }: { style: StylistStyle }) {
   for (const line of style.brief) byList.set(line.list, [...(byList.get(line.list) ?? []), line]);
   const lists = [...byList];
   return (
-    <details open className="group flex flex-col gap-6">
-      <summary className="type-eyebrow flex min-h-11 cursor-pointer items-center text-accent-warm">
-        {s.title}
+    // Folded at first, so the workbench is in view; a tap on the header opens it (Annie, 11 Dec).
+    <details className="group rounded-tile border-[0.5px] border-rule-mid bg-surface-raised">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-4 [&::-webkit-details-marker]:hidden">
+        <span className="type-heading text-ink">{s.title}</span>
+        <span className="flex items-center gap-2 font-sans text-sm text-ink-muted">
+          <span className="group-open:hidden">{s.show}</span>
+          <span className="hidden group-open:inline">{s.hide}</span>
+          <span className="transition-transform group-open:rotate-180">
+            <Icon name="down" size={18} />
+          </span>
+        </span>
       </summary>
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-6 border-t-[0.5px] border-rule-mid p-4">
         <Section title={s.inspiration} count={style.inspiration.length}>
           {style.inspiration.length ? (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3">

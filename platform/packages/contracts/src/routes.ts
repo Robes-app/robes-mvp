@@ -132,6 +132,7 @@ import { CreateShareInput, Share, SharedLook, ShareParams } from './shares';
 import { ShopItem, ShopProductParams, ShopResults, ShopSearchInput, ShopWishInput } from './shop';
 import {
   PatchStylistLookInput,
+  SendStylistSetInput,
   StylistBench,
   StylistClaim,
   StylistFrameOutput,
@@ -1287,7 +1288,7 @@ export const routes = {
     path: '/admin/styling/sets/:setId/send',
     auth: 'stylist',
     params: StylistSetParams,
-    input: EmptyInput,
+    input: SendStylistSetInput,
     output: StylistBench,
   },
   'stylist.sets.abandon': {

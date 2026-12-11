@@ -797,11 +797,17 @@ export function stylistRepo(db: Db) {
       return set.userId;
     },
 
-    // Sends an open set (plan §5.5): its three looks land in her Suggested as Robes' own, named,
-    // drawn and tagged as Liberty left them, and the set is marked sent. One transaction: every look
-    // is ready or nothing is written (StylistSetNotReady names what each still needs). Null when
-    // there's no set; StylistSetClosed once it is sent or stood down. Her new looks' ids, in order.
-    async send(actor: AdminActor, setId: string): Promise<string[] | null> {
+    // Sends an open set (plan §5.5): the looks Liberty ticked, one, two or three (Annie, 11 Dec),
+    // land in her Suggested as Robes' own, named, drawn and tagged as she left them, and the set is
+    // marked sent; the looks she didn't tick stay on the workbench as the record. One transaction:
+    // every ticked look is ready or nothing is written (StylistSetNotReady names what each still
+    // needs). Null when there's no set or a look named isn't one of its own; StylistSetClosed once
+    // it is sent or stood down. Her new looks' ids, in order.
+    async send(
+      actor: AdminActor,
+      setId: string,
+      lookIds: readonly string[],
+    ): Promise<string[] | null> {
       await authorise(actor);
       const sent = await db.transaction().execute(async (trx) => {
         // Serialises two sends of one set: the second waits, then finds it sent.
@@ -814,13 +820,17 @@ export function stylistRepo(db: Db) {
         if (!set) return null;
         if (set.status !== 'open') throw new StylistSetClosed();
         const userId = set.userId;
+        const wanted = [...new Set(lookIds)];
+        if (wanted.length === 0) return null;
         const looks = await trx
           .selectFrom('stylistLooks')
           .selectAll()
           .where('setId', '=', set.id)
           .where('userId', '=', userId)
+          .where('id', 'in', wanted)
           .orderBy('position')
           .execute();
+        if (looks.length !== wanted.length) return null;
         const racks = looks.map((l) => rackOf(l));
         const ids = [...new Set(racks.flatMap((r) => r.pieces.map((p) => p.pieceId)))];
         const owned = ids.length
@@ -846,9 +856,7 @@ export function stylistRepo(db: Db) {
           }
           return reasons.length ? [{ position: l.position, reasons }] : [];
         });
-        if (looks.length !== STYLIST_SET_SIZE || notReady.length) {
-          throw new StylistSetNotReady(notReady);
-        }
+        if (notReady.length) throw new StylistSetNotReady(notReady);
         // The record her looks carry as their set, as a generation's do (looks.set_id).
         const record = await trx
           .insertInto('artifacts')
@@ -861,7 +869,7 @@ export function stylistRepo(db: Db) {
           })
           .returning('id')
           .executeTakeFirstOrThrow();
-        const lookIds: string[] = [];
+        const sentIds: string[] = [];
         for (const [i, l] of looks.entries()) {
           const rack = racks[i] ?? { pieces: [], proposals: [] };
           const key = stylistFrameKey(l);
@@ -927,7 +935,13 @@ export function stylistRepo(db: Db) {
                 .execute();
             }
           }
-          lookIds.push(row.id);
+          await trx
+            .updateTable('stylistLooks')
+            .set({ sentLookId: row.id })
+            .where('id', '=', l.id)
+            .where('userId', '=', userId)
+            .execute();
+          sentIds.push(row.id);
         }
         await trx
           .updateTable('stylistSets')
@@ -935,7 +949,7 @@ export function stylistRepo(db: Db) {
           .where('id', '=', set.id)
           .where('userId', '=', userId)
           .execute();
-        return { userId, lookIds };
+        return { userId, lookIds: sentIds };
       });
       if (!sent) return null;
       await audit(actor, 'stylist.send', {

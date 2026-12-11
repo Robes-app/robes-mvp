@@ -19,6 +19,7 @@ const STYLING_API: [string, string][] = [
   ['GET', `/api/v1/admin/styling/${NO_ID}/style`],
   ['GET', `/api/v1/admin/styling/sets/${NO_ID}`],
   ['POST', `/api/v1/admin/styling/sets/${NO_ID}/abandon`],
+  ['POST', `/api/v1/admin/styling/sets/${NO_ID}/send`],
   ['PATCH', `/api/v1/admin/styling/looks/${NO_ID}`],
   ['POST', `/api/v1/admin/styling/looks/${NO_ID}/frame`],
 ];
@@ -69,6 +70,9 @@ test('a stylist claims a member, reads her style, builds a look and draws it', a
   await page.getByRole('button', { name: 'Style her: Dee' }).first().click();
   await expect(page).toHaveURL(/\/admin\/styling\/sets\//);
   await expect(page.getByRole('heading', { level: 1, name: 'Dee' })).toBeVisible();
+  // Her style is folded at first; its header opens it.
+  await expect(page.getByRole('region', { name: 'Style DNA' })).toBeHidden();
+  await page.getByText('Her style', { exact: true }).click();
   await expect(page.getByRole('region', { name: 'Style DNA' })).toBeVisible();
 
   for (const label of ['Camel wool coat', 'Straight dark jeans', 'Black loafers']) {
@@ -88,6 +92,16 @@ test('a stylist claims a member, reads her style, builds a look and draws it', a
   const drawn = page.waitForResponse((r) => r.url().endsWith('/frame'));
   await look.getByRole('button', { name: 'Draw on her' }).click();
   expect(await (await drawn).json()).toEqual({ status: 'pending' });
+
+  // Working in Look 2 makes it the one her pieces go to (Annie, 11 Dec).
+  const second = page.getByRole('region', { name: 'Look 2' });
+  await second.getByLabel('Name').click();
+  const added = page.waitForResponse(
+    (r) => r.url().includes('/admin/styling/looks/') && r.request().method() === 'PATCH',
+  );
+  await page.getByRole('button', { name: 'Camel wool coat, look 2' }).click();
+  expect((await added).ok()).toBe(true);
+  await expect(second.getByText('Camel wool coat')).toBeVisible();
 
   expect(await seriousViolations(page)).toEqual([]);
 });

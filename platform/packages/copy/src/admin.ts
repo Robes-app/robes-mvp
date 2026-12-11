@@ -297,6 +297,8 @@ export const admin = {
     unnamed: 'No name',
     style: {
       title: 'Her style',
+      show: 'Show',
+      hide: 'Hide',
       inspiration: 'Inspiration',
       kept: 'Looks she made',
       wears: 'What she wore',
@@ -342,7 +344,9 @@ export const admin = {
     },
     bench: {
       look: (n: number): string => `Look ${n}`,
-      addTo: 'Add to',
+      addTo: 'Adding to',
+      lookNamed: (n: number, name: string): string =>
+        name.trim() ? `Look ${n} · ${name}` : `Look ${n}`,
       name: 'Name',
       nameLeft: (n: number): string => `${n} left`,
       note: 'Note',
@@ -360,12 +364,14 @@ export const admin = {
       wishlist: 'Her wishlist',
       add: (name: string, look: number): string => `${name}, look ${look}`,
       find: {
-        title: 'A piece to find',
+        title: 'Add to wishlist',
         name: 'Name',
         category: 'Category',
-        colour: 'Colour',
         brand: 'Brand',
-        price: 'Price point',
+        link: 'Shop link',
+        badLink: 'A shop link starts with https://',
+        price: 'Price',
+        note: 'Notes',
         add: 'Add to look',
       },
       shop: {
@@ -387,7 +393,10 @@ export const admin = {
       saveFailed: 'That didn’t save.',
       notHers: 'That piece is no longer hers.',
       closed: 'This set is closed.',
-      send: 'Send to her',
+      send: (n: number): string => (n === 1 ? 'Send 1 look' : `Send ${n} looks`),
+      pickToSend: 'Pick a look to send',
+      sendThis: 'Send this look',
+      lookSent: 'Sent',
       sending: 'Sending…',
       // What a look still needs before the set can go (§5.5), as the disabled button says it.
       needs: (look: number, what: readonly ('name' | 'pieces' | 'picture')[]): string => {
@@ -398,8 +407,13 @@ export const admin = {
           words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0];
         return `Look ${look} needs ${list}`;
       },
-      sendTitle: 'Send these looks to her?',
-      sendMessage: 'They land in her Suggested, signed Robes. A set goes once.',
+      sendTitle: (n: number): string =>
+        n === 1 ? 'Send this look to her?' : `Send these ${n} looks to her?`,
+      // A set is sent once (S9): a look left unticked stays on the workbench.
+      sendMessage: (others: boolean): string =>
+        others
+          ? 'They land in her Suggested, signed Robes. The others can’t be sent later.'
+          : 'They land in her Suggested, signed Robes.',
       sendConfirm: 'Send',
       sent: 'In her Suggested.',
       notReady: 'Something changed. Check each look.',

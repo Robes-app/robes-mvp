@@ -131,6 +131,7 @@ async function fileProposal(
     imageAssetId: str('stillAssetId'),
     // A piece from the Shop keeps the catalogue's picture as her wish's.
     pictureUrl: str('picture'),
+    note: str('note'),
     price: price?.price ?? null,
     currency: price?.currency ?? null,
   });
@@ -184,6 +185,8 @@ export function keepServerFields(
       ...(was?.stillAssetId ? { stillAssetId: was.stillAssetId } : {}),
       ...(rest.url === undefined && was?.url ? { url: was.url } : {}),
       ...(rest.picture === undefined && was?.picture ? { picture: was.picture } : {}),
+      // A phone build from before stylist notes drops the field from every row it sends back.
+      ...(rest.note === undefined && was?.note ? { note: was.note } : {}),
       ...(filed ? { wishlisted: true, wishlistItemId: was.wishlistItemId } : {}),
       ...(was?.anchor === true ? { anchor: true } : {}),
     };

@@ -58,6 +58,7 @@ const lookRow = (over: Record<string, unknown> = {}) => ({
   frameKey: null,
   renderStatus: null,
   stoodOn: null,
+  sentLookId: null,
   frame: null,
   ...over,
 });
@@ -95,7 +96,7 @@ describe('the workbench refusals', () => {
       stylist.style(actor, her),
       stylist.bench(actor, setId),
       stylist.abandon(actor, setId),
-      stylist.send(actor, setId),
+      stylist.send(actor, setId, { lookIds: [lookId] }),
       stylist.shopFor(actor, setId, 'loafers'),
     ]) {
       await expect(p).rejects.toMatchObject({ code: 'not_found' });
@@ -109,12 +110,14 @@ describe('sending the set', () => {
     repos.stylist.send.mockRejectedValue(
       new StylistSetNotReady([{ position: 1, reasons: ['name', 'picture'] }]),
     );
-    await expect(stylist.send(actor, setId)).rejects.toMatchObject({
+    await expect(stylist.send(actor, setId, { lookIds: [lookId] })).rejects.toMatchObject({
       code: 'invalid_input',
       extra: { details: { looks: [{ position: 1, reasons: ['name', 'picture'] }] } },
     });
     repos.stylist.send.mockRejectedValue(new StylistSetClosed());
-    await expect(stylist.send(actor, setId)).rejects.toMatchObject({ code: 'conflict' });
+    await expect(stylist.send(actor, setId, { lookIds: [lookId] })).rejects.toMatchObject({
+      code: 'conflict',
+    });
     expect(repos.stylist.bench).not.toHaveBeenCalled();
   });
 
@@ -129,8 +132,8 @@ describe('sending the set', () => {
       pieces: [],
       wishlist: [],
     });
-    const out = await stylist.send(actor, setId);
-    expect(repos.stylist.send).toHaveBeenCalledWith(actor, setId);
+    const out = await stylist.send(actor, setId, { lookIds: [lookId] });
+    expect(repos.stylist.send).toHaveBeenCalledWith(actor, setId, [lookId]);
     expect(out.set).toEqual({
       id: setId,
       status: 'sent',
@@ -141,6 +144,11 @@ describe('sending the set', () => {
 });
 
 describe('a look on the workbench', () => {
+  it('says whether it was sent', async () => {
+    repos.stylist.patchLook.mockResolvedValue(lookRow({ sentLookId: lookId }));
+    expect((await stylist.updateLook(actor, lookId, {})).sent).toBe(true);
+  });
+
   it('builds each piece to find as Robes does, keeping a key it was given', async () => {
     repos.stylist.patchLook.mockResolvedValue(lookRow());
     await stylist.updateLook(actor, lookId, {
@@ -167,6 +175,7 @@ describe('a look on the workbench', () => {
     );
     const out = await stylist.updateLook(actor, lookId, { name: 'Camel' });
     expect(out.frame).toMatchObject({ status: 'ready', stale: true });
+    expect(out.sent).toBe(false);
   });
 });
 

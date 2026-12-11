@@ -201,6 +201,7 @@ export interface ProposalSource {
   url?: string | null;
   picture?: string | null;
   wishlistItemId?: string | null;
+  note?: string | null;
 }
 
 export function proposalOf(p: ProposalSource, key: string = newProposalKey()): Proposal {
@@ -217,6 +218,7 @@ export function proposalOf(p: ProposalSource, key: string = newProposalKey()): P
     wishlistItemId: p.wishlistItemId ?? null,
     ...(p.url ? { url: p.url } : {}),
     ...(p.picture ? { picture: p.picture } : {}),
+    ...(p.note?.trim() ? { note: p.note.trim() } : {}),
   };
 }
 

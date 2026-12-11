@@ -147,7 +147,8 @@ claimed_by)`, so two stylists never work one account.
 ### 5.2 The workbench (`/admin/styling/:userId`)
 Web only (admin is web-only). Three regions:
 
-- **Her style** (§5.3), collapsible, open on first visit.
+- **Her style** (§5.3), a header that folds open (Show · Hide), folded at first so the workbench
+  is in view (Annie, 11 Dec).
 - **Her pieces**: her wardrobe, filterable with the shared `FilterRow` / `@robes/core/filters`,
   pictures via the existing admin `thumb` signing. Wear counts on each tile (from `userRecords`),
   so the pieces she reaches for stand out.
@@ -155,7 +156,9 @@ Web only (admin is web-only). Three regions:
   - **Add from her wardrobe**: click a piece, with a role picker (the `LookRole`s).
   - **Add from the Shop**: Shop search with her currency and sizes (`searchShop`, the same Channel3
     call). A result becomes a proposal with `url` + `picture`, the shape `shopPieces` writes.
-  - **Add a piece to find**: name, category, colour, brand, price point (the free-text proposal).
+  - **Add to wishlist**: name, category, brand, shop link (https), price and notes (Annie, 11 Dec).
+    It sits on the look as a piece to find; when she saves the look it is filed to her wishlist with
+    its link, price and the note (`Proposal.note` → the wish's note).
   - **Add from her wishlist**: becomes a proposal carrying `wishlistItemId`, as mix mode does.
   - Name (22-character counter), one-line note, wear-for tags, seasons.
   - One-of-each check (`oneOfEach` from `@robes/core/looks`): flags two bags, two pairs of shoes.
@@ -163,8 +166,12 @@ Web only (admin is web-only). Three regions:
   - **Draw on her**: queues the frame and shows it when ready. It goes stale when the rack changes
     (`frameKey`).
 
-**Send** is enabled when all three looks have a name, at least one of her own pieces, and a frame
-that isn't stale. A confirm sheet shows the three tiles as she'll see them.
+- Pieces, wishes, finds and Shop results go to the look being worked in: any tap or focus inside a
+  look makes it the one "Adding to" names, a bar that stays in view over her pieces (Annie, 11 Dec).
+
+**Send** takes the looks ticked ("Send this look"), one to three (Annie, 11 Dec), each with a name,
+at least one of her own pieces, and a frame that isn't stale. The others stay on the workbench and
+can't follow later (a set goes once).
 
 ### 5.3 Her style: past looks and inspiration (read-only, S10)
 Built on `repos.adminReads.userRecords`, which already returns most of this, plus two small reads.
@@ -205,7 +212,10 @@ and `modelReference` unchanged, its rack from the same `frameRack` a suggestion'
 
 ### 5.5 Send
 One transaction in a new `repos.stylist.send(actor, setId)`:
-1. Every look is ready, or Send fails naming each look's needs (`StylistSetNotReady`) and nothing
+0. Liberty ticks the looks to send: one, two or three (Annie, 11 Dec). Only the ticked looks are
+   checked and sent; the others stay on the workbench as the record, and since a set goes once
+   (S9) they can't follow later. Each sent row names the look it became (`sent_look_id`).
+1. Every ticked look is ready, or Send fails naming each look's needs (`StylistSetNotReady`) and nothing
    is written: a name, at least one of her pieces and none she has deleted since (a dropped piece
    would leave the picture showing what she no longer has), and a drawing of the rack as it stands.
 2. Each look is inserted as `status 'suggested'`, `source 'stylist'`, `nameProvisional: false`,

@@ -121,6 +121,8 @@ export const StylistLook = z.object({
     stale: z.boolean(),
     model: StylistModel.nullable(),
   }),
+  // Sent into her Suggested (Annie, 11 Dec: Send takes the looks ticked, one to three).
+  sent: z.boolean(),
 });
 export type StylistLook = z.infer<typeof StylistLook>;
 
@@ -177,6 +179,7 @@ export const StylistProposalInput = Proposal.pick({
   wishlistItemId: true,
   url: true,
   picture: true,
+  note: true,
 }).extend({ key: ProposalKey.optional() });
 export type StylistProposalInput = z.infer<typeof StylistProposalInput>;
 
@@ -195,6 +198,12 @@ export type PatchStylistLookInput = z.infer<typeof PatchStylistLookInput>;
 // The claim: her set, opened (or already the stylist's own).
 export const StylistClaim = z.object({ setId: id });
 export type StylistClaim = z.infer<typeof StylistClaim>;
+
+// Send (§5.5): the looks to send, one to three of the set's own.
+export const SendStylistSetInput = z.object({
+  lookIds: z.array(id).min(1).max(3),
+});
+export type SendStylistSetInput = z.infer<typeof SendStylistSetInput>;
 
 // "Draw on her": the drawing is queued, or that rack is drawn already.
 export const StylistFrameOutput = z.object({ status: z.enum(['pending', 'ready']) });

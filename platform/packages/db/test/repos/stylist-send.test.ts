@@ -34,12 +34,12 @@ const hersNow = () =>
     .execute();
 
 // Draws a look's rack as it stands, as the job would.
-async function draw(lookId: string, on: 'cell' | 'robes' = 'robes') {
+async function draw(lookId: string, on: 'cell' | 'robes' = 'robes', member: UserId = dee) {
   const claim = await stylist.claimFrame(as(liberty), lookId);
   if (!claim?.claimed) throw new Error('not claimed');
-  const asset = await styling.createGeneratedAsset(dee);
+  const asset = await styling.createGeneratedAsset(member);
   await stylistFrames.setFrame(
-    dee,
+    member,
     lookId,
     claim.frameKey,
     asset,
@@ -70,12 +70,12 @@ afterAll(async () => {
 
 describe('sending a stylist’s set', () => {
   it('refuses anyone but a stylist or an admin, and writes nothing', async () => {
-    await expect(stylist.send(as(plain), setId)).rejects.toBeInstanceOf(NotAdmin);
-    await expect(stylist.send(as(dee), setId)).rejects.toBeInstanceOf(NotAdmin);
+    await expect(stylist.send(as(plain), setId, lookIds)).rejects.toBeInstanceOf(NotAdmin);
+    await expect(stylist.send(as(dee), setId, lookIds)).rejects.toBeInstanceOf(NotAdmin);
     expect(await hersNow()).toEqual([]);
   });
 
-  it('names what each look still needs, and writes nothing until all three are ready', async () => {
+  it('names what each ticked look still needs, and writes nothing until all are ready', async () => {
     const [a, b, c] = lookIds as [string, string, string];
     await stylist.patchLook(as(liberty), a, {
       name: 'Camel, sharpened',
@@ -84,7 +84,15 @@ describe('sending a stylist’s set', () => {
         { pieceId: jeans, role: null },
         { pieceId: coat, role: null },
       ],
-      proposals: [{ key: 'p-loafers1', name: 'Loafers', category: 'Shoes', brand: 'Gucci' }],
+      proposals: [
+        {
+          key: 'p-loafers1',
+          name: 'Loafers',
+          category: 'Shoes',
+          brand: 'Gucci',
+          note: 'No socks.',
+        },
+      ],
       tags: ['Work', 'Weekend'],
       seasons: ['autumn', 'winter'],
     });
@@ -97,7 +105,7 @@ describe('sending a stylist’s set', () => {
     await stylist.patchLook(as(liberty), c, { pieces: [{ pieceId: coat, role: null }] });
     await draw(c, 'cell');
 
-    await expect(stylist.send(as(liberty), setId)).rejects.toEqual(
+    await expect(stylist.send(as(liberty), setId, lookIds)).rejects.toEqual(
       new StylistSetNotReady([
         { position: 1, reasons: ['picture'] },
         { position: 2, reasons: ['name'] },
@@ -114,7 +122,7 @@ describe('sending a stylist’s set', () => {
       ],
     });
     await stylist.patchLook(as(liberty), c, { name: 'Coat on its own' });
-    await expect(stylist.send(as(liberty), setId)).rejects.toEqual(
+    await expect(stylist.send(as(liberty), setId, lookIds)).rejects.toEqual(
       new StylistSetNotReady([{ position: 1, reasons: ['picture'] }]),
     );
     await draw(b);
@@ -125,7 +133,7 @@ describe('sending a stylist’s set', () => {
       .set({ deletedAt: new Date() })
       .where('id', '=', tee)
       .execute();
-    await expect(stylist.send(as(liberty), setId)).rejects.toEqual(
+    await expect(stylist.send(as(liberty), setId, lookIds)).rejects.toEqual(
       new StylistSetNotReady([{ position: 1, reasons: ['pieces'] }]),
     );
     await db.updateTable('wardrobeItems').set({ deletedAt: null }).where('id', '=', tee).execute();
@@ -133,7 +141,7 @@ describe('sending a stylist’s set', () => {
     expect((await stylist.get(as(liberty), setId))?.status).toBe('open');
   });
 
-  it('lands the three looks in her Suggested as Robes’ own, once, and audits it', async () => {
+  it('lands the ticked looks in her Suggested as Robes’ own, once, and audits it', async () => {
     // A tag she deletes before the send stays deleted: the look lands without it.
     await db
       .updateTable('tags')
@@ -145,7 +153,7 @@ describe('sending a stylist’s set', () => {
     const first = await row(a);
     const third = await row(c);
 
-    const sent = await stylist.send(as(liberty), setId);
+    const sent = await stylist.send(as(liberty), setId, lookIds);
     expect(sent).toHaveLength(3);
     const looks = await hersNow();
     // Newest first: the first look leads her Lookbook.
@@ -209,12 +217,16 @@ describe('sending a stylist’s set', () => {
       .where('actorId', '=', liberty)
       .where('action', '=', 'stylist.send')
       .execute();
+    // Each workbench look names the look it became.
+    expect((await Promise.all(lookIds.map(row))).map((l) => l.sentLookId)).toEqual(sent);
     expect(audit).toEqual([
       { action: 'stylist.send', subjectUserId: dee, subjectId: setId, detail: { looks: sent } },
     ]);
 
     // Once: a second send, a patch or a drawing of a sent set is refused, and nothing doubles.
-    await expect(stylist.send(as(liberty), setId)).rejects.toBeInstanceOf(StylistSetClosed);
+    await expect(stylist.send(as(liberty), setId, lookIds)).rejects.toBeInstanceOf(
+      StylistSetClosed,
+    );
     await expect(stylist.patchLook(as(liberty), a, { name: 'Later' })).rejects.toBeInstanceOf(
       StylistSetClosed,
     );
@@ -225,7 +237,56 @@ describe('sending a stylist’s set', () => {
     );
   });
 
-  it('is not found for a set that does not exist', async () => {
-    expect(await stylist.send(as(liberty), '00000000-0000-4000-8000-000000000000')).toBeNull();
+  it('files a piece to find, with Liberty’s note, to her wishlist when she saves the look', async () => {
+    const [first] = await hersNow();
+    if (!first) throw new Error('nothing sent');
+    expect(await repos.looks.save(dee, first.id)).toMatchObject({ status: 'saved' });
+    const wishes = (await repos.wishlist.list(dee, { limit: 10 })).items;
+    expect(wishes.find((w) => w.label === 'Loafers')).toMatchObject({
+      brand: 'Gucci',
+      note: 'No socks.',
+    });
+  });
+
+  it('is not found for a set that does not exist, or a look that is not its own', async () => {
+    const nowhere = '00000000-0000-4000-8000-000000000000';
+    expect(await stylist.send(as(liberty), nowhere, lookIds)).toBeNull();
+    const set = await stylist.claim(as(liberty), eve);
+    if (!set) throw new Error('no set');
+    // Dee's look, on Eve's set; and no look at all.
+    expect(await stylist.send(as(liberty), set.id, [lookIds[0] ?? ''])).toBeNull();
+    expect(await stylist.send(as(liberty), set.id, [])).toBeNull();
+    expect((await stylist.get(as(liberty), set.id))?.status).toBe('open');
+  });
+
+  it('sends only the looks ticked, one or two, and leaves the rest on the workbench (Annie, 11 Dec)', async () => {
+    const set = await stylist.current(as(liberty), eve);
+    if (!set) throw new Error('no set');
+    const [one, two, three] = set.looks.map((l) => l.id) as [string, string, string];
+    const skirt = (await repos.wardrobe.create(eve, { label: 'Black skirt' })).id;
+    await stylist.patchLook(as(liberty), one, {
+      name: 'Skirt, simply',
+      pieces: [{ pieceId: skirt, role: null }],
+    });
+    await draw(one, 'robes', eve);
+    // Look two half built and look three empty: neither ticked, neither checked.
+    await stylist.patchLook(as(liberty), two, { name: 'Not yet' });
+
+    const sent = await stylist.send(as(liberty), set.id, [one]);
+    expect(sent).toHaveLength(1);
+    const hers = await db
+      .selectFrom('looks')
+      .select(['id', 'name', 'setIndex', 'source', 'status'])
+      .where('userId', '=', eve)
+      .execute();
+    expect(hers).toEqual([
+      { id: sent?.[0], name: 'Skirt, simply', setIndex: 0, source: 'stylist', status: 'suggested' },
+    ]);
+    expect((await row(one)).sentLookId).toBe(sent?.[0]);
+    expect((await row(two)).sentLookId).toBeNull();
+    expect((await row(three)).sentLookId).toBeNull();
+    // A set goes once: what was left can't follow later.
+    expect((await stylist.get(as(liberty), set.id))?.status).toBe('sent');
+    await expect(stylist.send(as(liberty), set.id, [two])).rejects.toBeInstanceOf(StylistSetClosed);
   });
 });

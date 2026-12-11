@@ -1,4 +1,4 @@
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { expectPgError, insertUsers, inTx, type Query, USER_A, USER_B } from '../pg';
 
 // Stylist first looks (plan 2026-12-10-stylist-first-looks): the workbench's tables, the stylist
@@ -105,6 +105,40 @@ describe('stylist workbench schema', () => {
         'update app.stylist_looks set frame_asset_id = $1 where set_id = $2',
         [ASSET_B, SET_A],
       );
+    }));
+
+  it('names only a look of its own account as the one it was sent as', () =>
+    inTx(async (q) => {
+      await setup(q);
+      await q('insert into app.stylist_looks (set_id, user_id, position) values ($1, $2, 0)', [
+        SET_A,
+        USER_A,
+      ]);
+      const [hers] = await q<{ id: string }>(
+        "insert into app.looks (user_id, name, source, status) values ($1, 'Mine', 'stylist', 'suggested') returning id",
+        [USER_A],
+      );
+      const [other] = await q<{ id: string }>(
+        "insert into app.looks (user_id, name, source, status) values ($1, 'Not mine', 'stylist', 'suggested') returning id",
+        [USER_B],
+      );
+      await expectPgError(
+        q,
+        '23503',
+        'update app.stylist_looks set sent_look_id = $1 where set_id = $2',
+        [other?.id, SET_A],
+      );
+      await q('update app.stylist_looks set sent_look_id = $1 where set_id = $2', [
+        hers?.id,
+        SET_A,
+      ]);
+      // Her deleting the look leaves the workbench row, without the link.
+      await q('delete from app.looks where id = $1', [hers?.id]);
+      const [row] = await q<{ sent_look_id: string | null }>(
+        'select sent_look_id from app.stylist_looks where set_id = $1',
+        [SET_A],
+      );
+      expect(row?.sent_look_id).toBeNull();
     }));
 
   it('records what a drawing stands on as looks do, and a bounded render key', () =>
