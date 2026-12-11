@@ -1160,12 +1160,16 @@ export const routes = {
     output: ShopItem,
   },
   // The heart on a Shop piece: filed to her wishlist from the catalogue's own record of it.
+  // Naturally idempotent (a piece on her list is filed once), so it is marked idempotent for the
+  // client's retries alone: a lost answer or a busy catalogue is tried again, and a retry of a
+  // save that landed returns the same wish. The server reads no Idempotency-Key here.
   'shop.wish': {
     method: 'POST',
     path: '/shop/wishes',
     auth: 'user',
     input: ShopWishInput,
     output: Wish,
+    idempotent: true,
   },
   // Naturally idempotent: sharing a look again returns its existing link.
   'shares.create': {
