@@ -143,6 +143,7 @@ export async function members(actor: AdminActor): Promise<StylistMembers> {
   return StylistMembers.parse({
     items: rows.map((r) => ({
       id: r.id,
+      email: r.email,
       name: r.firstName,
       pieces: r.pieces,
       looks: r.looks,
@@ -161,7 +162,7 @@ export async function sentSets(actor: AdminActor): Promise<StylistSent> {
   return StylistSent.parse({
     items: rows.map((r) => ({
       setId: r.id,
-      member: { id: r.userId, name: r.firstName },
+      member: { id: r.userId, email: r.email, name: r.firstName },
       sentAt: r.sentAt ? iso(r.sentAt) : null,
       by: r.sentByName,
       looks: r.looks,

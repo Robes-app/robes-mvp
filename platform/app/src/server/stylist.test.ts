@@ -245,6 +245,7 @@ describe('the members list', () => {
     repos.stylist.members.mockResolvedValue([
       {
         id: her,
+        email: 'dee@example.test',
         createdAt: new Date('2026-12-01T10:00:00Z'),
         firstName: 'Dee',
         twinAssetId: coat,
@@ -258,6 +259,7 @@ describe('the members list', () => {
     ]);
     expect((await stylist.members(actor)).items[0]).toEqual({
       id: her,
+      email: 'dee@example.test',
       name: 'Dee',
       pieces: 12,
       looks: 2,

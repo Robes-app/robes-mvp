@@ -22,6 +22,8 @@ export const StylistLookParams = z.object({ id });
 // §5.1: members a stylist could style, newest first.
 export const StylistMember = z.object({
   id,
+  // Her sign-in address, so staff can find her account (Annie, 11 Dec).
+  email: z.string(),
   name: z.string().nullable(),
   pieces: count,
   looks: count,
@@ -262,7 +264,7 @@ export const StylistSent = z.object({
   items: z.array(
     z.object({
       setId: id,
-      member: z.object({ id, name: z.string().nullable() }),
+      member: z.object({ id, email: z.string(), name: z.string().nullable() }),
       sentAt: iso.nullable(),
       by: z.string().nullable(),
       looks: count,

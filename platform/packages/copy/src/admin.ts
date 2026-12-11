@@ -281,6 +281,7 @@ export const admin = {
     title: 'Styling',
     empty: 'No one to style yet.',
     columns: {
+      email: 'Email',
       name: 'Name',
       pieces: 'Pieces',
       looks: 'Looks',
@@ -299,6 +300,7 @@ export const admin = {
       title: 'Sent',
       empty: 'Nothing sent yet.',
       columns: {
+        email: 'Email',
         name: 'Name',
         sent: 'Sent',
         by: 'By',

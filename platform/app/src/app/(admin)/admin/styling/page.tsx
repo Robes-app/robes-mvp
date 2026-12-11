@@ -19,8 +19,9 @@ export default async function Styling() {
       <PageHeader eyebrow={copy.eyebrow} title={copy.styling.title} />
       <DataTable
         caption={copy.styling.title}
-        columns={[c.name, c.pieces, c.looks, c.inspiration, c.model, c.joined, c.set]}
+        columns={[c.email, c.name, c.pieces, c.looks, c.inspiration, c.model, c.joined, c.set]}
         rows={list.items.map((m) => [
+          m.email,
           m.name ?? copy.styling.unnamed,
           m.pieces,
           m.looks,
@@ -47,6 +48,7 @@ export default async function Styling() {
         <DataTable
           caption={s.title}
           columns={[
+            s.columns.email,
             s.columns.name,
             s.columns.sent,
             s.columns.by,
@@ -56,6 +58,7 @@ export default async function Styling() {
             s.columns.open,
           ]}
           rows={sent.items.map((r) => [
+            r.member.email,
             r.member.name ?? copy.styling.unnamed,
             day(r.sentAt, copy.empty),
             r.by ?? copy.empty,

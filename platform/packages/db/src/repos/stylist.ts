@@ -256,6 +256,7 @@ export function stylistRepo(db: Db) {
         .leftJoin('users as holder', 'holder.id', 's.claimedBy')
         .select([
           'u.id',
+          'u.email',
           'u.createdAt',
           'p.firstName',
           'av.twinAssetId',
@@ -506,12 +507,14 @@ export function stylistRepo(db: Db) {
       await authorise(actor);
       const rows = await db
         .selectFrom('stylistSets as s')
+        .innerJoin('users as u', 'u.id', 's.userId')
         .leftJoin('profiles as p', 'p.id', 's.userId')
         .leftJoin('users as holder', 'holder.id', 's.claimedBy')
         .select([
           's.id',
           's.userId',
           's.sentAt',
+          'u.email',
           'p.firstName',
           'holder.name as sentByName',
           sql<string>`(select count(*) from app.stylist_looks sl
