@@ -5,7 +5,7 @@ import {
   StylistLookEmpty,
   StylistSetClosed,
   StylistSetNotReady,
-  StylistSetTaken,
+  StylistSetSent,
   verifiedUserId,
 } from '@robes/db';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -82,7 +82,7 @@ describe('the workbench refusals', () => {
   it('answers 403, 409 and 400 for the repository’s refusals, never 500', async () => {
     repos.stylist.members.mockRejectedValue(new NotAdmin());
     await expect(stylist.members(actor)).rejects.toMatchObject({ code: 'forbidden' });
-    repos.stylist.claim.mockRejectedValue(new StylistSetTaken(null));
+    repos.stylist.claim.mockRejectedValue(new StylistSetSent());
     await expect(stylist.claim(actor, her)).rejects.toMatchObject({ code: 'conflict' });
     repos.stylist.patchLook.mockRejectedValue(new StylistSetClosed());
     await expect(stylist.updateLook(actor, lookId, { name: 'x' })).rejects.toMatchObject({

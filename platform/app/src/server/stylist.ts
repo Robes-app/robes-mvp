@@ -35,7 +35,6 @@ import {
   StylistSetClosed,
   StylistSetNotReady,
   StylistSetSent,
-  StylistSetTaken,
   stylistFrameKey,
   type UserId,
   verifiedUserId,
@@ -61,9 +60,7 @@ async function staff<T>(run: () => Promise<T>): Promise<T> {
     return await run();
   } catch (err) {
     if (err instanceof NotAdmin) throw new ApiError('forbidden');
-    if (err instanceof StylistSetTaken || err instanceof StylistSetSent) {
-      throw new ApiError('conflict');
-    }
+    if (err instanceof StylistSetSent) throw new ApiError('conflict');
     if (err instanceof StylistSetClosed) throw new ApiError('conflict');
     if (err instanceof NotHerPiece) {
       throw new ApiError('invalid_input', { details: { pieceIds: err.pieceIds } });

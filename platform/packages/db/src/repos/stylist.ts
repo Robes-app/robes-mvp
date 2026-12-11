@@ -13,7 +13,6 @@ import {
   StylistSetClosed,
   StylistSetNotReady,
   StylistSetSent,
-  StylistSetTaken,
 } from '../errors';
 import type { UserId } from '../ids';
 import type { AdminActor } from './admin-reads';
@@ -546,9 +545,11 @@ export function stylistRepo(db: Db) {
       }));
     },
 
-    // Opens the account's set and its three empty looks, claimed by the actor. Claiming a set the
-    // actor already holds returns it. Another stylist's open set is refused (StylistSetTaken), and
-    // so is an account that has had its set (StylistSetSent, S9). Null when there's no account.
+    // Opens the account's set and its three empty looks, claimed by the actor. An open set is the
+    // styling team's, not one stylist's (Annie, 11 Dec 2026: she opened a set and Liberty, who
+    // does the work, saw it Taken): claiming it again, by anyone, returns it, and `claimedBy`
+    // only says who started it. An account that has had its set is refused (StylistSetSent, S9).
+    // Null when there's no account.
     async claim(actor: AdminActor, userId: string): Promise<StylistSetWithLooks | null> {
       await authorise(actor);
       const user = await db
@@ -574,10 +575,7 @@ export function stylistRepo(db: Db) {
           .execute();
         if (had.some((s) => s.status === 'sent')) throw new StylistSetSent();
         const open = had.find((s) => s.status === 'open');
-        if (open) {
-          if (open.claimedBy !== actor.admin) throw new StylistSetTaken(open.claimedBy);
-          return { set: open, created: false };
-        }
+        if (open) return { set: open, created: false };
         const made = await trx
           .insertInto('stylistSets')
           .values({ userId, claimedBy: actor.admin })

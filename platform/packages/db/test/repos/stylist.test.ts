@@ -1,11 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  NotAdmin,
-  NotHerPiece,
-  StylistSetClosed,
-  StylistSetSent,
-  StylistSetTaken,
-} from '../../src/errors';
+import { NotAdmin, NotHerPiece, StylistSetClosed, StylistSetSent } from '../../src/errors';
 import type { UserId } from '../../src/ids';
 import { createRepositories, createSystemRepositories } from '../../src/repos';
 import { createTestDb, createTestUser, deleteTestUsers } from '../fixtures';
@@ -95,9 +89,12 @@ describe('stylist workbench (plan 2026-12-10, SEC-11)', () => {
     ).toEqual([expect.objectContaining({ subjectTable: 'stylist_sets', subjectId: set?.id })]);
   });
 
-  it('refuses a second stylist while the set is open, and answers null for no account', async () => {
-    await expect(stylist.claim(as(felix), ann)).rejects.toEqual(new StylistSetTaken(liberty));
-    await expect(stylist.claim(as(felix), ann)).rejects.toMatchObject({ claimedBy: liberty });
+  it('shares an open set with the whole styling team, and answers null for no account', async () => {
+    // Annie, 11 Dec 2026: she opened a set and Liberty, who does the work, could not get in.
+    const mine = await stylist.claim(as(liberty), ann);
+    const shared = await stylist.claim(as(felix), ann);
+    expect(shared?.id).toBe(mine?.id);
+    expect(shared?.claimedBy).toBe(liberty);
     expect(await stylist.claim(as(felix), '00000000-0000-4000-8000-000000000000')).toBeNull();
   });
 

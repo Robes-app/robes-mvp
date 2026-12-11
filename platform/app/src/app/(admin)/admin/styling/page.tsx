@@ -30,16 +30,15 @@ export default async function Styling() {
           day(m.signedUpAt, copy.empty),
           !m.set ? (
             <ClaimButton key="c" userId={m.id} name={m.name ?? copy.styling.unnamed} />
-          ) : m.set.mine ? (
+          ) : (
+            // An open set is the team's (Annie, 11 Dec 2026): anyone styling can go in.
             <Link
               key="o"
               href={`/admin/styling/sets/${m.set.id}`}
               className="underline underline-offset-4"
             >
-              {copy.styling.open}
+              {m.set.mine ? copy.styling.open : copy.styling.openWith(m.set.holder)}
             </Link>
-          ) : (
-            copy.styling.heldBy(m.set.holder)
           ),
         ])}
         empty={copy.styling.empty}
