@@ -973,9 +973,13 @@ test('a saved look stays on screen when a refetch of it fails, and the failure i
   failing = true;
   await act(() => queryClient.refetchQueries());
   expect(screen.getByTestId('saved-look')).toBeTruthy();
-  expect(reportError).toHaveBeenCalledWith(
-    expect.objectContaining({ code: 'internal', route: 'looks.get' }),
+  // The report follows the failed refetch's render, a tick after the refetch settles.
+  await waitFor(() =>
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'internal', route: 'looks.get' }),
+    ),
   );
+  expect(screen.getByTestId('saved-look')).toBeTruthy();
 });
 
 // A look the server says is gone (deleted elsewhere) leaves the screen for the failure, with
