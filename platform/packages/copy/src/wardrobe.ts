@@ -292,6 +292,8 @@ export const wardrobe = {
       brand?.trim() ? `${category} · ${brand.trim()}` : category,
     shopAt: (retailer: string): string => `Shop at ${retailer}`,
     gone: 'This piece is no longer in the Shop.',
+    // A heart the catalogue didn't answer, after the app tried again.
+    unreachable: 'The Shop isn’t answering. Try again shortly.',
   },
   // The one header (legacy a268ef0/809b13e): track + circle, category tabs, the 32pt count row.
   header: {

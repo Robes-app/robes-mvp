@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { UserId } from '../../src/ids';
@@ -54,6 +55,30 @@ describe('wishlist repo', () => {
         db,
       ),
     ).rejects.toThrow(/check/);
+  });
+
+  it('files a Shop piece once while it is on her list, and per user', async () => {
+    const piece = `ch3-${randomUUID().slice(0, 8)}`;
+    const wish = { label: 'Draped skirt', category: 'Bottoms', price: 410, currency: 'EUR' };
+    // Two taps at once, or a retry after a lost answer: one wish.
+    const [a, b] = await Promise.all([
+      wishlist.createFromShop(ann, piece, wish),
+      wishlist.createFromShop(ann, piece, wish),
+    ]);
+    expect(b.id).toBe(a.id);
+    expect((await wishlist.createFromShop(ann, piece, wish)).id).toBe(a.id);
+    // Another user's heart on the same piece is her own wish, and never returns Ann's.
+    const hers = await wishlist.createFromShop(bea, piece, wish);
+    expect(hers.id).not.toBe(a.id);
+    expect(await wishlist.get(bea, a.id)).toBeUndefined();
+    // Let go, then hearted again: a new wish. Bought, then hearted again: a new wish too.
+    expect(await wishlist.remove(ann, a.id)).toBe(true);
+    const again = await wishlist.createFromShop(ann, piece, wish);
+    expect(again.id).not.toBe(a.id);
+    expect(await wishlist.promote(ann, again.id)).toBeDefined();
+    const third = await wishlist.createFromShop(ann, piece, wish);
+    expect([a.id, again.id]).not.toContain(third.id);
+    await expect(wishlist.createFromShop(ann, 'x'.repeat(65), wish)).rejects.toThrow(/check/);
   });
 
   it('pages newest first, and never skips or repeats rows created in the same instant', async () => {

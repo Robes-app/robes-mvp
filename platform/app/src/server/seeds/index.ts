@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SeedDrop, SeedImage } from '@robes/contracts';
-import { frameKey, newProposalKey } from '@robes/core/looks';
+import { frameKey, proposalOf } from '@robes/core/looks';
 import { seedPricePoint, seedStates, seedUrl } from '@robes/core/seeds';
 import type { SeedLanding, SeedPicture, UserId } from '@robes/db';
 import { repos } from '../db';
@@ -29,19 +29,16 @@ function pictureOf(base: string, image: SeedImage): SeedPicture {
 
 export function landingsOf(drop: SeedDrop, currency: string): SeedLanding[] {
   return drop.looks.map((look) => {
+    // Spread: stored as a plain record (SeedLanding), as the generator's are.
     const proposals = look.pieces.map((p) => ({
-      key: newProposalKey(),
-      name: p.name,
-      category: p.category,
-      color: '',
-      brand: p.brand,
-      retailerHint: '',
-      pricePoint: seedPricePoint(p.prices, currency),
-      role: p.role,
-      wishlisted: false,
-      wishlistItemId: null,
-      capture: null,
-      url: seedUrl(p.urls, currency),
+      ...proposalOf({
+        name: p.name,
+        category: p.category,
+        brand: p.brand,
+        pricePoint: seedPricePoint(p.prices, currency),
+        role: p.role,
+        url: seedUrl(p.urls, currency),
+      }),
     }));
     const base = `catalog/seeds/${drop.seedId}/${look.lookId}`;
     const stills: Record<string, SeedPicture> = {};

@@ -12,7 +12,8 @@ import { rackHash } from './render-key';
 import { proposalsOf } from './stored-proposals';
 import { toPieces } from './wardrobe';
 
-const ROBES_SOURCES = new Set(['generated', 'today', 'travel', 'seed']);
+// A stylist's looks are signed Robes too (plan 2026-12-10-stylist-first-looks, S2).
+const ROBES_SOURCES = new Set(['generated', 'today', 'travel', 'seed', 'stylist']);
 
 type LookRow = NonNullable<Awaited<ReturnType<typeof repos.looks.get>>>;
 

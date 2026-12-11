@@ -12,7 +12,7 @@ Legacy behaviour for every capability: `reference/legacy-api-and-ai.md` (per-rou
 
 ```ts
 export const POST = route({
-  auth: 'user',                                   // 'user' | 'admin' | 'public' (public requires listing in §3)
+  auth: 'user',                                   // 'user' | 'admin' | 'stylist' | 'public' (public requires listing in §3)
   input: GenerateLooksInput,                      // zod; body for POST/PATCH, query for GET
   output: JobAccepted,                            // zod; response validated in dev/test, typed always
   rateLimit: { key: 'looks.generate', limit: 10, window: '1m' },
@@ -55,7 +55,7 @@ export const POST = route({
 | `POST /api/v1/webhooks/resend-inbound` | Svix signature (no shared-secret query param) |
 | `POST /api/v1/webhooks/revenuecat` (M8) | Authorization header secret |
 
-Anything else without `auth: 'user' | 'admin'` fails the route-manifest test (SEC-01).
+Anything else without `auth: 'user' | 'admin' | 'stylist'` fails the route-manifest test (SEC-01).
 
 ## 4. Generation contract
 
@@ -151,7 +151,7 @@ Legacy route → new endpoint. "Job" = returns 202 + job.
 | `GET /artifacts?type=` · `GET /artifacts/:id` · `PATCH /artifacts/:id` (title, packed/pins state) · `DELETE` (soft) | client REST `lookbook_items` + localStorage merge |
 | `GET /plan?from=&to=` · `PUT /plan/days/:date/name` | client REST `planned_days` + client sweeps (legacy `day` rows for a named day) |
 | `GET /plan/days/:date` → `{ today, home, day }` (the Diary's day card: Home's day for any date, its weather while the forecast reaches it) · `PUT /plan/days/:date/ootd` `{ entryId }` → the day's entries in order (`position` 0 leads home) · `PUT /plan/days/:date/place` `{ place \| null }` (where she is that day; the diary's weather follows it) · `GET /places?q=&date=` (30/min; cities from Open-Meteo's geocoder with the day's range at each) | — (the OOTD diary home, plan 2026-11-02) |
-| `GET /shop/search?q=` → `{ items }` (the Shop's search, look prompt PRD H; flag `shop`, 20/min; up to 30 pieces to buy from the Channel3 catalogue, each `{ id, name, brand, category, price, currency, retailer, url, image }`. Her market comes from her profile's currency (EUR, GBP, AUD, USD, CAD) and, for the euro, her timezone; every piece is at or under the ceiling her investment level sets for its category (`@robes/core/shop` `priceCeiling`; no level reads as the second band); pieces from the brands she named lead when they are on topic. What Robes may earn is never a ranking input. Nothing is stored; 503 `disabled` without `CHANNEL3_API_KEY`, 503 `capacity` when the catalogue fails; the styling jobs use the same catalogue: with Shop on, a new piece in `looks.prompt`'s look or a `looks.ask` answer comes back as a real piece, its proposal carrying `url`) · `GET /shop/products/:id` → one such piece (its page, Shop tab design 2 Dec: read again from the catalogue by id in her market, so the price and link are today's; 404 when the catalogue no longer holds it there or it is above her ceiling; never stored; flag `shop`, 60/min) · `POST /shop/wishes` `{ productId }` → `Wish` (201; the heart on a Shop piece: the server reads the piece again from the catalogue by id and files it to her wishlist with its category, brand, today's price and shop link, no picture yet; 404 when the catalogue no longer holds it in her market or it is above her ceiling; flag `shop`, 60/min) | — (new: the legacy app invented pieces to find and had no product source) |
+| `GET /shop/search?q=` → `{ items }` (the Shop's search, look prompt PRD H; flag `shop`, 20/min; up to 30 pieces to buy from the Channel3 catalogue, each `{ id, name, brand, category, price, currency, retailer, url, image }`. Her market comes from her profile's currency (EUR, GBP, AUD, USD, CAD) and, for the euro, her timezone; every piece is at or under the ceiling her investment level sets for its category (`@robes/core/shop` `priceCeiling`; no level reads as the second band); pieces from the brands she named lead when they are on topic. What Robes may earn is never a ranking input. The catalogue's record of each piece shown is kept an hour per market (`app.shop_products`: no user id, not her words; 10 Dec 2026); 503 `disabled` without `CHANNEL3_API_KEY`, 503 `capacity` when the catalogue fails; the styling jobs use the same catalogue: with Shop on, a new piece in `looks.prompt`'s look or a `looks.ask` answer comes back as a real piece, its proposal carrying `url`) · `GET /shop/products/:id` → one such piece (its page, Shop tab design 2 Dec: read again from the catalogue by id in her market, so the price and link are today's, or the record read within the hour when the catalogue doesn't answer; 404 when the catalogue no longer holds it there or it is above her ceiling; flag `shop`, 60/min) · `POST /shop/wishes` `{ productId }` → `Wish` (201; the heart on a Shop piece: the server files it to her wishlist from the catalogue's record of it read within the hour (her search, or its page), else read again by id, with its category, brand, price, shop link and picture; filed once: while a wish of that piece is on her list the same wish answers, so the route is idempotent and the client retries it on a lost answer or a 503 (`wishlist_items.shop_product_id`, 10 Dec 2026); 503 `capacity` when the catalogue fails and Robes has no fresh record; 404 when the catalogue no longer holds it in her market or it is above her ceiling; flag `shop`, 60/min) | — (new: the legacy app invented pieces to find and had no product source) |
 | `GET /today` carries `diary` — ten days back and ahead, each with her name for the day, her place, the day's weather, every look in order and `draft` (the look Robes is making or made for the day from the prompt box, with its job while it runs; plan 2026-11-03) | the home week strip (7 days ahead) |
 
 ### Sharing
@@ -174,3 +174,22 @@ Legacy route → new endpoint. "Job" = returns 202 + job.
 | New | Legacy |
 |---|---|
 | `GET /admin/users` · `GET /admin/users/:id` · `GET /admin/users/:id/records` · `GET /admin/generations/:id` (one call, prompt included) · `GET /admin/feedback` · `GET /admin/artifacts/:id` · `GET /admin/costs` · `GET /admin/metrics` (new: aggregates only) · `PATCH /admin/flags/:key` · `POST /admin/users/:id/entitlements` | `admin.html` direct REST under `is_admin()` policies, `admin_user_overview` RPC |
+
+### Styling workbench (`auth: 'stylist'`: admins and stylists; every call writes `audit_log`)
+Plan 2026-12-10-stylist-first-looks §6. A stylist reaches these and no other admin route; the repository (`repos.stylist`) re-checks the role on every call. A member's id in a path names whose account is read, and the set or look row names it everywhere else.
+| Route | Does |
+|---|---|
+| `GET /admin/styling/members` | members with a piece and a yes to `ai_processing`, no set sent yet; who holds an open set |
+| `GET /admin/styling/sent` | the sets sent, newest first: whose, when, by whom, the looks sent and how many she has saved or let go; each opens its workbench as sent |
+| `POST /admin/styling/:userId/claim` | opens her set of three looks (409 while another stylist holds it, or once one was sent) |
+| `GET /admin/styling/:userId/style` | her style, read-only: inspiration, looks she kept with wears, her diary, suggestions saved or passed, verdicts, brief, Style DNA |
+| `GET /admin/styling/sets/:setId` | the workbench: three looks with their drawings (stale once the rack changes), her pieces with wears, her wishlist, her model |
+| `GET /admin/styling/sets/:setId/shop` | the Shop as her own search runs (her market, level, brands); `shop` flag |
+| `POST /admin/styling/sets/:setId/send` | `{ lookIds }`: lands the looks ticked, one to three, in her Suggested, signed Robes (`source 'stylist'`), once; 400 names each ticked look's needs (a name, her pieces, something on the rack, none of her pieces deleted, a drawing of the rack as it stands); every piece to find on a sent look is filed to her wishlist; 404 for a look not on the set, 409 once sent or stood down; 10/min |
+| `POST /admin/styling/sets/:setId/photos` | Add to wishlist by photo: a presigned PUT for a photo stored in her account (kind `wishlist`), on her yes to `ai_processing` (403 `consent_required`), no quota of hers; `uploads` flag |
+| `POST /admin/styling/sets/:setId/photos/:assetId/complete`, `GET …/photos/:assetId` | that photo after its PUT (409 until the bytes are in storage), then while it renders; her `wishlist` or `receipt` photos only |
+| `POST /admin/styling/sets/:setId/links` | Add to wishlist by pasted link: `link_import` as her job through the isolated fetcher (SEC-40), naming the set, on her yes to `ai_processing`, no quota of hers; the entry it makes never shows in her Inbox; `imports.link` flag, 30/h |
+| `GET /admin/styling/sets/:setId/links/:jobId` | what the page said of the piece (name, brand, category, price, link, its photo once stored), for this set's links only |
+| `POST /admin/styling/sets/:setId/abandon` | stands an open set down |
+| `PATCH /admin/styling/looks/:id` | rack, name (22), note, tags, seasons; her pieces, wishes and photos (`stillAssetId`, her `wishlist` or `receipt` photos) only (400 names the rest) |
+| `POST /admin/styling/looks/:id/frame` | draws the look on her (`look_render`, target `stylist`): her job, no quota of hers, 10/min |

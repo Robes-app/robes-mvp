@@ -74,8 +74,19 @@ export function insertWish(
   userId: UserId,
   wish: WishFields & ShopFields & { label: string; imageAssetId?: string | null },
 ) {
+  return db
+    .insertInto('wishlistItems')
+    .values(wishValues(userId, wish))
+    .returning(WISH_COLUMNS)
+    .executeTakeFirstOrThrow();
+}
+
+function wishValues(
+  userId: UserId,
+  wish: WishFields & ShopFields & { label: string; imageAssetId?: string | null },
+): Insertable<WishlistItems> {
   const { category, pictureUrl, ...fields } = wish;
-  const values: Insertable<WishlistItems> = {
+  return {
     ...(category ? { category } : {}),
     ...withTaxonomy(fields),
     userId,
@@ -85,11 +96,6 @@ export function insertWish(
     pictureUrl: shopPicture(pictureUrl),
     sourceType: wish.sourceUrl ? 'url' : 'photo',
   };
-  return db
-    .insertInto('wishlistItems')
-    .values(values)
-    .returning(WISH_COLUMNS)
-    .executeTakeFirstOrThrow();
 }
 
 // Wishlist: pieces she wants. Promoted ("I bought this") and deleted wishes leave the list.
@@ -127,6 +133,35 @@ export function wishlistRepo(db: Db) {
       wish: WishFields & ShopFields & { label: string; imageAssetId?: string | null },
     ) {
       return insertWish(db, userId, wish);
+    },
+
+    // A piece from the Shop, filed once: while a wish of this catalogue piece is on her list, a
+    // repeat (a second tap, a retry after a lost answer) returns it instead of a second one.
+    async createFromShop(
+      userId: UserId,
+      shopProductId: string,
+      wish: WishFields & ShopFields & { label: string },
+    ) {
+      // The conflict target names the partial unique index's own predicate, so Postgres uses it.
+      const filed = await db
+        .insertInto('wishlistItems')
+        .values({ ...wishValues(userId, wish), shopProductId })
+        .onConflict((oc) =>
+          oc
+            .columns(['userId', 'shopProductId'])
+            .where('shopProductId', 'is not', null)
+            .where('deletedAt', 'is', null)
+            .where('promotedItemId', 'is', null)
+            .doNothing(),
+        )
+        .returning(WISH_COLUMNS)
+        .executeTakeFirst();
+      if (filed) return filed;
+      return active()
+        .select(WISH_COLUMNS)
+        .where('userId', '=', userId)
+        .where('shopProductId', '=', shopProductId)
+        .executeTakeFirstOrThrow();
     },
 
     // Wishes kept from a photo read, each holding its piece's crop. The crop is the piece's

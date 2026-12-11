@@ -30,6 +30,7 @@ export const rateLimiter =
 const deps: RouteDeps = {
   resolveUser: (req) => sessionUser(auth, req.headers),
   isAdmin: (userId) => repos.admin.isAdmin(verifiedUserId(userId)),
+  isStylist: (userId) => repos.admin.isStylist(verifiedUserId(userId)),
   isFlagEnabled,
   minAppVersion: APP_VERSIONS.minimum,
   rateLimiter,

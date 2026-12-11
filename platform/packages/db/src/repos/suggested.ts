@@ -16,6 +16,30 @@ export interface SuggestedSpec {
   dateHint: string | null;
 }
 
+// What a drawing reads of each of her pieces on a rack (her wardrobe as `w`, its photo's asset as
+// `a`): shared by a look's frame and a stylist's look (plan 2026-12-10), so both draw alike.
+export const RACK_PIECE_COLUMNS = [
+  'w.id',
+  'w.label',
+  'w.category',
+  'w.color',
+  'w.brand',
+  'w.imageAssetId',
+  // The catalogue's picture of a piece saved from the Shop: drawn before her photo.
+  'w.pictureUrl',
+  'a.status as assetStatus',
+  // What defines it, as her photo read it (avatar v7, style-piece v11).
+  sql<unknown>`w.item_dna -> 'structural_dna' -> 'silhouette_fit'`.as('shape'),
+  // Its one defining detail (wardrobe-analyse v6, or her own words for it).
+  sql<unknown>`w.item_dna -> 'structural_dna' -> 'defining_detail'`.as('detail'),
+  // Where its hem falls, as she set it (plan 2026-12-08-piece-length).
+  'w.categoryL2',
+  'w.categoryL3',
+  sql<unknown>`w.item_dna -> 'length_hers'`.as('length'),
+  // When it was added: a name's length is trusted only from the 9 Dec read (pieceLength).
+  'w.createdAt',
+] as const;
+
 // Worker side of look states (SEC-16): scoped by the job owner's id, addressed by record id.
 export function suggestedLooksRepo(db: Db) {
   async function ownedOnly(trx: Transaction<DB>, userId: UserId, ids: readonly string[]) {
@@ -249,28 +273,7 @@ export function suggestedLooksRepo(db: Db) {
         .leftJoin('assets as a', (j) =>
           j.onRef('a.id', '=', 'w.imageAssetId').onRef('a.userId', '=', 'w.userId'),
         )
-        .select([
-          'w.id',
-          'w.label',
-          'w.category',
-          'w.color',
-          'w.brand',
-          'w.imageAssetId',
-          // The catalogue's picture of a piece saved from the Shop: drawn before her photo.
-          'w.pictureUrl',
-          'lp.role',
-          'a.status as assetStatus',
-          // What defines it, as her photo read it (avatar v7, style-piece v11).
-          sql<unknown>`w.item_dna -> 'structural_dna' -> 'silhouette_fit'`.as('shape'),
-          // Its one defining detail (wardrobe-analyse v6, or her own words for it).
-          sql<unknown>`w.item_dna -> 'structural_dna' -> 'defining_detail'`.as('detail'),
-          // Where its hem falls, as she set it (plan 2026-12-08-piece-length).
-          'w.categoryL2',
-          'w.categoryL3',
-          sql<unknown>`w.item_dna -> 'length_hers'`.as('length'),
-          // When it was added: a name's length is trusted only from the 9 Dec read (pieceLength).
-          'w.createdAt',
-        ])
+        .select([...RACK_PIECE_COLUMNS, 'lp.role'])
         .where('lp.userId', '=', userId)
         .where('lp.lookId', '=', lookId)
         .where('w.deletedAt', 'is', null)

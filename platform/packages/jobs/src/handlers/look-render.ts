@@ -35,6 +35,9 @@ import { JobError, type JobHandler } from '../runtime';
 import { drawSuggestedFrame, type FrameRackPiece, frameAnchor, modelReference } from './look-frame';
 import { frameSetting, StoredSet } from './style-piece';
 
+// A stylist's drawings on the ledger: Robes' cost, apart from her own styling's (plan 2026-12-10, S7).
+export const STYLIST_FRAME_FEATURE = 'stylist.frame.image';
+
 export interface LookRenderDeps {
   ai: AiProvider;
   storage: Pick<MediaStorage, 'getObject' | 'putObject'>;
@@ -50,6 +53,9 @@ export interface LookRenderDeps {
   >;
   // Robes' frame of a suggested look (look states); absent where the runtime doesn't draw them.
   suggested?: Pick<SystemRepositories['suggested'], 'look' | 'setFrame' | 'failFrame'>;
+  // A stylist's look drawn on her before it is sent (plan 2026-12-10); absent where the runtime
+  // doesn't draw them.
+  stylist?: Pick<SystemRepositories['stylistFrames'], 'look' | 'setFrame' | 'failFrame'>;
   frames: Pick<SystemRepositories['frames'], 'get' | 'set'>;
   ledger: Pick<SystemRepositories['ledger'], 'record'>;
   // "See it on me": her look on her model. Absent where the runtime doesn't render on models.
@@ -137,6 +143,45 @@ export function renderProposals(raw: unknown) {
     photoAssetId: p.capture?.cropAssetId ?? p.stillAssetId ?? null,
     picture: p.picture ?? null,
   }));
+}
+
+type RackPieceRow = NonNullable<
+  Awaited<ReturnType<SystemRepositories['suggested']['look']>>
+>['pieces'][number];
+
+// A look's rack as a drawing reads it: her pieces with their photos, shape, detail and length,
+// then the proposals with their pictures. Shared by a suggestion's frame and a stylist's look.
+export function frameRack(
+  pieces: readonly Omit<RackPieceRow, 'role'>[],
+  proposals: z.infer<typeof StoredProposals>,
+  styling: Readonly<Record<string, string>>,
+  photos: ReadonlyMap<string, Reference>,
+): (FrameRackPiece & { styled: string | null })[] {
+  return [
+    ...pieces.map((p) => ({
+      name: p.label,
+      category: p.category ?? '',
+      color: p.color ?? '',
+      brand: p.brand ?? '',
+      imageAssetId: p.assetStatus === 'ready' ? p.imageAssetId : null,
+      picture: p.pictureUrl,
+      styled: styling[p.id] ?? null,
+      shape: shapeOf(p.shape),
+      detail: detailOf(p.detail),
+      // Where its hem falls, hers or as its name says, in the drawing’s words (avatar v17).
+      length: drawnLength(p, pieceLength(p, p.length)),
+    })),
+    ...proposals.map((p) => ({
+      name: p.name,
+      // A proposal filed as Other before it was read from its name (19 Nov) draws as what it is.
+      category: categoryFromWords(p.category, p.name),
+      color: p.color,
+      brand: p.brand,
+      imageAssetId: null,
+      photo: photos.get(p.key) ?? null,
+      styled: styling[p.key] ?? null,
+    })),
+  ];
 }
 
 // Each proposal's picture, read once its asset is known to be a ready one of hers (a found crop,
@@ -438,31 +483,7 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
       renderProposals(found.look.proposals),
       MAX_PIECE_REFERENCES,
     );
-    const rack: (FrameRackPiece & { styled: string | null })[] = [
-      ...found.pieces.map((p) => ({
-        name: p.label,
-        category: p.category ?? '',
-        color: p.color ?? '',
-        brand: p.brand ?? '',
-        imageAssetId: p.assetStatus === 'ready' ? p.imageAssetId : null,
-        picture: p.pictureUrl,
-        styled: styling[p.id] ?? null,
-        shape: shapeOf(p.shape),
-        detail: detailOf(p.detail),
-        // Where its hem falls, hers or as its name says, in the drawing’s words (avatar v17).
-        length: drawnLength(p, pieceLength(p, p.length)),
-      })),
-      ...proposals.map((p) => ({
-        name: p.name,
-        // A proposal filed as Other before it was read from its name (19 Nov) draws as what it is.
-        category: categoryFromWords(p.category, p.name),
-        color: p.color,
-        brand: p.brand,
-        imageAssetId: null,
-        photo: photos.get(p.key) ?? null,
-        styled: styling[p.key] ?? null,
-      })),
-    ];
+    const rack = frameRack(found.pieces, proposals, styling, photos);
     if (rack.length === 0) {
       await suggested.failFrame(ctx.userId, lookId, frameKey);
       throw new JobError('empty_look');
@@ -625,6 +646,91 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
     return { status: 'succeeded' as const };
   }
 
+  // A look Robes' stylist is building for her (plan 2026-12-10, PR 3), drawn as a suggestion is
+  // drawn fresh: on her twin, else her own model, else a Robes model, in its scene. The drawing is
+  // Robes' cost: the job carries no quota of hers, and its calls are their own feature on the
+  // ledger. She didn't start it, so it waits on her yes to Google Gemini reading her photos.
+  async function renderStylist(
+    ctx: Parameters<JobHandler['run']>[0],
+    lookId: string,
+    frameKey: string,
+  ) {
+    const stylist = deps.stylist;
+    if (!stylist) throw new JobError('unsupported');
+    const found = await stylist.look(ctx.userId, lookId);
+    if (!found) throw new JobError('not_found');
+    if (found.look.renderKey !== `frame:${frameKey}`) throw new JobError('superseded');
+    const fail = async (code: string, err?: unknown): Promise<never> => {
+      await stylist.failFrame(ctx.userId, lookId, frameKey);
+      if (ctx.signal.aborted || (err instanceof AiError && err.code === 'cancelled')) throw err;
+      throw new JobError(err instanceof AiError ? `ai_${err.code}` : code);
+    };
+    if (!found.aiProcessing) return fail('no_consent');
+    const styleCtx = await deps.styling.context(ctx.userId);
+    const photos = await proposalPhotos(
+      deps.storage,
+      deps.model?.readyAssets,
+      ctx.userId,
+      renderProposals(found.look.proposals),
+      MAX_PIECE_REFERENCES,
+    );
+    const rack = frameRack(
+      found.pieces,
+      StoredProposals.parse(found.look.proposals ?? []),
+      {},
+      photos,
+    );
+    if (rack.length === 0) return fail('empty_look');
+    const wearer: 'woman' | 'man' = styleCtx.gender === 'man' ? 'man' : 'woman';
+    const frameDeps = {
+      ai: deps.ai,
+      storage: deps.storage,
+      styling: deps.styling,
+      ...(deps.model ? { cells: deps.model } : {}),
+      ledger: deps.ledger,
+      ...(deps.onGenerated ? { onGenerated: deps.onGenerated } : {}),
+    };
+    let assetId: string;
+    let stoodOn: StoodOn | null;
+    let stoodOnCell: string | null;
+    try {
+      const ref = await modelReference(frameDeps, ctx.userId, {
+        wearer,
+        index: found.look.position,
+      });
+      stoodOn = ref.on;
+      stoodOnCell = ref.cellId;
+      assetId = await drawSuggestedFrame(frameDeps, ctx, {
+        wearer,
+        mode: 'dress-me',
+        fallback: false,
+        pieceLabel: null,
+        piecePhoto: null,
+        model: ref.image,
+        face: ref.face,
+        figure: ref.figure,
+        styleIcons: styleCtx.styleIcons,
+        brief: null,
+        way: {
+          title: found.look.name || 'A look',
+          eyebrow: '',
+          scene: found.look.note || found.look.name || 'A look',
+        },
+        rack,
+        capability: 'image.hero',
+        setting: 'scene',
+        feature: STYLIST_FRAME_FEATURE,
+      });
+    } catch (err) {
+      return fail('render_failed', err);
+    }
+    if (!(await stylist.setFrame(ctx.userId, lookId, frameKey, assetId, stoodOn, stoodOnCell))) {
+      await deps.styling.discardGenerated(ctx.userId, assetId);
+    }
+    await ctx.writeStage('images', { images: [{ idx: 0, status: 'ready', assetId }] });
+    return { status: 'succeeded' as const };
+  }
+
   return {
     budgetMs: 90_000,
     async run(ctx) {
@@ -634,6 +740,9 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
       if (input.target === 'look') {
         await ctx.writeStage('text', { lookId: input.lookId });
         return renderLook(ctx, input.lookId, input.renderKey);
+      }
+      if (input.target === 'stylist') {
+        return renderStylist(ctx, input.stylistLookId, input.frameKey);
       }
       if (input.target === 'frame') {
         await ctx.writeStage('text', { lookId: input.lookId });

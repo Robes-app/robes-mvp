@@ -165,6 +165,9 @@ export const Proposal = z.object({
   // The wish the draft was started from (Style a piece on a wish): the look's anchor, held through
   // every change the prompt makes. Set by the server only; a rack saved from the app keeps it.
   anchor: z.boolean().optional(),
+  // A word about the piece from Robes' stylist (plan 2026-12-10, Annie 11 Dec): filed with it as
+  // the wish's note when she saves the look.
+  note: z.string().trim().max(500).optional(),
 });
 export type Proposal = z.infer<typeof Proposal>;
 
@@ -625,6 +628,13 @@ export const LookRenderInput = z.discriminatedUnion('target', [
   z.object({
     target: z.literal('frame'),
     lookId: z.uuid(),
+    frameKey: z.string().min(1).max(400),
+  }),
+  // A look Robes' stylist is building for her, drawn on her before it is sent (plan 2026-12-10).
+  // Started by the styling workbench only; job input never reaches an app.
+  z.object({
+    target: z.literal('stylist'),
+    stylistLookId: z.uuid(),
     frameKey: z.string().min(1).max(400),
   }),
 ]);

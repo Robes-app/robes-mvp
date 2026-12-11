@@ -1,5 +1,10 @@
 import type { ApiClient } from '@robes/api-client';
-import { type Asset, UploadContentType, type UploadKind } from '@robes/contracts';
+import {
+  type Asset,
+  type CreateUploadOutput,
+  UploadContentType,
+  type UploadKind,
+} from '@robes/contracts';
 import { CAPTURE_QUALITY, CAPTURE_TYPE, captureSize } from '@/components/wardrobe/camera-capture';
 import { rememberPreview } from './local-previews';
 
@@ -76,19 +81,20 @@ export async function withDeadline<T>(
 }
 
 // Bytes go straight to storage on the presigned URL, never through the API (SEC-20), within
-// UPLOAD_DEADLINE_MS.
-export function uploadPhoto(
-  api: ApiClient,
+// UPLOAD_DEADLINE_MS. `create` asks for the URL and `complete` says the bytes are there: her own
+// upload's routes, or the styling workbench's for a photo added for her.
+export function putPhoto<T>(
   picked: File,
-  kind: UploadKind = 'wardrobe',
-): Promise<Asset> {
+  create: (
+    input: { contentType: UploadContentType; bytes: number },
+    signal: AbortSignal,
+  ) => Promise<CreateUploadOutput>,
+  complete: (assetId: string, signal: AbortSignal) => Promise<T>,
+): Promise<T> {
   return withDeadline(UPLOAD_DEADLINE_MS, async (signal) => {
     const file = await fitForUpload(picked);
     const contentType = UploadContentType.parse(file.type);
-    const { assetId, upload } = await api.call('uploads.create', {
-      input: { kind, contentType, bytes: file.size },
-      signal,
-    });
+    const { assetId, upload } = await create({ contentType, bytes: file.size }, signal);
     const put = await fetch(upload.url, {
       method: upload.method,
       headers: upload.headers,
@@ -97,6 +103,18 @@ export function uploadPhoto(
     });
     if (!put.ok) throw new Error('put');
     rememberPreview(assetId, file);
-    return api.call('uploads.complete', { params: { id: assetId }, signal });
+    return complete(assetId, signal);
   });
+}
+
+export function uploadPhoto(
+  api: ApiClient,
+  picked: File,
+  kind: UploadKind = 'wardrobe',
+): Promise<Asset> {
+  return putPhoto(
+    picked,
+    (input, signal) => api.call('uploads.create', { input: { kind, ...input }, signal }),
+    (id, signal) => api.call('uploads.complete', { params: { id }, signal }),
+  );
 }

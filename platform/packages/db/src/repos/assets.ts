@@ -59,6 +59,8 @@ export const ASSET_ID_COLUMNS = {
   'looks.renderAssetId': 'owner',
   'styleProfiles.fullLengthAssetId': 'owner',
   'styleProfiles.headshotAssetId': 'owner',
+  // A look Liberty is drawing for her, before it is sent (stylist_looks).
+  'stylistLooks.frameAssetId': 'owner',
   'wardrobeItems.cutoutAssetId': 'owner',
   'wardrobeItems.imageAssetId': 'owner',
   'wardrobeItems.sourceAssetId': 'owner',

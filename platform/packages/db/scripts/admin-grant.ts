@@ -1,11 +1,11 @@
 import { createDb } from '../src/client';
 
-// `pnpm --filter @robes/db admin:grant <email> [admin|support|analyst]`: grants a role to an
+// `pnpm --filter @robes/db admin:grant <email> [admin|support|analyst|stylist]`: grants a role to an
 // existing user. Local databases only unless --remote is passed (use a deliberate, reviewed run).
 const [email, role = 'admin', ...flags] = process.argv.slice(2);
-const ROLES = ['admin', 'support', 'analyst'];
+const ROLES = ['admin', 'support', 'analyst', 'stylist'];
 if (!email || !ROLES.includes(role)) {
-  console.error('usage: admin:grant <email> [admin|support|analyst] [--remote]');
+  console.error('usage: admin:grant <email> [admin|support|analyst|stylist] [--remote]');
   process.exit(2);
 }
 const url = process.env.DATABASE_URL;
