@@ -12,7 +12,6 @@ export {
   StylistSetClosed,
   StylistSetNotReady,
   StylistSetSent,
-  StylistSetTaken,
 } from './errors';
 export { type UserId, verifiedUserId } from './ids';
 export * from './repos';

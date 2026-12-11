@@ -10,6 +10,8 @@ export interface ReceiptMailDeps {
   mailer: Mailer;
   appUrl: string;
   unsubSecret: string;
+  // The `notify.receipt` switch (Admin › Flags); without it the note is on.
+  on?: (() => Promise<boolean>) | undefined;
 }
 
 // "Robes read your Zara receipt." Once per held row (ledger kind 'receipt', ref = inbox id);
@@ -44,6 +46,7 @@ async function sendReceiptNote(
   ref: string,
   note: { subject: string; heading: string; body: string; cta: { label: string; path: string } },
 ): Promise<boolean> {
+  if (deps.on && !(await deps.on())) return false;
   const user = await deps.notifier.recipient(userId);
   if (!user) return false;
   if (!NotificationPrefs.parse(user.notificationPrefs ?? {}).receipts) return false;

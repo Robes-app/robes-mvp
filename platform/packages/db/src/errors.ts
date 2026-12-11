@@ -27,11 +27,6 @@ export class HeroRackFull extends Error {
 
 // Stylist first looks (plan 2026-12-10): the account has a set open with another stylist, or has
 // had its set already (a set lands once, S9); a set or look that isn't open can't be changed.
-export class StylistSetTaken extends Error {
-  constructor(readonly claimedBy: string | null) {
-    super('stylist_set_taken');
-  }
-}
 export class StylistSetSent extends Error {
   constructor() {
     super('stylist_set_sent');
