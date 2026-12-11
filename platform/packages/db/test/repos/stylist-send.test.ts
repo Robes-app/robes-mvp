@@ -306,4 +306,49 @@ describe('sending a stylist’s set', () => {
     expect((await stylist.get(as(liberty), set.id))?.status).toBe('sent');
     await expect(stylist.send(as(liberty), set.id, [two])).rejects.toBeInstanceOf(StylistSetClosed);
   });
+
+  it('sends a look of pieces to find alone, a wish of hers landing as hers, never filed twice', async () => {
+    const zoe = await createTestUser(db, 'Zoe Member');
+    try {
+      const wish = await repos.wishlist.create(zoe, { label: 'Silk scarf' } as never);
+      const set = await stylist.claim(as(liberty), zoe);
+      if (!set) throw new Error('no set');
+      const [one] = set.looks.map((l) => l.id) as [string];
+      await stylist.patchLook(as(liberty), one, {
+        name: 'Finds only',
+        proposals: [
+          {
+            key: 'p-scarf001',
+            name: 'Silk scarf',
+            category: 'Accessories',
+            wishlistItemId: wish.id,
+          },
+          { key: 'p-bag00001', name: 'Tote', category: 'Bags', brand: 'Toteme' },
+        ],
+      });
+      await draw(one, 'robes', zoe);
+      const sent = await stylist.send(as(liberty), set.id, [one]);
+      expect(sent).toHaveLength(1);
+      const look = await db
+        .selectFrom('looks')
+        .select(['id', 'proposals'])
+        .where('id', '=', sent?.[0] ?? '')
+        .executeTakeFirstOrThrow();
+      expect(
+        await db
+          .selectFrom('lookPieces')
+          .select('wardrobeItemId')
+          .where('lookId', '=', look.id)
+          .execute(),
+      ).toEqual([]);
+      const wishes = (await repos.wishlist.list(zoe, { limit: 10 })).items;
+      expect(wishes.map((w) => w.label).sort()).toEqual(['Silk scarf', 'Tote']);
+      expect(look.proposals).toEqual([
+        expect.objectContaining({ key: 'p-scarf001', wishlisted: true, wishlistItemId: wish.id }),
+        expect.objectContaining({ key: 'p-bag00001', wishlisted: true }),
+      ]);
+    } finally {
+      await deleteTestUsers(db, zoe);
+    }
+  });
 });

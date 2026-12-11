@@ -65,6 +65,7 @@ function rackOf(look: Pick<StylistLook, 'pieces' | 'proposals'>) {
     key?: string;
     name: string;
     brand?: string | null;
+    wishlistItemId?: string | null;
   }[];
   return { pieces, proposals };
 }
@@ -974,7 +975,11 @@ export function stylistRepo(db: Db) {
           // Every piece to find (from the Shop or Liberty's own) goes to her wishlist as it lands,
           // as a Shop tick does (Annie, 11 Dec); a wish of hers already is one. Only on Send, so a
           // set stood down leaves nothing in her account.
-          const proposals = (await fileProposals(trx, userId, rack.proposals)) ?? rack.proposals;
+          // A piece picked from her wishlist is a wish already: it lands marked so, never filed twice.
+          const marked = rack.proposals.map((p) =>
+            typeof p.wishlistItemId === 'string' ? { ...p, wishlisted: true } : p,
+          );
+          const proposals = (await fileProposals(trx, userId, marked)) ?? marked;
           const row = await trx
             .insertInto('looks')
             .values({
@@ -1001,18 +1006,21 @@ export function stylistRepo(db: Db) {
             })
             .returning('id')
             .executeTakeFirstOrThrow();
-          await trx
-            .insertInto('lookPieces')
-            .values(
-              rack.pieces.map((p, position) => ({
-                lookId: row.id,
-                userId,
-                wardrobeItemId: p.pieceId,
-                role: p.role,
-                position,
-              })),
-            )
-            .execute();
+          // A look of pieces to find alone has none of hers (Annie, 11 Dec).
+          if (rack.pieces.length) {
+            await trx
+              .insertInto('lookPieces')
+              .values(
+                rack.pieces.map((p, position) => ({
+                  lookId: row.id,
+                  userId,
+                  wardrobeItemId: p.pieceId,
+                  role: p.role,
+                  position,
+                })),
+              )
+              .execute();
+          }
           // Her own tags, as seeds land them; one she deleted since stays deleted.
           if (l.tags.length) {
             const tags = await trx
