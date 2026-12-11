@@ -12,5 +12,17 @@ export function flagsRepo(db: Db) {
         .executeTakeFirst();
       return row?.enabled ?? false;
     },
+
+    // Which of these flags are on, in one read (the notify tick's per-email switches).
+    async enabledAmong(keys: readonly FeatureFlag[]): Promise<Set<FeatureFlag>> {
+      if (keys.length === 0) return new Set();
+      const rows = await db
+        .selectFrom('featureFlags')
+        .select('key')
+        .where('key', 'in', [...keys])
+        .where('enabled', '=', true)
+        .execute();
+      return new Set(rows.map((r) => r.key as FeatureFlag));
+    },
   };
 }

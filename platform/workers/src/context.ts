@@ -1,6 +1,7 @@
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs';
 import { parseEnv, type WorkerEnv, workerEnv } from '@robes/config';
+import { notifyFlag } from '@robes/core/flags';
 import {
   createDb,
   createRepositories,
@@ -332,6 +333,10 @@ async function createWorkerContext(): Promise<WorkerContext> {
         replyTo: env.NOTIFY_REPLY_TO,
         logger,
         tripsOn: () => createRepositories(db).flags.isEnabled('trips'),
+        kindsOn: async (kinds) => {
+          const on = await createRepositories(db).flags.enabledAmong(kinds.map(notifyFlag));
+          return new Set(kinds.filter((k) => on.has(notifyFlag(k))));
+        },
         push: {
           sender: createExpoPushSender({ accessToken: await resolveExpoToken(env) }),
           tokens: system.pushDelivery,
@@ -376,6 +381,7 @@ async function createWorkerContext(): Promise<WorkerContext> {
               mailer: workerMailer(env),
               appUrl: env.APP_URL,
               unsubSecret,
+              on: () => createRepositories(db).flags.isEnabled(notifyFlag('receipt')),
             }
           : null;
       return {

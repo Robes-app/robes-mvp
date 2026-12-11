@@ -48,6 +48,20 @@ describe('sendReceiptMail', () => {
     expect(await sendReceiptMail(sent.deps, held)).toBe(false);
   });
 
+  it('sends nothing, and claims nothing, while notify.receipt is off', async () => {
+    const { deps, mailer, notifier } = setup();
+    expect(await sendReceiptMail({ ...deps, on: async () => false }, held)).toBe(false);
+    expect(
+      await sendUnreadReceiptMail(
+        { ...deps, on: async () => false },
+        { userId: NIALL as never, providerId: 'ses:m-2' },
+      ),
+    ).toBe(false);
+    expect(mailer.sent).toEqual([]);
+    expect(notifier.claim).not.toHaveBeenCalled();
+    expect(await sendReceiptMail({ ...deps, on: async () => true }, held)).toBe(true);
+  });
+
   it('gives the claim back when the transport fails', async () => {
     const { deps, notifier } = setup();
     const failing = {
