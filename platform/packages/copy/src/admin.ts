@@ -366,7 +366,8 @@ export const admin = {
         name.trim() ? `Look ${n} · ${name}` : `Look ${n}`,
       name: 'Name',
       nameLeft: (n: number): string => `${n} left`,
-      note: 'Note',
+      // The note sets the drawing's scene (look-render's stylist target reads it).
+      note: 'Describe the scene, e.g. beach, office, city',
       tags: 'Her tags',
       tagsHint: 'Pick up to two from her own tags.',
       noTags: 'She has no tags.',
