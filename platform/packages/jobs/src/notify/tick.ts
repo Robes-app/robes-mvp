@@ -13,11 +13,13 @@ import type { JobLogger } from '../logger';
 import { composePush, PUSH_KINDS, type PushSender } from './push';
 import {
   addDays,
+  type NotifyKind,
   type NotifyState,
   ONCE_KINDS,
   type Planned,
   plan as planMessages,
   type Recipient,
+  SEQUENCE_KINDS,
 } from './rules';
 
 export interface NotifyDeps {
@@ -34,7 +36,12 @@ export interface NotifyDeps {
   push?: { sender: PushSender; tokens: SystemRepositories['pushDelivery'] } | undefined;
   // The trips flag; without it trips count as hidden (the launch default, legacy 2eacfb4).
   tripsOn?: (() => Promise<boolean>) | undefined;
+  // Which of these kinds are switched on (Admin › Flags, `notify.<kind>`; Annie, 11 Dec 2026: only
+  // the welcome until she has reviewed the rest). Read once a tick; without it every kind is on.
+  kindsOn?: ((kinds: readonly NotifyKind[]) => Promise<ReadonlySet<string>>) | undefined;
 }
+
+export const NOTIFY_KINDS: readonly NotifyKind[] = [...SEQUENCE_KINDS, 'morning', 'wore_it'];
 
 type EmailKind = Exclude<Planned, { channel: 'push' }>;
 
@@ -263,6 +270,8 @@ export async function notifyTick(deps: NotifyDeps, now = new Date()) {
   const utcToday = now.toISOString().slice(0, 10);
   const window = { from: addDays(utcToday, -1), to: addDays(utcToday, 9) };
   const hideTravel = !((await deps.tripsOn?.()) ?? false);
+  const kindsOn = deps.kindsOn ? await deps.kindsOn(NOTIFY_KINDS) : null;
+  const switchedOn = (mail: Planned) => kindsOn === null || kindsOn.has(mail.kind);
   let afterId: string | undefined;
   for (;;) {
     const page = await deps.notifier.recipients({ afterId, limit: pageSize });
@@ -353,7 +362,10 @@ export async function notifyTick(deps: NotifyDeps, now = new Date()) {
           return 'failed';
         }
       };
-      const { sequence, moments } = planMessages(user, state, now);
+      const planned = planMessages(user, state, now);
+      // A kind switched off is never planned, so it never takes the day from one that is on.
+      const sequence = planned.sequence.filter(switchedOn);
+      const moments = planned.moments.filter(switchedOn);
       // The day's one message: the first the ledger lets through; a claim that collides (sent
       // before) never burns the day.
       for (const mail of sequence) {

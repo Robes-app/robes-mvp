@@ -37,7 +37,10 @@ async function withIdea(user: UserId): Promise<string> {
 const real = new Date();
 const NOW = new Date(Date.UTC(real.getUTCFullYear(), real.getUTCMonth(), real.getUTCDate(), 11));
 
-const tick = (mailer = createMemoryMailer(), extra: { replyTo?: string } = {}) =>
+const tick = (
+  mailer = createMemoryMailer(),
+  extra: Pick<Parameters<typeof notifyTick>[0], 'replyTo' | 'kindsOn'> = {},
+) =>
   notifyTick(
     {
       notifier: system.notifier,
@@ -213,6 +216,45 @@ describe('notify tick (legacy notify.js sequence)', () => {
     expect(verifyUnsub(SECRET, token)).toEqual({ userId: wren, pref: 'nudges' });
     expect(to((await tick()).mailer.sent, `${wren}@test.dev`)).toEqual([]);
     await deleteTestUsers(db, wren);
+  });
+
+  it('a kind switched off in Admin › Flags is never sent and never claimed; the welcome still goes', async () => {
+    const kit = await createTestUser(db, 'Kit Notify');
+    await repos.profiles.completeOnboarding(kit);
+    await db
+      .updateTable('users')
+      .set({ createdAt: new Date(NOW.getTime() - 3_600_000) })
+      .where('id', '=', kit)
+      .execute();
+    const ideaUser = await createTestUser(db, 'Lou Notify');
+    await repos.profiles.completeOnboarding(ideaUser);
+    await welcomed(ideaUser);
+    await withIdea(ideaUser as UserId);
+    const asked: string[][] = [];
+    const onlyWelcome = async (kinds: readonly string[]) => {
+      asked.push([...kinds]);
+      return new Set(kinds.filter((k) => k === 'welcome'));
+    };
+    const { mailer } = await tick(undefined, { kindsOn: onlyWelcome });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toEqual(
+      expect.arrayContaining(['welcome', 'looks_ready', 'morning', 'wore_it']),
+    );
+    expect(to(mailer.sent, `${kit}@test.dev`).map((m) => m.subject)).toEqual([
+      'Welcome to the Robes trial',
+    ]);
+    expect(to(mailer.sent, `${ideaUser}@test.dev`)).toEqual([]);
+    const ledger = await db
+      .selectFrom('notifications')
+      .select('kind')
+      .where('userId', '=', ideaUser)
+      .where('kind', '=', 'looks_ready')
+      .execute();
+    expect(ledger).toEqual([]);
+    // Switched on later, it goes as before.
+    const on = await tick();
+    expect(to(on.mailer.sent, `${ideaUser}@test.dev`).map((m) => m.subject)).toHaveLength(1);
+    await deleteTestUsers(db, kit, ideaUser);
   });
 
   it('welcome: everyone already on the trial gets it once, unless she stopped the nudges', async () => {
