@@ -71,6 +71,8 @@ export function notifierRepo(db: Db) {
             .where('ar.userId', 'in', ids)
             .where('ar.type', '=', 'idea')
             .where('ar.deletedAt', 'is', null)
+            // A stylist's set is reached out about by hand, never by Robes (Annie, 10 Dec).
+            .where(sql<boolean>`coalesce(ar.data->>'source', '') <> 'stylist'`)
             .where('ar.createdAt', '>', sql<Date>`now() - interval '48 hours'`)
             .orderBy('ar.userId')
             .orderBy('ar.createdAt', 'desc')

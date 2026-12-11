@@ -1031,7 +1031,16 @@ export function stylistRepo(db: Db) {
             userId,
             type: 'idea',
             title: '',
-            data: JSON.stringify({ source: 'stylist', mode: 'piece', prompt: null, anchor: null }),
+            // `set` marks it a suggested-look set, as Robes' own are, so it is never read as an
+            // idea she browses (ideas.ts); `source` keeps it out of the notifier.
+            data: JSON.stringify({
+              set: true,
+              source: 'stylist',
+              mode: 'piece',
+              prompt: null,
+              anchor: null,
+              images: [],
+            }),
             expiresAt: null,
           })
           .returning('id')

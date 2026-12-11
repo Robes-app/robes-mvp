@@ -204,6 +204,12 @@ describe('sending a stylist’s set', () => {
     const set = await stylist.get(as(liberty), setId);
     expect(set).toMatchObject({ status: 'sent', sentSetId: one?.setId });
     expect(set?.sentAt).toBeInstanceOf(Date);
+    // The record is a suggested-look set, never an idea her Home reads (11 Dec 2026: an unmarked
+    // record took a tester's Home down), and it is found as her set.
+    expect(await repos.ideas.list(dee, 10)).toEqual([]);
+    expect(await repos.ideas.getSet(dee, one?.setId ?? '')).toMatchObject({
+      data: expect.objectContaining({ set: true, source: 'stylist' }),
+    });
     const tagged = await db
       .selectFrom('tagLooks as tl')
       .innerJoin('tags as t', 't.id', 'tl.tagId')
