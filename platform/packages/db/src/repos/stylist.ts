@@ -461,6 +461,26 @@ export function stylistRepo(db: Db) {
         .executeTakeFirst();
       if (!set) return null;
       const [looks, wardrobe] = await Promise.all([looksOf(set), wardrobeOf(set.userId)]);
+      // What she has done with each look sent: still in her Suggested, saved, or let go.
+      const sentIds = looks.flatMap((l) => (l.sentLookId ? [l.sentLookId] : []));
+      const hers = sentIds.length
+        ? await db
+            .selectFrom('looks')
+            .select(['id', 'status', 'deletedAt'])
+            .where('userId', '=', set.userId)
+            .where('id', 'in', sentIds)
+            .execute()
+        : [];
+      const herState = new Map(
+        hers.map((l) => [
+          l.id,
+          l.deletedAt
+            ? ('deleted' as const)
+            : l.status === 'saved'
+              ? ('saved' as const)
+              : ('suggested' as const),
+        ]),
+      );
       await audit(actor, 'stylist.set.read', {
         userId: set.userId,
         table: 'stylist_sets',
@@ -468,12 +488,57 @@ export function stylistRepo(db: Db) {
       });
       return {
         set,
-        looks,
+        looks: looks.map((l) => ({
+          ...l,
+          // A sent look she has since deleted outright reads as let go.
+          her: l.sentLookId ? (herState.get(l.sentLookId) ?? ('deleted' as const)) : null,
+        })),
         pieces: wardrobe.pieces.map((p) => ({ ...p, wears: Number(p.wears) })),
         wishlist: wardrobe.wishlist,
         member: wardrobe.member,
         tags: wardrobe.tags,
       };
+    },
+
+    // The sets sent, newest first (Annie, 11 Dec: a record of what went, to revisit): whose,
+    // when, by whom, and what she has done with the looks since. One audit row for the list.
+    async sentSets(actor: AdminActor) {
+      await authorise(actor);
+      const rows = await db
+        .selectFrom('stylistSets as s')
+        .leftJoin('profiles as p', 'p.id', 's.userId')
+        .leftJoin('users as holder', 'holder.id', 's.claimedBy')
+        .select([
+          's.id',
+          's.userId',
+          's.sentAt',
+          'p.firstName',
+          'holder.name as sentByName',
+          sql<string>`(select count(*) from app.stylist_looks sl
+            where sl.set_id = s.id and sl.sent_look_id is not null)`.as('looks'),
+          sql<string>`(select count(*) from app.stylist_looks sl join app.looks l
+            on l.id = sl.sent_look_id and l.user_id = sl.user_id
+            where sl.set_id = s.id and l.deleted_at is null and l.status = 'saved')`.as('saved'),
+          sql<string>`(select count(*) from app.stylist_looks sl join app.looks l
+            on l.id = sl.sent_look_id and l.user_id = sl.user_id
+            where sl.set_id = s.id and l.deleted_at is not null)`.as('deleted'),
+        ])
+        .where('s.status', '=', 'sent')
+        .orderBy('s.sentAt', 'desc')
+        .limit(MEMBERS_LIMIT)
+        .execute();
+      await audit(actor, 'stylist.sent.read', {
+        userId: null,
+        table: 'stylist_sets',
+        id: null,
+        detail: { count: rows.length },
+      });
+      return rows.map((r) => ({
+        ...r,
+        looks: Number(r.looks),
+        saved: Number(r.saved),
+        deleted: Number(r.deleted),
+      }));
     },
 
     // Opens the account's set and its three empty looks, claimed by the actor. Claiming a set the

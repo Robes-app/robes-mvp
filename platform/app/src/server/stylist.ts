@@ -16,6 +16,7 @@ import {
   StylistMembers,
   StylistPhoto,
   type StylistPhotoInput,
+  StylistSent,
   StylistStyle,
 } from '@robes/contracts';
 import { drawerOrder } from '@robes/core/filters';
@@ -99,7 +100,9 @@ const proposalsOf = (raw: unknown) =>
     return r.success ? [r.data] : [];
   });
 
-type LookRow = NonNullable<Awaited<ReturnType<typeof repos.stylist.patchLook>>>;
+type LookRow = NonNullable<Awaited<ReturnType<typeof repos.stylist.patchLook>>> & {
+  her?: 'suggested' | 'saved' | 'deleted' | null;
+};
 
 // The photos on its pieces to find, signed (rule 9a); one still rendering or gone is left out.
 async function stillsOf(userId: string, proposals: readonly Proposal[]) {
@@ -130,6 +133,7 @@ async function lookOut(row: LookRow): Promise<StylistLook> {
       model: row.stoodOn ? (row.stoodOn === 'twin' ? 'twin' : 'robes') : null,
     },
     sent: row.sentLookId !== null,
+    her: row.her ?? null,
     stills: await stillsOf(row.userId, proposals),
   });
 }
@@ -148,6 +152,21 @@ export async function members(actor: AdminActor): Promise<StylistMembers> {
       set: r.setId
         ? { id: r.setId, holder: r.claimedByName, mine: r.claimedBy === actor.admin }
         : null,
+    })),
+  });
+}
+
+export async function sentSets(actor: AdminActor): Promise<StylistSent> {
+  const rows = await staff(() => repos.stylist.sentSets(actor));
+  return StylistSent.parse({
+    items: rows.map((r) => ({
+      setId: r.id,
+      member: { id: r.userId, name: r.firstName },
+      sentAt: r.sentAt ? iso(r.sentAt) : null,
+      by: r.sentByName,
+      looks: r.looks,
+      saved: r.saved,
+      deleted: r.deleted,
     })),
   });
 }

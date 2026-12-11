@@ -294,6 +294,21 @@ export const admin = {
     open: 'Open',
     heldBy: (name: string | null): string => (name ? `With ${name}` : 'Taken'),
     claimFailed: 'Someone else is styling her.',
+    // The sets sent, to revisit (Annie, 11 Dec).
+    sent: {
+      title: 'Sent',
+      empty: 'Nothing sent yet.',
+      columns: {
+        name: 'Name',
+        sent: 'Sent',
+        by: 'By',
+        looks: 'Looks',
+        saved: 'Saved',
+        deleted: 'Let go',
+        open: 'Set',
+      },
+      open: 'Revisit',
+    },
     unnamed: 'No name',
     style: {
       title: 'Her style',
@@ -408,6 +423,12 @@ export const admin = {
       pickToSend: 'Pick a look to send',
       sendThis: 'Send this look',
       lookSent: 'Sent',
+      // What she has done with a look sent.
+      her: {
+        suggested: 'In her Suggested',
+        saved: 'She saved it',
+        deleted: 'She let it go',
+      } as const,
       sending: 'Sending…',
       // What a look still needs before the set can go (§5.5), as the disabled button says it.
       needs: (

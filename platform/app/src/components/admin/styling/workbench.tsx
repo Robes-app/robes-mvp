@@ -431,7 +431,9 @@ function LookColumn({
       {open ? (
         <Switch label={b.sendThis} checked={picked} onChange={onPick} />
       ) : look.sent ? (
-        <p className="type-eyebrow text-accent-warm">{b.lookSent}</p>
+        <p className="type-eyebrow text-accent-warm">
+          {look.her ? `${b.lookSent} · ${b.her[look.her]}` : b.lookSent}
+        </p>
       ) : null}
 
       <div className="relative aspect-[4/5] overflow-hidden rounded-[8px] bg-surface-sunk">

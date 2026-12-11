@@ -5,13 +5,15 @@ import { ClaimButton } from '@/components/admin/styling/claim-button';
 import { DataTable } from '@/components/admin/table';
 import { PageHeader } from '@/components/page-header';
 import { requireStylist } from '@/server/session';
-import { members } from '@/server/stylist';
+import { members, sentSets } from '@/server/stylist';
 
-// Members a stylist could style, newest first (plan 2026-12-10-stylist-first-looks §5.1).
+// Members a stylist could style, newest first (plan 2026-12-10-stylist-first-looks §5.1); then the
+// sets sent, each opening the workbench as it was sent (Annie, 11 Dec).
 export default async function Styling() {
   const actor = await requireStylist();
-  const list = await members(actor);
+  const [list, sent] = await Promise.all([members(actor), sentSets(actor)]);
   const c = copy.styling.columns;
+  const s = copy.styling.sent;
   return (
     <>
       <PageHeader eyebrow={copy.eyebrow} title={copy.styling.title} />
@@ -41,6 +43,36 @@ export default async function Styling() {
         ])}
         empty={copy.styling.empty}
       />
+      <div className="mt-10">
+        <DataTable
+          caption={s.title}
+          columns={[
+            s.columns.name,
+            s.columns.sent,
+            s.columns.by,
+            s.columns.looks,
+            s.columns.saved,
+            s.columns.deleted,
+            s.columns.open,
+          ]}
+          rows={sent.items.map((r) => [
+            r.member.name ?? copy.styling.unnamed,
+            day(r.sentAt, copy.empty),
+            r.by ?? copy.empty,
+            r.looks,
+            r.saved,
+            r.deleted,
+            <Link
+              key="o"
+              href={`/admin/styling/sets/${r.setId}`}
+              className="underline underline-offset-4"
+            >
+              {s.open}
+            </Link>,
+          ])}
+          empty={s.empty}
+        />
+      </div>
     </>
   );
 }

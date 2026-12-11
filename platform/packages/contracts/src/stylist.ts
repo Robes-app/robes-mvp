@@ -124,6 +124,8 @@ export const StylistLook = z.object({
   }),
   // Sent into her Suggested (Annie, 11 Dec: Send takes the looks ticked, one to three).
   sent: z.boolean(),
+  // Once sent, what she has done with it: still in her Suggested, saved, or let go.
+  her: z.enum(['suggested', 'saved', 'deleted']).nullable().default(null),
   // The photos of its pieces to find (a photo or a pasted link's, by `stillAssetId`), signed.
   stills: z.record(z.string(), z.string()).default({}),
 });
@@ -254,3 +256,19 @@ export const StylistLinkPiece = z.object({
     .nullable(),
 });
 export type StylistLinkPiece = z.infer<typeof StylistLinkPiece>;
+
+// The sets sent, newest first (Annie, 11 Dec): a record to revisit.
+export const StylistSent = z.object({
+  items: z.array(
+    z.object({
+      setId: id,
+      member: z.object({ id, name: z.string().nullable() }),
+      sentAt: iso.nullable(),
+      by: z.string().nullable(),
+      looks: count,
+      saved: count,
+      deleted: count,
+    }),
+  ),
+});
+export type StylistSent = z.infer<typeof StylistSent>;

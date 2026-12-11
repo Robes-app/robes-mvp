@@ -351,4 +351,32 @@ describe('sending a stylist’s set', () => {
       await deleteTestUsers(db, zoe);
     }
   });
+
+  it('keeps a record of each set sent, and what she has done with its looks (Annie, 11 Dec)', async () => {
+    await expect(stylist.sentSets(as(plain))).rejects.toBeInstanceOf(NotAdmin);
+    const [first, second] = await hersNow();
+    if (!first || !second) throw new Error('nothing sent');
+    // One saved earlier in this file; one she lets go now.
+    await db
+      .updateTable('looks')
+      .set({ deletedAt: new Date() })
+      .where('id', '=', second.id)
+      .execute();
+    const record = (await stylist.sentSets(as(liberty))).find((r) => r.id === setId);
+    expect(record).toMatchObject({
+      userId: dee,
+      firstName: 'Dee',
+      sentByName: 'Liberty Stylist',
+      looks: 3,
+      saved: 1,
+      deleted: 1,
+    });
+    expect(record?.sentAt).toBeInstanceOf(Date);
+    // Revisited, each sent look says where it stands with her.
+    const bench = await stylist.bench(as(liberty), setId);
+    const her = new Map(bench?.looks.map((l) => [l.sentLookId, l.her]));
+    expect(her.get(first.id)).toBe('saved');
+    expect(her.get(second.id)).toBe('deleted');
+    expect(bench?.looks.filter((l) => l.her === 'suggested')).toHaveLength(1);
+  });
 });

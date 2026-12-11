@@ -146,6 +146,7 @@ import {
   StylistPhoto,
   StylistPhotoInput,
   StylistPhotoParams,
+  StylistSent,
   StylistSetParams,
   StylistStyle,
   StylistUserParams,
@@ -1261,6 +1262,13 @@ export const routes = {
     auth: 'stylist',
     input: EmptyInput,
     output: StylistMembers,
+  },
+  'stylist.sent': {
+    method: 'GET',
+    path: '/admin/styling/sent',
+    auth: 'stylist',
+    input: EmptyInput,
+    output: StylistSent,
   },
   'stylist.claim': {
     method: 'POST',
