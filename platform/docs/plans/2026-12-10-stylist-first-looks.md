@@ -157,6 +157,13 @@ Web only (admin is web-only). Three regions:
   - **Add from the Shop**: Shop search with her currency and sizes (`searchShop`, the same Channel3
     call). A result becomes a proposal with `url` + `picture`, the shape `shopPieces` writes.
   - **Add to wishlist**: name, category, brand, shop link (https), price and notes (Annie, 11 Dec).
+    A piece comes in as she adds one (Annie, 11 Dec): **Paste a link**, read as her own pasted link
+    is (`link_import` as her job through the isolated fetcher, naming the set; the entry never shows
+    in her Inbox), fills the form with the page's name, brand, category, price, link and photo; **Add
+    a photo** stores a photo in her account (kind `wishlist`). Both only on her yes to
+    `ai_processing`, neither on her quota, each audited (`stylist.wish.*`). The photo rides the piece
+    as `stillAssetId` (checked hers in `patchLook`), is drawn on her as a found crop is, and becomes
+    the wish's photo when the look is sent.
     It sits on the look as a piece to find; when she saves the look it is filed to her wishlist with
     its link, price and the note (`Proposal.note` → the wish's note).
   - **Add from her wishlist**: becomes a proposal carrying `wishlistItemId`, as mix mode does.

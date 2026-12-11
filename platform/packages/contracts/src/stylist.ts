@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LookRole, Proposal, ProposalKey } from './looks';
+import { CreateUploadInput } from './media';
 import { Season } from './wardrobe';
 
 // The styling workbench (plan 2026-12-10-stylist-first-looks, §5–6): staff routes, `auth:
@@ -123,6 +124,8 @@ export const StylistLook = z.object({
   }),
   // Sent into her Suggested (Annie, 11 Dec: Send takes the looks ticked, one to three).
   sent: z.boolean(),
+  // The photos of its pieces to find (a photo or a pasted link's, by `stillAssetId`), signed.
+  stills: z.record(z.string(), z.string()).default({}),
 });
 export type StylistLook = z.infer<typeof StylistLook>;
 
@@ -180,6 +183,9 @@ export const StylistProposalInput = Proposal.pick({
   url: true,
   picture: true,
   note: true,
+  // Its photo: one Liberty added for her, or a pasted link's (Annie, 11 Dec). The repo checks it
+  // is the member's own.
+  stillAssetId: true,
 }).extend({ key: ProposalKey.optional() });
 export type StylistProposalInput = z.infer<typeof StylistProposalInput>;
 
@@ -208,3 +214,43 @@ export type SendStylistSetInput = z.infer<typeof SendStylistSetInput>;
 // "Draw on her": the drawing is queued, or that rack is drawn already.
 export const StylistFrameOutput = z.object({ status: z.enum(['pending', 'ready']) });
 export type StylistFrameOutput = z.infer<typeof StylistFrameOutput>;
+
+// Add to wishlist by photo or pasted link, as she adds one (Annie, 11 Dec). The photo is stored in
+// her account (her yes to photo reading first) and the link read as hers is, held where she never
+// sees it; either reaches her wishlist only with a look that is sent.
+export const StylistPhotoInput = CreateUploadInput.pick({ contentType: true, bytes: true });
+export type StylistPhotoInput = z.infer<typeof StylistPhotoInput>;
+export const StylistPhotoParams = z.object({ setId: id, assetId: id });
+export const StylistPhoto = z.object({
+  assetId: id,
+  status: z.enum(['pending', 'ready', 'failed']),
+  image,
+});
+export type StylistPhoto = z.infer<typeof StylistPhoto>;
+
+export const StylistLinkInput = z.object({
+  url: z.url({ protocol: /^https?$/ }).max(2048),
+});
+export type StylistLinkInput = z.infer<typeof StylistLinkInput>;
+export const StylistLinkStarted = z.object({ jobId: id });
+export type StylistLinkStarted = z.infer<typeof StylistLinkStarted>;
+export const StylistLinkParams = z.object({ setId: id, jobId: id });
+// What the page said of the piece, for the form to open on. `reading` while its photo is fetched
+// and read; `assetId` is that photo once stored.
+export const StylistLinkPiece = z.object({
+  status: z.enum(['working', 'ready', 'failed']),
+  piece: z
+    .object({
+      name: z.string(),
+      brand: z.string().nullable(),
+      category: z.string(),
+      color: z.string().nullable(),
+      price: z.string().nullable(),
+      url: z.string().nullable(),
+      assetId: id.nullable(),
+      image,
+      reading: z.boolean(),
+    })
+    .nullable(),
+});
+export type StylistLinkPiece = z.infer<typeof StylistLinkPiece>;

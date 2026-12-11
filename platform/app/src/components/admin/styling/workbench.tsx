@@ -1,6 +1,6 @@
 'use client';
 
-import { queryKeys, useApi, useApiMutation } from '@robes/api-client/react';
+import { queryKeys, useApi, useApiClient, useApiMutation } from '@robes/api-client/react';
 import {
   LEGACY_CATEGORY,
   type Proposal,
@@ -12,11 +12,22 @@ import {
 } from '@robes/contracts';
 import { admin as copy, filters } from '@robes/copy';
 import { SINGLE_SLOTS, slotOf } from '@robes/core/looks';
-import { AlertDialog, Button, Field, Pill, Select, Switch, TextArea, useToast } from '@robes/ui';
+import {
+  AlertDialog,
+  Button,
+  ErrorText,
+  Field,
+  Pill,
+  Select,
+  Switch,
+  TextArea,
+  useToast,
+} from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
+import { PHOTO_ACCEPT, putPhoto } from '@/lib/upload';
 import { when } from '../dates';
 import { sendNeeds } from './send-ready';
 
@@ -54,6 +65,8 @@ const asInput = (p: Proposal): StylistProposalInput => ({
   wishlistItemId: p.wishlistItemId,
   ...(p.url ? { url: p.url } : {}),
   ...(p.picture ? { picture: p.picture } : {}),
+  ...(p.note ? { note: p.note } : {}),
+  ...(p.stillAssetId ? { stillAssetId: p.stillAssetId } : {}),
 });
 
 function Thumb({ src, alt = '' }: { src: string | null; alt?: string }) {
@@ -255,7 +268,7 @@ export function Workbench({ initial }: { initial: StylistBench }) {
           ) : null}
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <FindForm onAdd={(p) => activeLook && addProposal(activeLook, p)} />
+            <FindForm setId={data.set.id} onAdd={(p) => activeLook && addProposal(activeLook, p)} />
             <ShopSearch
               setId={data.set.id}
               onAdd={(p) => activeLook && addProposal(activeLook, p)}
@@ -478,6 +491,7 @@ function LookColumn({
               <Thumb
                 src={
                   p.picture ??
+                  (p.stillAssetId ? look.stills[p.stillAssetId] : undefined) ??
                   (p.wishlistItemId ? (wishImages.get(p.wishlistItemId) ?? null) : null)
                 }
               />
@@ -625,11 +639,114 @@ function PickTile({
 // filed to her wishlist with its shop link, price and the stylist's note (Annie, 11 Dec).
 const ShopLink = z.url({ protocol: /^https$/ }).max(2048);
 const EMPTY_FIND = { name: '', category: 'Tops', brand: '', url: '', price: '', note: '' };
+type Still = { assetId: string; image: string | null };
+const READ_MS = 2000;
 
-function FindForm({ onAdd }: { onAdd: (p: StylistProposalInput) => void }) {
+// Add to wishlist, as she adds a piece (Annie, 11 Dec): a photo, or a pasted link that fills the
+// form; or the form by hand. The photo is stored in her account and the link read as hers is,
+// held where she never sees it; either reaches her wishlist only with a look that is sent.
+function FindForm({ setId, onAdd }: { setId: string; onAdd: (p: StylistProposalInput) => void }) {
   const f = b.find;
+  const api = useApiClient();
   const [form, setForm] = useState(EMPTY_FIND);
   const [badLink, setBadLink] = useState(false);
+  const [still, setStill] = useState<Still | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [paste, setPaste] = useState('');
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const filled = useRef<string | null>(null);
+
+  const consentOr = (err: unknown, fallback: string) =>
+    (err as { details?: { reason?: string } } | null)?.details?.reason === 'consent_required'
+      ? f.noConsent
+      : fallback;
+
+  // Her photo renders after the upload; the page asks until it has.
+  const photo = useApi(
+    'stylist.photos.get',
+    { params: { setId, assetId: still?.assetId ?? '' } },
+    {
+      enabled: Boolean(still && !still.image),
+      refetchInterval: (q) => (q.state.data?.status === 'pending' ? READ_MS : false),
+    },
+  );
+  const stillImage = still?.image ?? photo.data?.image ?? null;
+
+  // The pasted link while the page and its photo are read; the form fills once, when it lands.
+  const link = useApi(
+    'stylist.links.get',
+    { params: { setId, jobId: jobId ?? '' } },
+    {
+      enabled: Boolean(jobId),
+      refetchInterval: (q) => {
+        const d = q.state.data;
+        return !d || d.status === 'working' || d.piece?.reading ? READ_MS : false;
+      },
+    },
+  );
+  const piece = link.data?.piece;
+  const linkStatus = link.data?.status;
+  // What the page said fills the form once; its photo joins when it has been stored.
+  useEffect(() => {
+    if (!jobId) return;
+    if (linkStatus === 'failed') {
+      setProblem(b.find.readFailed);
+      setJobId(null);
+      return;
+    }
+    if (!piece) return;
+    if (filled.current !== jobId) {
+      filled.current = jobId;
+      setForm((x) => ({
+        ...x,
+        name: piece.name.slice(0, 120),
+        category: LEGACY_CATEGORY.catch(x.category as never).parse(piece.category),
+        brand: (piece.brand ?? '').slice(0, 60),
+        price: (piece.price ?? '').slice(0, 20),
+        url: piece.url && ShopLink.safeParse(piece.url).success ? piece.url : x.url,
+      }));
+    }
+    if (piece.assetId) setStill({ assetId: piece.assetId, image: piece.image });
+  }, [jobId, linkStatus, piece]);
+  const reading = Boolean(jobId) && (!piece || piece.reading);
+
+  const pickPhoto = async (picked: File | undefined) => {
+    if (!picked) return;
+    setProblem(null);
+    setUploading(true);
+    try {
+      const done = await putPhoto(
+        picked,
+        (input, signal) => api.call('stylist.photos.create', { params: { setId }, input, signal }),
+        (assetId, signal) =>
+          api.call('stylist.photos.complete', { params: { setId, assetId }, signal }),
+      );
+      setJobId(null);
+      setStill({ assetId: done.assetId, image: done.image });
+    } catch (err) {
+      setProblem(consentOr(err, f.photoFailed));
+    } finally {
+      setUploading(false);
+      if (file.current) file.current.value = '';
+    }
+  };
+
+  const readLink = async (e: FormEvent) => {
+    e.preventDefault();
+    const url = paste.trim();
+    if (!url) return;
+    setProblem(null);
+    try {
+      const started = await api.call('stylist.links.create', { params: { setId }, input: { url } });
+      setStill(null);
+      setJobId(started.jobId);
+    } catch (err) {
+      setProblem(consentOr(err, f.readFailed));
+    }
+  };
+
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => {
     if (k === 'url') setBadLink(false);
     setForm((x) => ({ ...x, [k]: e.target.value }));
@@ -653,12 +770,56 @@ function FindForm({ onAdd }: { onAdd: (p: StylistProposalInput) => void }) {
       wishlistItemId: null,
       ...(url ? { url } : {}),
       ...(form.note.trim() ? { note: form.note.trim() } : {}),
+      ...(still ? { stillAssetId: still.assetId } : {}),
     });
     setForm((x) => ({ ...EMPTY_FIND, category: x.category }));
+    setStill(null);
+    setJobId(null);
+    setPaste('');
   };
   return (
     <section aria-label={f.title} className="flex flex-col gap-2">
       <h2 className="type-eyebrow text-accent-warm">{f.title}</h2>
+      <form onSubmit={readLink} className="flex items-end gap-2">
+        <Field
+          label={f.paste}
+          type="url"
+          inputMode="url"
+          value={paste}
+          maxLength={2048}
+          onChange={(e) => setPaste(e.target.value)}
+        />
+        <Button type="submit" variant="outline" loading={reading}>
+          {f.read}
+        </Button>
+      </form>
+      <div className="flex items-center gap-2">
+        {still || uploading ? <Thumb src={stillImage} alt={form.name} /> : null}
+        <input
+          ref={file}
+          type="file"
+          accept={PHOTO_ACCEPT}
+          className="sr-only"
+          aria-hidden
+          tabIndex={-1}
+          onChange={(e) => void pickPhoto(e.target.files?.[0])}
+        />
+        <Button variant="outline" loading={uploading} onClick={() => file.current?.click()}>
+          {still ? f.otherPhoto : f.photo}
+        </Button>
+        {still ? (
+          <Button
+            variant="quiet"
+            onClick={() => {
+              setStill(null);
+              setJobId(null);
+            }}
+          >
+            {f.removePhoto}
+          </Button>
+        ) : null}
+      </div>
+      {problem ? <ErrorText role="alert">{problem}</ErrorText> : null}
       <form onSubmit={submit} className="grid grid-cols-2 gap-2">
         <Field label={f.name} value={form.name} maxLength={120} onChange={set('name')} required />
         <Select

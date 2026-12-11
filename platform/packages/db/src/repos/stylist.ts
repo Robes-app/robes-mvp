@@ -28,6 +28,8 @@ import { RACK_PIECE_COLUMNS } from './suggested';
 // Every query is scoped by the account's id, taken from the set row, never from the request.
 
 // Who may work the styling workbench: the stylist, and admins.
+// Her photos a piece to find may carry: one added for her, or a pasted link's (`receipt`).
+const STILL_KINDS = ['wishlist', 'receipt'] as const;
 const STYLING_ROLES = new Set(['admin', 'stylist']);
 // A set holds three looks (positions 0, 1, 2), made empty with the claim.
 export const STYLIST_SET_SIZE = 3;
@@ -622,6 +624,28 @@ export function stylistRepo(db: Db) {
         if (not.length) throw new NotHerTag(not);
         tags = [...new Set(wanted.map((t) => byFold.get(t.toLowerCase()) ?? t))];
       }
+      // A piece to find's photo is one of hers that Liberty added or a pasted link stored, never
+      // another account's or another kind of hers (Annie, 11 Dec).
+      const stillIds = [
+        ...new Set(
+          (patch.proposals ?? []).flatMap((p) =>
+            typeof p.stillAssetId === 'string' ? [p.stillAssetId] : [],
+          ),
+        ),
+      ];
+      if (stillIds.length) {
+        const stills = await db
+          .selectFrom('assets')
+          .select('id')
+          .where('userId', '=', look.userId)
+          .where('id', 'in', stillIds)
+          .where('kind', 'in', [...STILL_KINDS])
+          .where('status', '!=', 'deleted')
+          .execute();
+        const hers = new Set(stills.map((r) => r.id));
+        const not = stillIds.filter((id) => !hers.has(id));
+        if (not.length) throw new NotHerPiece(not);
+      }
       // A piece to find that stands for a wish names one of hers, still on her wishlist.
       const wishIds = [
         ...new Set(
@@ -795,6 +819,80 @@ export function stylistRepo(db: Db) {
         id: set.id,
       });
       return set.userId;
+    },
+
+    // Add to wishlist by photo or pasted link (Annie, 11 Dec): her id for an open set, audited,
+    // for the photo to be stored in her account or the link read as hers.
+    async addFor(actor: AdminActor, setId: string, how: 'photo' | 'link'): Promise<UserId | null> {
+      await authorise(actor);
+      const set = await db
+        .selectFrom('stylistSets')
+        .select(['id', 'userId'])
+        .where('id', '=', setId)
+        .where('status', '=', 'open')
+        .executeTakeFirst();
+      if (!set) return null;
+      await audit(actor, `stylist.wish.${how}`, {
+        userId: set.userId,
+        table: 'stylist_sets',
+        id: set.id,
+      });
+      return set.userId as UserId;
+    },
+
+    // A photo added for her, as the workbench shows it: hers, of a kind a piece to find carries.
+    async photo(actor: AdminActor, setId: string, assetId: string) {
+      await authorise(actor);
+      const row = await db
+        .selectFrom('assets as a')
+        .innerJoin('stylistSets as s', 's.userId', 'a.userId')
+        .select([
+          'a.id',
+          'a.userId',
+          'a.kind',
+          'a.status',
+          'a.renditions',
+          'a.hasCutout',
+          'a.catalogBase',
+        ])
+        .where('s.id', '=', setId)
+        .where('a.id', '=', assetId)
+        .where('a.kind', 'in', [...STILL_KINDS])
+        .where('a.status', '!=', 'deleted')
+        .executeTakeFirst();
+      if (!row) return null;
+      await audit(actor, 'stylist.wish.photo.read', {
+        userId: row.userId,
+        table: 'assets',
+        id: row.id,
+      });
+      return { ...row, userId: row.userId as UserId };
+    },
+
+    // A link read for this set (its job names the set), as far as it has got.
+    async link(actor: AdminActor, setId: string, jobId: string) {
+      await authorise(actor);
+      const row = await db
+        .selectFrom('generationJobs as j')
+        .innerJoin('stylistSets as s', 's.userId', 'j.userId')
+        .select(['j.id', 'j.userId', 'j.status', 'j.output'])
+        .where('s.id', '=', setId)
+        .where('j.id', '=', jobId)
+        .where('j.kind', '=', 'link_import')
+        .where(sql<string>`j.input->>'stylistSetId'`, '=', setId)
+        .executeTakeFirst();
+      if (!row) return null;
+      await audit(actor, 'stylist.wish.link.read', {
+        userId: row.userId,
+        table: 'generation_jobs',
+        id: row.id,
+      });
+      const output = (row.output ?? {}) as { inboxId?: unknown };
+      return {
+        userId: row.userId as UserId,
+        status: row.status,
+        inboxId: typeof output.inboxId === 'string' ? output.inboxId : null,
+      };
     },
 
     // Sends an open set (plan §5.5): the looks Liberty ticked, one, two or three (Annie, 11 Dec),

@@ -24,14 +24,27 @@ const repos = {
     shopFor: vi.fn(),
     abandon: vi.fn(),
     send: vi.fn(),
+    addFor: vi.fn(),
+    photo: vi.fn(),
+    link: vi.fn(),
   },
   capacity: { isExhausted: vi.fn() },
+  consents: { current: vi.fn() },
+  assets: { createPending: vi.fn(), getManyForUser: vi.fn() },
+  inbox: { getHeld: vi.fn() },
 };
+const uploadDeps = {
+  storage: { presignPut: vi.fn(), head: vi.fn() },
+  onUploaded: vi.fn(),
+};
+const fetcherTransport = vi.fn((_url: string) => ({ send: vi.fn() }));
 const createAndEnqueueJob = vi.fn();
 const searchShop = vi.fn();
 vi.mock('./db', () => ({ repos }));
 vi.mock('./jobs', () => ({ createAndEnqueueJob }));
 vi.mock('./shop', () => ({ searchShop }));
+vi.mock('./upload-deps', () => ({ uploadDeps }));
+vi.mock('./imports', () => ({ fetcherTransport }));
 vi.mock('./media', () => ({
   mediaDelivery: { url: async (key: string) => `https://media.test/${key}?sig=1` },
 }));
@@ -252,6 +265,148 @@ describe('the members list', () => {
       model: 'twin',
       signedUpAt: '2026-12-01T10:00:00.000Z',
       set: { id: setId, holder: 'Liberty', mine: true },
+    });
+  });
+});
+
+describe('adding to her wishlist by photo or link (Annie, 11 Dec)', () => {
+  const assetId = '66666666-6666-4666-8666-666666666666';
+  const jobId = '77777777-7777-4777-8777-777777777777';
+  const inboxId = '88888888-8888-4888-8888-888888888888';
+  const ready = {
+    id: assetId,
+    userId: her,
+    kind: 'receipt',
+    status: 'ready',
+    renditions: { v: 1, master: { width: 800, height: 1000 }, widths: [240] },
+    catalogBase: null,
+  };
+
+  it('asks her yes to photo reading first, and stores nothing without it', async () => {
+    repos.stylist.addFor.mockResolvedValue(her);
+    repos.consents.current.mockResolvedValue({ ai_processing: false });
+    await expect(
+      stylist.startPhoto(actor, setId, { contentType: 'image/jpeg', bytes: 1000 }),
+    ).rejects.toMatchObject({
+      code: 'forbidden',
+      extra: { details: { reason: 'consent_required', consent: 'ai_processing' } },
+    });
+    await expect(
+      stylist.startLink(actor, setId, { url: 'https://shop.test/p/1' }),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    expect(repos.assets.createPending).not.toHaveBeenCalled();
+    expect(createAndEnqueueJob).not.toHaveBeenCalled();
+  });
+
+  it('stores the photo in her account as a wish’s, spending no quota of hers', async () => {
+    repos.stylist.addFor.mockResolvedValue(her);
+    repos.consents.current.mockResolvedValue({ ai_processing: true });
+    repos.assets.createPending.mockResolvedValue({ id: assetId });
+    uploadDeps.storage.presignPut.mockResolvedValue({
+      method: 'PUT',
+      url: 'https://bucket.test/put',
+      headers: {},
+      expiresAt: new Date('2026-12-11T12:00:00Z'),
+    });
+    const out = await stylist.startPhoto(actor, setId, { contentType: 'image/jpeg', bytes: 1000 });
+    expect(out.assetId).toBe(assetId);
+    expect(repos.assets.createPending).toHaveBeenCalledWith(her, {
+      kind: 'wishlist',
+      contentType: 'image/jpeg',
+      bytes: 1000,
+    });
+    expect(uploadDeps.storage.presignPut.mock.calls[0]?.[0]).toContain(her);
+  });
+
+  it('is not found for a set that is not open, or a photo that is not hers', async () => {
+    repos.stylist.addFor.mockResolvedValue(null);
+    await expect(
+      stylist.startPhoto(actor, setId, { contentType: 'image/jpeg', bytes: 1000 }),
+    ).rejects.toMatchObject({ code: 'not_found' });
+    repos.stylist.photo.mockResolvedValue(null);
+    await expect(stylist.photo(actor, setId, assetId)).rejects.toMatchObject({
+      code: 'not_found',
+    });
+  });
+
+  it('completes a photo only once its bytes are in storage', async () => {
+    repos.stylist.photo.mockResolvedValue({ ...ready, kind: 'wishlist', status: 'pending' });
+    uploadDeps.storage.head.mockResolvedValue(null);
+    await expect(stylist.completePhoto(actor, setId, assetId)).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    uploadDeps.storage.head.mockResolvedValue({ bytes: 1000 });
+    expect(await stylist.completePhoto(actor, setId, assetId)).toEqual({
+      assetId,
+      status: 'pending',
+      image: null,
+    });
+    expect(uploadDeps.onUploaded).toHaveBeenCalledOnce();
+  });
+
+  it('reads a pasted link as her own is, through the fetcher, naming the set', async () => {
+    repos.stylist.addFor.mockResolvedValue(her);
+    repos.consents.current.mockResolvedValue({ ai_processing: true });
+    createAndEnqueueJob.mockResolvedValue({ jobId, status: 'queued' });
+    expect(await stylist.startLink(actor, setId, { url: 'https://shop.test/p/1' })).toEqual({
+      jobId,
+    });
+    expect(createAndEnqueueJob).toHaveBeenCalledWith(
+      her,
+      {
+        kind: 'link_import',
+        input: { url: 'https://shop.test/p/1', as: 'wishlist', stylistSetId: setId },
+      },
+      undefined,
+      expect.anything(),
+    );
+    expect(fetcherTransport).toHaveBeenCalledWith('https://shop.test/p/1');
+  });
+
+  it('opens the form on what the page said, with its photo once stored', async () => {
+    repos.stylist.link.mockResolvedValue({ userId: her, status: 'running', inboxId: null });
+    expect(await stylist.linkPiece(actor, setId, jobId)).toEqual({
+      status: 'working',
+      piece: null,
+    });
+    repos.stylist.link.mockResolvedValue({ userId: her, status: 'succeeded', inboxId });
+    repos.inbox.getHeld.mockResolvedValue({
+      items: [
+        {
+          label: 'Leather loafers',
+          brand: 'Gucci',
+          price: 650,
+          currency: 'GBP',
+          sourceUrl: 'https://shop.test/p/1',
+          categoryL2: 'Loafers',
+          imageAssetId: assetId,
+          photo: 'read',
+        },
+      ],
+    });
+    repos.assets.getManyForUser.mockResolvedValue([ready]);
+    const out = await stylist.linkPiece(actor, setId, jobId);
+    expect(out).toMatchObject({
+      status: 'ready',
+      piece: {
+        name: 'Leather loafers',
+        brand: 'Gucci',
+        category: 'Shoes',
+        price: '£650',
+        url: 'https://shop.test/p/1',
+        assetId,
+        reading: false,
+      },
+    });
+    expect(out.piece?.image).toContain(`media.test/`);
+    expect(repos.inbox.getHeld).toHaveBeenCalledWith(her, inboxId);
+  });
+
+  it('says a link that could not be read failed', async () => {
+    repos.stylist.link.mockResolvedValue({ userId: her, status: 'failed', inboxId: null });
+    expect(await stylist.linkPiece(actor, setId, jobId)).toEqual({
+      status: 'failed',
+      piece: null,
     });
   });
 });

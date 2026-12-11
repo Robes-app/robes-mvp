@@ -20,6 +20,11 @@ const STYLING_API: [string, string][] = [
   ['GET', `/api/v1/admin/styling/sets/${NO_ID}`],
   ['POST', `/api/v1/admin/styling/sets/${NO_ID}/abandon`],
   ['POST', `/api/v1/admin/styling/sets/${NO_ID}/send`],
+  ['POST', `/api/v1/admin/styling/sets/${NO_ID}/photos`],
+  ['GET', `/api/v1/admin/styling/sets/${NO_ID}/photos/${NO_ID}`],
+  ['POST', `/api/v1/admin/styling/sets/${NO_ID}/photos/${NO_ID}/complete`],
+  ['POST', `/api/v1/admin/styling/sets/${NO_ID}/links`],
+  ['GET', `/api/v1/admin/styling/sets/${NO_ID}/links/${NO_ID}`],
   ['PATCH', `/api/v1/admin/styling/looks/${NO_ID}`],
   ['POST', `/api/v1/admin/styling/looks/${NO_ID}/frame`],
 ];

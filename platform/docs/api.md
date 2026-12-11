@@ -184,7 +184,11 @@ Plan 2026-12-10-stylist-first-looks §6. A stylist reaches these and no other ad
 | `GET /admin/styling/:userId/style` | her style, read-only: inspiration, looks she kept with wears, her diary, suggestions saved or passed, verdicts, brief, Style DNA |
 | `GET /admin/styling/sets/:setId` | the workbench: three looks with their drawings (stale once the rack changes), her pieces with wears, her wishlist, her model |
 | `GET /admin/styling/sets/:setId/shop` | the Shop as her own search runs (her market, level, brands); `shop` flag |
-| `POST /admin/styling/sets/:setId/send` | `{ lookIds }`: lands the looks ticked, one to three, in her Suggested, signed Robes (`source 'stylist'`), once; 400 names each ticked look's needs (a name, her pieces, a drawing of the rack as it stands), 404 for a look not on the set, 409 once sent or stood down; 10/min |
+| `POST /admin/styling/sets/:setId/send` | `{ lookIds }`: lands the looks ticked, one to three, in her Suggested, signed Robes (`source 'stylist'`), once; 400 names each ticked look's needs (a name, her pieces, something on the rack, none of her pieces deleted, a drawing of the rack as it stands); every piece to find on a sent look is filed to her wishlist; 404 for a look not on the set, 409 once sent or stood down; 10/min |
+| `POST /admin/styling/sets/:setId/photos` | Add to wishlist by photo: a presigned PUT for a photo stored in her account (kind `wishlist`), on her yes to `ai_processing` (403 `consent_required`), no quota of hers; `uploads` flag |
+| `POST /admin/styling/sets/:setId/photos/:assetId/complete`, `GET …/photos/:assetId` | that photo after its PUT (409 until the bytes are in storage), then while it renders; her `wishlist` or `receipt` photos only |
+| `POST /admin/styling/sets/:setId/links` | Add to wishlist by pasted link: `link_import` as her job through the isolated fetcher (SEC-40), naming the set, on her yes to `ai_processing`, no quota of hers; the entry it makes never shows in her Inbox; `imports.link` flag, 30/h |
+| `GET /admin/styling/sets/:setId/links/:jobId` | what the page said of the piece (name, brand, category, price, link, its photo once stored), for this set's links only |
 | `POST /admin/styling/sets/:setId/abandon` | stands an open set down |
-| `PATCH /admin/styling/looks/:id` | rack, name (22), note, tags, seasons; her pieces and wishes only (400 names the rest) |
+| `PATCH /admin/styling/looks/:id` | rack, name (22), note, tags, seasons; her pieces, wishes and photos (`stillAssetId`, her `wishlist` or `receipt` photos) only (400 names the rest) |
 | `POST /admin/styling/looks/:id/frame` | draws the look on her (`look_render`, target `stylist`): her job, no quota of hers, 10/min |

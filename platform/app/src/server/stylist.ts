@@ -1,6 +1,7 @@
 import 'server-only';
 import { ApiError } from '@robes/api';
 import {
+  type CreateUploadOutput,
   type PatchStylistLookInput,
   Proposal,
   type SendStylistSetInput,
@@ -8,15 +9,24 @@ import {
   StylistBench,
   type StylistClaim,
   type StylistFrameOutput,
+  type StylistLinkInput,
+  StylistLinkPiece,
+  type StylistLinkStarted,
   StylistLook,
   StylistMembers,
+  StylistPhoto,
+  type StylistPhotoInput,
   StylistStyle,
 } from '@robes/contracts';
 import { drawerOrder } from '@robes/core/filters';
+import { pieceName } from '@robes/core/inbox';
 import { proposalOf } from '@robes/core/looks';
 import { styleTypesOf } from '@robes/core/style-dna';
+import { categoryFromWords } from '@robes/core/taxonomy';
 import {
   type AdminActor,
+  heldItems,
+  lineFields,
   NotAdmin,
   NotHerPiece,
   NotHerTag,
@@ -26,13 +36,17 @@ import {
   StylistSetSent,
   StylistSetTaken,
   stylistFrameKey,
+  type UserId,
   verifiedUserId,
 } from '@robes/db';
+import { mediaKeys } from '@robes/media';
 import { signedRenditions } from './asset-urls';
 import { repos } from './db';
+import { fetcherTransport } from './imports';
 import { createAndEnqueueJob } from './jobs';
 import { mediaDelivery } from './media';
 import { searchShop } from './shop';
+import { uploadDeps } from './upload-deps';
 
 // The styling workbench (plan 2026-12-10-stylist-first-looks, §5–6). The repository re-checks the
 // actor's role and audits every read and write; this module shapes what leaves the server.
@@ -87,14 +101,26 @@ const proposalsOf = (raw: unknown) =>
 
 type LookRow = NonNullable<Awaited<ReturnType<typeof repos.stylist.patchLook>>>;
 
+// The photos on its pieces to find, signed (rule 9a); one still rendering or gone is left out.
+async function stillsOf(userId: string, proposals: readonly Proposal[]) {
+  const ids = proposals.flatMap((p) => (p.stillAssetId ? [p.stillAssetId] : []));
+  if (!ids.length) return {};
+  const assets = await repos.assets.getManyForUser(verifiedUserId(userId), ids);
+  const signed = await Promise.all(
+    assets.map(async (a) => [a.id, await picture(userId, a, 240)] as const),
+  );
+  return Object.fromEntries(signed.filter((e): e is [string, string] => e[1] !== null));
+}
+
 async function lookOut(row: LookRow): Promise<StylistLook> {
+  const proposals = proposalsOf(row.proposals);
   return StylistLook.parse({
     id: row.id,
     position: row.position,
     name: row.name,
     note: row.note,
     pieces: Array.isArray(row.pieces) ? row.pieces : [],
-    proposals: proposalsOf(row.proposals),
+    proposals,
     tags: row.tags,
     seasons: row.seasons,
     frame: {
@@ -104,6 +130,7 @@ async function lookOut(row: LookRow): Promise<StylistLook> {
       model: row.stoodOn ? (row.stoodOn === 'twin' ? 'twin' : 'robes') : null,
     },
     sent: row.sentLookId !== null,
+    stills: await stillsOf(row.userId, proposals),
   });
 }
 
@@ -249,7 +276,12 @@ export async function updateLook(
       ...input,
       // Each piece to find is built as Robes builds its own (S4), keyed when it's new.
       ...(input.proposals
-        ? { proposals: input.proposals.map((p) => ({ ...proposalOf(p, p.key) })) }
+        ? {
+            proposals: input.proposals.map((p) => ({
+              ...proposalOf(p, p.key),
+              ...(p.stillAssetId ? { stillAssetId: p.stillAssetId } : {}),
+            })),
+          }
         : {}),
     }),
   );
@@ -303,4 +335,129 @@ export async function send(
 export async function abandon(actor: AdminActor, setId: string): Promise<{ ok: true }> {
   if (!(await staff(() => repos.stylist.abandon(actor, setId)))) throw new ApiError('not_found');
   return { ok: true };
+}
+
+// Add to wishlist by photo or pasted link, as she adds one (Annie, 11 Dec). Each is hers to read
+// only on her yes to photo reading (App Store 5.1.2(i)), as her own photo is; neither spends her
+// quota (S7). Nothing reaches her wishlist until a look carrying it is sent.
+async function adding(actor: AdminActor, setId: string, how: 'photo' | 'link'): Promise<UserId> {
+  const userId = await staff(() => repos.stylist.addFor(actor, setId, how));
+  if (!userId) throw new ApiError('not_found');
+  if ((await repos.consents.current(userId)).ai_processing !== true) {
+    throw new ApiError('forbidden', {
+      details: { reason: 'consent_required', consent: 'ai_processing' },
+    });
+  }
+  return userId;
+}
+
+// A photo for her wishlist: stored in her account as a wish's photo is (kind `wishlist`), the
+// bytes going straight to storage on the presigned URL (SEC-20).
+export async function startPhoto(
+  actor: AdminActor,
+  setId: string,
+  input: StylistPhotoInput,
+): Promise<CreateUploadOutput> {
+  const userId = await adding(actor, setId, 'photo');
+  const asset = await repos.assets.createPending(userId, { kind: 'wishlist', ...input });
+  const upload = await uploadDeps.storage.presignPut(mediaKeys.original(userId, asset.id), input);
+  return { assetId: asset.id, upload: { ...upload, expiresAt: upload.expiresAt.toISOString() } };
+}
+
+type PhotoRow = NonNullable<Awaited<ReturnType<typeof repos.stylist.photo>>>;
+
+async function photoOut(row: PhotoRow): Promise<StylistPhoto> {
+  return StylistPhoto.parse({
+    assetId: row.id,
+    status: row.status === 'ready' || row.status === 'failed' ? row.status : 'pending',
+    image: await picture(row.userId, row, 240),
+  });
+}
+
+async function ownPhoto(actor: AdminActor, setId: string, assetId: string): Promise<PhotoRow> {
+  const row = await staff(() => repos.stylist.photo(actor, setId, assetId));
+  if (!row) throw new ApiError('not_found');
+  return row;
+}
+
+// After the PUT: the photo is in storage and on its way to its renditions.
+export async function completePhoto(
+  actor: AdminActor,
+  setId: string,
+  assetId: string,
+): Promise<StylistPhoto> {
+  const row = await ownPhoto(actor, setId, assetId);
+  if (row.status === 'pending') {
+    const key = mediaKeys.original(row.userId, row.id);
+    if (!(await uploadDeps.storage.head(key))) throw new ApiError('conflict');
+    uploadDeps.onUploaded?.(key);
+  }
+  return photoOut(row);
+}
+
+export async function photo(
+  actor: AdminActor,
+  setId: string,
+  assetId: string,
+): Promise<StylistPhoto> {
+  return photoOut(await ownPhoto(actor, setId, assetId));
+}
+
+// A pasted link, read as hers is: the isolated fetcher reads the page (SEC-40) into an entry held
+// where she never sees it (links never show in her Inbox), its photo read after. The job names
+// the set, so only this workbench reads it back.
+export async function startLink(
+  actor: AdminActor,
+  setId: string,
+  input: StylistLinkInput,
+): Promise<StylistLinkStarted> {
+  const userId = await adding(actor, setId, 'link');
+  const { jobId } = await createAndEnqueueJob(
+    userId,
+    { kind: 'link_import', input: { url: input.url, as: 'wishlist', stylistSetId: setId } },
+    undefined,
+    fetcherTransport(input.url),
+  );
+  return { jobId };
+}
+
+const money = (price: number | null | undefined, currency: string | null | undefined) =>
+  price == null
+    ? null
+    : `${currency === 'GBP' ? '£' : currency === 'USD' ? '$' : currency === 'EUR' ? '€' : ''}${price}${
+        currency && !['GBP', 'USD', 'EUR'].includes(currency) ? ` ${currency}` : ''
+      }`;
+
+export async function linkPiece(
+  actor: AdminActor,
+  setId: string,
+  jobId: string,
+): Promise<StylistLinkPiece> {
+  const job = await staff(() => repos.stylist.link(actor, setId, jobId));
+  if (!job) throw new ApiError('not_found');
+  if (job.status === 'failed' || job.status === 'cancelled') {
+    return { status: 'failed', piece: null };
+  }
+  const row = job.inboxId ? await repos.inbox.getHeld(job.userId, job.inboxId) : undefined;
+  const item = row ? heldItems(row.items)[0] : undefined;
+  if (!item) return { status: job.status === 'succeeded' ? 'failed' : 'working', piece: null };
+  const fields = lineFields(item);
+  const still = item.imageAssetId
+    ? (await repos.assets.getManyForUser(job.userId, [item.imageAssetId]))[0]
+    : undefined;
+  return StylistLinkPiece.parse({
+    status: 'ready',
+    piece: {
+      name: pieceName({ label: item.label, brand: item.brand, ...fields }),
+      brand: item.brand ?? null,
+      // In the words a piece to find is filed under (Tops, Shoes…).
+      category: categoryFromWords(fields.categoryL2 ?? '', item.label),
+      color: fields.color,
+      price: money(item.price, item.currency),
+      url: item.sourceUrl ?? null,
+      assetId: still && still.status !== 'deleted' ? still.id : null,
+      image: still ? await picture(job.userId, still, 240) : null,
+      reading: item.photo === 'reading' || (still !== undefined && still.status === 'pending'),
+    },
+  });
 }

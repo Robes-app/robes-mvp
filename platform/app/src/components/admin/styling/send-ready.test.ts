@@ -14,6 +14,7 @@ const look = (position: number, over: Partial<StylistLook> = {}): StylistLook =>
   seasons: [],
   frame: { image: 'https://media.test/f.webp', status: 'ready', stale: false, model: 'robes' },
   sent: false,
+  stills: {},
   ...over,
 });
 const pieces = [{ id: coat }] as never;
