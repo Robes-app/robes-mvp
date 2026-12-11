@@ -9,10 +9,12 @@ import type { ShopSurface } from './ShopParts';
 
 const copy = wardrobe.shop;
 
-// A piece the catalogue no longer holds (or no longer sells in her market) cannot be saved: it
-// says so in the Shop's own words, not as something Robes lost.
-const goneOr = (err: unknown, other: string): string =>
-  (err as { code?: string } | null)?.code === 'not_found' ? copy.gone : other;
+// A piece the catalogue no longer holds (or no longer sells in her market) cannot be saved, and
+// a catalogue that doesn't answer is the Shop's, not Robes': both say so in the Shop's own words.
+const inShopWords = (err: unknown, other: string): string => {
+  const code = (err as { code?: string } | null)?.code;
+  return code === 'not_found' ? copy.gone : code === 'capacity' ? copy.unreachable : other;
+};
 
 // Which Shop pieces she has saved, by the catalogue's id: the wish each became, or null while it
 // is being filed (the heart is already full).
@@ -46,7 +48,8 @@ export function shopWishesNext(map: ShopWishMap, event: ShopWishEvent): ShopWish
 }
 
 // shortcut: the map lives in the query cache, so it is remembered for the session only; a later
-// visit does not know a piece she saved before, and its heart starts empty.
+// visit does not know a piece she saved before, and its heart starts empty (a tap then answers
+// with the wish she already has: the server files a piece once).
 export const shopWishesKey = ['shop', 'wishes'] as const;
 
 const read = (queryClient: QueryClient): ShopWishMap =>
@@ -106,7 +109,7 @@ export function useShopWishes(surface: ShopSurface) {
         },
         (err: unknown) => {
           move({ type: 'dropped', productId: item.id });
-          toast.show({ message: goneOr(err, errorMessage(err)) });
+          toast.show({ message: inShopWords(err, errorMessage(err)) });
           throw err;
         },
       )
