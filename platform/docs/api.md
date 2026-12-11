@@ -181,7 +181,7 @@ Plan 2026-12-10-stylist-first-looks §6. A stylist reaches these and no other ad
 |---|---|
 | `GET /admin/styling/members` | members with a piece and a yes to `ai_processing`, no set sent yet; who holds an open set |
 | `GET /admin/styling/sent` | the sets sent, newest first: whose, when, by whom, the looks sent and how many she has saved or let go; each opens its workbench as sent |
-| `POST /admin/styling/:userId/claim` | opens her set of three looks (409 while another stylist holds it, or once one was sent) |
+| `POST /admin/styling/:userId/claim` | opens her set of three looks, or the open one anyone in styling started (409 once one was sent) |
 | `GET /admin/styling/:userId/style` | her style, read-only: inspiration, looks she kept with wears, her diary, suggestions saved or passed, verdicts, brief, Style DNA |
 | `GET /admin/styling/sets/:setId` | the workbench: three looks with their drawings (stale once the rack changes), her pieces with wears, her wishlist, her model |
 | `GET /admin/styling/sets/:setId/shop` | the Shop as her own search runs (her market, level, brands); `shop` flag |

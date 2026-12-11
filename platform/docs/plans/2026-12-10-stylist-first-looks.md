@@ -142,7 +142,8 @@ member: Lookbook › Suggested: three "Suggested by Robes" tiles (manual outreac
 Every member with at least one piece and `ai_processing` given, and no stylist set yet. Columns:
 name, pieces, looks, inspiration photos, twin (ready / Robes model / none), signed up, claimed by.
 Sortable, newest first. No readiness bar (S8). Claiming writes `stylist_sets(status 'open',
-claimed_by)`, so two stylists never work one account.
+claimed_by)`, which names who started it. An open set is the team's, not one stylist's (Annie,
+11 Dec 2026): anyone styling sees it as Open and can work in it.
 
 ### 5.2 The workbench (`/admin/styling/:userId`)
 Web only (admin is web-only). Three regions:

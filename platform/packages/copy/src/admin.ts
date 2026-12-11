@@ -293,8 +293,10 @@ export const admin = {
     model: { twin: 'Her twin', robes: 'Robes model' } as const,
     claim: 'Style her',
     open: 'Open',
-    heldBy: (name: string | null): string => (name ? `With ${name}` : 'Taken'),
-    claimFailed: 'Someone else is styling her.',
+    // A set someone else started: open to the whole team, naming who started it.
+    openWith: (name: string | null): string =>
+      name?.trim() ? `Open · with ${name.trim()}` : 'Open',
+    claimFailed: 'That didn’t open. Try again.',
     // The sets sent, to revisit (Annie, 11 Dec).
     sent: {
       title: 'Sent',

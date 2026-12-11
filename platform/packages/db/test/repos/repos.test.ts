@@ -217,6 +217,16 @@ describe('flags', () => {
     // @ts-expect-error unknown flag keys are a type error too
     expect(await repos.flags.isEnabled('does.not.exist')).toBe(false);
   });
+
+  it('reads which notify switches are on: only the welcome, as seeded', async () => {
+    const on = await repos.flags.enabledAmong([
+      'notify.welcome',
+      'notify.looks_ready',
+      'notify.five',
+    ]);
+    expect([...on]).toEqual(['notify.welcome']);
+    expect(await repos.flags.enabledAmong([])).toEqual(new Set());
+  });
 });
 
 describe('jobs', () => {
