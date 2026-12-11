@@ -64,9 +64,9 @@ member's quota, (d) the send step, (e) a list of members to pick from.
   precondition for sending. Drawing on her twin sends her photos to Gemini, so it waits on
   `photo_analysis` / `ai_processing`, as every draw does. Without the yes, the frame stands on a
   Robes model.
-- **S7. Liberty's draws are Robes' cost, not hers.** Frames drawn from the workbench are charged to
-  an internal ledger metric (`stylist.image`) and capacity-checked like any family, never against
-  her generation quota.
+- **S7. Liberty's draws are Robes' cost, not hers.** A drawing from the workbench carries no quota
+  of hers; its calls are their own ledger feature (`stylist.frame.image`), so the cost reads apart
+  from her own styling's.
 - **S8. Liberty chooses who to style.** No readiness threshold (Annie, 10 Dec): the list shows
   every member with pieces, and Liberty picks.
 - **S9. Once only.** An account gets one stylist set (like `user_seeds`): deleting the three never
@@ -147,7 +147,8 @@ claimed_by)`, so two stylists never work one account.
 ### 5.2 The workbench (`/admin/styling/:userId`)
 Web only (admin is web-only). Three regions:
 
-- **Her style** (§5.3), collapsible, open on first visit.
+- **Her style** (§5.3), a header that folds open (Show · Hide), folded at first so the workbench
+  is in view (Annie, 11 Dec).
 - **Her pieces**: her wardrobe, filterable with the shared `FilterRow` / `@robes/core/filters`,
   pictures via the existing admin `thumb` signing. Wear counts on each tile (from `userRecords`),
   so the pieces she reaches for stand out.
@@ -155,7 +156,16 @@ Web only (admin is web-only). Three regions:
   - **Add from her wardrobe**: click a piece, with a role picker (the `LookRole`s).
   - **Add from the Shop**: Shop search with her currency and sizes (`searchShop`, the same Channel3
     call). A result becomes a proposal with `url` + `picture`, the shape `shopPieces` writes.
-  - **Add a piece to find**: name, category, colour, brand, price point (the free-text proposal).
+  - **Add to wishlist**: name, category, brand, shop link (https), price and notes (Annie, 11 Dec).
+    A piece comes in as she adds one (Annie, 11 Dec): **Paste a link**, read as her own pasted link
+    is (`link_import` as her job through the isolated fetcher, naming the set; the entry never shows
+    in her Inbox), fills the form with the page's name, brand, category, price, link and photo; **Add
+    a photo** stores a photo in her account (kind `wishlist`). Both only on her yes to
+    `ai_processing`, neither on her quota, each audited (`stylist.wish.*`). The photo rides the piece
+    as `stillAssetId` (checked hers in `patchLook`), is drawn on her as a found crop is, and becomes
+    the wish's photo when the look is sent.
+    It sits on the look as a piece to find; when she saves the look it is filed to her wishlist with
+    its link, price and the note (`Proposal.note` → the wish's note).
   - **Add from her wishlist**: becomes a proposal carrying `wishlistItemId`, as mix mode does.
   - Name (22-character counter), one-line note, wear-for tags, seasons.
   - One-of-each check (`oneOfEach` from `@robes/core/looks`): flags two bags, two pairs of shoes.
@@ -163,8 +173,13 @@ Web only (admin is web-only). Three regions:
   - **Draw on her**: queues the frame and shows it when ready. It goes stale when the rack changes
     (`frameKey`).
 
-**Send** is enabled when all three looks have a name, at least one of her own pieces, and a frame
-that isn't stale. A confirm sheet shows the three tiles as she'll see them.
+- Pieces, wishes, finds and Shop results go to the look being worked in: any tap or focus inside a
+  look makes it the one "Adding to" names, a bar that stays in view over her pieces (Annie, 11 Dec).
+
+**Send** takes the looks ticked ("Send this look"), one to three (Annie, 11 Dec), each with a name,
+something on its rack (her pieces, pieces to find, or both; Annie, 11 Dec), and a frame that isn't
+stale. The others stay on the workbench and
+can't follow later (a set goes once).
 
 ### 5.3 Her style: past looks and inspiration (read-only, S10)
 Built on `repos.adminReads.userRecords`, which already returns most of this, plus two small reads.
@@ -187,21 +202,38 @@ Pictures are signed thumbs, as on the admin user page today. Every open of the p
 `audit_log` (§7). Nothing in the panel is copied into the stylist tables: a look Liberty is
 inspired by stays hers.
 
-### 5.4 The frame job (`stylist_frame`)
-A new job kind beside `look_render`, reusing `drawSuggestedFrame` and `modelReference` unchanged.
-The input carries intent only (`{ stylistLookId }`). The worker reads the row and her pieces by her
-id (SEC-16), records the actor on the ledger and in `audit_log`, and charges quota to `stylist.image`
-(S7). It writes the asset under her id and sets `frame_asset_id` / `frame_key` on the workbench
-row, never on `looks`.
+### 5.4 The drawing (`look_render`, target `stylist`)
+*As built (PR 3).* Not a new job kind: a new kind would widen the job-status enum installed phone
+builds read, while job input never reaches an app. So `look_render` takes a `stylist` target
+(`{ stylistLookId, frameKey }`), built only by the workbench, and draws with `drawSuggestedFrame`
+and `modelReference` unchanged, its rack from the same `frameRack` a suggestion's frame uses.
+- **Claim first, as a suggestion's frame is.** `repos.stylist.claimFrame` keys the drawing by the
+  rack (`render_key = frame:<frameKey>`), so an edit made while it draws leaves the picture stale,
+  never wrong; `frameJob` records the job, `releaseFrame` gives a claim back when nothing started,
+  and a claim older than ten minutes is free.
+- **Lands only while it is still wanted**: the rack unchanged, the set open, and (on her twin) a
+  twin still on file. The look records what it stood on (`stood_on`, `stood_on_cell`) so the sent
+  look carries it.
+- **Her yes first**: the job reads her latest `ai_processing` answer and draws nothing without it.
+- **Robes' cost (S7)**: the job carries no quota of hers; its calls are their own ledger feature,
+  `stylist.frame.image`, which is how the cost is read. No new usage metric.
 
 ### 5.5 Send
 One transaction in a new `repos.stylist.send(actor, setId)`:
-1. Re-check ownership of every `pieceId` (`ownedOnly`). A piece she deleted since drops out. If a
-   look is left with none of her pieces, Send fails with a reason and nothing is written.
-2. `mintSet(userId, newSetId, specs, undefined, { status: 'suggested', source: 'stylist' })`: extend
-   `mintSet` with a `source` option and `nameProvisional: false`.
+0. Liberty ticks the looks to send: one, two or three (Annie, 11 Dec). Only the ticked looks are
+   checked and sent; the others stay on the workbench as the record, and since a set goes once
+   (S9) they can't follow later. Each sent row names the look it became (`sent_look_id`).
+1. Every ticked look is ready, or Send fails naming each look's needs (`StylistSetNotReady`) and nothing
+   is written: a name, something on its rack (her pieces or pieces to find; Annie, 11 Dec), none of her pieces deleted since (a dropped piece
+   would leave the picture showing what she no longer has), and a drawing of the rack as it stands.
+2. Each look is inserted as `status 'suggested'`, `source 'stylist'`, `nameProvisional: false`,
+   with its pieces, proposals, note and seasons, under one new set record (`artifacts`, `idea`,
+   `data.source = 'stylist'`). Not through `mintSet`, which writes neither a frame nor a final name.
 3. Set each new look's `frame_asset_id` + `frame_key` from its workbench row (the same `frameKey`
    the API computes, so a later edit of hers marks the picture stale as for any look).
+3a. Every piece to find on a sent look (a Shop result or one Liberty added) is filed to her
+   wishlist as it lands (`fileProposals`, as `looks.save` does, so her Save never files it twice;
+   Annie, 11 Dec). Only at Send: a set never sent leaves nothing in her account.
 4. Tags as seeds land them (`wear_for`, `source 'inferred'`; a tag she deleted stays deleted).
 5. `stylist_sets.status = 'sent'`, `sent_at`, `sent_set_id`; `audit_log` row.
 
@@ -213,7 +245,7 @@ On the set: which looks were saved / deleted, hearts on pieces to find, and her 
 look?" verdicts, all read from her looks and memory as they stand. This is the activation readout
 (§8).
 
-## 6. API (all `auth: 'admin'` or `'stylist'`, audited, rate-limited)
+## 6. API (all `auth: 'stylist'`, which admits admins and stylists; audited, rate-limited)
 
 | Route | Does |
 |---|---|
@@ -222,8 +254,8 @@ look?" verdicts, all read from her looks and memory as they stand. This is the a
 | `GET /admin/styling/:userId/style` | her style (5.3) |
 | `GET /admin/styling/sets/:setId` | workbench read: her pieces, twin state, the three rows |
 | `PATCH /admin/styling/looks/:id` | rack, name, note, tags, seasons |
-| `POST /admin/styling/looks/:id/frame` | queues `stylist_frame` |
-| `GET /admin/styling/shop` | Shop search in her currency / sizes |
+| `POST /admin/styling/looks/:id/frame` | claims the drawing and queues `look_render` (target `stylist`) |
+| `GET /admin/styling/sets/:setId/shop` | Shop search in her market and level, as her own search runs (the set names whose; `shop` flag) |
 | `POST /admin/styling/sets/:setId/send` | 5.5 |
 | `POST /admin/styling/sets/:setId/abandon` | drops the set (frames deleted with it) |
 | `POST /admin/styling/looks/:id/draft` | "Draft with Robes" (later, PR 7) |
@@ -273,12 +305,12 @@ Ops numbers: time from claim to sent, Liberty's minutes per set, frames drawn pe
 
 | PR | Scope | Tests |
 |---|---|---|
-| 1 | Migration (§4), `stylist` role, `repos.stylist` (claim, read, patch, abandon), exports + data inventory | pgTAP: role can't be self-granted; repo scoped by her id; cascade on delete |
-| 2 | Shared proposal builder in `@robes/core/looks` (S4), seeds and style-piece moved onto it | unit: byte-identical proposals for existing callers |
-| 3 | `stylist_frame` job (reuses `drawSuggestedFrame`), `stylist.image` ledger metric, consent fallback | handler tests with the fake provider: twin vs Robes model, consent off |
-| 4 | Admin routes (§6) + contracts, including the style read (`adminReads.wears`, passed suggestions) | route tests: 403s, audit rows, rate limits; style read returns only her rows |
-| 5 | List, style panel and workbench UI (`/admin/styling`) | Playwright: claim → read her style → build three → draw (fake) → send |
-| 6 | Send (`mintSet` `source` option, frames moved, tags), `'stylist'` in `ROBES_SOURCES` | e2e: member sees three signed suggestions; Save files proposals to the wishlist once; frame stale after an edit |
+| 1 | ☑ Migration (§4), `stylist` role, `repos.stylist` (claim, read, patch, abandon), exports + data inventory | pgTAP: role can't be self-granted; repo scoped by her id; cascade on delete |
+| 2 | ☑ Shared proposal builder in `@robes/core/looks` (S4), seeds and style-piece moved onto it | unit: byte-identical proposals for existing callers |
+| 3 | ☑ The drawing: `look_render` target `stylist` (reuses `drawSuggestedFrame`, shared `frameRack`), claim · job · release on `repos.stylist`, `stylistFrames` for the worker, `stylist.frame.image` ledger feature, her `ai_processing` yes | handler tests with the fake provider: twin vs Robes model, consent off, superseded, failure |
+| 4 | ☑ Staff routes (§6, `auth: 'stylist'`: admins and stylists) + contracts (`contracts/src/stylist.ts`); the style read is `repos.stylist.style` (her diary and passed suggestions included), the bench `repos.stylist.bench` | route tests: 403s, audit rows, rate limits; style read returns only her rows |
+| 5 | ☑ List, style panel and workbench UI (`/admin/styling`; a stylist's /admin shows Styling alone, every other admin page still `requireAdmin`) | Playwright: claim → read her style → build three → draw (fake) → send |
+| 6 | ☑ Send: `repos.stylist.send` in one transaction (its own insert, not `mintSet`: it lands a drawn frame, Liberty's name and tags, which `mintSet` never writes), a set record per send, `'stylist'` in `ROBES_SOURCES`, ↻ refused on a stylist's look (no brief to restyle from); the workbench's Send names what a look still needs | repo: not-ready reasons, deleted piece and tag, once, audit, her picture's key matches her look's; server: 400/409 mapping; unit: `sendNeeds` |
 | 7 | "Draft with Robes" (`key_piece` in workbench mode): admin tooling, for when volume needs it | handler test: writes rows, never `looks` |
 | 8 | Flag on for Liberty, analytics events, admin readout (5.6) | |
 

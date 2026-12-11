@@ -76,6 +76,7 @@ const handlers = createHandlers({
     frames: system.frames,
     model: system.modelRender,
     suggested: system.suggested,
+    stylist: system.stylistFrames,
     ledger: system.ledger,
     onGenerated: renderLocally,
   },

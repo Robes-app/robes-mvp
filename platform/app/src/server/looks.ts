@@ -53,7 +53,12 @@ export async function generateLook(
 }
 
 export async function toIdeas(userId: UserId, rows: IdeaRow[]): Promise<Idea[]> {
-  const parsed = rows.map((row) => ({ row, data: IdeaData.parse(row.data) }));
+  // A record that doesn't read as an idea is left out, never the reason her Home fails (11 Dec
+  // 2026: a stylist's set record without its `set` mark took a tester's Home down).
+  const parsed = rows.flatMap((row) => {
+    const data = IdeaData.safeParse(row.data);
+    return data.success ? [{ row, data: data.data }] : [];
+  });
   const assetIds = parsed.flatMap(({ data }) =>
     data.images.flatMap((f) => (f.assetId ? [f.assetId] : [])),
   );

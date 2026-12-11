@@ -24,6 +24,7 @@ import {
   pickerOrder,
   pinnedFor,
   priceFromPoint,
+  proposalOf,
   type RackRow,
   type RackState,
   rackSignature,
@@ -512,5 +513,43 @@ describe('lookLine', () => {
     ).toBe('Camel coat, Straight jeans and Loafers');
     expect(lookLine({ note: null, pieces: [p('Camel coat')] })).toBe('Camel coat');
     expect(lookLine({ note: null, pieces: [] })).toBe('');
+  });
+});
+
+describe('proposalOf (plan 2026-12-10, S4)', () => {
+  it('fills a piece to find to the stored shape, keyed as asked', () => {
+    expect(proposalOf({ name: 'Loafers', category: 'Shoes' }, 'p-abcd1234')).toEqual({
+      key: 'p-abcd1234',
+      name: 'Loafers',
+      category: 'Shoes',
+      color: '',
+      brand: '',
+      retailerHint: '',
+      pricePoint: '',
+      role: null,
+      wishlisted: false,
+      wishlistItemId: null,
+    });
+  });
+
+  it('marks a wish as already hers to find, and carries a shop page and picture only when set', () => {
+    const p = proposalOf({
+      name: 'Silk scarf',
+      category: 'Accessories',
+      brand: 'Toteme',
+      role: 'exclamation',
+      wishlistItemId: '88888888-8888-4888-8888-888888888888',
+      url: 'https://shop.example/scarf',
+      picture: null,
+    });
+    expect(p).toMatchObject({
+      brand: 'Toteme',
+      role: 'exclamation',
+      wishlisted: true,
+      wishlistItemId: '88888888-8888-4888-8888-888888888888',
+      url: 'https://shop.example/scarf',
+    });
+    expect('picture' in p).toBe(false);
+    expect(p.key).toMatch(/^p-[a-z0-9]{8}$/);
   });
 });

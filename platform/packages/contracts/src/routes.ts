@@ -130,6 +130,27 @@ import {
 } from './plan';
 import { CreateShareInput, Share, SharedLook, ShareParams } from './shares';
 import { ShopItem, ShopProductParams, ShopResults, ShopSearchInput, ShopWishInput } from './shop';
+import {
+  PatchStylistLookInput,
+  SendStylistSetInput,
+  StylistBench,
+  StylistClaim,
+  StylistFrameOutput,
+  StylistLinkInput,
+  StylistLinkParams,
+  StylistLinkPiece,
+  StylistLinkStarted,
+  StylistLook,
+  StylistLookParams,
+  StylistMembers,
+  StylistPhoto,
+  StylistPhotoInput,
+  StylistPhotoParams,
+  StylistSent,
+  StylistSetParams,
+  StylistStyle,
+  StylistUserParams,
+} from './stylist';
 import { TagList, TagParams } from './tags';
 import {
   DailyItemParams,
@@ -178,7 +199,7 @@ import {
 export const API_BASE_PATH = '/api/v1';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-export type RouteAuth = 'public' | 'user' | 'admin';
+export type RouteAuth = 'public' | 'user' | 'admin' | 'stylist';
 
 export interface JsonRouteDef {
   method: HttpMethod;
@@ -1147,12 +1168,16 @@ export const routes = {
     output: ShopItem,
   },
   // The heart on a Shop piece: filed to her wishlist from the catalogue's own record of it.
+  // Naturally idempotent (a piece on her list is filed once), so it is marked idempotent for the
+  // client's retries alone: a lost answer or a busy catalogue is tried again, and a retry of a
+  // save that landed returns the same wish. The server reads no Idempotency-Key here.
   'shop.wish': {
     method: 'POST',
     path: '/shop/wishes',
     auth: 'user',
     input: ShopWishInput,
     output: Wish,
+    idempotent: true,
   },
   // Naturally idempotent: sharing a look again returns its existing link.
   'shares.create': {
@@ -1229,6 +1254,125 @@ export const routes = {
     params: AdminUserParams,
     input: EmptyInput,
     output: AdminUserRecords,
+  },
+  // The styling workbench (plan 2026-12-10-stylist-first-looks §6): admins and stylists.
+  'stylist.members': {
+    method: 'GET',
+    path: '/admin/styling/members',
+    auth: 'stylist',
+    input: EmptyInput,
+    output: StylistMembers,
+  },
+  'stylist.sent': {
+    method: 'GET',
+    path: '/admin/styling/sent',
+    auth: 'stylist',
+    input: EmptyInput,
+    output: StylistSent,
+  },
+  'stylist.claim': {
+    method: 'POST',
+    path: '/admin/styling/:userId/claim',
+    auth: 'stylist',
+    params: StylistUserParams,
+    input: EmptyInput,
+    output: StylistClaim,
+  },
+  'stylist.style': {
+    method: 'GET',
+    path: '/admin/styling/:userId/style',
+    auth: 'stylist',
+    params: StylistUserParams,
+    input: EmptyInput,
+    output: StylistStyle,
+  },
+  'stylist.sets.get': {
+    method: 'GET',
+    path: '/admin/styling/sets/:setId',
+    auth: 'stylist',
+    params: StylistSetParams,
+    input: EmptyInput,
+    output: StylistBench,
+  },
+  'stylist.sets.shop': {
+    method: 'GET',
+    path: '/admin/styling/sets/:setId/shop',
+    auth: 'stylist',
+    params: StylistSetParams,
+    input: ShopSearchInput,
+    output: ShopResults,
+  },
+  'stylist.sets.send': {
+    method: 'POST',
+    path: '/admin/styling/sets/:setId/send',
+    auth: 'stylist',
+    params: StylistSetParams,
+    input: SendStylistSetInput,
+    output: StylistBench,
+  },
+  'stylist.photos.create': {
+    method: 'POST',
+    path: '/admin/styling/sets/:setId/photos',
+    auth: 'stylist',
+    params: StylistSetParams,
+    input: StylistPhotoInput,
+    output: CreateUploadOutput,
+  },
+  'stylist.photos.complete': {
+    method: 'POST',
+    path: '/admin/styling/sets/:setId/photos/:assetId/complete',
+    auth: 'stylist',
+    params: StylistPhotoParams,
+    input: EmptyInput,
+    output: StylistPhoto,
+  },
+  'stylist.photos.get': {
+    method: 'GET',
+    path: '/admin/styling/sets/:setId/photos/:assetId',
+    auth: 'stylist',
+    params: StylistPhotoParams,
+    input: EmptyInput,
+    output: StylistPhoto,
+  },
+  'stylist.links.create': {
+    method: 'POST',
+    path: '/admin/styling/sets/:setId/links',
+    auth: 'stylist',
+    params: StylistSetParams,
+    input: StylistLinkInput,
+    output: StylistLinkStarted,
+  },
+  'stylist.links.get': {
+    method: 'GET',
+    path: '/admin/styling/sets/:setId/links/:jobId',
+    auth: 'stylist',
+    params: StylistLinkParams,
+    input: EmptyInput,
+    output: StylistLinkPiece,
+  },
+  'stylist.sets.abandon': {
+    method: 'POST',
+    path: '/admin/styling/sets/:setId/abandon',
+    auth: 'stylist',
+    params: StylistSetParams,
+    input: EmptyInput,
+    output: Ok,
+  },
+  'stylist.looks.update': {
+    method: 'PATCH',
+    path: '/admin/styling/looks/:id',
+    auth: 'stylist',
+    params: StylistLookParams,
+    input: PatchStylistLookInput,
+    output: StylistLook,
+  },
+  'stylist.looks.frame': {
+    method: 'POST',
+    path: '/admin/styling/looks/:id/frame',
+    auth: 'stylist',
+    params: StylistLookParams,
+    input: EmptyInput,
+    output: StylistFrameOutput,
   },
   'admin.generations.get': {
     method: 'GET',

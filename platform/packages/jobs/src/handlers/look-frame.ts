@@ -191,6 +191,8 @@ export async function drawSuggestedFrame(
     pictureNote?: string | null;
     // Her draft stands in the studio on her model (design 1b); a suggestion in its scene.
     setting?: FrameSetting;
+    // The ledger's name for the call, when it isn't Robes' own styling (a stylist's drawing).
+    feature?: string;
   },
 ): Promise<string> {
   const references: InlineImage[] = [];
@@ -242,7 +244,7 @@ export async function drawSuggestedFrame(
       length: p.length ?? null,
     });
   }
-  const feature = `${FEATURE}.image`;
+  const feature = opts.feature ?? `${FEATURE}.image`;
   // What the picture was asked for is kept with the call, as a text call's is (SEC-82).
   const prompt = withPictureNote(
     buildImagePrompt({

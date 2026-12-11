@@ -11,6 +11,7 @@ export const admin = {
     flags: 'Flags',
     feedback: 'Feedback',
     audit: 'Audit log',
+    styling: 'Styling',
   },
   overview: {
     title: 'Job health, last 24 hours.',
@@ -273,6 +274,197 @@ export const admin = {
       deleted: 'Deleted',
       job: 'Job',
       version: 'Schema version',
+    },
+  },
+  // The styling workbench (plan 2026-12-10-stylist-first-looks): Liberty's three looks for a member.
+  styling: {
+    title: 'Styling',
+    empty: 'No one to style yet.',
+    columns: {
+      email: 'Email',
+      name: 'Name',
+      pieces: 'Pieces',
+      looks: 'Looks',
+      inspiration: 'Inspiration',
+      model: 'Model',
+      joined: 'Joined',
+      set: 'Set',
+    },
+    model: { twin: 'Her twin', robes: 'Robes model' } as const,
+    claim: 'Style her',
+    open: 'Open',
+    heldBy: (name: string | null): string => (name ? `With ${name}` : 'Taken'),
+    claimFailed: 'Someone else is styling her.',
+    // The sets sent, to revisit (Annie, 11 Dec).
+    sent: {
+      title: 'Sent',
+      empty: 'Nothing sent yet.',
+      columns: {
+        email: 'Email',
+        name: 'Name',
+        sent: 'Sent',
+        by: 'By',
+        looks: 'Looks',
+        saved: 'Saved',
+        deleted: 'Let go',
+        open: 'Set',
+      },
+      open: 'Revisit',
+    },
+    unnamed: 'No name',
+    style: {
+      title: 'Her style',
+      show: 'Show',
+      hide: 'Hide',
+      inspiration: 'Inspiration',
+      kept: 'Looks she made',
+      wears: 'What she wore',
+      suggestions: 'Suggestions',
+      verdicts: 'Verdicts',
+      brief: 'Brief',
+      dna: 'Style DNA',
+      worn: (n: number, last: string | null): string =>
+        n === 0 ? 'Not worn' : last ? `Worn ${n} · ${last}` : `Worn ${n}`,
+      saved: 'Saved',
+      passed: 'Passed',
+      liked: 'Liked',
+      disliked: 'Not for her',
+      waiting: 'Waiting',
+      struck: 'Not me',
+      empty: 'None so far.',
+      lists: {
+        loves: 'Loves',
+        avoids: 'Avoids',
+        rules: 'Rules',
+        notes: 'Notes',
+        colours: 'Colours',
+      } as Record<string, string>,
+      facts: {
+        styleTypes: 'Style types',
+        icons: 'Style icons',
+        brands: 'Brands',
+        colouring: 'Colouring',
+        sizes: 'Sizes',
+        home: 'Home',
+        currency: 'Currency',
+        level: 'Investment',
+        gender: 'Presents as',
+      },
+      sizes: (height: number | null, dress: number | null, shoe: number | null): string =>
+        [
+          height ? `${height} cm` : null,
+          dress ? `UK ${dress}` : null,
+          shoe ? `Shoe UK ${shoe}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+    },
+    bench: {
+      look: (n: number): string => `Look ${n}`,
+      addTo: 'Adding to',
+      lookNamed: (n: number, name: string): string =>
+        name.trim() ? `Look ${n} · ${name}` : `Look ${n}`,
+      name: 'Name',
+      nameLeft: (n: number): string => `${n} left`,
+      // The note sets the drawing's scene (look-render's stylist target reads it).
+      note: 'Describe the scene, e.g. beach, office, city',
+      tags: 'Her tags',
+      tagsHint: 'Pick up to two from her own tags.',
+      noTags: 'She has no tags.',
+      seasons: 'Seasons',
+      seasonsHint: 'When she’d wear it. None picked means year round.',
+      rack: 'Rack',
+      emptyRack: 'Pick her pieces below.',
+      remove: (name: string): string => `Remove ${name}`,
+      twice: (slot: string): string => `Two ${slot.toLowerCase()}`,
+      toFind: 'To find',
+      pieces: 'Her pieces',
+      wishlist: 'Her wishlist',
+      // A piece on a look that joins her wishlist when the look is sent.
+      onSend: 'On Send',
+      add: (name: string, look: number): string => `${name}, look ${look}`,
+      find: {
+        title: 'Add to wishlist',
+        name: 'Name',
+        category: 'Category',
+        brand: 'Brand',
+        link: 'Shop link',
+        badLink: 'A shop link starts with https://',
+        price: 'Price',
+        note: 'Notes',
+        add: 'Add to look',
+        paste: 'Paste a link',
+        read: 'Read',
+        readFailed: 'That page couldn’t be read. Fill it in by hand.',
+        photo: 'Add a photo',
+        otherPhoto: 'Another photo',
+        removePhoto: 'Remove photo',
+        photoFailed: 'That photo didn’t upload. Try again.',
+        noConsent: 'She hasn’t said yes to Robes reading her photos.',
+      },
+      shop: {
+        title: 'Shop',
+        search: 'Search for her',
+        go: 'Search',
+        clear: 'Clear',
+        off: 'The Shop is off.',
+        none: 'Nothing found.',
+        failed: 'The Shop didn’t answer. Try again.',
+        add: (name: string): string => `Add ${name}`,
+      },
+      draw: 'Draw on her',
+      drawing: 'Drawing…',
+      redraw: 'Draw again',
+      stale: 'The rack changed',
+      drawFailed: 'The drawing failed.',
+      drawRefused: 'Nothing to draw yet.',
+      busy: 'Drawing is busy. Try again shortly.',
+      saveFailed: 'That didn’t save.',
+      notHers: 'That piece is no longer hers.',
+      closed: 'This set is closed.',
+      send: (n: number): string => (n === 1 ? 'Send 1 look' : `Send ${n} looks`),
+      pickToSend: 'Pick a look to send',
+      sendThis: 'Send this look',
+      lookSent: 'Sent',
+      // What she has done with a look sent.
+      her: {
+        suggested: 'In her Suggested',
+        saved: 'She saved it',
+        deleted: 'She let it go',
+      } as const,
+      sending: 'Sending…',
+      // What a look still needs before the set can go (§5.5), as the disabled button says it.
+      needs: (
+        look: number,
+        what: readonly ('name' | 'pieces' | 'deleted' | 'picture')[],
+      ): string => {
+        // A piece she deleted since is said on its own: it has to come off before anything else.
+        if (what.includes('deleted')) return `Look ${look} has a piece she deleted`;
+        const words = what.map((w) =>
+          w === 'name' ? 'a name' : w === 'pieces' ? 'pieces' : 'a drawing',
+        );
+        const list =
+          words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0];
+        return `Look ${look} needs ${list}`;
+      },
+      sendTitle: (n: number): string =>
+        n === 1 ? 'Send this look to her?' : `Send these ${n} looks to her?`,
+      // A set is sent once (S9): a look left unticked stays on the workbench.
+      sendMessage: (others: boolean): string =>
+        others
+          ? 'They land in her Suggested, signed Robes, and pieces to find go to her wishlist. The others can’t be sent later.'
+          : 'They land in her Suggested, signed Robes, and pieces to find go to her wishlist.',
+      sendConfirm: 'Send',
+      sent: 'In her Suggested.',
+      notReady: 'Something changed. Check each look.',
+      sentAt: (when: string): string => `Sent ${when}`,
+      abandoned: 'Stood down',
+      abandon: 'Stand down',
+      abandonTitle: 'Stand this set down?',
+      abandonMessage: 'She can be styled again.',
+      abandonConfirm: 'Stand down',
+      keep: 'Keep styling',
+      back: 'All members',
     },
   },
   audit: {
