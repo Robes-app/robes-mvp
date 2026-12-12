@@ -66,7 +66,9 @@ The workers (looks, photo reads, the hourly sweep) deploy **after** §1's build 
 workers read new columns). `.github/workflows/platform-deploy-prod-workers.yml` does it: when
 Vercel reports `robes-prod` succeeded on a `main` commit whose `platform/` is still main's, it runs `cdk diff
 'Production/Workers'` and deploys only when the diff is the functions' code
-(`infra/src/lib/diff-guard.ts`); an empty diff deploys nothing. Anything more (IAM, queues,
+(`infra/src/lib/diff-guard.ts`), then does the same for `'Production/Media'`, whose `RenditionFn`
+cuts pieces out and makes renditions (only its code; never the CDN, the bucket or the signing
+key); an empty diff deploys nothing. Anything more (IAM, queues,
 alarms, a function's environment) fails the run, and a person deploys by hand, below. It needs,
 once **[Niall]**: in the GitHub environment `production`, the variables `AWS_DEPLOY_ROLE_ARN`
 (`arn:aws:iam::259887029472:role/robes-prod-github-deploy`) and `POSTHOG_KEY` (the staging one;
@@ -85,7 +87,13 @@ ROBES_PRODUCTION_AWS_ACCOUNT_ID=259887029472 ROBES_PRODUCTION_BUDGETS=off \
   ROBES_PRODUCTION_GITHUB_OIDC_PROVIDER_ARN=arn:aws:iam::259887029472:oidc-provider/token.actions.githubusercontent.com \
   pnpm cdk diff 'Production/Workers' -c stage=production --exclusively --output cdk.out.prod
 pnpm --filter @robes/infra deploy:prod-workers   # only if the diff is the six functions' Code
+pnpm --filter @robes/infra diff:prod-media       # the media domain and certificate are in the script
+pnpm --filter @robes/infra deploy:prod-media     # only if the diff is RenditionFn's Code
 ```
+
+The CloudFront signing key comes from `infra/config/keys/production.cloudfront.pub.pem`, which
+matches the deployed key byte for byte. Never pass it inline (`ROBES_PRODUCTION_CF_PUBLIC_KEY`):
+`$(cat …)` drops its trailing newline, the diff then replaces the key, and signed media links break.
 
 Stop if the diff touches alerts, the CDN or IAM. Never deploy `'Production/*'` from a laptop:
 without the alert email and media settings it deletes the alert subscriptions and changes the

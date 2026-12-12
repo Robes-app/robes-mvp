@@ -122,10 +122,14 @@ or after five failures in a row, and can be run again: it picks up where it stop
 
 Every cutout stored from 23 Nov until the mask fix came out as stripes and a ghost of the piece:
 sharp hands a resized one-channel mask back as three channels, and `cutOut` read it as one. The
-drawing step was shown the same striped picture (`pieceReference`). After the fix reaches the
-production workers, cut them again:
+drawing step was shown the same striped picture (`pieceReference`). After the fix reaches
+production's `RenditionFn` (the `Production/Media` stack, not Workers: until 7 Dec the auto deploy
+skipped it, so production cut striped until a by-hand deploy), cut them again:
 
 ```bash
+# Production: an SSO session on 259887029472, plus (the secret's full ARN, not its name)
+export APP_ENV=production MEDIA_BUCKET=robes-prod-media-259887029472 \
+  DATABASE_URL_SECRET_ARN=$(aws secretsmanager describe-secret --secret-id robes-prod/database/url --query ARN --output text)
 pnpm --filter @robes/workers cutout:recut              # counts only
 pnpm --filter @robes/workers cutout:recut --run --limit=20   # a first batch, then look at them
 pnpm --filter @robes/workers cutout:recut --run
@@ -136,8 +140,9 @@ before about 22 Dec. A piece it cannot cut again (lift gone, or the rules now tu
 `has_cutout` cleared and shows its rectangle; no file is deleted. Safe to run again.
 
 The CDN caches media by path for up to a year, so the corrected files are only seen once
-CloudFront is told: after the run, create an invalidation for `/media/*/cutout.webp` on the
-production media distribution (one wildcard path). The drawing step reads `cutout.jpg` from S3
+CloudFront is told: after the run, create an invalidation for `/media/*` on the
+production media distribution (CloudFront takes `*` only at the end of a path, so
+`/media/*/cutout.webp` is refused). The drawing step reads `cutout.jpg` from S3
 directly and needs nothing.
 
 ## Not built, on purpose
