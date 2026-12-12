@@ -78,6 +78,31 @@ export function isApiClientError(err: unknown): err is ApiClientError {
   return err instanceof ApiClientError;
 }
 
+// The server says the thing is not there, or not hers: asking again won't bring it back, so a
+// screen stops showing what it had (a look deleted elsewhere) and stops polling for it.
+export function isGone(err: unknown): boolean {
+  return isApiClientError(err) && (err.code === 'not_found' || err.code === 'forbidden');
+}
+
+// Whether a read's failure takes the screen (web and native alike). A refetch that fails keeps
+// what the screen has (Annie, 6 Dec: a look just saved opened on a not-found line with no way
+// out), unless the server says it is gone.
+export function failureShown(query: { isError: boolean; error: unknown; data: unknown }): boolean {
+  return query.isError && (query.data === undefined || isGone(query.error));
+}
+
+// Route params that name a record go into a failure's report; any other (a push token, a share
+// token, a storage path) stays as its `:name`, since a report reaches PostHog and the logs.
+const REPORTED_PARAM = /^(id|idx|key|date|[a-z]+Id)$/;
+
+export function reportedPath(template: string, params: Record<string, unknown> = {}): string {
+  return `${API_BASE_PATH}${template.replace(/:([A-Za-z]+)/g, (whole, name: string) =>
+    REPORTED_PARAM.test(name) && params[name] != null
+      ? encodeURIComponent(String(params[name]))
+      : whole,
+  )}`;
+}
+
 type HeaderSource =
   | Record<string, string>
   | (() => Record<string, string> | Promise<Record<string, string>>);
@@ -206,10 +231,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const target = url(key, args.params, inQuery ? args.input : undefined);
     const idempotencyKey = def.idempotent ? (args.idempotencyKey ?? uuid()) : args.idempotencyKey;
     const safeToRetry = def.method === 'GET' || idempotencyKey !== undefined;
-    // Query strings can carry signed URLs: only the path goes on the error.
+    // The route's path with its record ids, never a token or a query string (reportedPath).
     const named = (error: ApiClientError): ApiClientError => {
       error.route = key;
-      error.path = target.replace(baseUrl, '').replace(/\?.*$/, '');
+      error.path = reportedPath(def.path, args.params);
       return error;
     };
 

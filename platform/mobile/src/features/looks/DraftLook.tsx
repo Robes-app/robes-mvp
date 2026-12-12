@@ -1,3 +1,4 @@
+import { isGone } from '@robes/api-client';
 import { useApi, useApiClient } from '@robes/api-client/react';
 import {
   type CreateLookInput,
@@ -84,7 +85,7 @@ import { LayoutToggle } from '@/features/wardrobe/WardrobeHeader';
 import { useWishOf } from '@/features/wardrobe/wishlist';
 import { nativeAnalytics } from '@/lib/analytics';
 import { useArrived, useLeaveSheetFor } from '@/lib/arrival';
-import { errorMessage } from '@/lib/errors';
+import { errorMessage, useShownFailure } from '@/lib/errors';
 import { useFeatures } from '@/lib/features';
 import { renditionUri } from '@/lib/images';
 import { useKeyboardOverlap } from '@/lib/keyboard';
@@ -386,10 +387,14 @@ export function DraftLook({
       enabled: lookId !== null,
       // Until the picture has landed, renditions and all (pictureLanding), and every found
       // row's crop with it (cropsLanding: they render after the read, tester trial 25 Nov).
+      // Never for a look the server says is gone.
       refetchInterval: (q) =>
-        pictureLanding(q.state.data) || cropsLanding(q.state.data) ? 3_000 : false,
+        !isGone(q.state.error) && (pictureLanding(q.state.data) || cropsLanding(q.state.data))
+          ? 3_000
+          : false,
     },
   );
+  const failed = useShownFailure(query);
   if (lookId === null) {
     return (
       <NewDraft
@@ -411,11 +416,10 @@ export function DraftLook({
       />
     );
   }
-  // A refetch that fails keeps the look she has (Annie, 6 Dec: a look just saved opened on
-  // "Robes couldn't find that" with no way out, and she had to quit the app). With nothing to
-  // show, the failure offers Retry; on a saved look's page it stands outside SavedShell, which
-  // hides the page's back control, so the page's own back stays.
-  if (query.isError && !query.data) {
+  // The failure offers Retry (useShownFailure decides when it takes the screen). On a saved
+  // look's page it stands outside SavedShell, which hides the page's back control, so the page's
+  // own back stays (Annie, 6 Dec: the line alone, no way out, and she had to quit the app).
+  if (failed) {
     const failed = (
       <EmptyState
         title={errorMessage(query.error)}
