@@ -29,7 +29,7 @@ const model = modelData;
 const twinCalls = (calls: { method: string; path: string }[]) =>
   calls.filter((c) => c.method === 'POST' && c.path.endsWith('/me/model/twin'));
 
-test('on a Robes model (3c): its portrait, Add a selfie, the lineup, the doors closed; landing asks for the twin once', async () => {
+test('on a Robes model (3c): its portrait, Create your digital twin, the lineup, no doors; landing asks for the twin once', async () => {
   const calls = mockFetch({
     ...TWIN,
     'GET /me/model': model({
@@ -51,10 +51,12 @@ test('on a Robes model (3c): its portrait, Add a selfie, the lineup, the doors c
   await fireEvent.press(screen.getByTestId('twin-add-selfie'));
   expect(mockRouter.push).toHaveBeenCalledWith('/you/selfie');
   expect(screen.getByTestId('twin-robes-tag')).toBeTruthy();
-  // Colouring and Body shape are the twin's: no door opens, nothing is said under them.
-  expect(screen.queryByRole('button', { name: new RegExp(tw.bodyShape) })).toBeNull();
-  expect(screen.queryByRole('button', { name: new RegExp(tw.colouring) })).toBeNull();
-  expect(screen.getByText(tw.colouringSub)).toBeTruthy();
+  // Colouring and Body shape are the twin's: hidden until she has one (Abby, 13 Dec); the
+  // commitment says where they will come from.
+  expect(screen.queryByText(tw.colouring)).toBeNull();
+  expect(screen.queryByText(tw.bodyShape)).toBeNull();
+  expect(screen.getByText(tw.createTwinSub)).toBeTruthy();
+  expect(screen.getByText(tw.orRobesModel)).toBeTruthy();
   // The lineup: the five, the first ticked, nothing of her own yet; a tap stores the pick.
   expect(screen.queryByTestId('lineup-you')).toBeNull();
   expect(screen.getByTestId('lineup-1').props.accessibilityState).toMatchObject({ checked: true });
@@ -83,7 +85,16 @@ test('on her own twin (3d): the retake, the doors open, herself first in the lin
     'GET /me/model': hers,
     // The mount's ask answers with the same model (nothing changed): the page must not flip.
     'POST /me/model/twin': hers,
-    'PATCH /me/model': (init: RequestInit) => model({ ...JSON.parse(String(init.body)) }),
+    'PATCH /me/model': (init: RequestInit) =>
+      model({
+        ...hers,
+        ...JSON.parse(String(init.body)),
+        stand: {
+          imageUrl: 'https://media.test/catalog/avatar/w-r2@v1.png',
+          generic: true,
+          on: 'robes',
+        },
+      }),
     'GET /today': {},
   });
   await renderWithApi(<Model />);
@@ -95,8 +106,8 @@ test('on her own twin (3d): the retake, the doors open, herself first in the lin
   const backdrop = screen.getByTestId('twin-backdrop');
   expect(backdrop.props.contentPosition).toEqual({ top: 0, left: 0 });
   expect(backdrop.props.style).toMatchObject({ top: 0, left: 0, width: '400%', height: '400%' });
-  // R17: no footer line under the doors; R18: the facts eyebrow.
-  expect(screen.getByText(tw.readFrom)).toBeTruthy();
+  // Her twin made, the doors open under the lineup, which carries no Robes-model eyebrow.
+  expect(screen.queryByText(tw.orRobesModel)).toBeNull();
   await fireEvent.press(
     screen.getByRole('button', { name: `${tw.bodyShape}, ${tw.bodyShapeSub}` }),
   );
@@ -108,11 +119,61 @@ test('on her own twin (3d): the retake, the doors open, herself first in the lin
   // R15: the redraw control opens the selfie camera.
   await fireEvent.press(screen.getByTestId('twin-retake'));
   expect(mockRouter.push).toHaveBeenCalledWith('/you/selfie');
-  // A Robes model chosen over her: her selfie and twin stay; the pick is all that changes, and
-  // the page turns to the Robes model's (3c) — no retake there.
+  // A Robes model chosen over her (design "C · Twin made, Robes model picked", 13 Dec): her
+  // selfie and twin stay and the pick is all that changes — the Robes model's portrait and tag,
+  // no retake, no Create your digital twin, and her doors still shown but shut.
   await fireEvent.press(screen.getByRole('radio', { name: diary.dayOne.modelPick(2) }));
   await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ preset: 2 }));
   await waitFor(() => expect(screen.queryByTestId('twin-retake')).toBeNull());
+  expect(screen.getByTestId('twin-robes-tag')).toBeTruthy();
+  expect(screen.queryByTestId('twin-add-selfie')).toBeNull();
+  expect(screen.queryByText(tw.orRobesModel)).toBeNull();
+  expect(screen.getByText(tw.colouring)).toBeTruthy();
+  expect(screen.getByText(tw.bodyShape)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: new RegExp(tw.colouring) })).toBeNull();
+  expect(screen.queryByRole('button', { name: new RegExp(tw.bodyShape) })).toBeNull();
+  expect(screen.getByTestId('lineup-you')).toBeTruthy();
+});
+
+test('her twin made: Colouring reads her season alone, never the undertone or contrast words', async () => {
+  const twinUrl = 'https://media.test/media/twin.jpg';
+  const hers = model({
+    filed: true,
+    closeUpUrl: CLOSE_UP,
+    twin: { status: 'ready', current: true, imageUrl: twinUrl },
+    stand: { imageUrl: twinUrl, generic: false, on: 'twin' },
+  });
+  mockFetch({
+    ...TWIN,
+    'GET /me/style': {
+      ...noStyle,
+      colour: {
+        season: 'Light Spring',
+        undertone: 'Neutral',
+        contrast: 'Low, blended',
+        summary: '',
+        undertone_note: '',
+        palette: [],
+        neutrals: [],
+        best_colours: [],
+        avoid_colours: [],
+        avoid_note: '',
+        proof_best: '',
+        proof_less: '',
+        seen_on_you: [],
+        metals: [],
+        metals_note: '',
+      },
+    },
+    'GET /me/model': hers,
+    'POST /me/model/twin': hers,
+    'GET /today': {},
+  });
+  await renderWithApi(<Model />);
+  expect(
+    await screen.findByRole('button', { name: `${tw.colouring}, Light Spring` }, { timeout: 4000 }),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Neutral|blended/)).toBeNull();
 });
 
 test('landed from the camera: the read is followed, then the twin asked for, the address cleaned', async () => {
