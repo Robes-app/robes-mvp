@@ -71,10 +71,12 @@ test('an empty wardrobe invites her to add pieces: the Add pieces sheet, its thr
   expect(await screen.findByText(wardrobe.addSheet.linkTitle)).toBeTruthy();
   await fireEvent.changeText(screen.getByTestId('add-sheet-url'), 'https://shop.test/coat');
   await fireEvent.press(screen.getByTestId('add-sheet-read'));
-  expect(mockRouter.push).toHaveBeenCalledWith({
-    pathname: '/wardrobe/link',
-    params: { to: 'wardrobe', url: 'https://shop.test/coat' },
-  });
+  await waitFor(() =>
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/wardrobe/link',
+      params: { to: 'wardrobe', url: 'https://shop.test/coat' },
+    }),
+  );
 });
 
 // The canvas's piece page (3b): the bar names it ("New piece" while Robes reads), ‹ at the left, the
@@ -1051,7 +1053,28 @@ test('Add pieces: with her yes given, From receipt opens the Receipts at once', 
     expect(queryClient.getQueryData(queryKeys.call('me.consents.get'))).toBeDefined(),
   );
   await fireEvent.press(screen.getByTestId('add-sheet-receipt'));
-  // The tile sheet goes first, then the door opens: no Agree sheet on the way.
+  // The tile sheet goes first, then the door opens: no Agree sheet on the way. Pushed while the
+  // sheet was still leaving, the Receipts never showed over a draft look and the draft's × and
+  // Home's Create stopped answering (Abby, TestFlight 0.10.0, 11 Dec).
+  expect(mockRouter.push).not.toHaveBeenCalled();
   await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/wardrobe/inbox'));
   expect(screen.queryByTestId('ai-consent')).toBeNull();
+});
+
+test('Add pieces: a link is read once the sheet has gone', async () => {
+  mockFetch({
+    'GET /me/consents': AGREED,
+    'GET /inbox': { items: [], count: 0, counts: { inbox: 0, added: 0, discarded: 0 } },
+  });
+  await renderWithApi(<AddSheet />);
+  await fireEvent.press(screen.getByTestId('add-sheet-link'));
+  await fireEvent.changeText(screen.getByTestId('add-sheet-url'), 'https://shop.test/coat');
+  await fireEvent.press(screen.getByTestId('add-sheet-read'));
+  expect(mockRouter.push).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/wardrobe/link',
+      params: { to: 'wardrobe', url: 'https://shop.test/coat' },
+    }),
+  );
 });
