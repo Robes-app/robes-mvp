@@ -438,6 +438,9 @@ export const wardrobe = {
       reading: 'Reading the page…',
       failed: 'Robes couldn’t read that page.',
       fixIt: 'Fix it',
+      // The shop refused us (a 403): the link is fine, so offer the other ways in.
+      blocked: 'This shop doesn’t let Robes read its pages.',
+      fromPhoto: 'Add it from a photo',
     },
     manual: {
       eyebrow: 'Without a photo',
