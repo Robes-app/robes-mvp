@@ -1,5 +1,6 @@
 import { useApi, useApiMutation } from '@robes/api-client/react';
 import { wardrobe } from '@robes/copy';
+import { isShopRefusal } from '@robes/core/jobs';
 import { Icon } from '@robes/icons/native';
 import {
   Button,
@@ -57,6 +58,7 @@ export function LinkImport() {
   );
   const inboxId = job.data?.status === 'succeeded' ? job.data.output.inboxId : undefined;
   const failed = job.data && isTerminal(job.data) && !inboxId;
+  const blocked = !!failed && isShopRefusal(job.data?.error);
   const reading = start.isPending || (jobId !== '' && !isTerminal(job.data));
 
   useEffect(() => {
@@ -146,15 +148,26 @@ export function LinkImport() {
             <ErrorText>{errorMessage(start.error)}</ErrorText>
           ) : failed ? (
             <Text size="small" tone="muted" accessibilityRole="alert">
-              {copy.failed}{' '}
-              <Text
-                size="small"
-                accessibilityRole="button"
-                className="underline"
-                onPress={() => field.current?.focus()}
-              >
-                {copy.fixIt}
-              </Text>
+              {blocked ? copy.blocked : copy.failed}{' '}
+              {blocked ? (
+                <Text
+                  size="small"
+                  accessibilityRole="link"
+                  className="underline"
+                  onPress={() => router.replace({ pathname: '/wardrobe/camera', params: { to } })}
+                >
+                  {copy.fromPhoto}
+                </Text>
+              ) : (
+                <Text
+                  size="small"
+                  accessibilityRole="button"
+                  className="underline"
+                  onPress={() => field.current?.focus()}
+                >
+                  {copy.fixIt}
+                </Text>
+              )}
               {' · '}
               <Text
                 size="small"

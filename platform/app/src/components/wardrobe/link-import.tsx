@@ -2,7 +2,7 @@
 
 import { useApiMutation } from '@robes/api-client/react';
 import { wardrobe } from '@robes/copy';
-import { isTerminalJobStatus } from '@robes/core/jobs';
+import { isShopRefusal, isTerminalJobStatus } from '@robes/core/jobs';
 import { Icon } from '@robes/icons/web';
 import { Button, ErrorText, Eyebrow, Heading, Text } from '@robes/ui';
 import Link from 'next/link';
@@ -38,6 +38,7 @@ export function LinkImport({
   const settled = !!job && isTerminalJobStatus(job.status);
   const inboxId = job?.status === 'succeeded' ? job.output.inboxId : undefined;
   const failed = (settled && !inboxId) || connection === 'unavailable';
+  const blocked = settled && isShopRefusal(job?.error);
   const reading = start.isPending || (!!start.data && !settled && !failed);
 
   // Paste needs the clipboard API; without it the field takes the keyboard's own paste.
@@ -140,14 +141,23 @@ export function LinkImport({
         <ErrorText>{errorCopy(start.error)}</ErrorText>
       ) : failed ? (
         <p role="alert" className="font-sans text-ink-muted text-sm">
-          {copy.failed}{' '}
-          <button
-            type="button"
-            onClick={() => field.current?.focus()}
-            className="text-ink underline underline-offset-4 focus-visible:outline-[1.5px] focus-visible:outline-focus-ring"
-          >
-            {copy.fixIt}
-          </button>
+          {blocked ? copy.blocked : copy.failed}{' '}
+          {blocked ? (
+            <Link
+              href={`/wardrobe/camera?to=${to}`}
+              className="text-ink underline underline-offset-4 focus-visible:outline-[1.5px] focus-visible:outline-focus-ring"
+            >
+              {copy.fromPhoto}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => field.current?.focus()}
+              className="text-ink underline underline-offset-4 focus-visible:outline-[1.5px] focus-visible:outline-focus-ring"
+            >
+              {copy.fixIt}
+            </button>
+          )}
           {' · '}
           <Link
             href={`/wardrobe/manual?to=${to}`}

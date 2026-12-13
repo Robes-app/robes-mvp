@@ -250,3 +250,30 @@ test('paste a link reads the page and opens Review on the piece', async () => {
     }),
   );
 });
+
+test('a shop that refuses Robes offers a photo, not a fix to the link', async () => {
+  const link = wardrobe.add.link;
+  const failedWith = async (error: string) => {
+    mockFetch({
+      'POST /imports/link': { jobId: JOB_ID, status: 'queued' },
+      [`GET /jobs/${JOB_ID}`]: { ...job('failed'), error },
+    });
+    mockParams.to = 'wardrobe';
+    mockParams.url = 'https://www.cos.com/en-us/jumper';
+    return renderWithApi(<LinkImport />);
+  };
+  const blocked = await failedWith('fetch_status_403');
+  expect(await screen.findByText(new RegExp(link.blocked))).toBeTruthy();
+  expect(screen.queryByRole('button', { name: link.fixIt })).toBeNull();
+  await fireEvent.press(screen.getByRole('link', { name: link.fromPhoto }));
+  expect(mockRouter.replace).toHaveBeenCalledWith({
+    pathname: '/wardrobe/camera',
+    params: { to: 'wardrobe' },
+  });
+  blocked.unmount();
+  // A page Robes couldn't make sense of keeps the old line and its Fix it.
+  await failedWith('fetch_no_product');
+  expect(await screen.findByText(new RegExp(link.failed))).toBeTruthy();
+  expect(screen.getByRole('button', { name: link.fixIt })).toBeTruthy();
+  expect(screen.queryByText(new RegExp(link.blocked))).toBeNull();
+});
