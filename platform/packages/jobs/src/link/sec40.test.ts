@@ -1,5 +1,6 @@
 import http from 'node:http';
 import type { AddressInfo, LookupFunction } from 'node:net';
+import zlib from 'node:zlib';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { isBlockedAddress } from './address';
 import { fetchPhoto, PHOTO_MAX_BYTES } from './index';
@@ -167,6 +168,20 @@ describe('SEC-40 response limits (local fixture server, allowPrivate)', () => {
       } else if (req.url === '/photo.svg') {
         res.writeHead(200, { 'content-type': 'image/svg+xml' });
         res.end('<svg/>');
+      } else if (req.url === '/gzip' || req.url === '/br') {
+        // Sent compressed though nothing asked for it, as Dunnes and Amazon do.
+        const page = '<title>Quilted corduroy jacket</title>';
+        res.writeHead(200, {
+          'content-type': 'text/html',
+          'content-encoding': req.url === '/gzip' ? 'gzip' : 'br',
+        });
+        res.end(req.url === '/gzip' ? zlib.gzipSync(page) : zlib.brotliCompressSync(page));
+      } else if (req.url === '/bomb') {
+        res.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' });
+        res.end(zlib.gzipSync('x'.repeat(50_000)));
+      } else if (req.url === '/compress') {
+        res.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'compress' });
+        res.end('?');
       } else if (req.url === '/slow') {
         res.writeHead(200, { 'content-type': 'text/html' });
         // Never ends: the timeout must fire.
@@ -191,6 +206,15 @@ describe('SEC-40 response limits (local fixture server, allowPrivate)', () => {
     await refused(safeFetch(`${base}/json`, { allowPrivate: true }), 'content_type');
     await refused(safeFetch(`${base}/slow`, { allowPrivate: true, timeoutMs: 200 }), 'timeout');
     expect((await safeFetch(`${base}/`, { allowPrivate: true })).body).toContain('ok');
+  });
+
+  it('reads a page sent compressed, and caps what it decompresses to', async () => {
+    for (const path of ['/gzip', '/br']) {
+      const page = await safeFetch(`${base}${path}`, { allowPrivate: true });
+      expect(page.body).toBe('<title>Quilted corduroy jacket</title>');
+    }
+    await refused(safeFetch(`${base}/bomb`, { allowPrivate: true, maxBytes: 10_000 }), 'too_large');
+    await refused(safeFetch(`${base}/compress`, { allowPrivate: true }), 'encoding');
   });
 
   it('refuses the same local server without the dev escape hatch', async () => {
