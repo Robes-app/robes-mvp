@@ -34,7 +34,7 @@ export function createLinkImportHandler(deps: LinkImportDeps): JobHandler {
       const result =
         input.data.fetched ?? (deps.fetchLink ? await deps.fetchLink(input.data.url) : undefined);
       if (!result) throw new JobError('fetch_unavailable');
-      if (!result.ok) throw new JobError(`fetch_${result.reason}`.slice(0, 60));
+      if (!result.ok) throw new JobError(`fetch_${result.reason}`.slice(0, 40));
       const { product } = result;
       const page = {
         category: product.category,

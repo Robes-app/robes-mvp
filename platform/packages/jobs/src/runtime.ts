@@ -58,7 +58,8 @@ export interface RunJobDeps {
   cancelPollMs?: number;
 }
 
-const ERROR_CODE = /^[a-z][a-z_]{0,39}$/;
+// Digits too: a shop's refusal is stored as `fetch_status_403`, and must not read as a crash.
+const ERROR_CODE = /^[a-z][a-z0-9_]{0,39}$/;
 
 function errorCode(err: unknown): string {
   return err instanceof JobError && ERROR_CODE.test(err.code) ? err.code : 'internal';
