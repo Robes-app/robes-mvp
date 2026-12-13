@@ -50,10 +50,12 @@ const HEADROOM = 16;
 const BACKDROP = '400%';
 
 // You › Your digital twin (legacy 2026-10-20 redline 3a; plan 2026-11-05 §1.4–1.5; redlines
-// R1–R11, R15–R18 of 2026-11-05). On a Robes model (3c): its portrait as the hero, Create your
-// digital twin as the one commitment, then one card holding the lineup and the two doors (closed: Colouring
-// and Body shape are the twin's). On her own twin (3d): the twin with its redraw control, the
-// doors, and the lineup with her first; under it, Delete my digital twin (DeleteTwin).
+// R1–R11, R15–R18 of 2026-11-05; designs "C · Fold into the twin" and "C · After the twin is
+// made", "C · Twin made, Robes model picked", 13 Dec). With no twin: a Robes model's portrait as
+// the hero, Create your digital twin as the one commitment, then the lineup in its own card;
+// Colouring and Body shape are the twin's and stay hidden until she has one. Once she has one:
+// the lineup with her first, then the doors, open while she stands on her twin and greyed shut
+// while a Robes model is picked; under them, Delete my digital twin (DeleteTwin).
 // Web twin: app/src/app/(app)/you/model/model-view.tsx.
 export function Model() {
   const router = useRouter();
@@ -79,30 +81,11 @@ export function Model() {
   if (!model || !style.data || !dna.data)
     return <Skeleton width="100%" height={HERO} className="rounded-none" />;
   const onRobes = model.stand?.on === 'robes';
+  const hasTwin = !onRobes || hasTwinOnFile(model);
   const colour = style.data.colour;
   const line = lineSummary(dna.data);
   const drewHer = twinRead(model, dna.data.facts);
   const error = read.error;
-  const doors = (
-    <>
-      <SettingsRow
-        first
-        label={tw.colouring}
-        sub={
-          colour && !onRobes
-            ? [colour.undertone, colour.contrast].filter(Boolean).join(' · ')
-            : tw.colouringSub
-        }
-        value={onRobes ? '' : (colour?.season ?? '')}
-        {...(onRobes ? {} : { onPress: () => router.push('/you/model/colouring') })}
-      />
-      <SettingsRow
-        label={tw.bodyShape}
-        sub={(onRobes ? '' : line) || tw.bodyShapeSub}
-        {...(onRobes ? {} : { onPress: () => router.push('/you/model/body') })}
-      />
-    </>
-  );
   return (
     // The hero is full-bleed under the status bar (R1); the gutter belongs to what sits under it.
     <ScrollView contentContainerClassName="pb-12">
@@ -115,42 +98,70 @@ export function Model() {
       />
       <View className="gap-5 px-6 pt-3">
         {error ? <ErrorText>{error}</ErrorText> : null}
-        {onRobes ? (
+        {!hasTwin ? (
           <>
-            {/* R9: the one commitment, a dashed warm row 12pt under the picture. */}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={tw.createTwin}
-              onPress={selfie.start}
-              className="min-h-[62px] flex-row items-center gap-3.5 rounded-soft border border-warm-line px-4 py-3"
-              style={{ borderStyle: 'dashed' }}
-              testID="twin-add-selfie"
-            >
-              <Icon name="camera" size={20} color={muted} />
-              <Text className="flex-1" style={{ fontFamily: fonts.displayRegular, fontSize: 18 }}>
-                {tw.createTwin}
-              </Text>
-              <Icon name="forward" size={16} color={muted} />
-            </Pressable>
-            {/* R10: one card — the lineup over a hairline, then the doors, which stand closed on a
-                Robes model (Colouring and Body shape are the twin's). */}
+            {/* The one commitment: a card with a dashed camera tile, saying what the twin brings. */}
             <SettingsGroup>
-              <View className="border-hairline border-b p-4">
-                <Lineup model={model} pick={pick} pending={pending} />
-              </View>
-              <View
-                accessibilityState={{ disabled: true }}
-                style={{ opacity: 0.5 }}
-                pointerEvents="none"
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${tw.createTwin}, ${tw.createTwinSub}`}
+                onPress={selfie.start}
+                className="flex-row items-center gap-4 p-4"
+                testID="twin-add-selfie"
               >
-                {doors}
+                <View
+                  className="h-[68px] w-14 items-center justify-center rounded-soft border border-warm-line bg-surface-sunk"
+                  style={{ borderStyle: 'dashed' }}
+                >
+                  <Icon name="camera" size={18} color={muted} />
+                </View>
+                <View className="flex-1 gap-1">
+                  <Text style={{ fontFamily: fonts.displayRegular, fontSize: 20 }}>
+                    {tw.createTwin}
+                  </Text>
+                  <Text size="caption" tone="muted">
+                    {tw.createTwinSub}
+                  </Text>
+                </View>
+                <Icon name="forward" size={16} color={muted} />
+              </Pressable>
+            </SettingsGroup>
+            <SettingsGroup>
+              <View className="gap-3 p-4">
+                <RNText
+                  maxFontSizeMultiplier={maxFontSizeMultiplier.label}
+                  className="text-ink-muted uppercase"
+                  style={appCaps}
+                >
+                  {tw.orRobesModel}
+                </RNText>
+                <Lineup model={model} pick={pick} pending={pending} />
               </View>
             </SettingsGroup>
           </>
         ) : (
           <>
-            <SettingsGroup title={tw.readFrom}>{doors}</SettingsGroup>
             <Lineup model={model} pick={pick} pending={pending} />
+            {/* On a Robes model her doors stand greyed and shut: they are her twin's. */}
+            <View
+              accessibilityState={{ disabled: onRobes }}
+              style={onRobes ? { opacity: 0.5 } : undefined}
+              pointerEvents={onRobes ? 'none' : 'auto'}
+            >
+              <SettingsGroup>
+                <SettingsRow
+                  first
+                  label={tw.colouring}
+                  sub={colour?.season || tw.colouringSub}
+                  {...(onRobes ? {} : { onPress: () => router.push('/you/model/colouring') })}
+                />
+                <SettingsRow
+                  label={tw.bodyShape}
+                  sub={line || tw.bodyShapeSub}
+                  {...(onRobes ? {} : { onPress: () => router.push('/you/model/body') })}
+                />
+              </SettingsGroup>
+            </View>
           </>
         )}
         {hasTwinOnFile(model) ? (

@@ -153,8 +153,8 @@ export function Section({ title, children }: { title: string; children: ReactNod
 const TILE = { width: 56, height: 70 };
 
 // The lineup (plan 2026-11-05 §1.4–1.5): her own model, once she has one, and the five Robes
-// models, in a fixed order until she chooses; the one her looks stand on then leads, ringed
-// (lineupOrder). Choosing a Robes model keeps her selfie and twin on file; choosing herself again
+// models, in a fixed order that a pick never changes: the one her looks stand on is ringed where
+// it stands (design "C · Twin made, Robes model picked", Annie 13 Dec). Choosing a Robes model keeps her selfie and twin on file; choosing herself again
 // hands the stand back. Web twin: app/(app)/you/model/twin-parts.tsx Lineup.
 export function Lineup({ model, pick, pending }: { model: Model; pick: Pick; pending: boolean }) {
   const faint = useColor('ink-faint');
@@ -211,7 +211,7 @@ export function Lineup({ model, pick, pending }: { model: Model; pick: Pick; pen
       accessibilityLabel={twin.twinPage.lineup}
       contentContainerClassName="gap-1.5"
     >
-      {lineupOrder({ own, chosen: chosen ?? 'own' }).map((slot) => {
+      {lineupOrder({ own, chosen: own ? 'own' : null }).map((slot) => {
         if (slot === 'own') {
           return tile(
             'you',
