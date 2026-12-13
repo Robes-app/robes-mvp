@@ -64,11 +64,13 @@ test('on a Robes model (3c): its portrait, Create your digital twin, the lineup,
   expect(order()).toEqual(['lineup-1', 'lineup-2', 'lineup-3', 'lineup-4', 'lineup-5']);
   await fireEvent.press(screen.getByRole('radio', { name: diary.dayOne.modelPick(4) }));
   await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ preset: 4 }));
-  // The chosen one leads, ticked; the rest keep their order.
+  // The chosen one is ticked where it stands: a pick never reorders the lineup (Annie, 13 Dec).
   await waitFor(() =>
-    expect(order()).toEqual(['lineup-4', 'lineup-1', 'lineup-2', 'lineup-3', 'lineup-5']),
+    expect(screen.getByTestId('lineup-4').props.accessibilityState).toMatchObject({
+      checked: true,
+    }),
   );
-  expect(screen.getByTestId('lineup-4').props.accessibilityState).toMatchObject({ checked: true });
+  expect(order()).toEqual(['lineup-1', 'lineup-2', 'lineup-3', 'lineup-4', 'lineup-5']);
   expect(screen.queryByTestId('twin-retake')).toBeNull();
 });
 
@@ -132,7 +134,15 @@ test('on her own twin (3d): the retake, the doors open, herself first in the lin
   expect(screen.getByText(tw.bodyShape)).toBeTruthy();
   expect(screen.queryByRole('button', { name: new RegExp(tw.colouring) })).toBeNull();
   expect(screen.queryByRole('button', { name: new RegExp(tw.bodyShape) })).toBeNull();
-  expect(screen.getByTestId('lineup-you')).toBeTruthy();
+  expect(screen.getByTestId('lineup-2').props.accessibilityState).toMatchObject({ checked: true });
+  expect(screen.getAllByTestId(/^lineup-/).map((t) => t.props.testID)).toEqual([
+    'lineup-you',
+    'lineup-1',
+    'lineup-2',
+    'lineup-3',
+    'lineup-4',
+    'lineup-5',
+  ]);
 });
 
 test('her twin made: Colouring reads her season alone, never the undertone or contrast words', async () => {
