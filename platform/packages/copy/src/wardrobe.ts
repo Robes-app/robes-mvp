@@ -66,7 +66,8 @@ export const wardrobe = {
     // Robes named the house from the design, not a label it could read.
     brandCheck: 'Robes named this brand from the design. Check it.',
     // The pill on the record's photograph (legacy rb-pc-rephoto); with no photo, it adds one.
-    changePhoto: 'Change photo',
+    changePhoto: 'Replace photo',
+    rotatePhoto: 'Rotate photo',
     addPhoto: 'Add a photo',
     // The disc on the photograph opens the piece camera, the Add pieces camera taking one photo
     // (Annie, 19 Nov: the twin's disc, never the legacy picker).

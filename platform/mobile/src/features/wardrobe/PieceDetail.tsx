@@ -1,8 +1,8 @@
 import { queryKeys, useApi, useApiAll, useApiMutation } from '@robes/api-client/react';
-import type { UpdatePieceInput } from '@robes/contracts';
+import type { Piece, UpdatePieceInput } from '@robes/contracts';
 import { wardrobe as copy, lookbook, ui } from '@robes/copy';
 import { dayMonth, longDate } from '@robes/core/calendar';
-import { Icon } from '@robes/icons/native';
+import { Icon, type IconName } from '@robes/icons/native';
 import { shadowNative } from '@robes/tokens';
 import {
   Button,
@@ -154,7 +154,7 @@ export function PieceDetail({ id }: { id: string }) {
       />
       <ScrollView contentContainerClassName="gap-5 pb-10">
         {/* The whole cut-out, edge to edge on white in a 4:5 frame: never cropped at the hem. The
-            frame stands without a photo too, so Change photo has a place to sit. */}
+            frame stands without a photo too, so Replace photo has a place to sit. */}
         <View className="relative bg-surface-raised">
           {shown ? (
             <Image
@@ -166,10 +166,12 @@ export function PieceDetail({ id }: { id: string }) {
           ) : (
             <NoPhoto size={56} />
           )}
-          <ChangePhoto
+          <PhotoDiscs
             hasPhoto={piece.image !== null}
+            canRotate={canRotate(piece.image)}
             busy={photo.busy}
-            onPress={() => consent.gate(() => setCamera(true))}
+            onRotate={photo.rotate}
+            onReplace={() => consent.gate(() => setCamera(true))}
           />
         </View>
         <View className="gap-5 px-5">
@@ -295,20 +297,65 @@ export function PieceDetail({ id }: { id: string }) {
   );
 }
 
-// The disc at the photograph's bottom-right, the twin's redraw disc (Model.tsx, R15): ↻, or the
-// camera when there is no photo yet; it opens the piece camera. Web twin: ChangePhoto in
+// Her own photograph can turn: one ready with renditions. A Shop picture has none, and nothing
+// of hers to turn. Web twin: canRotate in app/src/app/(app)/piece/[id]/piece-detail.tsx.
+function canRotate(image: Piece['image']): boolean {
+  return image?.status === 'ready' && image.renditions.length > 0;
+}
+
+// The discs at the photograph's bottom-right (design "Manual rotate", Dec 2026): Rotate, which
+// turns a sideways photo a quarter clockwise, then Replace photo — or the camera when there is no
+// photo yet, which opens the piece camera. Web twin: PhotoDiscs in
 // app/src/app/(app)/piece/[id]/piece-detail.tsx.
-function ChangePhoto({
+function PhotoDiscs({
   hasPhoto,
+  canRotate,
   busy,
-  onPress,
+  onRotate,
+  onReplace,
 }: {
   hasPhoto: boolean;
+  canRotate: boolean;
+  busy: boolean;
+  onRotate: () => void;
+  onReplace: () => void;
+}) {
+  return (
+    <View className="absolute flex-row gap-3" style={{ right: 14, bottom: 14 }}>
+      {canRotate ? (
+        <PhotoDisc
+          label={copy.piece.rotatePhoto}
+          icon="rotate"
+          busy={busy}
+          onPress={onRotate}
+          testID="piece-rotate"
+        />
+      ) : null}
+      <PhotoDisc
+        label={hasPhoto ? copy.piece.changePhoto : copy.piece.addPhoto}
+        icon={hasPhoto ? 'replacePhoto' : 'camera'}
+        busy={busy}
+        onPress={onReplace}
+        testID="piece-photo"
+      />
+    </View>
+  );
+}
+
+function PhotoDisc({
+  label,
+  icon,
+  busy,
+  onPress,
+  testID,
+}: {
+  label: string;
+  icon: IconName;
   busy: boolean;
   onPress: () => void;
+  testID: string;
 }) {
   const ink = useColor('ink');
-  const label = hasPhoto ? copy.piece.changePhoto : copy.piece.addPhoto;
   return (
     <Pressable
       accessibilityRole="button"
@@ -316,12 +363,12 @@ function ChangePhoto({
       accessibilityState={{ disabled: busy, busy }}
       disabled={busy}
       onPress={onPress}
-      className={`absolute items-center justify-center rounded-pill ${busy ? 'opacity-50' : ''}`}
-      style={[{ right: 14, bottom: 14, width: MIN_TOUCH, height: MIN_TOUCH }, shadowNative.float]}
-      testID="piece-photo"
+      className={`items-center justify-center rounded-pill ${busy ? 'opacity-50' : ''}`}
+      style={[{ width: MIN_TOUCH, height: MIN_TOUCH }, shadowNative.float]}
+      testID={testID}
     >
       <Glass tone="veil" className="absolute inset-0 rounded-pill" />
-      <Icon name={hasPhoto ? 'refresh' : 'camera'} size={18} color={ink} />
+      <Icon name={icon} size={18} color={ink} />
     </Pressable>
   );
 }

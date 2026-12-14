@@ -186,6 +186,7 @@ import {
   PiecePage,
   PieceParams,
   PiecePhotoInput,
+  PieceRotateInput,
   PieceWearPage,
   UpdatePieceInput,
   UpdateWishInput,
@@ -583,6 +584,15 @@ export const routes = {
     auth: 'user',
     params: PieceParams,
     input: PiecePhotoInput,
+    output: Piece,
+  },
+  // Rotate: a sideways photograph turned upright. Turned on the server, never read again.
+  'wardrobe.rotate': {
+    method: 'POST',
+    path: '/wardrobe/items/:id/rotate',
+    auth: 'user',
+    params: PieceParams,
+    input: PieceRotateInput,
     output: Piece,
   },
   // Try again (audit F3): a piece Robes couldn't read goes back to reading; its photo is read anew.

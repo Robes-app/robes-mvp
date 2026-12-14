@@ -121,6 +121,41 @@ test('a piece Robes couldn’t read offers Try again, which reads it anew', asyn
   expect(await screen.findByText(wardrobe.reading)).toBeTruthy();
 });
 
+test('Rotate, beside Replace photo, turns her photograph a quarter clockwise', async () => {
+  const calls = mockFetch({
+    [`GET /wardrobe/items/${PIECE_ID}`]: piece(),
+    [`GET /wardrobe/items/${PIECE_ID}/wears`]: { items: [], undated: 0 },
+    [`POST /wardrobe/items/${PIECE_ID}/rotate`]: piece({ updatedAt: '2026-12-14T10:00:00.000Z' }),
+    'GET /wardrobe/items': { items: [], nextCursor: null },
+  });
+  await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  expect(await screen.findByRole('button', { name: wardrobe.piece.changePhoto })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: wardrobe.piece.rotatePhoto }));
+  await waitFor(() => expect(calls.some((c) => c.path.endsWith('/rotate'))).toBe(true));
+  expect(calls.find((c) => c.path.endsWith('/rotate'))?.body).toEqual({ degrees: 90 });
+});
+
+test('a piece with only a Shop picture has nothing of hers to rotate', async () => {
+  mockFetch({
+    [`GET /wardrobe/items/${PIECE_ID}`]: piece({
+      image: {
+        assetId: '00000000-0000-0000-0000-000000000000',
+        status: 'ready',
+        width: null,
+        height: null,
+        blurhash: null,
+        renditions: [],
+        cutout: 'https://cdn.test/coat.png',
+      },
+    }),
+    [`GET /wardrobe/items/${PIECE_ID}/wears`]: { items: [], undated: 0 },
+    'GET /wardrobe/items': { items: [], nextCursor: null },
+  });
+  await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  expect(await screen.findByRole('button', { name: wardrobe.piece.changePhoto })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: wardrobe.piece.rotatePhoto })).toBeNull();
+});
+
 test('each fact is its own drawer: a brand saves and the PIECE row shows it at once', async () => {
   const calls = mockFetch({
     [`GET /wardrobe/items/${PIECE_ID}`]: piece({ brand: null }),

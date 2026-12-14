@@ -1,6 +1,7 @@
 'use client';
 
 import { queryKeys, useApiClient, useApiMutation } from '@robes/api-client/react';
+import type { Piece } from '@robes/contracts';
 import { useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -15,13 +16,14 @@ export function usePiecePhoto(id: string) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(false);
-  const attach = useApiMutation('wardrobe.photo', {
-    onSuccess: (piece) => {
-      queryClient.setQueryData(queryKeys.call('wardrobe.get', { params: { id } }), piece);
-      void invalidateWardrobe(queryClient);
-    },
-    onError: (err) => toast({ message: errorCopy(err) }),
-  });
+  const onSuccess = (piece: Piece) => {
+    queryClient.setQueryData(queryKeys.call('wardrobe.get', { params: { id } }), piece);
+    void invalidateWardrobe(queryClient);
+  };
+  const onError = (err: unknown) => toast({ message: errorCopy(err) });
+  const attach = useApiMutation('wardrobe.photo', { onSuccess, onError });
+  // Rotate: her photograph turned a quarter clockwise on the server, cutout and all.
+  const turn = useApiMutation('wardrobe.rotate', { onSuccess, onError });
   const change = async (file: File | undefined) => {
     if (!file) return;
     setUploading(true);
@@ -34,5 +36,6 @@ export function usePiecePhoto(id: string) {
       setUploading(false);
     }
   };
-  return { change, busy: uploading || attach.isPending };
+  const rotate = () => turn.mutate({ params: { id }, input: { degrees: 90 } });
+  return { change, rotate, busy: uploading || attach.isPending || turn.isPending };
 }

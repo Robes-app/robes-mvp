@@ -279,3 +279,4 @@ export async function processUpload(deps: ProcessUploadDeps, key: string): Promi
   if (cutout) await deps.onCutout?.({ userId, assetId, outcome: cutout }).catch(() => {});
   return { status: 'ready', assetId, manifest };
 }
+export { type QuarterTurn, type RotatedAsset, rotateAsset } from './rotate';

@@ -127,15 +127,21 @@ export function usePiecePhoto(id: string) {
   const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
+  const onSuccess = (piece: Piece) => {
+    queryClient.setQueryData(queryKeys.call('wardrobe.get', { params: { id } }), piece);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.route('wardrobe.list') });
+  };
   const attach = useApiMutation('wardrobe.photo', {
-    onSuccess: (piece) => {
-      queryClient.setQueryData(queryKeys.call('wardrobe.get', { params: { id } }), piece);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.route('wardrobe.list') });
-    },
+    onSuccess,
     onError: () => {
       setPreview(null);
       toast.show({ message: errors.internal });
     },
+  });
+  // Rotate: her photograph turned a quarter clockwise on the server, cutout and all.
+  const turn = useApiMutation('wardrobe.rotate', {
+    onSuccess,
+    onError: () => toast.show({ message: errors.internal }),
   });
   // The photograph from the piece camera; true once it is uploaded and on its way to the piece.
   const use = async (picked: PickedPhoto): Promise<boolean> => {
@@ -151,7 +157,8 @@ export function usePiecePhoto(id: string) {
       setUploading(false);
     }
   };
-  return { use, preview, busy: uploading || attach.isPending };
+  const rotate = () => turn.mutate({ params: { id }, input: { degrees: 90 } });
+  return { use, rotate, preview, busy: uploading || attach.isPending || turn.isPending };
 }
 
 // Soft delete that disappears at once and offers Undo for ≥6 s (UX-13/15).

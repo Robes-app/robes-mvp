@@ -1,10 +1,10 @@
 'use client';
 
 import { queryKeys, useApi, useApiAll, useApiMutation } from '@robes/api-client/react';
-import type { UpdatePieceInput } from '@robes/contracts';
+import type { Piece, UpdatePieceInput } from '@robes/contracts';
 import { lookbook, wardrobe } from '@robes/copy';
 import { dayMonth, longDate } from '@robes/core/calendar';
-import { Icon } from '@robes/icons/web';
+import { Icon, type IconName } from '@robes/icons/web';
 import { Button, ErrorText, Sheet, Skeleton, Tabs, Text, useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -130,7 +130,11 @@ export function PieceDetail({ id }: { id: string }) {
               sizes="(min-width: 1024px) 560px, (min-width: 768px) 576px, 100vw"
               priority
             />
-            <ChangePhoto id={id} hasPhoto={piece.image !== null} />
+            <PhotoDiscs
+              id={id}
+              hasPhoto={piece.image !== null}
+              canRotate={canRotate(piece.image)}
+            />
           </div>
           {piece.status === 'reading' ? (
             <Text role="status" tone="muted">
@@ -237,11 +241,26 @@ export function PieceDetail({ id }: { id: string }) {
   );
 }
 
-// The disc at the photograph's bottom-right, the twin's redraw disc (model-view.tsx; Annie, 19 Nov):
-// ↻, or the camera when there is no photo yet. The web's piece photo is her file picker, as in Add
-// pieces; native opens the piece camera. Native twin: ChangePhoto in
+// Her own photograph can turn: one ready with renditions. A Shop picture has none, and nothing
+// of hers to turn. Native twin: canRotate in mobile/src/features/wardrobe/PieceDetail.tsx.
+function canRotate(image: Piece['image']): boolean {
+  return image?.status === 'ready' && image.renditions.length > 0;
+}
+
+// The discs at the photograph's bottom-right (design "Manual rotate", Dec 2026): Rotate, which
+// turns a sideways photo a quarter clockwise, then Replace photo — or the camera when there is no
+// photo yet. Both are the twin's redraw disc (model-view.tsx; Annie, 19 Nov). The web's replace is
+// her file picker, as in Add pieces; native opens the piece camera. Native twin: PhotoDiscs in
 // mobile/src/features/wardrobe/PieceDetail.tsx.
-function ChangePhoto({ id, hasPhoto }: { id: string; hasPhoto: boolean }) {
+function PhotoDiscs({
+  id,
+  hasPhoto,
+  canRotate,
+}: {
+  id: string;
+  hasPhoto: boolean;
+  canRotate: boolean;
+}) {
   const file = useRef<HTMLInputElement>(null);
   const photo = usePiecePhoto(id);
   // Her yes to Gemini comes before the file picker opens on her first photo (App Store 5.1.2(i)).
@@ -249,17 +268,24 @@ function ChangePhoto({ id, hasPhoto }: { id: string; hasPhoto: boolean }) {
   const label = hasPhoto ? copy.changePhoto : copy.addPhoto;
   return (
     <>
-      <button
-        type="button"
-        onClick={() => consent.gate(() => file.current?.click())}
-        disabled={photo.busy}
-        aria-busy={photo.busy}
-        aria-label={label}
-        title={label}
-        className="absolute right-3.5 bottom-3.5 z-10 flex size-11 items-center justify-center rounded-pill bg-veil text-ink shadow-float backdrop-blur-[22px] focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:opacity-50"
-      >
-        <Icon name={hasPhoto ? 'refresh' : 'camera'} size={18} />
-      </button>
+      <div className="absolute right-3.5 bottom-3.5 z-10 flex gap-3">
+        {canRotate ? (
+          <PhotoDisc
+            label={copy.rotatePhoto}
+            icon="rotate"
+            busy={photo.busy}
+            onClick={photo.rotate}
+            testId="piece-rotate"
+          />
+        ) : null}
+        <PhotoDisc
+          label={label}
+          icon={hasPhoto ? 'replacePhoto' : 'camera'}
+          busy={photo.busy}
+          onClick={() => consent.gate(() => file.current?.click())}
+          testId="piece-photo"
+        />
+      </div>
       <input
         ref={file}
         type="file"
@@ -276,6 +302,35 @@ function ChangePhoto({ id, hasPhoto }: { id: string; hasPhoto: boolean }) {
       />
       {consent.ask}
     </>
+  );
+}
+
+function PhotoDisc({
+  label,
+  icon,
+  busy,
+  onClick,
+  testId,
+}: {
+  label: string;
+  icon: IconName;
+  busy: boolean;
+  onClick: () => void;
+  testId: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busy}
+      aria-busy={busy}
+      aria-label={label}
+      title={label}
+      data-testid={testId}
+      className="flex size-11 items-center justify-center rounded-pill bg-veil text-ink shadow-float backdrop-blur-[22px] focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:opacity-50"
+    >
+      <Icon name={icon} size={18} />
+    </button>
   );
 }
 

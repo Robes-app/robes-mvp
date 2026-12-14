@@ -42,15 +42,22 @@ test('photos become pieces she can edit, remove and undo', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Camel wool coat' })).toBeVisible();
   await expect(page.getByRole('img', { name: 'Photo of Camel wool coat' })).toBeVisible();
   // Change photo sits on the photograph (legacy rb-pc-rephoto): a pick uploads and replaces it.
-  await expect(page.getByRole('button', { name: 'Change photo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Replace photo' })).toBeVisible();
   const changed = page.waitForResponse(
     (r) => /\/wardrobe\/items\/[^/]+\/photo$/.test(r.url()) && r.request().method() === 'POST',
   );
   // Her yes to Gemini is on her account (filePhoto), so the disc opens her photos at once.
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Change photo' }).click();
+  await page.getByRole('button', { name: 'Replace photo' }).click();
   await (await chooser).setFiles(PHOTO);
   expect((await changed).status()).toBe(200);
+  await expect(page.getByRole('img', { name: 'Photo of Camel wool coat' })).toBeVisible();
+  // Rotate sits beside it: a tap turns her photograph a quarter clockwise, read by nothing.
+  const rotated = page.waitForResponse(
+    (r) => /\/wardrobe\/items\/[^/]+\/rotate$/.test(r.url()) && r.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Rotate photo' }).click();
+  expect((await rotated).status()).toBe(200);
   await expect(page.getByRole('img', { name: 'Photo of Camel wool coat' })).toBeVisible();
   // Every fact is a row that opens its own drawer, and the line under the name is the truth:
   // a brand she adds shows there at once, with no form to save.
