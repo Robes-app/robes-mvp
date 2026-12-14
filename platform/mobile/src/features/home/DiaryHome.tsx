@@ -16,6 +16,7 @@ import { usePullRefresh } from '@/lib/pull-refresh';
 import { useTemperatureUnit } from '@/lib/temperature';
 import { DayCard } from './DayCard';
 import { DiaryStrip } from './DiaryStrip';
+import { WardrobeBox } from './WardrobeBox';
 
 // The draft Robes is making for a day (plan 2026-11-03), or a look's picture still landing (her
 // photograph's renditions come after the upload): read every 2 s. Home shows no tray of jobs
@@ -149,6 +150,10 @@ export function DiaryHome({
         {diary ? (
           <DiaryStrip days={diary.days} today={today} selected={current.date} onSelect={pick} />
         ) : null}
+
+        {/* Her wardrobe's progress (PRD 14 Dec 2026): the day's slot below measures from under it,
+            so the look takes the height left and Home still opens with nothing to scroll. */}
+        <WardrobeBox />
 
         {/* Keyed by the day: a day change starts the pager on its first page (PRD rev 3 §3). */}
         <View onLayout={(e) => setSlotTop(e.nativeEvent.layout.y)} testID="day-slot-room">

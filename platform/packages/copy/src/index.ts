@@ -1098,7 +1098,7 @@ export const trips = {
   },
 } as const;
 
-export { bell, diary, firstRun, home } from './home';
+export { bell, diary, firstRun, home, wardrobeBox, wardrobeBoxLine } from './home';
 export { type LegalBlock, type LegalDoc, type LegalRows, legal } from './legal';
 export { lookbook } from './lookbook';
 

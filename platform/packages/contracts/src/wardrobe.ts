@@ -3,6 +3,7 @@ import { TAGS_MAX } from '@robes/core/filters';
 import { MATERIAL_IDS } from '@robes/core/material';
 import { DETAIL_MAX, detailOf } from '@robes/core/taxonomy';
 import { LENGTH_IDS } from '@robes/core/wardrobe';
+import { LIBERTY_STATES } from '@robes/core/wardrobe-box';
 import { z } from 'zod';
 import { AssetRendition } from './media';
 
@@ -328,3 +329,12 @@ export const WardrobeSummary = z.object({
   wearFor: z.array(z.string()).default([]),
 });
 export type WardrobeSummary = z.infer<typeof WardrobeSummary>;
+
+// Home's wardrobe box (PRD "Your wardrobe box", 14 Dec 2026): every piece she owns, and where
+// Liberty's three looks stand once she reaches 50. The rules that read it are
+// @robes/core/wardrobe-box; an unknown state from a later server reads as styling.
+export const WardrobeBox = z.object({
+  pieces: z.number().int().min(0),
+  liberty: z.enum(LIBERTY_STATES).catch('styling'),
+});
+export type WardrobeBox = z.infer<typeof WardrobeBox>;
