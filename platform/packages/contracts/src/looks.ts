@@ -618,11 +618,13 @@ export const LookRenderInput = z.discriminatedUnion('target', [
     dailyLookId: z.uuid(),
     itemIdx: z.number().int().min(0).max(20),
   }),
-  // A saved look on her model; renderKey pins which model and rack the render is for.
+  // A saved look on her model; renderKey pins which model and rack the render is for. `fresh`
+  // draws it anew, never on the picture she has (avatar v20: Not styled right, a new note).
   z.object({
     target: z.literal('look'),
     lookId: z.uuid(),
     renderKey: z.string().min(1).max(400),
+    fresh: z.boolean().optional(),
   }),
   // Robes' frame of a look: drawn for a suggestion that has none yet, or re-dressed after an edit.
   z.object({

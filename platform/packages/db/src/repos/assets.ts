@@ -57,6 +57,8 @@ export const ASSET_ID_COLUMNS = {
   'looks.frameAssetId': 'owner',
   'looks.photoAssetId': 'owner',
   'looks.renderAssetId': 'owner',
+  // The last fresh picture a redraw anchors on (avatar v20).
+  'looks.renderAnchorAssetId': 'owner',
   'styleProfiles.fullLengthAssetId': 'owner',
   'styleProfiles.headshotAssetId': 'owner',
   // A look Liberty is drawing for her, before it is sent (stylist_looks).

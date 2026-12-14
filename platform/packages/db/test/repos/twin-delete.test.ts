@@ -240,6 +240,36 @@ describe('model.deleteTwin', () => {
     // Bea's look on her own twin is hers.
     expect(by.get(e)).toMatchObject({ renderAssetId: beas.renderAssetId, stoodOn: 'twin' });
 
+    // A redraw's anchor (avatar v20) drawn on her twin goes with it; one on a Robes model stays.
+    const twinAnchor = await system.styling.createGeneratedAsset(ann);
+    const robesAnchor = await system.styling.createGeneratedAsset(ann);
+    const beaAnchor = await system.styling.createGeneratedAsset(bea);
+    const anchored = async (id: string, assetId: string, on: string) =>
+      db
+        .updateTable('looks')
+        .set({
+          renderAnchorAssetId: assetId,
+          renderAnchor: JSON.stringify({ on, note: null, rack: [] }),
+        })
+        .where('id', '=', id)
+        .execute();
+    await anchored(c, twinAnchor, 'twin:k1');
+    await anchored(d, robesAnchor, 'w-r1@v2');
+    await anchored(e, beaAnchor, 'twin:k1');
+    await repos.model.deleteTwin(ann, 'web');
+    const anchors = await db
+      .selectFrom('looks')
+      .select(['id', 'renderAnchorAssetId', 'renderAnchor'])
+      .where('id', 'in', [c, d, e])
+      .execute();
+    const anchorOf = new Map(anchors.map((r) => [r.id, r]));
+    expect(anchorOf.get(c)).toMatchObject({ renderAnchorAssetId: null, renderAnchor: null });
+    expect(await deletedAt(twinAnchor)).toBeInstanceOf(Date);
+    expect(anchorOf.get(d)?.renderAnchorAssetId).toBe(robesAnchor);
+    expect(await deletedAt(robesAnchor)).toBeNull();
+    expect(anchorOf.get(e)?.renderAnchorAssetId).toBe(beaAnchor);
+    expect(await deletedAt(beaAnchor)).toBeNull();
+
     // A frame drawn on her twin lands only while she has one; one on a Robes model lands.
     await db.updateTable('looks').set({ renderKey: 'frame:fk' }).where('id', '=', c).execute();
     const frame = await system.styling.createGeneratedAsset(ann);

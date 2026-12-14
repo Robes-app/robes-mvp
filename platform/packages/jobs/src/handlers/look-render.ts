@@ -1,9 +1,13 @@
 import { AiError, type AiProvider, type ImageCapability, type InlineImage } from '@robes/ai';
 import {
+  anchoredRender,
   buildFrameRenderPrompt,
   buildRenderPrompt,
+  changesSince,
   FRAME_FEATURE,
+  MAX_ANCHORED_CHANGES,
   MAX_PIECE_REFERENCES,
+  type RackEntry,
   RENDER_FEATURE,
   twinFigureLine,
 } from '@robes/ai/prompts/avatar';
@@ -117,6 +121,45 @@ const StoredRenderProposals = z
   )
   .catch([]);
 const StoredStyling = z.record(z.string(), z.string()).catch({});
+// What a look's last fresh picture was drawn on (avatar v20): the model (its render key's model
+// half), her picture note, and the rack, each piece's key, name, category and how it was worn.
+// Read leniently: anything unreadable is no anchor, and the redraw is drawn fresh.
+const StoredAnchor = z
+  .object({
+    on: z.string().min(1).max(400),
+    note: z.string().max(2000).nullable().default(null),
+    rack: z
+      .array(
+        z.object({
+          key: z.string().min(1).max(200),
+          name: z.string().max(200),
+          category: z.string().max(40).nullable().default(null),
+          styled: z.string().max(400).nullable().default(null),
+        }),
+      )
+      .max(30),
+  })
+  .nullable()
+  .catch(null);
+
+// How a redraw is drawn (avatar v20): on the look's last fresh picture with the changes since,
+// when there is one on the same model and note and one to three pieces changed; the same picture
+// again, at no cost, when nothing changed since it; else fresh. Asked fresh ("Not styled right",
+// a new picture note), it is always fresh.
+export function redrawPlan(
+  anchor: unknown,
+  now: { on: string; note: string | null; rack: readonly RackEntry[] },
+  fresh: boolean,
+): { kind: 'fresh' } | { kind: 'same' } | { kind: 'anchored'; changes: string[] } {
+  const was = StoredAnchor.parse(anchor);
+  if (fresh || !was || was.on !== now.on || (was.note ?? null) !== (now.note ?? null)) {
+    return { kind: 'fresh' };
+  }
+  const changes = changesSince(was.rack, now.rack);
+  if (changes.length === 0) return { kind: 'same' };
+  if (changes.length > MAX_ANCHORED_CHANGES) return { kind: 'fresh' };
+  return { kind: 'anchored', changes };
+}
 const isStoodOn = (v: string | null): v is StoodOn => v === 'twin' || v === 'cell' || v === 'robes';
 const StoredDaily = z.object({
   look: z.object({
@@ -304,6 +347,7 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
     ctx: Parameters<JobHandler['run']>[0],
     lookId: string,
     renderKey: string,
+    fresh: boolean,
   ) {
     const model = deps.model;
     if (!model) throw new JobError('unsupported');
@@ -365,7 +409,15 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
     // wish, a new piece to shop: drawn from its name, as the frame draws them).
     const proposals = renderProposals(found.look.proposals);
     const pieces = [];
+    // The rack as the drawing reads it, for the anchored redraw (avatar v20).
+    const rack: RackEntry[] = [];
     for (const p of found.pieces) {
+      rack.push({
+        key: p.id || `name:${p.label}`,
+        name: p.label,
+        category: p.category,
+        styled: lookStyling[p.id] ?? null,
+      });
       const imageAssetId = p.assetStatus === 'ready' ? p.imageAssetId : null;
       // A piece saved from the Shop is drawn from the catalogue's picture of it (Annie, 3 Dec).
       const photo =
@@ -397,6 +449,12 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
       Math.max(0, MAX_PIECE_REFERENCES + 1 - references.length),
     );
     for (const p of proposals) {
+      rack.push({
+        key: p.key || `name:${p.name}`,
+        name: p.name,
+        category: p.category || null,
+        styled: lookStyling[p.key] ?? null,
+      });
       const photo = photos.get(p.key) ?? null;
       if (photo) references.push(photo);
       pieces.push({
@@ -413,8 +471,31 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
       throw new JobError('empty_look');
     }
     const feature = RENDER_FEATURE;
+    const on = renderKey.slice(0, renderKey.lastIndexOf(':'));
+    const note = found.look.pictureNote?.trim() || null;
+    let plan = redrawPlan(found.look.renderAnchor, { on, note, rack }, fresh);
+    const anchorId = found.look.renderAnchorAssetId;
+    // The picture it anchors on, read as the frame's re-dress reads one; gone, it is drawn fresh.
+    const anchorImage =
+      plan.kind !== 'fresh' && anchorId
+        ? await deps.storage.getObject(mediaKeys.master(ctx.userId, anchorId)).catch(() => null)
+        : null;
+    if (!anchorImage || !anchorId) plan = { kind: 'fresh' };
+    // Nothing changed since the last fresh picture (a change made and taken back): it is shown
+    // again, nothing drawn.
+    if (plan.kind === 'same' && anchorId) {
+      await model.setRender(ctx.userId, lookId, renderKey, anchorId);
+      await ctx.writeStage('images', { images: [{ idx: 0, status: 'ready', assetId: anchorId }] });
+      return { status: 'succeeded' as const };
+    }
     // What the picture was asked for is kept with the call, as a text call's is (SEC-82).
-    const prompt = buildRenderPrompt(gender, pieces, twinLine, found.look.pictureNote);
+    let prompt = buildRenderPrompt(gender, pieces, twinLine, found.look.pictureNote);
+    if (plan.kind === 'anchored' && anchorImage) {
+      // The picture rides last, after the model and every piece's photograph.
+      prompt = anchoredRender(prompt, references.length + 1, plan.changes);
+      references.push({ mimeType: 'image/jpeg', data: anchorImage });
+    }
+    const drawnFresh = plan.kind === 'fresh';
     try {
       const { image, usage } = await deps.ai.generateImage({
         feature,
@@ -438,7 +519,9 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
       await deps.onGenerated?.(key);
       // Not wanted any more (her model or rack changed, or she deleted her twin): its files go
       // with the maintenance sweep, never kept unheld.
-      if (!(await model.setRender(ctx.userId, lookId, renderKey, assetId))) {
+      // A fresh picture is the one later redraws anchor on; an anchored one leaves it.
+      const anchor = drawnFresh ? { on, note, rack } : undefined;
+      if (!(await model.setRender(ctx.userId, lookId, renderKey, assetId, anchor))) {
         await deps.styling.discardGenerated(ctx.userId, assetId);
       }
       await ctx.writeStage('images', { images: [{ idx: 0, status: 'ready', assetId }] });
@@ -739,7 +822,7 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
       const input = parsed.data;
       if (input.target === 'look') {
         await ctx.writeStage('text', { lookId: input.lookId });
-        return renderLook(ctx, input.lookId, input.renderKey);
+        return renderLook(ctx, input.lookId, input.renderKey, input.fresh === true);
       }
       if (input.target === 'stylist') {
         return renderStylist(ctx, input.stylistLookId, input.frameKey);

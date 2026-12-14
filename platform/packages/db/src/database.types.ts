@@ -353,6 +353,8 @@ export interface Looks {
   pictureNote: string | null;
   proposals: Json | null;
   recordImage: string | null;
+  renderAnchor: Json | null;
+  renderAnchorAssetId: string | null;
   renderAssetId: string | null;
   renderClaimedAt: Timestamp | null;
   renderJobId: string | null;
