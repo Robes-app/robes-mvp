@@ -112,7 +112,14 @@ export function CaptureCamera({
     >
       {photo ? (
         // biome-ignore lint/performance/noImgElement: a local object URL of her own photo
-        <img src={photo.url} alt="" className="absolute inset-0 size-full object-cover" />
+        // A shot fills the screen as the viewfinder did; a photo from her library is shown whole,
+        // as it will be kept (a tester, 12 Dec 2026). Native twin: CaptureCamera.tsx.
+        <img
+          src={photo.url}
+          alt=""
+          data-testid="capture-still"
+          className={`absolute inset-0 size-full ${photo.from === 'library' ? 'object-contain' : 'object-cover'}`}
+        />
       ) : (
         <video
           ref={video}
