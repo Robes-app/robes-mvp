@@ -164,6 +164,25 @@ test('the strip: 21 cells, today’s page centred, a ring for a plan and a dot f
   expect(screen.queryByTestId('prompt-box')).toBeNull();
 });
 
+// A day's look being drawn again (Update look) sweeps on its card until the new picture lands,
+// and Home keeps asking (Abby, TestFlight 12 Dec: Home kept the old picture, nothing said).
+test('a look whose picture is being drawn again sweeps on its card until it lands', async () => {
+  let reads = 0;
+  mockFetch({
+    ...ROUTES,
+    'GET /today': () => {
+      reads += 1;
+      const onModel = reads < 2 ? ('pending' as const) : ('ready' as const);
+      return todayWith({ [DATE]: [entry({ id: ENTRY_ID, date: DATE, look: look({ onModel }) })] });
+    },
+  });
+  await renderWithApi(<DiaryHome />);
+  expect(await screen.findByTestId('ootd-card')).toBeTruthy();
+  expect(screen.getByTestId('scan-line')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByTestId('scan-line')).toBeNull(), { timeout: 6000 });
+  expect(reads).toBeGreaterThanOrEqual(2);
+});
+
 // Design 3k "Wed 4" (Felix D7): every look on the day is its own page, Swap · Edit on each, then
 // the page that adds another.
 test('a day with two looks shows the OOTD, then the second look, each with Swap and Edit', async () => {

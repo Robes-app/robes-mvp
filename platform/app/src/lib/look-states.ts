@@ -67,7 +67,7 @@ export function useRefreshLooks() {
 // opening it said "Robes couldn't find that"). Twin: mobile features/looks/look-states.ts.
 const DAY_READS = ['plan.get', 'plan.day', 'today.get'] as const;
 
-function useRefreshDayReads() {
+export function useRefreshDayReads() {
   const queryClient = useQueryClient();
   return () => {
     for (const key of DAY_READS) {

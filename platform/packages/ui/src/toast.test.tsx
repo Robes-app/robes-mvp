@@ -7,6 +7,7 @@ import { seriousViolations } from '../test/axe';
 import { Button } from './button';
 import {
   ACTION_MIN_DURATION,
+  FLASH_DURATION,
   type ToastOptions,
   ToastProvider,
   toastDuration,
@@ -34,12 +35,19 @@ function setup(options: ToastOptions) {
 describe('Toast', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('keeps an action toast up for at least 6 s', () => {
-    expect(toastDuration({ action: { label: 'Undo', onAction: () => {} } })).toBe(6000);
+  it('keeps an action toast up for at least 5 s', () => {
+    expect(toastDuration({ action: { label: 'Undo', onAction: () => {} } })).toBe(5000);
     expect(toastDuration({ action: { label: 'Undo', onAction: () => {} }, duration: 2000 })).toBe(
       ACTION_MIN_DURATION,
     );
     expect(toastDuration({})).toBeLessThan(ACTION_MIN_DURATION);
+  });
+
+  // An edit to a look flashes, Undo and all (Annie, 14 Dec).
+  it('flashes a look edit’s Undo', () => {
+    const flash = toastDuration({ action: { label: 'Undo', onAction: () => {} }, flash: true });
+    expect(flash).toBe(FLASH_DURATION);
+    expect(flash).toBeLessThan(ACTION_MIN_DURATION);
   });
 
   it('carries a quieter second line under the message', async () => {
@@ -83,14 +91,14 @@ describe('Toast', () => {
     expect(onAction).toHaveBeenCalledOnce();
   });
 
-  it('is still there just before 6 s and gone after', async () => {
+  it('is still there just before 5 s and gone after', async () => {
     const user = setup({
       message: 'Wear removed.',
       action: { label: ui.undo, onAction: () => {} },
       duration: 1000,
     });
     await user.click(screen.getByRole('button', { name: 'Remove' }));
-    await act(() => vi.advanceTimersByTimeAsync(5900));
+    await act(() => vi.advanceTimersByTimeAsync(ACTION_MIN_DURATION - 100));
     expect(screen.getByText('Wear removed.')).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(300));
     expect(screen.queryByText('Wear removed.')).toBeNull();

@@ -404,8 +404,9 @@ test('a saved look edits in place (3e): a swap behind Undo, back asks to update,
   // Update look holds the foot in Schedule look's place while the change waits (PRD §6.1); it
   // applies the change, she stays on the look, and Schedule look comes back.
   await expect(look3e.getByRole('button', { name: 'Schedule look' })).toHaveCount(0);
+  // "Look updated" waits for the new picture to land (Abby, TestFlight 12 Dec), so it is not
+  // asked for here.
   await look3e.getByTestId('update-look').click();
-  await expect(page.getByText('Look updated', { exact: true })).toBeVisible();
   await expect(look3e.getByRole('button', { name: 'Schedule look' })).toBeVisible();
   await expect
     .poll(async () =>
