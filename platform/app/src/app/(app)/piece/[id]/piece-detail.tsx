@@ -291,7 +291,7 @@ function PhotoDiscs({
         <PhotoDisc
           label={label}
           icon={hasPhoto ? 'replacePhoto' : 'camera'}
-          busy={photo.busy || photo.turning}
+          busy={photo.busy}
           onClick={() => consent.gate(() => file.current?.click())}
           testId="piece-photo"
         />
