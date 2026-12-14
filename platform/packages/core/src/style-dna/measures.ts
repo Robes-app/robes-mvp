@@ -69,6 +69,46 @@ export function unitFor(prefs: unknown, field: MeasureField, presence: MeasurePr
   return field === 'waist' && presence === 'man' ? 'in' : DEFAULT_UNIT[field];
 }
 
+// The units her country reads in, before she picks one (home country, 14 Dec 2026): the US and
+// Canada in inches and US sizes, the UK in inches and UK sizes, Ireland, Australia and New Zealand
+// in cm with UK sizes. His waist stays in inches everywhere (jeans are sold that way). A display
+// default only: nothing stored changes, and a country not listed keeps the rows' defaults.
+const IMPERIAL: UnitPrefs = {
+  height: 'in',
+  chest: 'in',
+  waist: 'in',
+  inseam: 'in',
+  collar: 'in',
+  shoulders: 'in',
+};
+const METRIC: UnitPrefs = {
+  height: 'cm',
+  chest: 'cm',
+  waist: 'cm',
+  inseam: 'cm',
+  collar: 'cm',
+  shoulders: 'cm',
+};
+const UK_SIZES: UnitPrefs = { size: 'uk', bust: 'uk', shoes: 'uk' };
+const US_SIZES: UnitPrefs = { size: 'us', bust: 'us', shoes: 'us' };
+const COUNTRY_UNITS: Record<string, UnitPrefs> = {
+  US: { ...IMPERIAL, ...US_SIZES },
+  CA: { ...IMPERIAL, ...US_SIZES },
+  GB: { ...IMPERIAL, ...UK_SIZES },
+  IE: { ...METRIC, ...UK_SIZES },
+  AU: { ...METRIC, ...UK_SIZES },
+  NZ: { ...METRIC, ...UK_SIZES },
+};
+
+export function countryUnits(
+  country: string | null | undefined,
+  presence: MeasurePresence,
+): UnitPrefs {
+  const units = COUNTRY_UNITS[country ?? ''];
+  if (!units) return {};
+  return presence === 'man' ? { ...units, waist: 'in' } : { ...units };
+}
+
 // Stored prefs read defensively: only a unit the row offers survives.
 export function readUnitPrefs(v: unknown): UnitPrefs {
   const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};

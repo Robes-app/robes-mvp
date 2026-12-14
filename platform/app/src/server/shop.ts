@@ -2,6 +2,7 @@ import 'server-only';
 import { ApiError } from '@robes/api';
 import { ShopItem, type ShopResults, type Wish } from '@robes/contracts';
 import { presenceOf } from '@robes/core/avatar';
+import { currencyOf } from '@robes/core/country';
 import {
   arrangeShop,
   marketFor,
@@ -36,7 +37,7 @@ export async function searchShop(
   if (!from) throw new ApiError('disabled');
   const profile = await repos.profiles.get(userId);
   if (!profile) throw new ApiError('not_found');
-  const market = marketFor(profile.currency, profile.timezone);
+  const market = marketFor(currencyOf(profile), profile.timezone);
   const presence = presenceOf(profile.genderIdentity);
   const brands = profile.styleBrands ?? [];
   const ask = {
@@ -104,7 +105,7 @@ async function readProduct(
   if (!from) throw new ApiError('disabled');
   const profile = await repos.profiles.get(userId);
   if (!profile) throw new ApiError('not_found');
-  const market = marketFor(profile.currency, profile.timezone);
+  const market = marketFor(currencyOf(profile), profile.timezone);
   let item = rememberedFirst ? await remembered(productId, market) : null;
   if (!item) {
     try {

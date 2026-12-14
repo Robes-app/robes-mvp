@@ -7,6 +7,7 @@ import { weekdayLong } from '@robes/core/calendar';
 import { shortRange, weatherIcon } from '@robes/core/weather';
 import { Icon } from '@robes/icons/web';
 import { useEffect, useRef, useState } from 'react';
+import { useTemperatureUnit } from '@/lib/temperature';
 
 const copy = diary.place;
 const focus =
@@ -51,6 +52,7 @@ export function PlacePopover({
 }) {
   const [q, setQ] = useState('');
   const [asked, setAsked] = useState('');
+  const unit = useTemperatureUnit();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
   // The geocoder is asked at a typing pace, never per keystroke.
@@ -148,7 +150,7 @@ export function PlacePopover({
                 {wx ? (
                   <span className="flex shrink-0 items-center gap-1 font-sans text-[11px] text-ink-muted">
                     {icon ? <Icon name={icon} size={12} /> : null}
-                    {shortRange(wx.tempRange)}
+                    {shortRange(wx.tempRange, unit)}
                   </span>
                 ) : null}
               </button>

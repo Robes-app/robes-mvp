@@ -3,12 +3,14 @@
 import { queryKeys, useApiClient } from '@robes/api-client/react';
 import type { DiaryDay, DiaryPlace } from '@robes/contracts';
 import { diary } from '@robes/copy';
+import { temperatureIn } from '@robes/core/country';
 import { weatherIcon, weatherWord } from '@robes/core/weather';
 import { Icon } from '@robes/icons/web';
 import { useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorCopy } from '@/lib/error-copy';
+import { useTemperatureUnit } from '@/lib/temperature';
 import { PlacePopover } from './place-popover';
 
 const copy = diary.day;
@@ -30,6 +32,7 @@ export function DayPlace({
   home: string | null;
 }) {
   const api = useApiClient();
+  const unit = useTemperatureUnit();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -63,7 +66,7 @@ export function DayPlace({
           {city && wx ? (
             <>
               <span aria-hidden>·</span>
-              <span data-testid="day-weather">{wx.tempRange}</span>
+              <span data-testid="day-weather">{temperatureIn(wx.tempRange, unit)}</span>
               {icon ? <Icon name={icon} size={14} label={weatherWord(wx)} /> : null}
             </>
           ) : null}

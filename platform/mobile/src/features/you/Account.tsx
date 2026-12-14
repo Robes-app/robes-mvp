@@ -1,10 +1,11 @@
 import { queryKeys, useApi, useApiMutation } from '@robes/api-client/react';
 import type { Me } from '@robes/contracts';
 import { you } from '@robes/copy';
-import { Button, ErrorText, Field, PrimaryScope, Text } from '@robes/ui-native';
+import { COUNTRIES, type Country } from '@robes/core/country';
+import { Button, ErrorText, Eyebrow, Field, Pill, PrimaryScope, Text } from '@robes/ui-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { Unrecorded } from '@/components/Unrecorded';
 import { errorMessage } from '@/lib/errors';
@@ -16,8 +17,13 @@ function AccountForm({ me }: { me: Me }) {
   const [firstName, setFirstName] = useState(me.firstName ?? '');
   const [lastName, setLastName] = useState(me.lastName ?? '');
   const [homeCity, setHomeCity] = useState(me.homeCity ?? '');
+  const [country, setCountry] = useState<Country | null>(me.country);
   const update = useApiMutation('me.update', {
-    onSuccess: (next) => queryClient.setQueryData(queryKeys.call('me.get'), next),
+    onSuccess: (next) => {
+      queryClient.setQueryData(queryKeys.call('me.get'), next);
+      // Her facts open in her country's units.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.call('me.dna.get') });
+    },
   });
   return (
     // iOS insets the scroll by the keyboard, so the field she is typing in stays in view.
@@ -47,6 +53,20 @@ function AccountForm({ me }: { me: Me }) {
         maxLength={120}
         hint={copy.homeCityHint}
       />
+      {/* Her home country. Web twin: you/account/account-form.tsx. */}
+      <View accessibilityRole="radiogroup" accessibilityLabel={copy.country} className="gap-2">
+        <Eyebrow>{copy.country}</Eyebrow>
+        <View className="flex-row flex-wrap gap-2">
+          {COUNTRIES.map((c) => (
+            <Pill key={c} selected={country === c} onPress={() => setCountry(c)}>
+              {copy.countries[c] ?? c}
+            </Pill>
+          ))}
+        </View>
+        <Text size="small" tone="muted">
+          {copy.countryHint}
+        </Text>
+      </View>
       {/* Her email never shows in a screen recording. Web twin: you/account/account-form.tsx. */}
       <Unrecorded>
         <Field label={copy.email} value={me.email} editable={false} hint={copy.emailHint} />
@@ -61,6 +81,8 @@ function AccountForm({ me }: { me: Me }) {
                 firstName: firstName.trim(),
                 lastName: lastName.trim(),
                 homeCity: homeCity.trim(),
+                // Sent only once she picks one, so a country read from her timezone stays a guess.
+                ...(country && country !== me.country ? { country } : {}),
               },
             })
           }

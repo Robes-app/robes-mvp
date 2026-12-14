@@ -12,6 +12,7 @@ import { useDressingLine } from '@/components/looks/draft-look';
 import { LookImage } from '@/components/looks/look-image';
 import { ScanLine } from '@/components/looks/scan-line';
 import { PieceImage } from '@/components/wardrobe/piece-image';
+import { useTemperatureUnit } from '@/lib/temperature';
 
 const focus =
   'focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
@@ -32,6 +33,7 @@ export function DraftTile({
 }) {
   const look = draft.look;
   const model = useApi('me.model.get', undefined, { enabled: !look?.image });
+  const unit = useTemperatureUnit();
   // Dressing until a picture lands; a job still running with nothing drawn is dressing too.
   const generating = !look || look.framePending || (!look.image && draft.jobId !== null);
   const line = useDressingLine(d.linesFirst, generating);
@@ -39,7 +41,7 @@ export function DraftTile({
   const read = [
     day.date === today ? diary.today : weekdayDay(day.date),
     day.weather?.city ?? null,
-    day.weather ? shortRange(day.weather.tempRange) : null,
+    day.weather ? shortRange(day.weather.tempRange, unit) : null,
   ]
     .filter(Boolean)
     .join(' · ');
