@@ -18,21 +18,21 @@ export async function turnPhoto(bytes: Uint8Array, degrees: QuarterTurn): Promis
   }
 }
 
-// The cutout pair sent beside a turned photograph, turned with it and stored where a cutout of
-// the new asset lives. Either missing, or not an image, leaves the new photograph without a
-// cutout: its rectangle shows, as for any piece never cut out.
+// The cutout pair sent beside a turned photograph (its request says so), turned with it and
+// stored where a cutout of the new asset lives. One that cannot be read or turned leaves the new
+// photograph without a cutout: its rectangle shows, as for any piece never cut out.
 export async function storeTurnedCutout(
   storage: Pick<MediaStorage, 'getObject' | 'putObject'>,
   userId: string,
   assetId: string,
   degrees: QuarterTurn,
 ): Promise<boolean> {
-  const [cutout, reference] = await Promise.all([
-    storage.getObject(mediaKeys.turnCutout(userId, assetId)),
-    storage.getObject(mediaKeys.turnCutoutReference(userId, assetId)),
-  ]);
-  if (!cutout || !reference) return false;
   try {
+    const [cutout, reference] = await Promise.all([
+      storage.getObject(mediaKeys.turnCutout(userId, assetId)),
+      storage.getObject(mediaKeys.turnCutoutReference(userId, assetId)),
+    ]);
+    if (!cutout || !reference) return false;
     const [turnedCutout, turnedReference] = await Promise.all([
       sharp(cutout).rotate(degrees).webp({ quality: 86, alphaQuality: 90 }).toBuffer(),
       sharp(reference).rotate(degrees).jpeg({ quality: 88, mozjpeg: true }).toBuffer(),

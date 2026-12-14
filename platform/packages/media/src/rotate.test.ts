@@ -44,8 +44,14 @@ function harness(objects: Record<string, Uint8Array>) {
     markCutout: async () => true,
     adoptTurned,
   };
+  // As deployed: RenditionFn may not list the bucket, so S3 answers a missing key with
+  // AccessDenied, never with nothing. Nothing it reads may be a key that might not be there.
   const storage = {
-    getObject: async (key: string) => store.get(key) ?? null,
+    getObject: async (key: string) => {
+      const found = store.get(key);
+      if (!found) throw new Error(`AccessDenied: ${key}`);
+      return found;
+    },
     putObject: async (key: string, body: Uint8Array) => {
       store.set(key, body);
     },
@@ -57,16 +63,17 @@ function harness(objects: Record<string, Uint8Array>) {
   return { deps: { storage, assets }, store, ready, adoptTurned };
 }
 
-const request = (degrees: 90 | 180 | 270) =>
-  encodeTurnRequest({ pieceId: PIECE, from: FROM, degrees });
+const request = (degrees: 90 | 180 | 270, cutout = false) =>
+  encodeTurnRequest({ pieceId: PIECE, from: FROM, degrees, cutout });
+const TURN_KEY = mediaKeys.turn(USER, TO);
 
 describe('processUpload with a turn request', () => {
   it('renders the photograph turned clockwise, then gives it to the piece', async () => {
     const h = harness({
-      [mediaKeys.original(USER, TO)]: await halves(2048, 1536),
+      [mediaKeys.turnPhoto(USER, TO)]: await halves(2048, 1536),
       [mediaKeys.turn(USER, TO)]: request(90),
     });
-    const result = await processUpload(h.deps, mediaKeys.original(USER, TO));
+    const result = await processUpload(h.deps, TURN_KEY);
     expect(result).toMatchObject({ status: 'ready', assetId: TO });
     expect(h.ready.get(TO)).toMatchObject({ width: 1536, height: 2048 });
     expect(h.ready.get(TO)?.hasCutout).toBeUndefined();
@@ -86,12 +93,12 @@ describe('processUpload with a turn request', () => {
       .webp()
       .toBuffer();
     const h = harness({
-      [mediaKeys.original(USER, TO)]: await halves(400, 200),
-      [mediaKeys.turn(USER, TO)]: request(270),
+      [mediaKeys.turnPhoto(USER, TO)]: await halves(400, 200),
+      [mediaKeys.turn(USER, TO)]: request(270, true),
       [mediaKeys.turnCutout(USER, TO)]: cutout,
       [mediaKeys.turnCutoutReference(USER, TO)]: await halves(400, 200),
     });
-    await processUpload(h.deps, mediaKeys.original(USER, TO));
+    await processUpload(h.deps, TURN_KEY);
     expect(h.ready.get(TO)?.hasCutout).toBe(true);
     const turned = await sharp(h.store.get(mediaKeys.cutout(USER, TO))).metadata();
     expect([turned.width, turned.height, turned.hasAlpha]).toEqual([200, 400, true]);
@@ -104,24 +111,41 @@ describe('processUpload with a turn request', () => {
 
   it('leaves the cutout off when half its pair is missing', async () => {
     const h = harness({
-      [mediaKeys.original(USER, TO)]: await halves(400, 200),
-      [mediaKeys.turn(USER, TO)]: request(90),
+      [mediaKeys.turnPhoto(USER, TO)]: await halves(400, 200),
+      [mediaKeys.turn(USER, TO)]: request(90, true),
       [mediaKeys.turnCutout(USER, TO)]: await halves(400, 200),
     });
-    await processUpload(h.deps, mediaKeys.original(USER, TO));
+    await processUpload(h.deps, TURN_KEY);
     expect(h.ready.get(TO)?.hasCutout).toBeUndefined();
     expect(h.adoptTurned).toHaveBeenCalled();
   });
 
-  it('reads a request it did not write as no request: the photo renders as it came', async () => {
+  it('turns nothing for a request it did not write', async () => {
     const h = harness({
-      [mediaKeys.original(USER, TO)]: await halves(400, 200),
+      [mediaKeys.turnPhoto(USER, TO)]: await halves(400, 200),
       [mediaKeys.turn(USER, TO)]: new TextEncoder().encode(
         JSON.stringify({ pieceId: 'x', from: FROM, degrees: 45 }),
       ),
     });
-    await processUpload(h.deps, mediaKeys.original(USER, TO));
+    expect(await processUpload(h.deps, TURN_KEY)).toMatchObject({ status: 'skipped' });
+    expect(h.ready.size).toBe(0);
+    expect(h.adoptTurned).not.toHaveBeenCalled();
+  });
+
+  it('never looks for a turn beside a plain upload (staging, 14 Dec: every upload failed)', async () => {
+    const h = harness({ [mediaKeys.original(USER, TO)]: await halves(400, 200) });
+    const result = await processUpload(h.deps, mediaKeys.original(USER, TO));
+    expect(result).toMatchObject({ status: 'ready', assetId: TO });
     expect(h.ready.get(TO)).toMatchObject({ width: 400, height: 200 });
     expect(h.adoptTurned).not.toHaveBeenCalled();
+  });
+
+  it('never looks for a cutout pair the request does not name', async () => {
+    const h = harness({
+      [mediaKeys.turnPhoto(USER, TO)]: await halves(400, 200),
+      [mediaKeys.turn(USER, TO)]: request(90),
+    });
+    expect(await processUpload(h.deps, TURN_KEY)).toMatchObject({ status: 'ready' });
+    expect(h.ready.get(TO)?.hasCutout).toBeUndefined();
   });
 });

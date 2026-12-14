@@ -3,7 +3,7 @@ import { asCutPlan, type CutPlan } from '@robes/core/cutout';
 import { type PieceBox, WHOLE_FRAME } from '@robes/core/photo-pieces';
 import { type CutoutFallback, type CutoutOutcome, cutOut } from './cutout';
 import { detectImageFormat } from './detect';
-import { mediaKeys, parseCutKey, parseOriginalKey } from './keys';
+import { mediaKeys, parseCutKey, parseOriginalKey, parseTurnKey } from './keys';
 import type { RenditionManifest } from './manifest';
 import {
   cropImage,
@@ -15,7 +15,7 @@ import {
 } from './render';
 import { storeTurnedCutout, turnPhoto } from './rotate';
 import { deleteAssetObjects, type MediaStorage } from './storage';
-import { readTurnRequest } from './turn-request';
+import { readTurnRequest, type TurnRequest } from './turn-request';
 
 export type { CutoutFallback, CutoutOutcome } from './cutout';
 export { cropImage, IMAGE_LIMITS, RejectedImage, type RejectReason, renderImage } from './render';
@@ -192,7 +192,10 @@ export async function recutAsset(deps: RecutDeps, assetId: string): Promise<Recu
 export async function processUpload(deps: ProcessUploadDeps, key: string): Promise<ProcessResult> {
   const cut = parseCutKey(key);
   if (cut) return processCut(deps, key, cut);
-  const ids = parseOriginalKey(key);
+  // Rotate on the piece page: the request names a piece's photograph the old way up, to be turned
+  // and rendered as this asset.
+  const turnIds = parseTurnKey(key);
+  const ids = turnIds ?? parseOriginalKey(key);
   if (!ids) return { status: 'skipped', reason: 'not_an_upload' };
   const { userId, assetId } = ids;
 
@@ -201,7 +204,12 @@ export async function processUpload(deps: ProcessUploadDeps, key: string): Promi
   if (asset.userId !== userId) return { status: 'skipped', reason: 'owner_mismatch' };
   if (asset.status !== 'pending') return { status: 'skipped', reason: 'not_pending' };
 
-  const original = await deps.storage.getObject(key);
+  let turn: TurnRequest | null = null;
+  if (turnIds) {
+    turn = await readTurnRequest(deps.storage, userId, assetId);
+    if (!turn) return { status: 'skipped', reason: 'missing' };
+  }
+  const original = await deps.storage.getObject(turn ? mediaKeys.turnPhoto(userId, assetId) : key);
   if (!original) return { status: 'skipped', reason: 'missing' };
 
   const fail = async (reason: RejectReason): Promise<ProcessResult> => {
@@ -214,8 +222,6 @@ export async function processUpload(deps: ProcessUploadDeps, key: string): Promi
   if (!format) return fail('unsupported_type');
 
   const crop = asCrop(asset.crop);
-  // Rotate on the piece page: this original is a piece's photograph the old way up, to be turned.
-  const turn = await readTurnRequest(deps.storage, userId, assetId);
   let master: RenderedImage['master'];
   try {
     master = crop
@@ -253,7 +259,7 @@ export async function processUpload(deps: ProcessUploadDeps, key: string): Promi
     ),
   );
 
-  const turnedCutout = turn
+  const turnedCutout = turn?.cutout
     ? await storeTurnedCutout(deps.storage, userId, assetId, turn.degrees)
     : false;
   const plan = crop ? asCutPlan((asset.crop as { cut?: unknown }).cut) : null;
