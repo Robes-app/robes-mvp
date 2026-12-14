@@ -166,3 +166,34 @@ describe('oneOfEach', () => {
     ).toEqual(['a']);
   });
 });
+
+// Abby, 12 Dec 2026: a draft drew her dress with her skirt and a vest.
+describe('oneOfEach: a dress or a bottom', () => {
+  const dress = item({
+    pieceId: 'd',
+    name: 'Black camisole top with fish embroidery',
+    category: 'Dresses',
+  });
+  const skirt = item({ pieceId: 's', name: 'Beige wrap mini skirt', category: 'Bottoms' });
+  const vest = item({ pieceId: 'v', name: 'Cream knit button-up vest', category: 'Tops' });
+
+  it('keeps her dress over her skirt, whichever is listed first', () => {
+    expect(names([skirt, dress, vest])).toEqual([dress.name, vest.name]);
+    expect(names([dress, skirt, vest])).toEqual([dress.name, vest.name]);
+  });
+
+  it('keeps the bottom when the look is built around it', () => {
+    expect(names([dress, { ...skirt, anchor: true }, vest])).toEqual([skirt.name, vest.name]);
+  });
+
+  it('drops a proposed bottom beside her dress, and a proposed dress beside her bottom', () => {
+    const trousers = item({ name: 'Black wide-leg trousers', category: 'Bottoms' });
+    const slip = item({ name: 'Silk slip dress', category: 'Dresses' });
+    expect(names([trousers, dress])).toEqual([dress.name]);
+    expect(names([slip, skirt])).toEqual([skirt.name]);
+  });
+
+  it('still keeps a top over a dress, and a bottom with a top', () => {
+    expect(names([vest, skirt])).toEqual([vest.name, skirt.name]);
+  });
+});

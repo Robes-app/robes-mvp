@@ -281,9 +281,11 @@ export async function shopPieces(
 export function oneOfEachPiece<P extends ShopPiece>(
   pieces: readonly P[],
   closet: readonly { id: string; category?: string | null }[],
+  anchorPieceId: string | null = null,
 ): P[] {
   return oneOfEach(pieces, (p) => ({
     pieceId: p.pieceId,
+    anchor: Boolean(anchorPieceId && p.pieceId === anchorPieceId),
     name: p.name,
     category: (p.pieceId ? closet.find((c) => c.id === p.pieceId)?.category : null) ?? p.category,
     brand: p.brand,
@@ -798,7 +800,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
         const way = {
           ...raw,
           scene: sceneOf(raw),
-          pieces: oneOfEachPiece(real ?? written, styleCtx.closet),
+          pieces: oneOfEachPiece(real ?? written, styleCtx.closet, held?.id ?? null),
         };
         const spec = specFromWay(way, found.look.setIndex ?? 0, {
           anchorPieceId: held?.id ?? null,
@@ -978,7 +980,11 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
         : written.map((w) => w.pieces);
       const ways = written.map((w, i) => ({
         ...w,
-        pieces: oneOfEachPiece(real[i] ?? w.pieces, styleCtx.closet),
+        pieces: oneOfEachPiece(
+          real[i] ?? w.pieces,
+          styleCtx.closet,
+          anchor.type === 'piece' ? anchor.pieceId : null,
+        ),
       }));
       const label = fallback ? FALLBACK_PIECE : anchor.label;
       const setId = await deps.styling.createSet(ctx.userId, {
