@@ -1,8 +1,9 @@
 import { queryKeys, useApi, useApiAll, useApiMutation } from '@robes/api-client/react';
-import type { UpdatePieceInput } from '@robes/contracts';
+import type { Piece, UpdatePieceInput } from '@robes/contracts';
 import { wardrobe as copy, lookbook, ui } from '@robes/copy';
 import { dayMonth, longDate } from '@robes/core/calendar';
-import { Icon } from '@robes/icons/native';
+import { TURN_SPIN_MS, type TurnState, turnDegrees, turnScale } from '@robes/core/wardrobe';
+import { Icon, type IconName } from '@robes/icons/native';
 import { shadowNative } from '@robes/tokens';
 import {
   Button,
@@ -15,19 +16,20 @@ import {
   Tabs,
   Text,
   useColor,
+  useReducedMotion,
   useToast,
 } from '@robes/ui-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Modal, Pressable, ScrollView, View } from 'react-native';
 import { DetentSheet } from '@/components/DetentSheet';
 import { CaptureCamera } from '@/features/capture/CaptureCamera';
 import { useAiConsentGate } from '@/features/consent/AiConsent';
 import { SavedTile } from '@/features/looks/LookTiles';
 import { SuggestedRail } from '@/features/looks/SuggestedRail';
 import { errorMessage } from '@/lib/errors';
-import { cutoutUri, renditionUri } from '@/lib/images';
+import { cutoutUri, pieceDetailUri } from '@/lib/images';
 import { DeletePieceDialog } from './DeletePieceDialog';
 import { lengthRenameToast } from './length-rename';
 import { NoPhoto } from './PieceCard';
@@ -63,6 +65,8 @@ export function PieceDetail({ id }: { id: string }) {
   const [open, setOpen] = useState<'wears' | 'looks' | null>(null);
   const [confirm, setConfirm] = useState(false);
   const photo = usePiecePhoto(id);
+  // The shown picture's own size, for rotate's fit while it lies a quarter over.
+  const [shownSize, setShownSize] = useState<{ width: number; height: number } | null>(null);
   const {
     data: piece,
     isPending,
@@ -126,7 +130,7 @@ export function PieceDetail({ id }: { id: string }) {
 
   // The piece cut out of her photograph, where one was made; else the photograph (PieceCard Photo).
   const cutout = cutoutUri(piece.image);
-  const uri = cutout ?? renditionUri(piece.image, 400);
+  const uri = pieceDetailUri(piece.image);
   // The photo she just picked stands in until its renditions land.
   const shown = uri ?? photo.preview;
   const reading = piece.status === 'reading';
@@ -154,22 +158,30 @@ export function PieceDetail({ id }: { id: string }) {
       />
       <ScrollView contentContainerClassName="gap-5 pb-10">
         {/* The whole cut-out, edge to edge on white in a 4:5 frame: never cropped at the hem. The
-            frame stands without a photo too, so Change photo has a place to sit. */}
+            frame stands without a photo too, so Replace photo has a place to sit. */}
         <View className="relative bg-surface-raised">
           {shown ? (
-            <Image
-              source={shown}
-              alt={copy.photoAlt(piece.label)}
-              blurhash={uri && !cutout ? piece.image?.blurhash : null}
-              contentFit="contain"
-            />
+            <Turned turn={photo.turn} size={shownSize}>
+              <Image
+                source={shown}
+                alt={copy.photoAlt(piece.label)}
+                blurhash={uri && !cutout ? piece.image?.blurhash : null}
+                contentFit="contain"
+                // The turned photograph is loaded before it stands in: it swaps without a fade.
+                transition={photo.turning ? 0 : 200}
+                onLoadSize={setShownSize}
+              />
+            </Turned>
           ) : (
             <NoPhoto size={56} />
           )}
-          <ChangePhoto
+          <PhotoDiscs
             hasPhoto={piece.image !== null}
+            canRotate={canRotate(piece.image)}
             busy={photo.busy}
-            onPress={() => consent.gate(() => setCamera(true))}
+            turning={photo.turning}
+            onRotate={photo.rotate}
+            onReplace={() => consent.gate(() => setCamera(true))}
           />
         </View>
         <View className="gap-5 px-5">
@@ -295,20 +307,134 @@ export function PieceDetail({ id }: { id: string }) {
   );
 }
 
-// The disc at the photograph's bottom-right, the twin's redraw disc (Model.tsx, R15): ↻, or the
-// camera when there is no photo yet; it opens the piece camera. Web twin: ChangePhoto in
+// Her own photograph can turn: one ready with renditions. A Shop picture has none, and nothing
+// of hers to turn. Web twin: canRotate in app/src/app/(app)/piece/[id]/piece-detail.tsx.
+function canRotate(image: Piece['image']): boolean {
+  return image?.status === 'ready' && image.renditions.length > 0;
+}
+
+// The discs at the photograph's bottom-right (design "Manual rotate", Dec 2026): Rotate, which
+// turns a sideways photo a quarter clockwise, then Replace photo — or the camera when there is no
+// photo yet, which opens the piece camera. Web twin: PhotoDiscs in
 // app/src/app/(app)/piece/[id]/piece-detail.tsx.
-function ChangePhoto({
+function PhotoDiscs({
   hasPhoto,
+  canRotate,
   busy,
-  onPress,
+  turning,
+  onRotate,
+  onReplace,
 }: {
   hasPhoto: boolean;
+  canRotate: boolean;
+  busy: boolean;
+  turning: boolean;
+  onRotate: () => void;
+  onReplace: () => void;
+}) {
+  return (
+    <View className="absolute flex-row gap-3" style={{ right: 14, bottom: 14 }}>
+      {/* Rotate answers every tap, even while a turn is on its way (turnNext). */}
+      {canRotate ? (
+        <PhotoDisc
+          label={copy.piece.rotatePhoto}
+          icon="rotate"
+          busy={busy}
+          onPress={onRotate}
+          testID="piece-rotate"
+        />
+      ) : null}
+      <PhotoDisc
+        label={hasPhoto ? copy.piece.changePhoto : copy.piece.addPhoto}
+        icon={hasPhoto ? 'replacePhoto' : 'camera'}
+        busy={busy || turning}
+        onPress={onReplace}
+        testID="piece-photo"
+      />
+    </View>
+  );
+}
+
+// The photograph as rotate has it: spun at her tap, sized to stand whole in its frame while it
+// lies a quarter over (`turnScale`, the size the turned photograph will have), and back at rest
+// without a move once the turned photograph stands in. Still under reduced motion. Web twin:
+// Turned in app/src/app/(app)/piece/[id]/piece-detail.tsx.
+function Turned({
+  turn,
+  size,
+  children,
+}: {
+  turn: TurnState;
+  size: { width: number; height: number } | null;
+  children: ReactNode;
+}) {
+  const reduced = useReducedMotion();
+  const [frame, setFrame] = useState({ width: 0, height: 0 });
+  const degrees = turnDegrees(turn);
+  const scale = turnScale(degrees, frame, size);
+  const angle = useRef(new Animated.Value(degrees)).current;
+  const sized = useRef(new Animated.Value(scale)).current;
+  useEffect(() => {
+    if (!turn.animate || reduced) {
+      angle.setValue(degrees);
+      sized.setValue(scale);
+      return;
+    }
+    const spin = Animated.parallel([
+      Animated.timing(angle, {
+        toValue: degrees,
+        duration: TURN_SPIN_MS,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(sized, {
+        toValue: scale,
+        duration: TURN_SPIN_MS,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]);
+    spin.start();
+    return () => spin.stop();
+  }, [degrees, scale, turn.animate, reduced, angle, sized]);
+  return (
+    <Animated.View
+      testID="piece-turn"
+      onLayout={(e) =>
+        setFrame({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })
+      }
+      style={{
+        transform: [
+          {
+            rotate: angle.interpolate({
+              inputRange: [0, 360],
+              outputRange: ['0deg', '360deg'],
+              extrapolate: 'extend',
+            }),
+          },
+          { scale: sized },
+        ],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+function PhotoDisc({
+  label,
+  icon,
+  busy,
+  onPress,
+  testID,
+}: {
+  label: string;
+  icon: IconName;
   busy: boolean;
   onPress: () => void;
+  testID: string;
 }) {
   const ink = useColor('ink');
-  const label = hasPhoto ? copy.piece.changePhoto : copy.piece.addPhoto;
   return (
     <Pressable
       accessibilityRole="button"
@@ -316,12 +442,12 @@ function ChangePhoto({
       accessibilityState={{ disabled: busy, busy }}
       disabled={busy}
       onPress={onPress}
-      className={`absolute items-center justify-center rounded-pill ${busy ? 'opacity-50' : ''}`}
-      style={[{ right: 14, bottom: 14, width: MIN_TOUCH, height: MIN_TOUCH }, shadowNative.float]}
-      testID="piece-photo"
+      className={`items-center justify-center rounded-pill ${busy ? 'opacity-50' : ''}`}
+      style={[{ width: MIN_TOUCH, height: MIN_TOUCH }, shadowNative.float]}
+      testID={testID}
     >
       <Glass tone="veil" className="absolute inset-0 rounded-pill" />
-      <Icon name={hasPhoto ? 'refresh' : 'camera'} size={18} color={ink} />
+      <Icon name={icon} size={18} color={ink} />
     </Pressable>
   );
 }

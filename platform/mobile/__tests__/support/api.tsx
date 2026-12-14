@@ -58,7 +58,8 @@ export function mockFetch(routes: Routes): Call[] {
     });
     if (!(key in routes)) return respond(500, { error: { code: 'internal', message: key } });
     const reply = routes[key];
-    const body = typeof reply === 'function' ? reply(init, url) : reply;
+    // A reply may be a promise, so a test can hold a call until it lets it answer.
+    const body = await (typeof reply === 'function' ? reply(init, url) : reply);
     if (body instanceof ErrorReply) return respond(body.status, body.body);
     return respond(200, body);
   }) as unknown as typeof fetch;

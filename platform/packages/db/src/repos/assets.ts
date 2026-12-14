@@ -204,6 +204,44 @@ export function assetsRepo(db: Db) {
       });
     },
 
+    // A photo she turned (rotate on the piece page): a new asset, ready as it is made, whose files
+    // rotateAsset has already written under `id`. The photo it was turned from is left as it is.
+    async createRotated(
+      userId: UserId,
+      asset: {
+        id: string;
+        kind: AssetKind;
+        bucketKey: string;
+        width: number;
+        height: number;
+        blurhash: string;
+        bytes: number;
+        renditions: Record<string, unknown>;
+        hasCutout: boolean;
+      },
+    ) {
+      return db
+        .insertInto('assets')
+        .values({
+          id: asset.id,
+          userId,
+          kind: asset.kind,
+          status: 'ready',
+          contentType: 'image/jpeg',
+          bytes: asset.bytes,
+          bucketKey: asset.bucketKey,
+          width: asset.width,
+          height: asset.height,
+          blurhash: asset.blurhash,
+          renditions: JSON.stringify(asset.renditions),
+          hasCutout: asset.hasCutout,
+          sensitive: SENSITIVE.has(asset.kind),
+          provider: 's3',
+        })
+        .returning(['id'])
+        .executeTakeFirstOrThrow();
+    },
+
     getForUser(userId: UserId, assetId: string) {
       return db
         .selectFrom('assets')

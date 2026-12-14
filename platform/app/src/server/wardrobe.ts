@@ -1,12 +1,14 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import { ApiError } from '@robes/api';
 import { type BatchPiecesOutput, Piece, type PieceImage, shopPictureImage } from '@robes/contracts';
 import { wardrobe as copy } from '@robes/copy';
 import { shopPicture } from '@robes/core/shop';
 import { detailOf } from '@robes/core/taxonomy';
 import { lengthOf } from '@robes/core/wardrobe';
-import type { UserId } from '@robes/db';
+import type { AssetKind, UserId } from '@robes/db';
 import { mediaKeys } from '@robes/media';
+import { type QuarterTurn, rotateAsset } from '@robes/media/process';
 import { toImage } from './asset-urls';
 import { repos } from './db';
 import { createAndEnqueueJob } from './jobs';
@@ -103,6 +105,31 @@ export async function loadPiece(userId: UserId, id: string): Promise<Piece> {
   const [piece] = await toPieces(userId, [row]);
   if (!piece) throw new ApiError('not_found');
   return piece;
+}
+
+// Rotate (a tester, Dec 2026: a jumper photographed sideways stayed sideways): her photograph,
+// its renditions and its cutout turned on the server into a new asset, which becomes the piece's
+// picture. Nothing is read again and nothing is spent. A piece with no photograph of her own (a
+// Shop picture) has nothing to turn.
+export async function rotatePiece(
+  userId: UserId,
+  id: string,
+  degrees: QuarterTurn,
+): Promise<Piece> {
+  const row = await repos.wardrobe.get(userId, id);
+  if (!row?.imageAssetId) throw new ApiError('not_found');
+  const asset = await repos.assets.getForUser(userId, row.imageAssetId);
+  if (asset?.status !== 'ready') throw new ApiError('not_found');
+  const turnedId = randomUUID();
+  const turned = await rotateAsset({ storage: mediaStorage }, userId, asset, turnedId, degrees);
+  if (!turned) throw new ApiError('not_found');
+  await repos.assets.createRotated(userId, {
+    id: turnedId,
+    kind: asset.kind as AssetKind,
+    ...turned,
+  });
+  if (!(await repos.wardrobe.setPhoto(userId, id, turnedId))) throw new ApiError('not_found');
+  return loadPiece(userId, id);
 }
 
 // Photos → reading pieces + one analyse job each. Re-sending the same photos returns the

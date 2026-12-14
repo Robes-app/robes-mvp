@@ -1,6 +1,7 @@
 import { queryKeys } from '@robes/api-client/react';
 import { consent, filters, lookbook, tags as tagsCopy, ui, wardrobe, you } from '@robes/copy';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { useState } from 'react';
 import { AddPiecesSheet } from '../src/features/wardrobe/add/AddPiecesSheet';
 import { PieceDetail } from '../src/features/wardrobe/PieceDetail';
@@ -119,6 +120,66 @@ test('a piece Robes couldn’t read offers Try again, which reads it anew', asyn
     expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/read'))).toBe(true),
   );
   expect(await screen.findByText(wardrobe.reading)).toBeTruthy();
+});
+
+test('Rotate spins her photograph at the tap; taps made meanwhile go together once it lands', async () => {
+  const prefetch = jest.spyOn(ExpoImage, 'prefetch').mockResolvedValue(true);
+  let land: (value: unknown) => void = () => {};
+  const turned = piece({ updatedAt: '2026-12-14T10:00:00.000Z' });
+  const calls = mockFetch({
+    [`GET /wardrobe/items/${PIECE_ID}`]: piece(),
+    [`GET /wardrobe/items/${PIECE_ID}/wears`]: { items: [], undated: 0 },
+    // The first turn waits until the test lets it land; the next answers at once.
+    [`POST /wardrobe/items/${PIECE_ID}/rotate`]: () =>
+      calls.filter((c) => c.path.endsWith('/rotate')).length === 1
+        ? new Promise((resolve) => {
+            land = () => resolve(turned);
+          })
+        : turned,
+    'GET /wardrobe/items': { items: [], nextCursor: null },
+  });
+  await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  const rotate = await screen.findByRole('button', { name: wardrobe.piece.rotatePhoto });
+  await fireEvent.press(rotate);
+  await fireEvent.press(rotate);
+  await fireEvent.press(rotate);
+  // Replace waits while a turn is on its way; Rotate keeps answering.
+  expect(
+    screen.getByRole('button', { name: wardrobe.piece.changePhoto }).props.accessibilityState,
+  ).toMatchObject({ disabled: true });
+  const rotations = () => calls.filter((c) => c.path.endsWith('/rotate')).map((c) => c.body);
+  await waitFor(() => expect(rotations()).toEqual([{ degrees: 90 }]));
+  await act(async () => land(null));
+  // Once the first quarter lands, the two taps made meanwhile go as one half turn.
+  await waitFor(() => expect(rotations()).toEqual([{ degrees: 90 }, { degrees: 180 }]));
+  expect(prefetch).toHaveBeenCalled();
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: wardrobe.piece.changePhoto }).props.accessibilityState,
+    ).toMatchObject({ disabled: false }),
+  );
+  prefetch.mockRestore();
+});
+
+test('a piece with only a Shop picture has nothing of hers to rotate', async () => {
+  mockFetch({
+    [`GET /wardrobe/items/${PIECE_ID}`]: piece({
+      image: {
+        assetId: '00000000-0000-0000-0000-000000000000',
+        status: 'ready',
+        width: null,
+        height: null,
+        blurhash: null,
+        renditions: [],
+        cutout: 'https://cdn.test/coat.png',
+      },
+    }),
+    [`GET /wardrobe/items/${PIECE_ID}/wears`]: { items: [], undated: 0 },
+    'GET /wardrobe/items': { items: [], nextCursor: null },
+  });
+  await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  expect(await screen.findByRole('button', { name: wardrobe.piece.changePhoto })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: wardrobe.piece.rotatePhoto })).toBeNull();
 });
 
 test('each fact is its own drawer: a brand saves and the PIECE row shows it at once', async () => {

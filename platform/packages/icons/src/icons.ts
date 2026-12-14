@@ -120,6 +120,18 @@ export const ICONS = {
     'M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
     'M7.5 17.5a5 5 0 0 1 9 0',
   ],
+  // The piece page's two discs on her photograph (design "Manual rotate", Dec 2026): a square
+  // with an arrow turning over its corner, and a framed picture to replace it.
+  rotate: [
+    'M5.5 9h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1 -1.5 1.5h-8a1.5 1.5 0 0 1 -1.5 -1.5v-8a1.5 1.5 0 0 1 1.5 -1.5z',
+    'M10 4.5h3.5a6 6 0 0 1 6 6V12',
+    'M17 9.8l2.5 2.4 2.5-2.4',
+  ],
+  replacePhoto: [
+    'M5.5 5h13a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-13a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z',
+    'M7.4 10a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0',
+    'M20.5 15.5l-4.8-4.8L6.5 19',
+  ],
   // Two arrows round: redraw (the twin's retake).
   refresh: [
     'M20 11a8 8 0 0 0-14.3-4.9L4 8',
