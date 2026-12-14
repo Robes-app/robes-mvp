@@ -27,7 +27,9 @@ export interface TurnState {
 
 export const TURN_IDLE: TurnState = { sent: 0, queued: 0, animate: false };
 
-export type TurnEvent = 'tap' | 'landed' | 'failed';
+// `dropped`: she replaced the photograph mid-turn, so the turn is let go of with no word and no
+// spin back: her new photograph stands as it is.
+export type TurnEvent = 'tap' | 'landed' | 'failed' | 'dropped';
 
 const asTurn = (quarters: number): QuarterTurn | null =>
   quarters % 4 === 0 ? null : (((quarters % 4) * 90) as QuarterTurn);
@@ -42,6 +44,7 @@ export function turnNext(
     return { state: { ...state, queued: state.queued + 1, animate: true }, send: null };
   }
   if (event === 'failed') return { state: { sent: 0, queued: 0, animate: true }, send: null };
+  if (event === 'dropped') return { state: TURN_IDLE, send: null };
   // Landed: the photograph now holds the turn that was sent. What she tapped since goes next,
   // a full turn of taps being no turn at all.
   const send = asTurn(state.queued);
@@ -80,23 +83,27 @@ interface Shown {
   image: { assetId: string; status: string; renditions: readonly unknown[] } | null;
 }
 
-// Reads the piece until it shows the turned photograph (`assetId`), ready to be drawn; the
-// piece then, or null when it never does in time (the turn failed, or the piece moved on).
+// Reads the piece until it shows the turned photograph (`assetId`), ready to be drawn: the piece
+// then; 'moved' once it shows neither that nor the photo turned (`from`: she replaced it, and the
+// turn is let go of); or null when it never lands in time (the turn failed).
 export async function turnLanded<P extends Shown>(
   read: () => Promise<P>,
   assetId: string,
+  from: string | null,
   opts: { every?: number; within?: number; sleep?: (ms: number) => Promise<void> } = {},
-): Promise<P | null> {
+): Promise<P | 'moved' | null> {
   const every = opts.every ?? TURN_POLL_MS;
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const tries = Math.ceil((opts.within ?? TURN_WAIT_MS) / every);
   for (let i = 0; i < tries; i++) {
     await sleep(every);
     const piece = await read().catch(() => null);
-    const image = piece?.image;
+    if (!piece) continue;
+    const image = piece.image;
     if (image?.assetId === assetId && image.status === 'ready' && image.renditions.length > 0) {
       return piece;
     }
+    if (from && image?.assetId !== assetId && image?.assetId !== from) return 'moved';
   }
   return null;
 }

@@ -179,7 +179,6 @@ export function PieceDetail({ id }: { id: string }) {
             hasPhoto={piece.image !== null}
             canRotate={canRotate(piece.image)}
             busy={photo.busy}
-            turning={photo.turning}
             onRotate={photo.rotate}
             onReplace={() => consent.gate(() => setCamera(true))}
           />
@@ -321,14 +320,12 @@ function PhotoDiscs({
   hasPhoto,
   canRotate,
   busy,
-  turning,
   onRotate,
   onReplace,
 }: {
   hasPhoto: boolean;
   canRotate: boolean;
   busy: boolean;
-  turning: boolean;
   onRotate: () => void;
   onReplace: () => void;
 }) {
@@ -347,7 +344,7 @@ function PhotoDiscs({
       <PhotoDisc
         label={hasPhoto ? copy.piece.changePhoto : copy.piece.addPhoto}
         icon={hasPhoto ? 'replacePhoto' : 'camera'}
-        busy={busy || turning}
+        busy={busy}
         onPress={onReplace}
         testID="piece-photo"
       />

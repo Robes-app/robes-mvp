@@ -106,7 +106,7 @@ describe('turnLanded', () => {
   it('reads until the piece shows the turned photograph, rendered', async () => {
     const reads = [shown('old'), shown('new', 'pending', []), shown('new')];
     const read = vi.fn(async () => reads.shift() ?? shown('new'));
-    expect(await turnLanded(read, 'new', { sleep })).toEqual(shown('new'));
+    expect(await turnLanded(read, 'new', 'old', { sleep })).toEqual(shown('new'));
     expect(read).toHaveBeenCalledTimes(3);
   });
 
@@ -114,8 +114,25 @@ describe('turnLanded', () => {
     const read = vi.fn(async () => {
       throw new Error('offline');
     });
-    expect(await turnLanded(read, 'new', { sleep, every: 100, within: 500 })).toBeNull();
+    expect(await turnLanded(read, 'new', 'old', { sleep, every: 100, within: 500 })).toBeNull();
     expect(read).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe('turnLanded, once she has replaced the photo', () => {
+  it('lets the turn go', async () => {
+    const read = async () => ({
+      image: { assetId: 'replaced', status: 'pending', renditions: [] },
+    });
+    expect(await turnLanded(read, 'new', 'old', { sleep: async () => {} })).toBe('moved');
+  });
+});
+
+describe('dropped', () => {
+  it('lets every turn go with no spin back', () => {
+    const { state, send } = turnNext({ sent: 1, queued: 2, animate: true }, 'dropped');
+    expect(state).toEqual(TURN_IDLE);
+    expect(send).toBeNull();
   });
 });
 

@@ -156,10 +156,11 @@ test('Rotate spins her photograph at the tap; taps made meanwhile go together on
   await fireEvent.press(rotate);
   await fireEvent.press(rotate);
   await fireEvent.press(rotate);
-  // Replace waits while a turn is on its way; Rotate keeps answering.
+  // Replace stays to hand while a turn is on its way (a tester, 14 Dec), and Rotate keeps
+  // answering.
   expect(
     screen.getByRole('button', { name: wardrobe.piece.changePhoto }).props.accessibilityState,
-  ).toMatchObject({ disabled: true });
+  ).toMatchObject({ disabled: false });
   const rotations = () => calls.filter((c) => c.path.endsWith('/rotate')).map((c) => c.body);
   await waitFor(() => expect(rotations()).toEqual([{ degrees: 90 }]));
   await act(async () => land());
@@ -167,14 +168,8 @@ test('Rotate spins her photograph at the tap; taps made meanwhile go together on
   await waitFor(() => expect(rotations()).toEqual([{ degrees: 90 }, { degrees: 180 }]), {
     timeout: 5000,
   });
-  await waitFor(
-    () =>
-      expect(
-        screen.getByRole('button', { name: wardrobe.piece.changePhoto }).props.accessibilityState,
-      ).toMatchObject({ disabled: false }),
-    { timeout: 5000 },
-  );
-  expect(prefetch).toHaveBeenCalledTimes(2);
+  // Both turns land: each turned photograph is loaded before it stands in.
+  await waitFor(() => expect(prefetch).toHaveBeenCalledTimes(2), { timeout: 5000 });
   prefetch.mockRestore();
 }, 15_000);
 
