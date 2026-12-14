@@ -1,11 +1,11 @@
+import type { QuarterTurn } from '@robes/core/wardrobe';
 import sharp from 'sharp';
 import { mediaKeys, type RenditionFormat } from './keys';
 import { catalogMasterKey, type RenditionManifest } from './manifest';
 import { renderFromMaster } from './render';
 import type { MediaStorage } from './storage';
 
-// The turns rotate offers: clockwise, in degrees.
-export type QuarterTurn = 90 | 180 | 270;
+export type { QuarterTurn };
 
 const CONTENT_TYPES: Record<RenditionFormat, string> = { avif: 'image/avif', webp: 'image/webp' };
 const CACHE_CONTROL = 'private, max-age=31536000, immutable';
