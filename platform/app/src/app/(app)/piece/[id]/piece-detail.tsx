@@ -4,7 +4,7 @@ import { queryKeys, useApi, useApiAll, useApiMutation } from '@robes/api-client/
 import type { Piece, UpdatePieceInput } from '@robes/contracts';
 import { lookbook, wardrobe } from '@robes/copy';
 import { dayMonth, longDate } from '@robes/core/calendar';
-import { TURN_SPIN_MS, type TurnState, turnDegrees, turnScale } from '@robes/core/wardrobe';
+import { TURN_SPIN_MS, turnScale } from '@robes/core/wardrobe';
 import { Icon, type IconName } from '@robes/icons/web';
 import { Button, ErrorText, Sheet, Skeleton, Tabs, Text, useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
@@ -137,7 +137,7 @@ export function PieceDetail({ id }: { id: string }) {
         <div className="flex min-w-0 flex-col gap-6">
           {/* The whole cut-out, edge to edge on a phone (canvas 3b), contained on white. */}
           <div className="relative -mx-5 overflow-hidden bg-surface-raised md:mx-0 md:rounded-soft md:border md:border-hairline">
-            <Turned turn={photo.turn} image={piece.image}>
+            <Turned turn={photo.turnFor(piece.image?.assetId)} image={piece.image}>
               <PieceImage piece={piece} contain sizes={PHOTO_SIZES} priority />
             </Turned>
             <PhotoDiscs
@@ -324,12 +324,12 @@ function Turned({
   image,
   children,
 }: {
-  turn: TurnState;
+  turn: { degrees: number; animate: boolean };
   image: Piece['image'];
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const degrees = turnDegrees(turn);
+  const { degrees } = turn;
   const [scale, setScale] = useState(1);
   // Measured before paint, so the spin starts at its final size.
   useLayoutEffect(() => {

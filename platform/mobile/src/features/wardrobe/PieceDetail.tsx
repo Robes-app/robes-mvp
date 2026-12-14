@@ -2,7 +2,7 @@ import { queryKeys, useApi, useApiAll, useApiMutation } from '@robes/api-client/
 import type { Piece, UpdatePieceInput } from '@robes/contracts';
 import { wardrobe as copy, lookbook, ui } from '@robes/copy';
 import { dayMonth, longDate } from '@robes/core/calendar';
-import { TURN_SPIN_MS, type TurnState, turnDegrees, turnScale } from '@robes/core/wardrobe';
+import { TURN_SPIN_MS, turnScale } from '@robes/core/wardrobe';
 import { Icon, type IconName } from '@robes/icons/native';
 import { shadowNative } from '@robes/tokens';
 import {
@@ -161,7 +161,7 @@ export function PieceDetail({ id }: { id: string }) {
             frame stands without a photo too, so Replace photo has a place to sit. */}
         <View className="relative bg-surface-raised">
           {shown ? (
-            <Turned turn={photo.turn} size={shownSize}>
+            <Turned turn={photo.turnFor(piece.image?.assetId)} size={shownSize}>
               <Image
                 source={shown}
                 alt={copy.photoAlt(piece.label)}
@@ -364,13 +364,13 @@ function Turned({
   size,
   children,
 }: {
-  turn: TurnState;
+  turn: { degrees: number; animate: boolean };
   size: { width: number; height: number } | null;
   children: ReactNode;
 }) {
   const reduced = useReducedMotion();
   const [frame, setFrame] = useState({ width: 0, height: 0 });
-  const degrees = turnDegrees(turn);
+  const { degrees } = turn;
   const scale = turnScale(degrees, frame, size);
   const angle = useRef(new Animated.Value(degrees)).current;
   const sized = useRef(new Animated.Value(scale)).current;

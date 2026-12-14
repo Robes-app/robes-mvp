@@ -70,3 +70,48 @@ export function turnScale(
   const shownHeight = image.height * fit;
   return Math.min(frame.width / shownHeight, frame.height / shownWidth);
 }
+
+// How often, and for how long, a turn on its way is looked for: RenditionFn turns and renders
+// it in a few seconds, slower from cold.
+export const TURN_POLL_MS = 800;
+export const TURN_WAIT_MS = 45_000;
+
+interface Shown {
+  image: { assetId: string; status: string; renditions: readonly unknown[] } | null;
+}
+
+// Reads the piece until it shows the turned photograph (`assetId`), ready to be drawn; the
+// piece then, or null when it never does in time (the turn failed, or the piece moved on).
+export async function turnLanded<P extends Shown>(
+  read: () => Promise<P>,
+  assetId: string,
+  opts: { every?: number; within?: number; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<P | null> {
+  const every = opts.every ?? TURN_POLL_MS;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const tries = Math.ceil((opts.within ?? TURN_WAIT_MS) / every);
+  for (let i = 0; i < tries; i++) {
+    await sleep(every);
+    const piece = await read().catch(() => null);
+    const image = piece?.image;
+    if (image?.assetId === assetId && image.status === 'ready' && image.renditions.length > 0) {
+      return piece;
+    }
+  }
+  return null;
+}
+
+// The turn to draw over the photograph shown. Should the piece reach the page with the turned
+// photograph before the turn has landed (a refetch got there first), the quarters already in it
+// are not drawn twice.
+export function turnShown(
+  state: TurnState,
+  shownAssetId: string | null | undefined,
+  awaiting: string | null,
+): { degrees: number; animate: boolean } {
+  const degrees = turnDegrees(state);
+  if (awaiting && shownAssetId === awaiting) {
+    return { degrees: degrees - state.sent * 90, animate: false };
+  }
+  return { degrees, animate: state.animate };
+}

@@ -6,8 +6,10 @@ import {
   type TurnEvent,
   type TurnState,
   turnDegrees,
+  turnLanded,
   turnNext,
   turnScale,
+  turnShown,
 } from './turn';
 
 function run(events: TurnEvent[]) {
@@ -92,5 +94,39 @@ describe('spinDone', () => {
     expect(done).toBe(true);
     vi.useRealTimers();
     await expect(spinDone(0, 10_000)).resolves.toBeUndefined();
+  });
+});
+
+describe('turnLanded', () => {
+  const sleep = async () => {};
+  const shown = (assetId: string, status = 'ready', renditions: unknown[] = [{}]) => ({
+    image: { assetId, status, renditions },
+  });
+
+  it('reads until the piece shows the turned photograph, rendered', async () => {
+    const reads = [shown('old'), shown('new', 'pending', []), shown('new')];
+    const read = vi.fn(async () => reads.shift() ?? shown('new'));
+    expect(await turnLanded(read, 'new', { sleep })).toEqual(shown('new'));
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up in time, and through failed reads', async () => {
+    const read = vi.fn(async () => {
+      throw new Error('offline');
+    });
+    expect(await turnLanded(read, 'new', { sleep, every: 100, within: 500 })).toBeNull();
+    expect(read).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe('turnShown', () => {
+  const spun = { sent: 1, queued: 1, animate: true };
+
+  it('draws every quarter tapped over the photograph she turned', () => {
+    expect(turnShown(spun, 'old', 'new')).toEqual({ degrees: 180, animate: true });
+  });
+
+  it('draws only the waiting quarters once the turned photograph is shown', () => {
+    expect(turnShown(spun, 'new', 'new')).toEqual({ degrees: 90, animate: false });
   });
 });

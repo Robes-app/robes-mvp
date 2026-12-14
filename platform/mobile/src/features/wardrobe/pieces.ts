@@ -12,7 +12,9 @@ import {
   TURN_IDLE,
   type TurnEvent,
   type TurnState,
+  turnLanded,
   turnNext,
+  turnShown,
 } from '@robes/core/wardrobe';
 import { useToast } from '@robes/ui-native';
 import { type InfiniteData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -129,8 +131,9 @@ export function useStarPiece() {
 
 // Replace photo (legacy __rbPiecePhotoPick): the same upload door as the look's photograph, then
 // `wardrobe.photo` puts it on the piece. What she picked shows until the renditions land. Rotate
-// spins her photograph at the tap and turns it on the server behind (`turnNext`); the turned
-// photograph is loaded before it stands in for the spun one, so it never shows sideways again on
+// spins her photograph at the tap and turns it on the server behind (`turnNext`): RenditionFn
+// renders the turned photograph and the piece takes it (`turnLanded`), which is loaded before it
+// stands in for the spun one, so it never shows sideways again on
 // the way. Web twin: app/src/components/wardrobe/use-piece-photo.ts.
 export function usePiecePhoto(id: string) {
   const api = useApiClient();
@@ -152,8 +155,18 @@ export function usePiecePhoto(id: string) {
       toast.show({ message: errors.internal });
     },
   });
+  // The turned photograph on its way: RenditionFn turns it, and the piece takes it when ready.
+  const [awaiting, setAwaiting] = useState<string | null>(null);
+  const failTurn = () => {
+    setAwaiting(null);
+    step('failed');
+    toast.show({ message: errors.internal });
+  };
   const turnMutation = useApiMutation('wardrobe.rotate', {
-    onSuccess: async (piece) => {
+    onSuccess: async ({ assetId }) => {
+      setAwaiting(assetId);
+      const piece = await turnLanded(() => api.call('wardrobe.get', { params: { id } }), assetId);
+      if (!piece) return failTurn();
       const uri = pieceDetailUri(piece.image);
       await Promise.all([
         // A picture that will not load here loads as it would have.
@@ -161,12 +174,10 @@ export function usePiecePhoto(id: string) {
         spinDone(spunAt.current),
       ]);
       show(piece);
+      setAwaiting(null);
       step('landed');
     },
-    onError: () => {
-      step('failed');
-      toast.show({ message: errors.internal });
-    },
+    onError: failTurn,
   });
   function step(event: TurnEvent) {
     const next = turnNext(turnRef.current, event);
@@ -195,7 +206,8 @@ export function usePiecePhoto(id: string) {
       spunAt.current = Date.now();
       step('tap');
     },
-    turn,
+    // The turn to draw over the photograph the page shows (`turnShown`).
+    turnFor: (shownAssetId: string | null | undefined) => turnShown(turn, shownAssetId, awaiting),
     // A new photograph on its way can't be turned, and one turning can't be replaced.
     busy: uploading || attach.isPending,
     turning: turn.sent > 0,

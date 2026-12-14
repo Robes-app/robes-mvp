@@ -31,6 +31,16 @@ export const mediaKeys = {
   // job once it knows the piece is not worn. The renderer answers it; it expires with uploads/.
   cutRequest: (userId: string, assetId: string): string =>
     `uploads/${segment(userId, 'userId')}/${segment(assetId, 'assetId')}/cut`,
+  // A photo turned on the piece page (rotate): the request beside the turned asset's original
+  // (`TurnRequest`, JSON), and the cutout pair it was cut with, both still the old way up. The
+  // API writes them before the original, whose arrival has RenditionFn turn the lot. They expire
+  // with uploads/.
+  turn: (userId: string, assetId: string): string =>
+    `uploads/${segment(userId, 'userId')}/${segment(assetId, 'assetId')}/turn`,
+  turnCutout: (userId: string, assetId: string): string =>
+    `uploads/${segment(userId, 'userId')}/${segment(assetId, 'assetId')}/turn-cutout`,
+  turnCutoutReference: (userId: string, assetId: string): string =>
+    `uploads/${segment(userId, 'userId')}/${segment(assetId, 'assetId')}/turn-cutout-ref`,
   // The piece alone, on a see-through ground, beside its rectangle (the master and renditions).
   cutout: (userId: string, assetId: string): string =>
     `media/${segment(userId, 'userId')}/${segment(assetId, 'assetId')}/cutout.webp`,
