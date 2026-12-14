@@ -1,9 +1,10 @@
+import { isGone } from '@robes/api-client';
 import { useApi } from '@robes/api-client/react';
 import { ui } from '@robes/copy';
 import { pictureLanding } from '@robes/core/looks';
 import { EmptyState, Skeleton } from '@robes/ui-native';
 import { useRouter } from 'expo-router';
-import { errorMessage } from '@/lib/errors';
+import { errorMessage, useShownFailure } from '@/lib/errors';
 import { DraftLook } from './DraftLook';
 import { JOB_REFRESH_MS } from './ideas';
 
@@ -22,12 +23,14 @@ export function LookScreen({
     { params: { id } },
     {
       // Until the picture has landed, renditions and all (pictureLanding).
-      refetchInterval: (q) => (pictureLanding(q.state.data) ? JOB_REFRESH_MS : false),
+      // Never for a look the server says is gone.
+      refetchInterval: (q) =>
+        !isGone(q.state.error) && pictureLanding(q.state.data) ? JOB_REFRESH_MS : false,
     },
   );
+  const failed = useShownFailure(query);
   if (query.isPending) return <Skeleton width="100%" aspectRatio={4 / 5} />;
-  // A refetch that fails keeps the look on screen; only a look never read shows the failure.
-  if (!query.data) {
+  if (failed || !query.data) {
     // Audit F5: an error is never a dead end.
     return (
       <EmptyState

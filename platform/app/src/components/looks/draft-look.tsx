@@ -1,5 +1,6 @@
 'use client';
 
+import { failureShown, isGone } from '@robes/api-client';
 import {
   queryKeys,
   useApi,
@@ -18,7 +19,7 @@ import {
   type Wish,
   wishRow,
 } from '@robes/contracts';
-import { lookbook, looks as looksCopy, wardrobe } from '@robes/copy';
+import { lookbook, looks as looksCopy, ui, wardrobe } from '@robes/copy';
 import { readsAsThey } from '@robes/core/avatar';
 import { isTerminalJobStatus } from '@robes/core/jobs';
 import {
@@ -57,7 +58,7 @@ import {
   Drawer,
   type DrawerDone,
   DrawerHeader,
-  ErrorText,
+  EmptyState,
   Image,
   Skeleton,
   Tabs,
@@ -329,8 +330,11 @@ export function DraftLook({
       enabled: lookId !== null,
       // Until the picture has landed, renditions and all (pictureLanding), and every found
       // row's crop with it (cropsLanding: they render after the read, tester trial 25 Nov).
+      // Never for a look the server says is gone.
       refetchInterval: (q) =>
-        pictureLanding(q.state.data) || cropsLanding(q.state.data) ? 3_000 : false,
+        !isGone(q.state.error) && (pictureLanding(q.state.data) || cropsLanding(q.state.data))
+          ? 3_000
+          : false,
     },
   );
   if (lookId === null) {
@@ -365,11 +369,20 @@ export function DraftLook({
       />
     );
   }
-  if (query.isError) {
+  // A refetch that fails keeps the look; a failure that takes the screen offers Retry
+  // (failureShown; native twin: DraftLook.tsx).
+  if (failureShown(query)) {
     return (
       <Shell presentation={presentation} title={copy.title} onClose={onClose} done={null}>
         <div className="px-5 pt-5">
-          <ErrorText>{errorCopy(query.error)}</ErrorText>
+          <EmptyState
+            title={errorCopy(query.error)}
+            action={
+              <Button variant="outline" onClick={() => void query.refetch()}>
+                {ui.retry}
+              </Button>
+            }
+          />
         </div>
       </Shell>
     );
