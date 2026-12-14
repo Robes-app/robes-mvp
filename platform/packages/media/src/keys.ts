@@ -31,12 +31,15 @@ export const mediaKeys = {
   // job once it knows the piece is not worn. The renderer answers it; it expires with uploads/.
   cutRequest: (userId: string, assetId: string): string =>
     `uploads/${segment(userId, 'userId')}/${segment(assetId, 'assetId')}/cut`,
-  // A photo turned on the piece page (rotate): the request beside the turned asset's original
-  // (`TurnRequest`, JSON), and the cutout pair it was cut with, both still the old way up. The
-  // API writes them before the original, whose arrival has RenditionFn turn the lot. They expire
-  // with uploads/.
+  // A photo turned on the piece page (rotate), beside the turned asset in uploads/: the photo the
+  // old way up, the cutout pair it was cut with when it had one, and the request (`TurnRequest`,
+  // JSON). The API writes the request last, and its arrival has RenditionFn turn the lot; nothing
+  // is ever looked for that the request does not name (RenditionFn may not list the bucket, so a
+  // missing key reads as AccessDenied, not as nothing). They expire with uploads/.
   turn: (userId: string, assetId: string): string =>
     `uploads/${segment(userId, 'userId')}/${segment(assetId, 'assetId')}/turn`,
+  turnPhoto: (userId: string, assetId: string): string =>
+    `uploads/${segment(userId, 'userId')}/${segment(assetId, 'assetId')}/turn-photo`,
   turnCutout: (userId: string, assetId: string): string =>
     `uploads/${segment(userId, 'userId')}/${segment(assetId, 'assetId')}/turn-cutout`,
   turnCutoutReference: (userId: string, assetId: string): string =>
@@ -72,6 +75,15 @@ export const mediaKeys = {
 const ORIGINAL = /^uploads\/([0-9a-f-]{36})\/([0-9a-f-]{36})\/original$/;
 
 const CUT = /^uploads\/([0-9a-f-]{36})\/([0-9a-f-]{36})\/cut$/;
+
+const TURN = /^uploads\/([0-9a-f-]{36})\/([0-9a-f-]{36})\/turn$/;
+
+// A turn request's key (mediaKeys.turn), from an S3 event.
+export function parseTurnKey(key: string): { userId: string; assetId: string } | null {
+  const m = TURN.exec(key);
+  if (!m?.[1] || !m[2] || !UUID.test(m[1]) || !UUID.test(m[2])) return null;
+  return { userId: m[1], assetId: m[2] };
+}
 
 // A cut request's key (mediaKeys.cutRequest), from an S3 event.
 export function parseCutKey(key: string): { userId: string; assetId: string } | null {

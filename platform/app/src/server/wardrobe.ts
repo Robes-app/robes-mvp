@@ -110,8 +110,8 @@ export async function loadPiece(userId: UserId, id: string): Promise<Piece> {
 // Rotate (a tester, Dec 2026: a jumper photographed sideways stayed sideways). The API may not
 // read or write media/ (ADR-021: uploads/ only), so it hands the turn to RenditionFn, as the
 // photo-read hands it a cut request: it reads the photograph and its cutout pair through her
-// signed delivery, puts them in uploads/ beside a new asset with the request (`TurnRequest`), and
-// the original last, whose arrival turns and renders the lot. Once ready the piece takes it
+// signed delivery, puts them in uploads/ beside a new asset, and the request (`TurnRequest`) last,
+// whose arrival turns and renders the lot. Once ready the piece takes it
 // (`adoptTurned`); until then it keeps the photo she turned. Nothing is read again and nothing is
 // spent. A piece with no photograph of her own (a Shop picture) has nothing to turn.
 export async function rotatePiece(
@@ -138,12 +138,9 @@ export async function rotatePiece(
   });
   const put = (key: string, body: Uint8Array, contentType: string) =>
     mediaStorage.putObject(key, body, { contentType });
+  const withCutout = Boolean(cutout && reference);
   await Promise.all([
-    put(
-      mediaKeys.turn(userId, turned.id),
-      encodeTurnRequest({ pieceId: id, from: asset.id, degrees }),
-      'application/json',
-    ),
+    put(mediaKeys.turnPhoto(userId, turned.id), master, 'image/jpeg'),
     ...(cutout && reference
       ? [
           put(mediaKeys.turnCutout(userId, turned.id), cutout, 'image/webp'),
@@ -151,11 +148,16 @@ export async function rotatePiece(
         ]
       : []),
   ]);
-  const original = mediaKeys.original(userId, turned.id);
-  await put(original, master, 'image/jpeg');
+  // The request last: its arrival is what has RenditionFn turn the rest.
+  const request = mediaKeys.turn(userId, turned.id);
+  await put(
+    request,
+    encodeTurnRequest({ pieceId: id, from: asset.id, degrees, cutout: withCutout }),
+    'application/json',
+  );
   // Dev has no S3 event: render here, as a finished upload does (upload-deps.ts).
   if (env.APP_ENV === 'dev') {
-    after(async () => (await import('./local-rendition')).renderLocally(original));
+    after(async () => (await import('./local-rendition')).renderLocally(request));
   }
   return { assetId: turned.id };
 }
