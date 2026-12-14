@@ -23,6 +23,9 @@ function setup(
     proposals?: object[];
     ready?: string[];
     catalog?: Record<string, string>;
+    anchor?: object | null;
+    anchorAssetId?: string | null;
+    fresh?: boolean;
   } = {},
 ) {
   const model = {
@@ -35,6 +38,8 @@ function setup(
         styling: { 'piece-coat': 'worn open' },
         pictureNote: opts.pictureNote ?? null,
         proposals: opts.proposals ?? [],
+        renderAnchor: opts.anchor ?? null,
+        renderAnchorAssetId: opts.anchorAssetId ?? null,
       },
       pieces: opts.pieces ?? [
         {
@@ -73,7 +78,7 @@ function setup(
     }),
   };
   const storage = {
-    getObject: vi.fn(async () => new Uint8Array([1])),
+    getObject: vi.fn(async (_key: string) => new Uint8Array([1])),
     putObject: vi.fn(async () => {}),
   };
   const styling = {
@@ -95,7 +100,12 @@ function setup(
     handler.run({
       jobId: '66666666-6666-4666-8666-666666666666',
       userId: USER,
-      input: { target: 'look', lookId: LOOK, renderKey: opts.asked ?? KEY },
+      input: {
+        target: 'look',
+        lookId: LOOK,
+        renderKey: opts.asked ?? KEY,
+        ...(opts.fresh ? { fresh: true } : {}),
+      },
       signal: new AbortController().signal,
       writeStage: vi.fn(async () => {}),
       isCancelled: async () => false,
@@ -322,7 +332,13 @@ describe('look_render on her model', () => {
     expect(req?.references?.map((r) => r.mimeType)).toEqual(['image/png', 'image/jpeg']);
     expect(req?.prompt).toContain('- IMAGE 2: the Camel coat');
     expect(req?.prompt).toContain('- the Loafers');
-    expect(model.setRender).toHaveBeenCalledWith(USER, LOOK, KEY, NEW_ASSET);
+    expect(model.setRender).toHaveBeenCalledWith(
+      USER,
+      LOOK,
+      KEY,
+      NEW_ASSET,
+      expect.objectContaining({ on: 'w-s3-h1-nt@v2' }),
+    );
   });
 
   it('discards a render that lands after her model or rack changed, or she deleted her twin', async () => {
@@ -377,7 +393,13 @@ describe('look_render on her model: her picture note', () => {
     expect(prompt).toContain('never adds, removes or substitutes a piece');
     expect(prompt).toContain('- IMAGE 2: the Camel coat');
     expect(prompt).toContain('- the Loafers');
-    expect(model.setRender).toHaveBeenCalledWith(USER, LOOK, KEY, NEW_ASSET);
+    expect(model.setRender).toHaveBeenCalledWith(
+      USER,
+      LOOK,
+      KEY,
+      NEW_ASSET,
+      expect.objectContaining({ on: 'w-s3-h1-nt@v2' }),
+    );
   });
 
   it('discards a render that lands after her model or rack changed, or she deleted her twin', async () => {
@@ -437,5 +459,89 @@ describe('look_render on her twin', () => {
     await expect(run()).rejects.toEqual(new JobError('model_not_ready'));
     expect(model.failRender).toHaveBeenCalled();
     expect(generateImage).not.toHaveBeenCalled();
+  });
+});
+
+// Avatar v20 (Abby, 12 Dec 2026: a redraw after her bag was swapped brought the dress back long).
+describe('look_render on her model: a redraw keeps the picture she has', () => {
+  const ANCHOR = '99999999-9999-4999-8999-999999999999';
+  const coat = {
+    key: 'piece-coat',
+    name: 'Camel coat',
+    category: 'Outerwear',
+    styled: 'worn open',
+  };
+  const loafers = { key: 'name:Loafers', name: 'Loafers', category: 'Shoes', styled: null };
+  const boots = { key: 'name:Boots', name: 'Boots', category: 'Shoes', styled: null };
+  const on = 'w-s3-h1-nt@v2';
+
+  it('records the rack a fresh picture was drawn on, so later redraws can anchor on it', async () => {
+    const { run, model, generateImage } = setup();
+    await run();
+    expect(generateImage.mock.calls[0]?.[0].prompt).not.toContain('is the picture of this look');
+    expect(model.setRender).toHaveBeenCalledWith(USER, LOOK, KEY, NEW_ASSET, {
+      on,
+      note: null,
+      rack: [coat, loafers],
+    });
+  });
+
+  it('anchors on the last fresh picture, sent last, with what changed since; the anchor stays', async () => {
+    const { run, model, storage, generateImage } = setup({
+      anchor: { on, note: null, rack: [coat, boots] },
+      anchorAssetId: ANCHOR,
+    });
+    await run();
+    expect(storage.getObject).toHaveBeenCalledWith(`media/${USER}/${ANCHOR}/master.jpg`);
+    const req = generateImage.mock.calls[0]?.[0];
+    const n = req?.references?.length ?? 0;
+    expect(req?.prompt).toContain(`IMAGE ${n} is the picture of this look she already has`);
+    expect(req?.prompt).toContain('only this has changed: the Boots is replaced by the Loafers.');
+    expect(model.setRender).toHaveBeenCalledWith(USER, LOOK, KEY, NEW_ASSET, undefined);
+  });
+
+  it('shows the same picture again, drawing nothing, when the rack is back as it was', async () => {
+    const { run, model, generateImage } = setup({
+      anchor: { on, note: null, rack: [loafers, coat] },
+      anchorAssetId: ANCHOR,
+    });
+    await run();
+    expect(generateImage).not.toHaveBeenCalled();
+    expect(model.setRender).toHaveBeenCalledWith(USER, LOOK, KEY, ANCHOR);
+  });
+
+  it('draws fresh when asked, on another model, with another note, or past three changes', async () => {
+    const many = [1, 2, 3, 4].map((i) => ({ key: `x${i}`, name: `Piece ${i}`, category: 'Bags' }));
+    for (const o of [
+      { fresh: true, anchor: { on, note: null, rack: [coat, boots] } },
+      { anchor: { on: 'w-s1-h1-nt@v2', note: null, rack: [coat, boots] } },
+      { anchor: { on, note: 'outdoors', rack: [coat, boots] } },
+      { anchor: { on, note: null, rack: many } },
+      { anchor: { on, rack: 'not a rack' } },
+    ]) {
+      const { run, model, generateImage } = setup({ ...o, anchorAssetId: ANCHOR });
+      await run();
+      expect(generateImage.mock.calls[0]?.[0].prompt).not.toContain('is the picture of this look');
+      expect(model.setRender).toHaveBeenCalledWith(
+        USER,
+        LOOK,
+        KEY,
+        NEW_ASSET,
+        expect.objectContaining({ on }),
+      );
+    }
+  });
+
+  it('draws fresh when the anchor picture cannot be read', async () => {
+    const { run, storage, generateImage } = setup({
+      anchor: { on, note: null, rack: [coat, boots] },
+      anchorAssetId: ANCHOR,
+    });
+    storage.getObject.mockImplementation(async (key: string) => {
+      if (key.includes(ANCHOR)) throw new Error('gone');
+      return new Uint8Array([1]);
+    });
+    await run();
+    expect(generateImage.mock.calls[0]?.[0].prompt).not.toContain('is the picture of this look');
   });
 });

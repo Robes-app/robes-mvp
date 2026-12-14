@@ -35,3 +35,12 @@ When a tester's drawing fails or comes out wrong in a new way, add the look as a
 date and who found it in `why`, and a prompt test in `render.test.ts` if it guards a rule. Pieces ride
 by name only (no photo of hers is kept in the repo), so a failure that needs her photo to happen
 won't show here.
+
+## Redraw trials (avatar v20)
+
+`pnpm --filter @robes/ai trial:redraw` checks that a redraw keeps the rest of the look: each trial
+in `src/trials/redraw.ts` is changed a piece at a time, drawn A (anew) and B (anchored). `--root`
+anchors every step on the first fresh picture with every change since (what production does);
+`--no-a` skips the fresh draws; `--reuse=<dir>` takes each run's before picture from an earlier
+trial; `--dir=<folder>` runs one change on her real photos (kept outside the repo). Keep runs
+small (`--runs=1`, `--only=…`): about $0.07 a picture.

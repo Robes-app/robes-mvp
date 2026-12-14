@@ -11,7 +11,7 @@
     "./prompts/travel": "./src/prompts/travel/v3.ts",
     "./prompts/receipt-read": "./src/prompts/receipt-read/v2.ts",
     "./prompts/receipt-photo": "./src/prompts/receipt-photo/v3.ts",
-    "./prompts/avatar": "./src/prompts/avatar/v19.ts",
+    "./prompts/avatar": "./src/prompts/avatar/v20.ts",
     "./prompts/style-brief": "./src/prompts/style-brief/v2.ts",
     "./prompts/wardrobe-pieces": "./src/prompts/wardrobe-pieces/v6.ts",
     "./prompts/wardrobe-detail": "./src/prompts/wardrobe-detail/v3.ts",
@@ -21,7 +21,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
-    "trial:render": "tsx scripts/render-trial.ts"
+    "trial:render": "tsx scripts/render-trial.ts",
+    "trial:redraw": "tsx scripts/redraw-trial.ts"
   },
   "dependencies": {
     "@google/genai": "2.24.0",
