@@ -127,7 +127,7 @@ Mobile work starts in M2 (shell) and each feature milestone M3–M6 includes its
 | OD-6 | Pricing/plans and free-tier quotas | Beta plan with generous quotas + global breaker; M8 decides |
 | OD-7 | Keep legacy share ids live 180 days | Yes |
 | OD-8 | Supabase region (EU `eu-west-1`) and Vercel `dub1` | Yes (EU users, GDPR) |
-| OD-9 | Undo instead of confirm for deletes (UX-15) replaces the legacy rule "deletes always confirm" | Undo (6 s toast, soft delete); only account deletion confirms |
+| OD-9 | Undo instead of confirm for deletes (UX-15) replaces the legacy rule "deletes always confirm" | Undo (5 s toast, soft delete; an edit to a look flashes for 2.5 s, Annie 14 Dec 2026); only account deletion confirms |
 
 ## 10. Glossary
 

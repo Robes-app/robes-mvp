@@ -1,6 +1,7 @@
 import type { DiaryDay, Model, PlanEntry } from '@robes/contracts';
 import { diary as copy, lookbook } from '@robes/copy';
 import { dayOotd } from '@robes/core/calendar';
+import { pictureLanding } from '@robes/core/looks';
 import { Icon } from '@robes/icons/native';
 import {
   ActionDisc,
@@ -20,6 +21,7 @@ import { useState } from 'react';
 import { Pressable, Text as RNText, ScrollView, useWindowDimensions, View } from 'react-native';
 import { LookTile } from '@/features/looks/LookTile';
 import { ImageStack } from '@/features/looks/SavedLook';
+import { ScanLine } from '@/features/looks/ScanLine';
 import { DraftTile } from './DraftTile';
 import { fitPageWidth, PHOTO_RATIO } from './diary';
 import { ModelStack } from './ModelStack';
@@ -114,6 +116,10 @@ export function DaySlot({
               onImage={
                 <>
                   {justSaved === entry.look.id ? <SavedBadge /> : null}
+                  {/* Its picture being drawn again (Update look), the card sweeps until the new one
+                      lands, as the look's page does (Abby, TestFlight 12 Dec: Home kept the old
+                      picture with nothing to say a new one was coming). */}
+                  {pictureLanding(entry.look) ? <ScanLine /> : null}
                   {/* The image stack opens the Edit look drawer on its Add a photo card (design
                       "Add a photo to a look", Annie 11 Nov): × always closes it. */}
                   <ImageStack

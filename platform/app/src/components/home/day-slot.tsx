@@ -3,6 +3,7 @@
 import type { DiaryDay, Model, PlanEntry } from '@robes/contracts';
 import { diary as copy, lookbook } from '@robes/copy';
 import { dayOotd } from '@robes/core/calendar';
+import { pictureLanding } from '@robes/core/looks';
 import { Icon } from '@robes/icons/web';
 import { ActionDisc, ActionDiscs, Skeleton } from '@robes/ui';
 import Link from 'next/link';
@@ -10,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { LookTile } from '@/components/looks/look-tile';
 import { ImageStack } from '@/components/looks/saved-look';
+import { ScanLine } from '@/components/looks/scan-line';
 import { DraftTile } from './draft-tile';
 import { ModelStack } from './model-stack';
 
@@ -92,6 +94,9 @@ export function DaySlot({
                       ✓ {lookbook.draft.badgeSaved}
                     </span>
                   ) : null}
+                  {/* Its picture being drawn again (Update look), the card sweeps until the new one
+                      lands, as the look's page does (Abby, TestFlight 12 Dec). Twin: DaySlot.tsx. */}
+                  {pictureLanding(entry.look) ? <ScanLine /> : null}
                   {/* The image stack opens the Edit look drawer on its Add a photo card (design
                       "Add a photo to a look", Annie 11 Nov): × always closes it. */}
                   <ImageStack

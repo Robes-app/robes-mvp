@@ -80,6 +80,26 @@ test('the sheet steps aside for Tags and comes back at the bar once it closes', 
   expect(screen.queryByTestId('prompt-spark')).toBeNull();
 });
 
+// iOS says nothing of a sheet closed before it rose, or refused while something else presented:
+// the screen waited for it for good and back, × and Schedule look did nothing (Abby, TestFlight
+// 12 Dec). Unheard of, it counts as gone, and what waited presents.
+test('a sheet iOS never says has gone still lets Tags present', async () => {
+  mockFetch(routes());
+  await renderWithApi(<LookScreen id={LOOK_ID} />);
+  await fireEvent.press(await screen.findByTestId('prompt-spark'));
+  expect(await screen.findByTestId('prompt-dock')).toBeTruthy();
+  const silent = globalThis as { iosSheetSilent?: boolean };
+  silent.iosSheetSilent = true;
+  try {
+    await fireEvent.press(screen.getByRole('tab', { name: lookbook.savedLook.tabs.details }));
+    await fireEvent.press(await screen.findByTestId('details-tags'));
+    await waitFor(() => expect(screen.queryByTestId('prompt-dock')).toBeNull());
+    expect(await screen.findByTestId('tags-view', {}, { timeout: 3000 })).toBeTruthy();
+  } finally {
+    silent.iosSheetSilent = false;
+  }
+});
+
 // On a saved look her send keeps the sheet up at the bar on Robes at work (Annie, 26 Nov, D6:
 // the fold on her send read as broken). Robes' words alone keep it there, on the reply; a change
 // folds it to the sparkle once Robes asks about it, the dot holding the question.

@@ -110,6 +110,7 @@ import {
   useInvalidateLooks,
   useJobResult,
   useLetGo,
+  useRefreshDayReads,
   useSaveLook,
 } from './look-states';
 import { PieceList } from './PieceList';
@@ -133,6 +134,9 @@ const DRESS_SETTLE_MS = 800;
 const PICKS_FALLBACK_MS = 1200;
 // How long "Look updated" stands (Capture PRD 3.5).
 const UPDATED_MS = 2600;
+// Which pictures the look holds, so a redraw that has landed reads as a change.
+const pictureKey = (look: Look) =>
+  [look.image, look.model, look.photo].map((p) => p?.assetId ?? '').join('|');
 const TABS = [lookbook.savedLook.tabs.pieces, lookbook.savedLook.tabs.details] as const;
 type Tab = (typeof TABS)[number];
 // Details on a look not yet made (sheet taps brief, 9 Dec): the form, empty and ready to fill.
@@ -1141,6 +1145,7 @@ function DraftBody({
   const mode: 'draft' | 'edit' = look.status === 'draft' ? 'draft' : 'edit';
   const letGo = useLetGo(lookbook.discarded);
   const remove = useRemoveLook();
+  const refreshDays = useRefreshDayReads();
   const update = useLookDetails(look);
   const model = useApi('me.model.get');
   const summary = useApi('wardrobe.summary');
@@ -1292,6 +1297,7 @@ function DraftBody({
     capture.remove(key);
     toast.show({
       message: copy.capture.sheet.removed,
+      flash: true,
       action: { label: ui.undo, onPress: capture.undo },
     });
   };
@@ -1414,14 +1420,35 @@ function DraftBody({
   // Update look keeps what she changed by hand: her photographs and the cover first, then the
   // rack and a redraw for changed pieces. The cover she chose stays in front; a hidden Robes'
   // picture comes back as the cover (D19).
+  // "Look updated" stands once the picture it asked for has landed, never while Robes still
+  // draws it (Abby, TestFlight 12 Dec); a change that draws nothing says so at once. Home and the
+  // Diary read the look again, so a day's card shows it drawing and then the new picture (Abby:
+  // Home kept the old one after Update this look?'s Update look).
+  const updatedOn = useRef<{ was: string; seen: boolean } | null>(null);
   const commit = async () => {
     if (!(await stack.commit())) return;
-    if (editor.dirty) {
-      if (!(await editor.update())) return;
-    } else toast.show({ message: lookbook.updated, duration: UPDATED_MS });
+    const was = pictureKey(look);
+    if (editor.dirty && !(await editor.update(true))) return;
     src.settle();
-    adjust.drawForSave();
+    // Not awaited: Update this look?'s Update look leaves at once, as it did.
+    void adjust.drawForSave().then((drawing) => {
+      refreshDays();
+      if (drawing) updatedOn.current = { was, seen: false };
+      else toast.show({ message: lookbook.updated, duration: UPDATED_MS });
+    });
   };
+  const landing = pictureLanding(look);
+  useEffect(() => {
+    const at = updatedOn.current;
+    if (!at) return;
+    if (landing) {
+      at.seen = true;
+      return;
+    }
+    if (!at.seen && pictureKey(look) === at.was) return;
+    updatedOn.current = null;
+    toast.show({ message: lookbook.updated, duration: UPDATED_MS });
+  });
   const apply = () => {
     if (mode !== 'edit' || busy || !pending) return;
     void commit();
@@ -1716,6 +1743,13 @@ function DraftBody({
   useEffect(() => {
     if (question !== null) setDockState((from) => dockNext(from, 'answered', dockContext));
   }, [question, dockContext]);
+  // A piece she removes, swaps or adds by hand folds the prompt, so Update look shows at the foot
+  // (Abby, TestFlight 12 Dec: with the bar up it was never drawn, and she looked for a way to
+  // redraw). A change Robes is keeping from the prompt is not hers by hand.
+  const handEdit = mode === 'edit' && editor.dirty && applying === null;
+  useEffect(() => {
+    if (handEdit) setDockState((from) => dockNext(from, 'minimise'));
+  }, [handEdit]);
   const [unread, setUnread] = useState(false);
   const dockNow = useRef(dockState);
   dockNow.current = dockState;
