@@ -268,6 +268,9 @@ export function styleDnaRepo(db: Db) {
             sql<number | null>`collar_cm::float8`.as('collarCm'),
             sql<number | null>`shoulder_width_cm::float8`.as('shoulderWidthCm'),
             'unitPrefs',
+            // Her country (or timezone) sets the units she has not picked.
+            'country',
+            'timezone',
           ])
           .where('id', '=', userId)
           .executeTakeFirst(),

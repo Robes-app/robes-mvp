@@ -1,14 +1,20 @@
 import { useApi, useApiMutation } from '@robes/api-client/react';
 import type { DailyLook } from '@robes/contracts';
+import { type TemperatureUnit, temperatureIn } from '@robes/core/country';
 import { useRouter } from 'expo-router';
 import { isTerminal, JOB_REFRESH_MS } from '../looks/ideas';
 
-// "Dublin · 9–14°C · Light rain", or null when Robes had no weather for her day.
-export function weatherLine(weather: DailyLook['weather']): string | null {
+// "Dublin · 9–14°C · Light rain" (°F in the US), or null when Robes had no weather for her day.
+export function weatherLine(
+  weather: DailyLook['weather'],
+  unit: TemperatureUnit = 'c',
+): string | null {
   if (!weather) return null;
-  const parts = [weather.city, weather.tempRange, weather.condition].filter((p): p is string =>
-    Boolean(p),
-  );
+  const parts = [
+    weather.city,
+    weather.tempRange && temperatureIn(weather.tempRange, unit),
+    weather.condition,
+  ].filter((p): p is string => Boolean(p));
   return parts.length ? parts.join(' · ') : null;
 }
 

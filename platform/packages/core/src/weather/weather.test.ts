@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { weatherCondition, weatherIcon, weatherTemp, weatherWord } from './index';
+import { shortRange, weatherCondition, weatherIcon, weatherTemp, weatherWord } from './index';
 
 describe('weather codes', () => {
   it('reads a WMO code as one word', () => {
@@ -56,6 +56,13 @@ describe('weather reading', () => {
     expect(weatherTemp({ ...day, nowC: null, code: null })).toBe('11–15°C');
     expect(weatherTemp(day)).toBe('11–15°C');
     expect(weatherWord(day)).toBe('clear');
+  });
+
+  it('reads in Fahrenheit for her when she is in the United States', () => {
+    expect(weatherTemp({ ...day, nowC: 13, code: 3 }, 'f')).toBe('55°F');
+    expect(weatherTemp(day, 'f')).toBe('52–59°F');
+    expect(shortRange('11–15°C', 'f')).toBe('52–59°');
+    expect(shortRange('11–15°C')).toBe('11–15°');
   });
 });
 

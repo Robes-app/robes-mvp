@@ -26,6 +26,7 @@ import { api } from '@/lib/api';
 import { followAppFocus } from '@/lib/app-focus';
 import { noteApiError } from '@/lib/session-events';
 import { SessionGate } from '@/lib/session-gate';
+import { StorefrontSync } from '@/lib/storefront';
 import { TimeZoneSync } from '@/lib/timezone';
 
 // Light only, as beta: a dark-mode phone still sees cream (dark waits for a setting). Expo Go
@@ -70,6 +71,7 @@ export default function RootLayout() {
               </Stack>
               <SessionGate />
               <TimeZoneSync />
+              <StorefrontSync />
             </ToastProvider>
           </View>
         </GestureHandlerRootView>

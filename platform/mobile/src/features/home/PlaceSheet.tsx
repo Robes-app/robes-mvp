@@ -8,6 +8,7 @@ import { fonts, IconButton, maxFontSizeMultiplier, Text, useColor } from '@robes
 import { useEffect, useState } from 'react';
 import { Pressable, Text as RNText, TextInput, View } from 'react-native';
 import { DetentSheet } from '@/components/DetentSheet';
+import { useTemperatureUnit } from '@/lib/temperature';
 
 const copy = diary.place;
 
@@ -70,6 +71,7 @@ export function PlaceSheet({
   const faint = useColor('ink-faint');
   const [q, setQ] = useState('');
   const [asked, setAsked] = useState('');
+  const unit = useTemperatureUnit();
   // Each opening starts clean.
   useEffect(() => {
     if (open) {
@@ -154,7 +156,7 @@ export function PlaceSheet({
               accessibilityLabel={[
                 row.country ? `${row.city} · ${row.country}` : row.city,
                 row.home ? copy.home : null,
-                wx ? shortRange(wx.tempRange) : null,
+                wx ? shortRange(wx.tempRange, unit) : null,
               ]
                 .filter(Boolean)
                 .join(', ')}
@@ -172,7 +174,7 @@ export function PlaceSheet({
                 <View className="flex-row items-center gap-1">
                   {icon ? <Icon name={icon} size={12} color={muted} /> : null}
                   <Text size="caption" tone="muted">
-                    {shortRange(wx.tempRange)}
+                    {shortRange(wx.tempRange, unit)}
                   </Text>
                 </View>
               ) : null}

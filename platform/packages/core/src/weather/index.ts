@@ -1,3 +1,5 @@
+import { type TemperatureUnit, temperatureIn } from '../country';
+
 // One reading of a WMO weather code (open-meteo.com/en/docs) for every surface: the plain word the
 // prompts and the weather line carry, and the line icon that leads the line (never an emoji; beta's
 // _rbWxSvg). Icon names match @robes/icons.
@@ -41,8 +43,12 @@ export interface WeatherReading {
   code?: number | null;
 }
 
-export function weatherTemp(w: WeatherReading): string {
-  return typeof w.nowC === 'number' && Number.isFinite(w.nowC) ? `${w.nowC}°C` : w.tempRange;
+// The temperature as she reads it: °C, or °F in the United States (`temperatureUnitOf`).
+export function weatherTemp(w: WeatherReading, unit: TemperatureUnit = 'c'): string {
+  return temperatureIn(
+    typeof w.nowC === 'number' && Number.isFinite(w.nowC) ? `${w.nowC}°C` : w.tempRange,
+    unit,
+  );
 }
 
 export function weatherWord(w: WeatherReading): string {
@@ -51,7 +57,7 @@ export function weatherWord(w: WeatherReading): string {
     : w.condition;
 }
 
-// "9–13°" for a chip (design 3k): the day's range without its unit.
-export function shortRange(tempRange: string): string {
-  return tempRange.replace(/°C$/, '°');
+// "9–13°" for a chip (design 3k): the day's range without its unit, in hers ("48–55°").
+export function shortRange(tempRange: string, unit: TemperatureUnit = 'c'): string {
+  return temperatureIn(tempRange, unit).replace(/°[CF]$/, '°');
 }

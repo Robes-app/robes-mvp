@@ -1,6 +1,7 @@
 import { queryKeys, useApiClient } from '@robes/api-client/react';
 import type { DiaryDay, DiaryPlace } from '@robes/contracts';
 import { diary } from '@robes/copy';
+import { temperatureIn } from '@robes/core/country';
 import { weatherIcon, weatherWord } from '@robes/core/weather';
 import { Icon } from '@robes/icons/native';
 import { FINE_EDGE, MIN_TOUCH, maxFontSizeMultiplier, useColor, useToast } from '@robes/ui-native';
@@ -8,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, Text as RNText, type TextStyle, View } from 'react-native';
 import { errorMessage } from '@/lib/errors';
+import { useTemperatureUnit } from '@/lib/temperature';
 import { PlaceSheet } from './PlaceSheet';
 
 const copy = diary.day;
@@ -36,6 +38,7 @@ export function DayPlace({
   const queryClient = useQueryClient();
   const warm = useColor('accent-warm');
   const [open, setOpen] = useState(false);
+  const unit = useTemperatureUnit();
   const wx = day.weather;
   const icon = weatherIcon(wx?.code);
   const city = day.place?.city ?? wx?.city ?? home;
@@ -67,7 +70,7 @@ export function DayPlace({
         accessibilityRole="button"
         accessibilityLabel={[
           city ? copy.place(city) : copy.addPlace,
-          city && wx ? `${wx.tempRange}, ${weatherWord(wx)}` : null,
+          city && wx ? `${temperatureIn(wx.tempRange, unit)}, ${weatherWord(wx)}` : null,
         ]
           .filter(Boolean)
           .join(', ')}
@@ -84,7 +87,7 @@ export function DayPlace({
           {city && wx ? (
             <>
               {word('·')}
-              {word(wx.tempRange, 'day-weather')}
+              {word(temperatureIn(wx.tempRange, unit), 'day-weather')}
               {icon ? <Icon name={icon} size={14} color={warm} /> : null}
             </>
           ) : null}
