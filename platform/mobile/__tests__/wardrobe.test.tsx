@@ -124,18 +124,29 @@ test('a piece Robes couldn’t read offers Try again, which reads it anew', asyn
 
 test('Rotate spins her photograph at the tap; taps made meanwhile go together once it lands', async () => {
   const prefetch = jest.spyOn(ExpoImage, 'prefetch').mockResolvedValue(true);
-  let land: (value: unknown) => void = () => {};
-  const turned = piece({ updatedAt: '2026-12-14T10:00:00.000Z' });
+  const TURNED = ['5b0a3c2e-1d4f-4a6b-9c8d-7e6f5a4b3c21', '6c1b4d3f-2e5a-4b7c-8d9e-8f7a6b5c4d32'];
+  // The photograph the piece shows: RenditionFn hands it the turned one once it has rendered.
+  let shown: string | null = null;
+  let land: () => void = () => {};
+  const image = (assetId: string) => {
+    const base = piece().image;
+    if (!base) throw new Error('the fixture has a photo');
+    return { ...base, assetId };
+  };
   const calls = mockFetch({
-    [`GET /wardrobe/items/${PIECE_ID}`]: piece(),
+    [`GET /wardrobe/items/${PIECE_ID}`]: () => (shown ? piece({ image: image(shown) }) : piece()),
     [`GET /wardrobe/items/${PIECE_ID}/wears`]: { items: [], undated: 0 },
-    // The first turn waits until the test lets it land; the next answers at once.
-    [`POST /wardrobe/items/${PIECE_ID}/rotate`]: () =>
-      calls.filter((c) => c.path.endsWith('/rotate')).length === 1
-        ? new Promise((resolve) => {
-            land = () => resolve(turned);
-          })
-        : turned,
+    // The first turn renders when the test says; the next at once.
+    [`POST /wardrobe/items/${PIECE_ID}/rotate`]: () => {
+      const n = calls.filter((c) => c.path.endsWith('/rotate')).length - 1;
+      const assetId = TURNED[n] as string;
+      if (n === 0) {
+        land = () => {
+          shown = assetId;
+        };
+      } else shown = assetId;
+      return { assetId };
+    },
     'GET /wardrobe/items': { items: [], nextCursor: null },
   });
   await renderWithApi(<PieceDetail id={PIECE_ID} />);
@@ -149,17 +160,21 @@ test('Rotate spins her photograph at the tap; taps made meanwhile go together on
   ).toMatchObject({ disabled: true });
   const rotations = () => calls.filter((c) => c.path.endsWith('/rotate')).map((c) => c.body);
   await waitFor(() => expect(rotations()).toEqual([{ degrees: 90 }]));
-  await act(async () => land(null));
+  await act(async () => land());
   // Once the first quarter lands, the two taps made meanwhile go as one half turn.
-  await waitFor(() => expect(rotations()).toEqual([{ degrees: 90 }, { degrees: 180 }]));
-  expect(prefetch).toHaveBeenCalled();
-  await waitFor(() =>
-    expect(
-      screen.getByRole('button', { name: wardrobe.piece.changePhoto }).props.accessibilityState,
-    ).toMatchObject({ disabled: false }),
+  await waitFor(() => expect(rotations()).toEqual([{ degrees: 90 }, { degrees: 180 }]), {
+    timeout: 5000,
+  });
+  await waitFor(
+    () =>
+      expect(
+        screen.getByRole('button', { name: wardrobe.piece.changePhoto }).props.accessibilityState,
+      ).toMatchObject({ disabled: false }),
+    { timeout: 5000 },
   );
+  expect(prefetch).toHaveBeenCalledTimes(2);
   prefetch.mockRestore();
-});
+}, 15_000);
 
 test('a piece with only a Shop picture has nothing of hers to rotate', async () => {
   mockFetch({

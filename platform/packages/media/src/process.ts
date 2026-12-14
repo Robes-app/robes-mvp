@@ -13,7 +13,9 @@ import {
   renderFromMaster,
   renderMasterImage,
 } from './render';
+import { storeTurnedCutout, turnPhoto } from './rotate';
 import { deleteAssetObjects, type MediaStorage } from './storage';
+import { readTurnRequest } from './turn-request';
 
 export type { CutoutFallback, CutoutOutcome } from './cutout';
 export { cropImage, IMAGE_LIMITS, RejectedImage, type RejectReason, renderImage } from './render';
@@ -44,6 +46,8 @@ export interface AssetStore {
   markFailed(assetId: string, error: string): Promise<void>;
   // A cutout was stored beside an asset already rendered (a cut request).
   markCutout(assetId: string): Promise<boolean>;
+  // A turned photograph is ready: the piece takes it, if it still shows the one turned.
+  adoptTurned?(userId: string, pieceId: string, from: string, to: string): Promise<boolean>;
 }
 
 export interface ProcessUploadDeps {
@@ -210,11 +214,15 @@ export async function processUpload(deps: ProcessUploadDeps, key: string): Promi
   if (!format) return fail('unsupported_type');
 
   const crop = asCrop(asset.crop);
+  // Rotate on the piece page: this original is a piece's photograph the old way up, to be turned.
+  const turn = await readTurnRequest(deps.storage, userId, assetId);
   let master: RenderedImage['master'];
   try {
     master = crop
       ? await renderMasterImage(await cropImage(original, crop), 'jpeg')
-      : await renderMasterImage(original, format);
+      : turn
+        ? await renderMasterImage(await turnPhoto(original, turn.degrees), 'jpeg')
+        : await renderMasterImage(original, format);
   } catch (err) {
     if (err instanceof RejectedImage) return fail(err.reason);
     throw err;
@@ -245,6 +253,9 @@ export async function processUpload(deps: ProcessUploadDeps, key: string): Promi
     ),
   );
 
+  const turnedCutout = turn
+    ? await storeTurnedCutout(deps.storage, userId, assetId, turn.degrees)
+    : false;
   const plan = crop ? asCutPlan((asset.crop as { cut?: unknown }).cut) : null;
   const cutout =
     plan && asset.sourceAssetId
@@ -268,7 +279,7 @@ export async function processUpload(deps: ProcessUploadDeps, key: string): Promi
     height,
     blurhash: rendered.blurhash,
     renditions: manifest,
-    ...(cutout?.status === 'ok' ? { hasCutout: true } : {}),
+    ...(cutout?.status === 'ok' || turnedCutout ? { hasCutout: true } : {}),
   });
   // Discarded while it rendered (uploads.discard, the stale-upload sweep): its row went before
   // these files landed, so nothing else would ever remove them.
@@ -277,6 +288,6 @@ export async function processUpload(deps: ProcessUploadDeps, key: string): Promi
     return { status: 'skipped', reason: 'unknown_asset' };
   }
   if (cutout) await deps.onCutout?.({ userId, assetId, outcome: cutout }).catch(() => {});
+  if (turn) await deps.assets.adoptTurned?.(userId, turn.pieceId, turn.from, assetId);
   return { status: 'ready', assetId, manifest };
 }
-export { type QuarterTurn, type RotatedAsset, rotateAsset } from './rotate';

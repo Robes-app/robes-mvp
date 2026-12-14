@@ -124,11 +124,15 @@ export const PiecePhotoInput = z.object({ assetId: z.uuid() });
 export type PiecePhotoInput = z.infer<typeof PiecePhotoInput>;
 
 // Rotate: her photograph turned clockwise by a quarter, a half or three quarters. The rotate
-// disc sends 90 a tap; the others are there so a later control can turn back in one go.
+// disc sends 90 a tap, and the taps made while one is on its way together.
 export const PieceRotateInput = z.object({
   degrees: z.union([z.literal(90), z.literal(180), z.literal(270)]),
 });
 export type PieceRotateInput = z.infer<typeof PieceRotateInput>;
+// The turned photograph on its way: the piece takes it once it has rendered, a few seconds on,
+// and until then keeps the one she turned.
+export const PieceRotateOutput = z.object({ assetId: z.uuid() });
+export type PieceRotateOutput = z.infer<typeof PieceRotateOutput>;
 
 // A piece's own record: the days it was on her, and the look she wore it in. A wear is
 // immutable, so these rows keep saying what was worn after the look moves on.

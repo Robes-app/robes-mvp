@@ -1,11 +1,13 @@
 import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mediaKeys } from './keys';
-import { rotateAsset } from './rotate';
+import { type AssetStore, processUpload } from './process';
+import { encodeTurnRequest } from './turn-request';
 
 const USER = '11111111-1111-4111-8111-111111111111';
-const FROM = '22222222-2222-4222-8222-222222222222';
-const TO = '33333333-3333-4333-8333-333333333333';
+const PIECE = '22222222-2222-4222-8222-222222222222';
+const FROM = '33333333-3333-4333-8333-333333333333';
+const TO = '44444444-4444-4444-8444-444444444444';
 
 // A photo wider than tall, red on its left half, so a turn shows where the red went.
 async function halves(width: number, height: number): Promise<Buffer> {
@@ -20,51 +22,61 @@ async function halves(width: number, height: number): Promise<Buffer> {
     .toBuffer();
 }
 
-function store(initial: Record<string, Uint8Array>) {
-  const objects = new Map(Object.entries(initial));
-  return {
-    objects,
-    storage: {
-      getObject: async (key: string) => objects.get(key) ?? null,
-      putObject: async (key: string, body: Uint8Array) => {
-        objects.set(key, body);
-      },
-    },
-  };
-}
-
 async function pixel(bytes: Uint8Array, x: number, y: number): Promise<number[]> {
   const { data, info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true });
   const at = (y * info.width + x) * info.channels;
   return [data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0];
 }
 
-describe('rotateAsset', () => {
-  it('turns the master clockwise into a new asset, with every rendition', async () => {
-    const { objects, storage } = store({
-      [mediaKeys.master(USER, FROM)]: await halves(2048, 1536),
+// RenditionFn's side of rotate: the API put the photograph the old way up as the new asset's
+// original, with the request and the cutout pair beside it.
+function harness(objects: Record<string, Uint8Array>) {
+  const store = new Map(Object.entries(objects));
+  const ready = new Map<string, Parameters<AssetStore['markReady']>[1]>();
+  const adoptTurned = vi.fn(async () => true);
+  const assets: AssetStore = {
+    get: async (id) => (id === TO ? { userId: USER, status: 'pending' } : undefined),
+    markReady: async (id, meta) => {
+      ready.set(id, meta);
+      return true;
+    },
+    markFailed: async () => {},
+    markCutout: async () => true,
+    adoptTurned,
+  };
+  const storage = {
+    getObject: async (key: string) => store.get(key) ?? null,
+    putObject: async (key: string, body: Uint8Array) => {
+      store.set(key, body);
+    },
+    deleteObject: async (key: string) => {
+      store.delete(key);
+    },
+    deletePrefix: async () => 0,
+  };
+  return { deps: { storage, assets }, store, ready, adoptTurned };
+}
+
+const request = (degrees: 90 | 180 | 270) =>
+  encodeTurnRequest({ pieceId: PIECE, from: FROM, degrees });
+
+describe('processUpload with a turn request', () => {
+  it('renders the photograph turned clockwise, then gives it to the piece', async () => {
+    const h = harness({
+      [mediaKeys.original(USER, TO)]: await halves(2048, 1536),
+      [mediaKeys.turn(USER, TO)]: request(90),
     });
-    const out = await rotateAsset(
-      { storage },
-      USER,
-      { id: FROM, hasCutout: false, catalogBase: null },
-      TO,
-      90,
-    );
-    expect(out).toMatchObject({ width: 1536, height: 2048, hasCutout: false });
-    expect(out?.bucketKey).toBe(mediaKeys.master(USER, TO));
-    const master = objects.get(mediaKeys.master(USER, TO));
+    const result = await processUpload(h.deps, mediaKeys.original(USER, TO));
+    expect(result).toMatchObject({ status: 'ready', assetId: TO });
+    expect(h.ready.get(TO)).toMatchObject({ width: 1536, height: 2048 });
+    expect(h.ready.get(TO)?.hasCutout).toBeUndefined();
+    const master = h.store.get(mediaKeys.master(USER, TO));
     if (!master) throw new Error('no master');
     // Clockwise: the red left half is now the top.
     const [r, , b] = await pixel(master, 768, 100);
     expect(r).toBeGreaterThan(200);
     expect(b).toBeLessThan(60);
-    for (const width of out?.renditions.widths ?? []) {
-      expect(objects.has(mediaKeys.rendition(USER, TO, width, 'avif'))).toBe(true);
-      expect(objects.has(mediaKeys.rendition(USER, TO, width, 'webp'))).toBe(true);
-    }
-    // The old photograph's files are left as they were.
-    expect([...objects.keys()].filter((k) => k.includes(FROM))).toHaveLength(1);
+    expect(h.adoptTurned).toHaveBeenCalledWith(USER, PIECE, FROM, TO);
   });
 
   it('turns the cutout and its white-ground twin with the photograph', async () => {
@@ -73,53 +85,43 @@ describe('rotateAsset', () => {
     })
       .webp()
       .toBuffer();
-    const { objects, storage } = store({
-      [mediaKeys.master(USER, FROM)]: await halves(400, 200),
-      [mediaKeys.cutout(USER, FROM)]: cutout,
-      [mediaKeys.cutoutReference(USER, FROM)]: await halves(400, 200),
+    const h = harness({
+      [mediaKeys.original(USER, TO)]: await halves(400, 200),
+      [mediaKeys.turn(USER, TO)]: request(270),
+      [mediaKeys.turnCutout(USER, TO)]: cutout,
+      [mediaKeys.turnCutoutReference(USER, TO)]: await halves(400, 200),
     });
-    const out = await rotateAsset(
-      { storage },
-      USER,
-      { id: FROM, hasCutout: true, catalogBase: null },
-      TO,
-      270,
-    );
-    expect(out?.hasCutout).toBe(true);
-    const turned = await sharp(objects.get(mediaKeys.cutout(USER, TO))).metadata();
+    await processUpload(h.deps, mediaKeys.original(USER, TO));
+    expect(h.ready.get(TO)?.hasCutout).toBe(true);
+    const turned = await sharp(h.store.get(mediaKeys.cutout(USER, TO))).metadata();
     expect([turned.width, turned.height, turned.hasAlpha]).toEqual([200, 400, true]);
-    const reference = objects.get(mediaKeys.cutoutReference(USER, TO));
+    const reference = h.store.get(mediaKeys.cutoutReference(USER, TO));
     if (!reference) throw new Error('no reference');
     // Anticlockwise: the red left half is now the bottom.
     const [r] = await pixel(reference, 100, 390);
     expect(r).toBeGreaterThan(200);
   });
 
-  it('leaves the cutout off when either of its files is gone', async () => {
-    const { storage } = store({
-      [mediaKeys.master(USER, FROM)]: await halves(400, 200),
-      [mediaKeys.cutout(USER, FROM)]: await halves(400, 200),
+  it('leaves the cutout off when half its pair is missing', async () => {
+    const h = harness({
+      [mediaKeys.original(USER, TO)]: await halves(400, 200),
+      [mediaKeys.turn(USER, TO)]: request(90),
+      [mediaKeys.turnCutout(USER, TO)]: await halves(400, 200),
     });
-    const out = await rotateAsset(
-      { storage },
-      USER,
-      { id: FROM, hasCutout: true, catalogBase: null },
-      TO,
-      90,
-    );
-    expect(out?.hasCutout).toBe(false);
+    await processUpload(h.deps, mediaKeys.original(USER, TO));
+    expect(h.ready.get(TO)?.hasCutout).toBeUndefined();
+    expect(h.adoptTurned).toHaveBeenCalled();
   });
 
-  it('answers null when the master is gone', async () => {
-    const { storage } = store({});
-    expect(
-      await rotateAsset(
-        { storage },
-        USER,
-        { id: FROM, hasCutout: false, catalogBase: null },
-        TO,
-        90,
+  it('reads a request it did not write as no request: the photo renders as it came', async () => {
+    const h = harness({
+      [mediaKeys.original(USER, TO)]: await halves(400, 200),
+      [mediaKeys.turn(USER, TO)]: new TextEncoder().encode(
+        JSON.stringify({ pieceId: 'x', from: FROM, degrees: 45 }),
       ),
-    ).toBeNull();
+    });
+    await processUpload(h.deps, mediaKeys.original(USER, TO));
+    expect(h.ready.get(TO)).toMatchObject({ width: 400, height: 200 });
+    expect(h.adoptTurned).not.toHaveBeenCalled();
   });
 });

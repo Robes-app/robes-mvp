@@ -204,44 +204,6 @@ export function assetsRepo(db: Db) {
       });
     },
 
-    // A photo she turned (rotate on the piece page): a new asset, ready as it is made, whose files
-    // rotateAsset has already written under `id`. The photo it was turned from is left as it is.
-    async createRotated(
-      userId: UserId,
-      asset: {
-        id: string;
-        kind: AssetKind;
-        bucketKey: string;
-        width: number;
-        height: number;
-        blurhash: string;
-        bytes: number;
-        renditions: Record<string, unknown>;
-        hasCutout: boolean;
-      },
-    ) {
-      return db
-        .insertInto('assets')
-        .values({
-          id: asset.id,
-          userId,
-          kind: asset.kind,
-          status: 'ready',
-          contentType: 'image/jpeg',
-          bytes: asset.bytes,
-          bucketKey: asset.bucketKey,
-          width: asset.width,
-          height: asset.height,
-          blurhash: asset.blurhash,
-          renditions: JSON.stringify(asset.renditions),
-          hasCutout: asset.hasCutout,
-          sensitive: SENSITIVE.has(asset.kind),
-          provider: 's3',
-        })
-        .returning(['id'])
-        .executeTakeFirstOrThrow();
-    },
-
     getForUser(userId: UserId, assetId: string) {
       return db
         .selectFrom('assets')
@@ -313,6 +275,21 @@ export function assetProcessingRepo(db: Db) {
         .updateTable('assets')
         .set({ hasCutout: true })
         .where('id', '=', assetId)
+        .where('deletedAt', 'is', null)
+        .executeTakeFirst();
+      return Number(res.numUpdatedRows) > 0;
+    },
+
+    // A photograph she turned (rotate on the piece page) is ready: her piece takes it, but only
+    // while it still shows the one it was turned from, so a photo she replaced meanwhile stays.
+    // False when the piece has moved on, gone, or is not hers.
+    async adoptTurned(userId: string, pieceId: string, from: string, to: string): Promise<boolean> {
+      const res = await db
+        .updateTable('wardrobeItems')
+        .set({ imageAssetId: to })
+        .where('id', '=', pieceId)
+        .where('userId', '=', userId)
+        .where('imageAssetId', '=', from)
         .where('deletedAt', 'is', null)
         .executeTakeFirst();
       return Number(res.numUpdatedRows) > 0;
