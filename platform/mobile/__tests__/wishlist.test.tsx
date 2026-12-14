@@ -50,10 +50,12 @@ test('an empty wishlist opens the Add pieces sheet on the wishlist', async () =>
   await fireEvent.press(screen.getByTestId('add-sheet-link'));
   await fireEvent.changeText(screen.getByTestId('add-sheet-url'), 'https://shop.test/loafers');
   await fireEvent.press(screen.getByTestId('add-sheet-read'));
-  expect(mockRouter.push).toHaveBeenCalledWith({
-    pathname: '/wardrobe/link',
-    params: { to: 'wishlist', url: 'https://shop.test/loafers' },
-  });
+  await waitFor(() =>
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/wardrobe/link',
+      params: { to: 'wishlist', url: 'https://shop.test/loafers' },
+    }),
+  );
 });
 
 // The shared piece row (canvas 3b): brand under the name, the price and the rose heart at the
