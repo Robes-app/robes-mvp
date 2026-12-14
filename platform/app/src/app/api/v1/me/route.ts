@@ -7,8 +7,8 @@ import {
   NotificationPrefs,
   UpdateMeInput,
 } from '@robes/contracts';
-import { countryOf, currencyOf, currencyOfCountry } from '@robes/core/country';
-import { verifiedUserId } from '@robes/db';
+import { countryOf, countryOfStorefront, currencyOf, currencyOfCountry } from '@robes/core/country';
+import { type UserId, verifiedUserId } from '@robes/db';
 import { repos } from '@/server/db';
 import { route } from '@/server/route';
 
@@ -36,6 +36,14 @@ async function loadMe(id: string) {
   };
 }
 
+// The country her App Store names, only while she has none of her own.
+async function storefrontCountry(userId: UserId, storefront: string) {
+  const country = countryOfStorefront(storefront);
+  if (!country) return null;
+  const profile = await repos.profiles.get(userId);
+  return profile && profile.country === null ? country : null;
+}
+
 export const GET = route({
   auth: 'user',
   input: EmptyInput,
@@ -50,7 +58,10 @@ export const PATCH = route({
   rateLimit: { key: 'me.update', limit: 30, windowSeconds: 60 },
   handler: async ({ user, input }) => {
     const userId = verifiedUserId(user.id);
-    const { notifications, ...picked } = input;
+    const { notifications, storefront, ...asked } = input;
+    // Her App Store's country stands in for a country she has not picked (home country, 14 Dec).
+    const fromStore = storefront ? await storefrontCountry(userId, storefront) : null;
+    const picked = fromStore && !asked.country ? { ...asked, country: fromStore } : asked;
     // Her country brings its currency (one setting, home country 14 Dec).
     const fields = picked.country
       ? { ...picked, currency: currencyOfCountry(picked.country) }

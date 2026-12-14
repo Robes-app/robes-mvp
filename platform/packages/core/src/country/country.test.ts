@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   countryOf,
+  countryOfStorefront,
   countryOfTimeZone,
   currencyOf,
   isCountry,
@@ -25,6 +26,16 @@ describe('countryOfTimeZone', () => {
     expect(countryOfTimeZone('Europe/Paris')).toBeNull();
     expect(countryOfTimeZone('')).toBeNull();
     expect(countryOfTimeZone(null)).toBeNull();
+  });
+});
+
+describe('countryOfStorefront', () => {
+  it('reads her App Store country, and nothing for any other store', () => {
+    expect(countryOfStorefront('USA')).toBe('US');
+    expect(countryOfStorefront('gbr')).toBe('GB');
+    expect(countryOfStorefront('NZL')).toBe('NZ');
+    expect(countryOfStorefront('CRI')).toBeNull();
+    expect(countryOfStorefront(null)).toBeNull();
   });
 });
 

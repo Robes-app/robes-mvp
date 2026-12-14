@@ -82,6 +82,9 @@ export const UpdateMeInput = z
     currency: z.string().regex(/^[A-Z]{3}$/),
     // Picking a country also sets her currency to its own.
     country: z.enum(COUNTRIES),
+    // Her App Store account's country (StoreKit, alpha-3: "USA"), sent by the iPhone: it sets her
+    // country only while she has none, so her own pick always stands. Never stored as sent.
+    storefront: z.string().regex(/^[A-Za-z]{3}$/),
     homeCity: z.string().trim().max(120),
     notifications: z.object(NotificationPrefs.shape).partial().strict(),
   })

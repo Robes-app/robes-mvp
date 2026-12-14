@@ -106,6 +106,20 @@ export function countryOfTimeZone(zone: string | null | undefined): Country | nu
   return null;
 }
 
+// Her App Store account's country (StoreKit's storefront: ISO 3166 alpha-3, "USA") as one of
+// Robes' countries, or null for any other store. The iPhone sends it so her country is set from
+// the store she downloaded Robes from; it is kept only while she has none (`me.update`).
+const STOREFRONTS: Record<string, Country> = {
+  GBR: 'GB',
+  IRL: 'IE',
+  USA: 'US',
+  CAN: 'CA',
+  AUS: 'AU',
+  NZL: 'NZ',
+};
+export const countryOfStorefront = (code: string | null | undefined): Country | null =>
+  STOREFRONTS[(code ?? '').toUpperCase()] ?? null;
+
 // Her country as Robes reads it: the one she picked, else her timezone's.
 export function countryOf(p: {
   country?: string | null;
