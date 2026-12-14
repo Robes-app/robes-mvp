@@ -472,6 +472,25 @@ export function looksRepo(db: Db) {
       return Number(row?.n ?? 0);
     },
 
+    // The looks a stylist sent her (plan 2026-12-10, `source = 'stylist'`) for Home's wardrobe box:
+    // every one ever sent, deleted ones too (she has seen them), and those still waiting as
+    // suggestions.
+    async stylistLooks(userId: UserId): Promise<{ sent: number; waiting: number }> {
+      const row = await db
+        .selectFrom('looks')
+        .select((eb) => [
+          eb.fn.countAll<string>().as('sent'),
+          eb.fn
+            .count<string>('id')
+            .filterWhere((w) => w.and([w('status', '=', 'suggested'), w('deletedAt', 'is', null)]))
+            .as('waiting'),
+        ])
+        .where('userId', '=', userId)
+        .where('source', '=', 'stylist')
+        .executeTakeFirst();
+      return { sent: Number(row?.sent ?? 0), waiting: Number(row?.waiting ?? 0) };
+    },
+
     // A saved look from HERS (the home's first-look step): a Robes build, or her pieces and
     // nothing proposed.
     async hasOwnLook(userId: UserId): Promise<boolean> {

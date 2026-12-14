@@ -9,6 +9,7 @@ import { Icon } from '@robes/icons/web';
 import { Button, CardSkeleton, EmptyState, ErrorText, Text } from '@robes/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAnalytics } from '@/components/analytics-provider';
 import { BrandSelect } from '@/components/filters/brand-select';
 import { FilterRow } from '@/components/filters/filter-row';
 import { FilterSheet } from '@/components/filters/filter-sheet';
@@ -17,6 +18,7 @@ import {
   useWardrobeFilters,
   type WardrobeFilters,
 } from '@/components/filters/use-wardrobe-filters';
+import { WardrobeProgress } from '@/components/home/wardrobe-box';
 import { errorCopy } from '@/lib/error-copy';
 import { useReread } from '@/lib/reread';
 import { anyReading, pieceDetail } from '@/lib/wardrobe';
@@ -150,7 +152,12 @@ export function PieceGrid() {
   const [sheet, setSheet] = useState(false);
   // Every way in starts on the Add pieces sheet (Front Door PRD rev 3 §7.4): the three tiles
   // over the Wardrobe.
-  const [adding, setAdding] = useAddPiecesOpen();
+  const [adding, setAddingOpen] = useAddPiecesOpen();
+  const { track } = useAnalytics().analytics;
+  const setAdding = (open: boolean) => {
+    if (open) track('add_pieces_drawer_opened', { source: 'wardrobe' });
+    setAddingOpen(open);
+  };
   // The chips count under the sheet's filters (the category itself set aside); the last answer
   // stands while the next loads, so the sheet's brand list never blinks away between picks.
   const summary = useApi(
@@ -268,6 +275,8 @@ export function PieceGrid() {
   return (
     <div className="flex flex-col gap-5">
       {header}
+      {/* Under the filters while she has fewer than fifty pieces (wardrobe box PRD). */}
+      {owned === null ? null : <WardrobeProgress pieces={owned} />}
       <CountRow
         count={total === null ? null : wardrobe.header.count(total)}
         layout={layout}

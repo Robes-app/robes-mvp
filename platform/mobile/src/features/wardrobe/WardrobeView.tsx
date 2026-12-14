@@ -13,7 +13,9 @@ import { FilterRow } from '@/features/filters/FilterRow';
 import { FilterSheet } from '@/features/filters/FilterSheet';
 import { SwatchGrid } from '@/features/filters/SwatchGrid';
 import { useWardrobeFilters, type WardrobeFilters } from '@/features/filters/use-wardrobe-filters';
+import { WardrobeProgress } from '@/features/home/WardrobeBox';
 import { ShopView } from '@/features/shop/ShopView';
+import { nativeAnalytics } from '@/lib/analytics';
 import { errorMessage } from '@/lib/errors';
 import { useFeatures } from '@/lib/features';
 import { usePullRefresh } from '@/lib/pull-refresh';
@@ -238,14 +240,22 @@ function Pieces({ onAdd }: { onAdd: () => void }) {
         numColumns={grid ? 2 : 1}
         contentContainerClassName={grid ? 'px-4 pb-8' : 'gap-[3px] px-5 pb-8'}
         ListHeaderComponent={
-          <SearchRow
-            placeholder={copy.search.pieces}
-            value={filters.state.query}
-            onChange={filters.setQuery}
-            layout={layout}
-            onLayout={setLayout}
-            testID="wardrobe-search"
-          />
+          <>
+            {/* Under the filters while she has fewer than fifty pieces (wardrobe box PRD). */}
+            {owned !== null ? (
+              <View className="pt-3">
+                <WardrobeProgress pieces={owned} />
+              </View>
+            ) : null}
+            <SearchRow
+              placeholder={copy.search.pieces}
+              value={filters.state.query}
+              onChange={filters.setQuery}
+              layout={layout}
+              onLayout={setLayout}
+              testID="wardrobe-search"
+            />
+          </>
         }
         renderItem={({ item }) => {
           const open = () => router.push(`/piece/${item.id}`);
@@ -345,14 +355,18 @@ export function WardrobeView() {
   }, [params.segment, router]);
   // The + and the empty states open the Add pieces sheet (PRD rev 3 §7.4): the three tiles over
   // the Wardrobe, filing to the segment she is on.
-  const [adding, setAdding] = useState(false);
+  const [adding, setAddingOpen] = useState(false);
+  const setAdding = (open: boolean) => {
+    if (open) nativeAnalytics.track('add_pieces_drawer_opened', { source: 'wardrobe' });
+    setAddingOpen(open);
+  };
   const { features } = useFeatures();
   // `?add=wardrobe|wishlist` (addPiecesHref: "add another", the old /wardrobe/add address): the
   // sheet up over the segment the pieces go to.
   useEffect(() => {
     if (params.add !== 'wardrobe' && params.add !== 'wishlist') return;
     setSegment(params.add === 'wishlist' ? 'wishlist' : 'pieces');
-    setAdding(true);
+    setAddingOpen(true);
     router.setParams({ add: undefined });
   }, [params.add, router]);
   // A link to the Shop while it is shut lands on her pieces.

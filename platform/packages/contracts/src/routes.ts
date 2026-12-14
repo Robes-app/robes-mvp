@@ -191,6 +191,7 @@ import {
   PieceWearPage,
   UpdatePieceInput,
   UpdateWishInput,
+  WardrobeBox,
   WardrobeSummary,
   WardrobeSummaryInput,
   Wish,
@@ -546,6 +547,13 @@ export const routes = {
     auth: 'user',
     input: WardrobeSummaryInput,
     output: WardrobeSummary,
+  },
+  'wardrobe.box': {
+    method: 'GET',
+    path: '/wardrobe/box',
+    auth: 'user',
+    input: EmptyInput,
+    output: WardrobeBox,
   },
   'wardrobe.create': {
     method: 'POST',
