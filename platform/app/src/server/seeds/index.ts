@@ -1,5 +1,6 @@
 import 'server-only';
 import type { SeedDrop, SeedImage } from '@robes/contracts';
+import { currencyOf } from '@robes/core/country';
 import { frameKey, proposalOf } from '@robes/core/looks';
 import { seedPricePoint, seedStates, seedUrl } from '@robes/core/seeds';
 import type { SeedLanding, SeedPicture, UserId } from '@robes/db';
@@ -76,6 +77,6 @@ export async function landSeeds(
   const had = await repos.seeds.had(userId);
   for (const drop of drops) {
     if (!live.includes(drop.seedId) || had.has(drop.seedId)) continue;
-    await repos.seeds.land(userId, drop.seedId, landingsOf(drop, profile.currency));
+    await repos.seeds.land(userId, drop.seedId, landingsOf(drop, currencyOf(profile)));
   }
 }

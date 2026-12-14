@@ -24,6 +24,7 @@ const me: Me = {
   locale: 'en-IE',
   timezone: 'Europe/Dublin',
   currency: 'EUR',
+  country: null,
   homeCity: null,
   onboarded: false,
   notifications: { looksReady: true, morningCue: true, nudges: false, receipts: true },

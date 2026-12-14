@@ -10,6 +10,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { PlacePopover } from '@/components/home/place-popover';
 import { errorCopy } from '@/lib/error-copy';
+import { useTemperatureUnit } from '@/lib/temperature';
 
 const copy = diary.door;
 const focus =
@@ -26,6 +27,7 @@ const WEATHER_STALE_MS = 15 * 60_000;
 // (redline 14 Nov, pins 7 and 13): the pin, the city, the sky and the range, small and faint.
 export function DayMeta({ date }: { date: string }) {
   const today = useApi('today.get');
+  const unit = useTemperatureUnit();
   const day = today.data?.diary?.days.find((x) => x.date === date);
   const city = day?.place?.city ?? day?.weather?.city ?? null;
   if (!day || !city) return null;
@@ -42,7 +44,7 @@ export function DayMeta({ date }: { date: string }) {
         <>
           <span aria-hidden>·</span>
           {icon ? <Icon name={icon} size={10} /> : null}
-          {shortRange(wx.tempRange)}
+          {shortRange(wx.tempRange, unit)}
         </>
       ) : null}
     </p>
@@ -72,6 +74,7 @@ export function DayContext({
     refetchOnWindowFocus: false,
   });
   const [open, setOpen] = useState(false);
+  const unit = useTemperatureUnit();
   const day = today.data?.diary?.days.find((x) => x.date === date);
   if (!today.data || !day) return null;
   // Her home with the day's weather when she is home; else today's reading names the city.
@@ -125,7 +128,7 @@ export function DayContext({
                   ·
                 </span>
                 {icon ? <Icon name={icon} size={11} /> : null}
-                {shortRange(wx.tempRange)}
+                {shortRange(wx.tempRange, unit)}
               </>
             ) : null}
           </button>

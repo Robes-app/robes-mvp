@@ -608,6 +608,17 @@ export const you = {
     // Her phone's location fills it when she allows it; she can type one (Annie, 19 Nov).
     homeCity: 'Default location',
     homeCityHint: 'Robes checks its weather when it styles your day.',
+    // Her home country (14 Dec 2026): it sets the units her sizes, prices and weather open in.
+    country: 'Country',
+    countryHint: 'Sets your sizes, prices and temperature.',
+    countries: {
+      GB: 'United Kingdom',
+      IE: 'Ireland',
+      US: 'United States',
+      CA: 'Canada',
+      AU: 'Australia',
+      NZ: 'New Zealand',
+    } as Record<string, string>,
   },
   notifications: {
     title: 'Notifications',

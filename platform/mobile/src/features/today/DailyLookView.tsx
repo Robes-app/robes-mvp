@@ -16,6 +16,7 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { errorMessage } from '@/lib/errors';
 import { pieceSource, renditionUri } from '@/lib/images';
+import { useTemperatureUnit } from '@/lib/temperature';
 import { useRenderDailyItem } from '../looks/frame-render';
 import { useDailyLook, useJobDaily, useSaveDaily, weatherLine } from './daily';
 
@@ -111,6 +112,7 @@ function DailySkeleton() {
 // The daily look: four steps, her pieces where she owns them, saved when she names it.
 export function DailyLookView({ id }: { id: string }) {
   const query = useDailyLook(id);
+  const unit = useTemperatureUnit();
   const save = useSaveDaily();
   const frames = useRenderDailyItem(id);
   const [name, setName] = useState<string | null>(null);
@@ -125,7 +127,7 @@ export function DailyLookView({ id }: { id: string }) {
   if (!look) return <DailySkeleton />;
   const anchor = look.steps[0]?.items[0];
   const frame = renditionUri(anchor?.image, 360);
-  const weather = weatherLine(look.weather);
+  const weather = weatherLine(look.weather, unit);
   const value = name ?? look.headline;
   return (
     // iOS insets the scroll by the keyboard, so the name field stays in view.

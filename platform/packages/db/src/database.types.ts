@@ -429,6 +429,7 @@ export interface Profiles {
   bustCup: string | null;
   chestCm: Numeric | null;
   collarCm: Numeric | null;
+  country: string | null;
   createdAt: Generated<Timestamp>;
   currency: Generated<string>;
   firstName: string | null;

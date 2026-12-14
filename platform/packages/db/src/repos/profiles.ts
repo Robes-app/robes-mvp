@@ -21,6 +21,7 @@ export const EDITABLE_PROFILE_FIELDS = [
   'locale',
   'timezone',
   'currency',
+  'country',
   'homeCity',
   'homeLat',
   'homeLon',

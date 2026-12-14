@@ -13,6 +13,7 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import { useTabScroll } from '@/components/TabScreen';
 import { errorMessage } from '@/lib/errors';
 import { usePullRefresh } from '@/lib/pull-refresh';
+import { useTemperatureUnit } from '@/lib/temperature';
 import { DayCard } from './DayCard';
 import { DiaryStrip } from './DiaryStrip';
 import { WardrobeBox } from './WardrobeBox';
@@ -65,6 +66,7 @@ export function DiaryHome({
   });
   // The day's forecast changes slowly: no refetch on every focus or mount.
   const pull = usePullRefresh(query.refetch);
+  const unit = useTemperatureUnit();
   const weather = useApi('today.weather', undefined, {
     staleTime: WEATHER_STALE_MS,
     refetchOnWindowFocus: false,
@@ -116,7 +118,11 @@ export function DiaryHome({
   const wx = weather.data;
   const wxIcon = weatherIcon(wx?.code);
   // Today's weather, only ever today's: the day she picks on the strip never moves it.
-  const metaLine = homeCopy.meta(weekdayLong(today), wx?.city ?? null, wx ? weatherTemp(wx) : null);
+  const metaLine = homeCopy.meta(
+    weekdayLong(today),
+    wx?.city ?? null,
+    wx ? weatherTemp(wx, unit) : null,
+  );
 
   return (
     <ScrollView
