@@ -338,7 +338,8 @@ export async function shopFor(actor: AdminActor, setId: string, q: string): Prom
 }
 
 // Send (§5.5): the looks ticked land in her Suggested, signed Robes; the workbench reads as sent.
-// No bell, push or email: outreach is by hand (Annie, 10 Dec).
+// The notify tick tells her, as Liberty, by email and push (`liberty_ready`, Annie 15 Dec 2026;
+// supersedes outreach by hand, 10 Dec); nothing is sent from here.
 export async function send(
   actor: AdminActor,
   setId: string,

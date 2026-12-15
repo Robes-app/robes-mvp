@@ -918,11 +918,6 @@ export const notify = {
       `${piece}, worn three ways. Pick one and Robes builds it around what’s yours.`,
     cta: 'See the looks',
   },
-  five: {
-    subject: 'Robes can build from yours now.',
-    body: 'Five pieces filed. Open the composer and build a look from what you own.',
-    cta: 'Build a look',
-  },
   // plan_a_day (7-day brief, day 5): week_empty retuned.
   weekEmpty: {
     subject: 'Nothing planned this week.',
@@ -1003,9 +998,29 @@ export const notify = {
       title: 'She’d wear it.',
       body: (look: string): string => `Build your model and she wears ${look}.`,
     },
-    batchNudge: {
-      title: (n: number): string => `${countWord(n)} more ${n === 1 ? 'piece' : 'pieces'}.`,
-      body: 'Then Robes builds a look from yours alone.',
+    // The wardrobe box's stages, a day after she reaches each (Annie, 15 Dec 2026; canvas
+    // "Notifications"). Each opens the Lookbook composer.
+    box: {
+      look: {
+        title: 'Build your looks',
+        body: 'Five pieces in. Build a look from your wardrobe.',
+      },
+      capsule: {
+        title: 'Your capsule wardrobe',
+        body: 'Fifteen pieces in. Mix a week of looks from your wardrobe.',
+      },
+      occasions: {
+        title: 'Looks for every occasion',
+        body: 'Thirty pieces in. Style a look for any occasion from your wardrobe.',
+      },
+      liberty: {
+        title: 'Liberty is styling for you',
+        body: 'Fifty pieces in. Three looks from your wardrobe, on their way.',
+      },
+    },
+    libertyReady: {
+      title: 'Your three looks are ready',
+      body: 'Styled by Liberty, from your wardrobe. Keep the ones you’d wear.',
     },
     woreIt: {
       title: 'Wore it?',
@@ -1050,6 +1065,23 @@ export const notify = {
     heading: 'Your receipt is unread.',
     body: 'Robes reads receipts with Google Gemini, and only once you agree. Agree in Robes, then forward it again.',
     cta: 'Agree in Robes',
+  },
+  // Liberty's three looks, sent from the styling workbench (Annie, 15 Dec 2026): a note from
+  // her stylist, signed by Liberty. Replies still reach Annie.
+  libertyReady: {
+    fromName: 'Liberty at Robes',
+    subject: 'Your three looks are ready',
+    preheader: 'Styled from your Style DNA and your wardrobe. They’re in Suggested.',
+    eyebrow: 'From your stylist',
+    heading: 'Styled for you.',
+    greeting: (firstName: string): string => `${firstName},`,
+    body: [
+      'I’ve browsed your style preferences, and the 50 pieces in your wardrobe, and styled three looks for you.',
+      'They’re waiting in your Lookbook. I’d love to know what you think.',
+    ],
+    signoff: 'Liberty',
+    role: 'Your stylist at Robes',
+    cta: 'See your three looks',
   },
   lookWaiting: {
     subject: 'She’d wear it.',

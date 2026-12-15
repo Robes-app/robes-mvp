@@ -5,7 +5,7 @@ import { createMemoryMailer, type Email } from '@robes/mailer';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { JobLogger } from '../src/logger';
 import { createMemoryPushSender, type PushSender } from '../src/notify/push';
-import { notifyTick } from '../src/notify/tick';
+import { NOTIFY_KINDS, notifyTick } from '../src/notify/tick';
 
 const db = createTestDb();
 const repos = createRepositories(db);
@@ -85,6 +85,15 @@ afterAll(async () => {
 });
 
 describe('notify tick (legacy notify.js sequence)', () => {
+  it('the ledger takes every kind the tick can plan, on both channels', async () => {
+    const kim = await createTestUser(db, 'Kim Notify');
+    for (const kind of NOTIFY_KINDS) {
+      expect(await system.notifier.claim(kim, kind, 'r'), kind).toBe(true);
+      expect(await system.notifier.claim(kim, kind, 'r', 'push'), kind).toBe(true);
+    }
+    await deleteTestUsers(db, kim);
+  });
+
   it('mails looks_ready once, with a working one-click unsubscribe', async () => {
     const ideaId = await withIdea(ann);
     const first = await tick();
@@ -348,19 +357,8 @@ describe('notify tick (legacy notify.js sequence)', () => {
       .set({ createdAt: new Date(NOW.getTime() - 90 * DAY_MS) })
       .where('id', '=', hal)
       .execute();
-    for (const label of ['a', 'b', 'c', 'd', 'e']) await repos.wardrobe.create(hal, { label });
-    await db
-      .updateTable('wardrobeItems')
-      .set({ createdAt: new Date(NOW.getTime() - 60 * DAY_MS) })
-      .where('userId', '=', hal)
-      .execute();
-    // five went out two months ago (outside the 30-day window); a saved look now waits for a model.
-    await system.notifier.claim(hal, 'five', 'five');
-    await db
-      .updateTable('notifications')
-      .set({ sentAt: new Date(NOW.getTime() - 60 * DAY_MS) })
-      .where('userId', '=', hal)
-      .execute();
+    // Her welcome went two months ago (outside the 30-day window); a saved look now waits for a
+    // model.
     const coat = (await repos.wardrobe.create(hal, { label: 'Camel coat' })).id;
     await repos.looks.create(hal, {
       name: 'Office',
@@ -370,5 +368,97 @@ describe('notify tick (legacy notify.js sequence)', () => {
     const [mail] = to((await tick()).mailer.sent, `${hal}@test.dev`);
     expect(mail?.subject).toBe('She’d wear it.');
     await deleteTestUsers(db, hal);
+  });
+
+  describe('the wardrobe box and Liberty (Annie, 15 Dec 2026)', () => {
+    const onPush = async (user: UserId) => {
+      const token = `ExponentPushToken[${crypto.randomUUID()}]`;
+      await repos.pushTokens.register(user, { expoToken: token, platform: 'ios' });
+      return token;
+    };
+    const run = (mailer = createMemoryMailer(), memory = createMemoryPushSender()) =>
+      notifyTick(
+        {
+          notifier: system.notifier,
+          mailer,
+          appUrl: 'https://app.test',
+          unsubSecret: SECRET,
+          replyTo: 'annie@test.dev',
+          logger,
+          push: { sender: memory, tokens: system.pushDelivery },
+        },
+        NOW,
+      ).then(() => ({ mailer, memory }));
+
+    it('pushes the first stage a day after her fifth piece, opening the composer; once', async () => {
+      const ivy = await createTestUser(db, 'Ivy Notify');
+      await repos.profiles.completeOnboarding(ivy);
+      await welcomed(ivy);
+      await repos.profiles.mergeNotificationPrefs(ivy, { nudges: true });
+      const token = await onPush(ivy);
+      for (const label of ['a', 'b', 'c', 'd', 'e']) await repos.wardrobe.create(ivy, { label });
+      await db
+        .updateTable('wardrobeItems')
+        .set({ createdAt: new Date(NOW.getTime() - 2 * DAY_MS) })
+        .where('userId', '=', ivy)
+        .execute();
+      const first = await run();
+      expect(to(first.mailer.sent, `${ivy}@test.dev`)).toEqual([]);
+      expect(first.memory.sent.filter((m) => m.to === token)).toEqual([
+        {
+          to: token,
+          title: 'Build your looks',
+          body: 'Five pieces in. Build a look from your wardrobe.',
+          data: { url: 'robes://looks/new' },
+        },
+      ]);
+      const again = await run();
+      expect(again.memory.sent.filter((m) => m.to === token)).toEqual([]);
+      await deleteTestUsers(db, ivy);
+    });
+
+    it('sends Liberty’s note by email and push, each once, while her looks wait', async () => {
+      const joy = await createTestUser(db, 'Joy Notify');
+      await repos.profiles.completeOnboarding(joy);
+      await welcomed(joy);
+      await db.updateTable('profiles').set({ firstName: 'Joy' }).where('id', '=', joy).execute();
+      const token = await onPush(joy);
+      const job = await repos.jobs.create(joy, { kind: 'fake', input: {} });
+      const setId = await system.styling.createIdea(joy, {
+        jobId: job.job.id,
+        title: 'Styled by Liberty',
+        subtitle: '',
+        data: { set: true, source: 'stylist', images: [] },
+      });
+      for (const name of ['One', 'Two', 'Three']) {
+        const look = await repos.looks.create(joy, { name, nameProvisional: false, pieces: [] });
+        await db
+          .updateTable('looks')
+          .set({ source: 'stylist', status: 'suggested', setId })
+          .where('id', '=', look.id)
+          .execute();
+      }
+      const first = await run();
+      const [mail] = to(first.mailer.sent, `${joy}@test.dev`);
+      expect(mail).toMatchObject({
+        subject: 'Your three looks are ready',
+        fromName: 'Liberty at Robes',
+        replyTo: 'annie@test.dev',
+      });
+      expect(mail?.text).toContain('Joy,');
+      expect(mail?.text).toContain('https://app.test/looks?tab=suggested&from=email');
+      expect(first.memory.sent.filter((m) => m.to === token)).toEqual([
+        expect.objectContaining({
+          title: 'Your three looks are ready',
+          data: { url: 'robes://looks?tab=suggested' },
+        }),
+      ]);
+      // Not also as "looks ready" for an idea: a stylist's set has only this note.
+      expect(to(first.mailer.sent, `${joy}@test.dev`)).toHaveLength(1);
+      const again = await run();
+      expect(to(again.mailer.sent, `${joy}@test.dev`)).toEqual([]);
+      expect(again.memory.sent.filter((m) => m.to === token)).toEqual([]);
+      await deleteTestUsers(db, joy);
+    });
   });
 });

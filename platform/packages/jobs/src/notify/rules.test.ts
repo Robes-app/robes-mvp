@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  boxStageDue,
   decide,
   isoWeek,
   localParts,
@@ -27,10 +28,14 @@ const state = (over: Partial<NotifyState> = {}): NotifyState => ({
   ledger: [],
   latestIdea: null,
   readyPieces: 0,
-  fifthPieceAt: null,
   looks: 0,
   plan: [],
   ...over,
+});
+// Five pieces, the fifth added `ago` ms before `at`, and a phone to push to.
+const five = (at: Date, ago: number): Partial<NotifyState> => ({
+  hasPush: true,
+  box: { pieces: 5, reachedAt: { look: new Date(at.getTime() - ago) } },
 });
 const idea = {
   id: 'i1',
@@ -76,16 +81,15 @@ describe('notify rules', () => {
   });
 
   it('sends at most one sequence email per local day', () => {
-    const today = [{ kind: 'five', ref: 'five', sentAt: new Date(NOW.getTime() - 3_600_000) }];
+    const today = [{ kind: 'box_look', ref: 'look', sentAt: new Date(NOW.getTime() - 3_600_000) }];
     expect(decide(user(), state({ latestIdea: idea, ledger: today }), MID)).toEqual([]);
   });
 
   it('nudges only when she opted in', () => {
-    const five = state({ readyPieces: 5, fifthPieceAt: new Date(NOW.getTime() - 2 * DAY) });
-    expect(decide(user(), five, MID)[0]?.kind).toBe('five');
-    expect(decide(user({ prefs: { ...user().prefs, nudges: false } }), five, MID)).toEqual([]);
-    const tooSoon = state({ readyPieces: 5, fifthPieceAt: new Date(NOW.getTime() - 3_600_000) });
-    expect(decide(user(), tooSoon, MID)).toEqual([]);
+    const boxed = state(five(MID, 2 * DAY));
+    expect(decide(user(), boxed, MID)[0]?.kind).toBe('box_look');
+    expect(decide(user({ prefs: { ...user().prefs, nudges: false } }), boxed, MID)).toEqual([]);
+    expect(decide(user(), state(five(MID, 3_600_000)), MID)).toEqual([]);
   });
 
   it('week_empty needs an empty week, once per ISO week and not within 14 days', () => {
@@ -165,10 +169,10 @@ describe('notify rules', () => {
   });
 
   it('waits for her 08:00–20:00 for sequence mail', () => {
-    const five = state({ readyPieces: 5, fifthPieceAt: new Date(NOW.getTime() - 2 * DAY) });
-    expect(decide(user(), five, NOW)).toEqual([]);
-    expect(decide(user(), five, new Date('2026-09-24T19:30:00Z'))).toEqual([]);
-    expect(decide(user(), five, MID)[0]?.kind).toBe('five');
+    const boxed = state(five(MID, 2 * DAY));
+    expect(decide(user(), boxed, NOW)).toEqual([]);
+    expect(decide(user(), boxed, new Date('2026-09-24T19:30:00Z'))).toEqual([]);
+    expect(decide(user(), boxed, MID)[0]?.kind).toBe('box_look');
   });
 });
 
@@ -190,16 +194,12 @@ describe('the first seven days (legacy 7-day brief)', () => {
       prefs: { looksReady: false, morningCue: false, nudges: false, receipts: false },
     });
     expect(decide(quiet, fresh(), MID)[0]?.kind).toBe('welcome');
-    // Ahead of first_piece and five on the same day.
-    const busy = fresh({
-      started: false,
-      readyPieces: 5,
-      fifthPieceAt: new Date(MID.getTime() - 2 * DAY),
-    });
+    // Ahead of first_piece and the box's first stage on the same day.
+    const busy = fresh({ started: false, ...five(MID, 2 * DAY) });
     expect(plan(joined(5), busy, MID).sequence.map((m) => m.kind)).toEqual([
       'welcome',
       'first_piece',
-      'five',
+      'box_look',
     ]);
     // Inside her 08:00–20:00 only.
     expect(decide(joined(0), fresh(), NOW)).toEqual([]);
@@ -256,7 +256,7 @@ describe('the first seven days (legacy 7-day brief)', () => {
     expect(decide(joined(30), welcomed({ latestIdea: fresh, ledger: sent }), MID)).toEqual([]);
   });
 
-  it('the push-only nudges need a device: the model on day 2, the batch on day 4', () => {
+  it('the model nudge on day 2 is push only and needs a device', () => {
     const look = { looks: 1, hasModel: false, newestLook: { id: 'l1', name: 'Office' } };
     const waited = [
       { kind: 'look_waiting', ref: 'l1', sentAt: new Date(MID.getTime() - DAY - 60_000) },
@@ -269,11 +269,9 @@ describe('the first seven days (legacy 7-day brief)', () => {
       look: 'Office',
     });
     expect(decide(joined(50), day2, MID)).toEqual([]);
+    // The day-4 batch push is retired (the box's stages replace it).
     const day4 = state({ hasModel: true, readyPieces: 3, hasPush: true, plan });
-    expect(decide(joined(100), day4, MID)[0]).toMatchObject({
-      kind: 'batch_nudge',
-      remaining: 2,
-    });
+    expect(decide(joined(100), day4, MID)).toEqual([]);
   });
 
   it('week_one on day 6: her week in words and the first tier she has not reached', () => {
@@ -310,9 +308,9 @@ describe('the first seven days (legacy 7-day brief)', () => {
   });
 
   it('one-time kinds read her whole ledger, not the 30-day window', () => {
-    const five = state({ readyPieces: 5, fifthPieceAt: new Date(MID.getTime() - 40 * DAY) });
-    expect(decide(user(), five, MID)[0]?.kind).toBe('five');
-    expect(decide(user(), { ...five, onceSent: ['welcome', 'five'] }, MID)).toEqual([]);
+    const boxed = state(five(MID, 2 * DAY));
+    expect(decide(user(), boxed, MID)[0]?.kind).toBe('box_look');
+    expect(decide(user(), { ...boxed, onceSent: ['welcome', 'box_look'] }, MID)).toEqual([]);
     const waiting = state({
       looks: 1,
       hasModel: false,
@@ -342,12 +340,96 @@ describe('the first seven days (legacy 7-day brief)', () => {
   });
 
   it('plan() ranks every eligible message so a collision falls through to the next', () => {
-    const s = state({
-      started: false,
-      readyPieces: 5,
-      fifthPieceAt: new Date(MID.getTime() - 2 * DAY),
-    });
+    const s = state({ started: false, ...five(MID, 2 * DAY) });
     const { sequence } = plan(joined(5), { ...s, onceSent: ['welcome'] }, MID);
-    expect(sequence.map((m) => m.kind)).toEqual(['first_piece', 'five']);
+    expect(sequence.map((m) => m.kind)).toEqual(['first_piece', 'box_look']);
+  });
+});
+
+describe('the wardrobe box (Annie, 15 Dec 2026)', () => {
+  const at = (n: number) => new Date(MID.getTime() - n);
+  const box = (pieces: number, reachedAt: NonNullable<NotifyState['box']>['reachedAt']) =>
+    state({ hasPush: true, box: { pieces, reachedAt } });
+
+  it('pushes each stage a day after she reaches it, opening the composer, once ever', () => {
+    const stages = [
+      [5, 'look'],
+      [15, 'capsule'],
+      [30, 'occasions'],
+      [50, 'liberty'],
+    ] as const;
+    for (const [pieces, stage] of stages) {
+      const s = box(pieces, { [stage]: at(DAY + 60_000) });
+      expect(decide(user(), s, MID)[0]).toEqual({
+        kind: `box_${stage}`,
+        ref: stage,
+        pref: 'nudges',
+        channel: 'push',
+        stage,
+      });
+      expect(decide(user(), { ...s, onceSent: ['welcome', `box_${stage}`] }, MID)).toEqual([]);
+    }
+  });
+
+  it('waits a day, and past a week the stage is stale (so no backfill)', () => {
+    expect(boxStageDue(box(5, { look: at(DAY - 60_000) }), MID)).toBeNull();
+    expect(boxStageDue(box(5, { look: at(DAY) }), MID)).toBe('look');
+    expect(boxStageDue(box(5, { look: at(7 * DAY - 60_000) }), MID)).toBe('look');
+    expect(boxStageDue(box(5, { look: at(7 * DAY) }), MID)).toBeNull();
+  });
+
+  it('only while she still holds the stage, and only the highest one', () => {
+    // Deleted back below five before the push was due.
+    expect(boxStageDue(box(4, { look: at(2 * DAY) }), MID)).toBeNull();
+    // Past 15 within the day: the five push never goes, the capsule one goes tomorrow.
+    const both = box(15, { look: at(3 * DAY), capsule: at(3_600_000) });
+    expect(boxStageDue(both, MID)).toBeNull();
+    expect(boxStageDue(both, new Date(MID.getTime() + DAY))).toBe('capsule');
+  });
+
+  it('needs a phone and her nudges on', () => {
+    const s = box(5, { look: at(2 * DAY) });
+    expect(decide(user(), { ...s, hasPush: false }, MID)).toEqual([]);
+    expect(decide(user({ prefs: { ...user().prefs, nudges: false } }), s, MID)).toEqual([]);
+  });
+
+  it('says nothing of looks on their way once Liberty has sent them', () => {
+    const s = box(50, { liberty: at(2 * DAY) });
+    expect(boxStageDue(s, MID)).toBe('liberty');
+    const sent = { id: 'set1', sentAt: at(DAY), waiting: 0 };
+    expect(boxStageDue({ ...s, liberty: sent }, MID)).toBeNull();
+  });
+});
+
+describe('Liberty’s looks ready (Annie, 15 Dec 2026)', () => {
+  const set = (over: Partial<NonNullable<NotifyState['liberty']>> = {}) =>
+    state({
+      liberty: { id: 'set1', sentAt: new Date(MID.getTime() - 3_600_000), waiting: 3, ...over },
+    });
+
+  it('goes once per set, under her looks-ready preference, with her first name', () => {
+    expect(decide(user({ firstName: ' Chloe ' }), set(), MID)[0]).toEqual({
+      kind: 'liberty_ready',
+      ref: 'set1',
+      pref: 'looksReady',
+      firstName: 'Chloe',
+    });
+    expect(decide(user(), set(), MID)[0]).toMatchObject({ firstName: null });
+    const sent = [
+      { kind: 'liberty_ready', ref: 'set1', sentAt: new Date(MID.getTime() - 2 * DAY) },
+    ];
+    expect(decide(user(), { ...set(), ledger: sent }, MID)).toEqual([]);
+    expect(decide(user({ prefs: { ...user().prefs, looksReady: false } }), set(), MID)).toEqual([]);
+  });
+
+  it('only while a look still waits and within a week of the send', () => {
+    expect(decide(user(), set({ waiting: 0 }), MID)).toEqual([]);
+    expect(decide(user(), set({ sentAt: new Date(MID.getTime() - 8 * DAY) }), MID)).toEqual([]);
+  });
+
+  it('leads the day, and waits for her 08:00–20:00', () => {
+    const s = { ...set(), ...five(MID, 2 * DAY) };
+    expect(plan(user(), s, MID).sequence.map((m) => m.kind)).toEqual(['liberty_ready', 'box_look']);
+    expect(decide(user(), set(), NOW)).toEqual([]);
   });
 });

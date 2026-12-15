@@ -5,6 +5,10 @@ import type { Planned } from './rules';
 // (ledger channel 'push'). Rules stay in rules.ts.
 // A kind that moves to push stops sending as email for anyone with push on (7-day brief).
 export const PUSH_KINDS = new Set<Planned['kind']>(['looks_ready', 'morning']);
+// Sent on both channels at once, each claimed on its own (Liberty's looks, Annie 15 Dec 2026).
+export const BOTH_KINDS = new Set<Planned['kind']>(['liberty_ready']);
+// Where a wardrobe box stage push opens: the Lookbook composer (native maps it to the draft).
+const COMPOSER = 'robes://looks/new';
 
 export interface PushMessage {
   to: string;
@@ -47,11 +51,18 @@ export function composePush(mail: Planned): Omit<PushMessage, 'to'> {
         body: copy.push.modelNudge.body(mail.look),
         data: { url: 'robes://you/model' },
       };
-    case 'batch_nudge':
+    case 'box_look':
+    case 'box_capsule':
+    case 'box_occasions':
+    case 'box_liberty': {
+      const words = copy.push.box[mail.stage];
+      return { title: words.title, body: words.body, data: { url: COMPOSER } };
+    }
+    case 'liberty_ready':
       return {
-        title: copy.push.batchNudge.title(mail.remaining),
-        body: copy.push.batchNudge.body,
-        data: { url: 'robes://wardrobe' },
+        title: copy.push.libertyReady.title,
+        body: copy.push.libertyReady.body,
+        data: { url: 'robes://looks?tab=suggested' },
       };
     case 'wore_it':
       return {
