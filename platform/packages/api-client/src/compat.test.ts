@@ -91,6 +91,17 @@ describe('covers (ADR-022)', () => {
     expect(takes(z.object({ id: z.uuid() }), z.object({ id: z.string() }))).not.toEqual([]);
   });
 
+  it('a value a build is never sent (SERVED_FROM) is no break for it', () => {
+    const was = json(z.object({ slot: z.enum(['day', 'evening']) }), 'input');
+    const now = json(z.object({ slot: z.enum(['morning', 'day', 'evening']) }), 'output');
+    const at = (version: string) => ({ ...ctx, path: 'GET /plan output', version });
+    expect(covers(was, now, at('0.10.0'))).toEqual([]);
+    expect(covers(was, now, at('0.11.0'))).toHaveLength(1);
+    const other = json(z.object({ when: z.enum(['morning', 'day', 'evening']) }), 'output');
+    const wasOther = json(z.object({ when: z.enum(['day', 'evening']) }), 'input');
+    expect(covers(wasOther, other, at('0.10.0'))).toHaveLength(1);
+  });
+
   it('a route the app calls must still be there', () => {
     const app: AppContract = {
       version: '1.0.0',

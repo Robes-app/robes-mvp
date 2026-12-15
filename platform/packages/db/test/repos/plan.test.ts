@@ -137,6 +137,45 @@ describe('plan repo', () => {
     ]);
   });
 
+  it('picks a time when none is asked: Day, then Evening, then Day; only she sets Morning', async () => {
+    const third = (await looks.create(ann, { name: 'Late', nameProvisional: false, pieces: [] }))
+      .id;
+    const slots = () =>
+      plan.range(ann, '2027-02-01', '2027-02-01').then((rows) => rows.map((r) => r.slot));
+    const [first] = (await plan.pin(ann, lookId, ['2027-02-01'], {})) ?? [];
+    expect(await slots()).toEqual(['day']);
+    await plan.pin(ann, other, ['2027-02-01'], {});
+    expect(await slots()).toEqual(['day', 'evening']);
+    // The server lists a day in her order (position); the app sorts it by time (dayLooks).
+    await plan.pin(ann, third, ['2027-02-01'], {});
+    expect(await slots()).toEqual(['day', 'evening', 'day']);
+    // A look already on the day stays as it is: the same entry, the same time.
+    expect(await plan.pin(ann, lookId, ['2027-02-01'], {})).toEqual([first]);
+    expect(await slots()).toEqual(['day', 'evening', 'day']);
+    // Her first look set to Evening: the second takes Day.
+    const [eve] = (await plan.pin(ann, lookId, ['2027-02-02'], {})) ?? [];
+    await plan.update(ann, eve ?? '', { slot: 'evening' });
+    await plan.pin(ann, other, ['2027-02-02'], {});
+    const day2 = await plan.range(ann, '2027-02-02', '2027-02-02');
+    expect(day2.map((r) => [r.lookId, r.slot])).toEqual([
+      [lookId, 'evening'],
+      [other, 'day'],
+    ]);
+    // Morning is hers to set, and is kept.
+    expect((await plan.update(ann, first ?? '', { slot: 'morning' }))?.slot).toBe('morning');
+    expect(await slots()).toContain('morning');
+  });
+
+  it('a wear on an empty day files its look as Day, and a second as Evening', async () => {
+    await looks.wear(ann, lookId, '2027-04-01');
+    await looks.wear(ann, other, '2027-04-01');
+    const rows = await plan.range(ann, '2027-04-01', '2027-04-01');
+    expect(rows.map((r) => [r.lookId, r.slot, r.worn])).toEqual([
+      [lookId, 'day', true],
+      [other, 'evening', true],
+    ]);
+  });
+
   it('keeps where she is on a day, rounded as a place, hers alone, and clears it', async () => {
     const paris = { city: 'Paris', country: 'France', lat: 48.8566, lon: 2.3522 };
     await plan.setPlace(ann, '2027-02-03', paris);

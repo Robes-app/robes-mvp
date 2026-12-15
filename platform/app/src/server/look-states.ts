@@ -63,7 +63,7 @@ export async function saveLook(
     if (profile) datedName = lookDateName(todayIn(profile.timezone, now));
   }
   const saved = await repos.looks.save(userId, id, { name, datedName });
-  if (date) await repos.plan.pin(userId, id, [date], { slot: 'day' });
+  if (date) await repos.plan.pin(userId, id, [date], {});
   return toLook(userId, saved);
 }
 

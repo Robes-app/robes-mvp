@@ -1,4 +1,11 @@
-import { type JsonRouteDef, type RouteDef, routes, type SseRouteDef } from '@robes/contracts';
+import {
+  compareVersions,
+  type JsonRouteDef,
+  MORNING_APP_VERSION,
+  type RouteDef,
+  routes,
+  type SseRouteDef,
+} from '@robes/contracts';
 import { z } from 'zod';
 
 // ADR-022: what one built app version relies on, saved when the build is cut
@@ -78,7 +85,12 @@ export function breaksFor(app: AppContract): string[] {
     if ((AUTH_RANK[def.auth] ?? 0) > (AUTH_RANK[was.auth] ?? 0)) {
       problems.push(`${id}: now needs ${def.auth} (was ${was.auth})`);
     }
-    const at = (part: string) => ({ path: `${id} ${part}`, tolerant: false, soft: false });
+    const at = (part: string) => ({
+      path: `${id} ${part}`,
+      tolerant: false,
+      soft: false,
+      version: app.version,
+    });
     if (was.params && def.params) {
       problems.push(...covers(schemaOf(def.params, 'input'), was.params, at('params')));
     }
@@ -109,6 +121,12 @@ export function breaksFor(app: AppContract): string[] {
   return problems;
 }
 
+// Values the server sends a build only from `from`: an older build is served one it knows in
+// their place, by the routes that return the field (Morning: app/src/server/plan-slots.ts).
+export const SERVED_FROM: readonly { field: string; value: string; from: string }[] = [
+  { field: 'slot', value: 'morning', from: MORNING_APP_VERSION },
+];
+
 const AUTH_RANK: Record<string, number> = { public: 0, user: 1, stylist: 2, admin: 2 };
 
 interface Ctx {
@@ -119,7 +137,18 @@ interface Ctx {
   // inside a list). Anything else — a field gone, a type changed — breaks that build everywhere.
   tolerant: boolean;
   soft: boolean;
+  // The app version read for, so a value it is never sent (SERVED_FROM) is not a break.
+  version?: string;
 }
+
+const neverSent = (ctx: Ctx, value: unknown) =>
+  ctx.version !== undefined &&
+  SERVED_FROM.some(
+    (g) =>
+      g.value === value &&
+      ctx.path.endsWith(`.${g.field}`) &&
+      compareVersions(ctx.version as string, g.from) < 0,
+  );
 
 const isAny = (s: Json) =>
   Object.keys(s).every((k) => k === '$schema' || k === 'default' || k === 'description');
@@ -176,7 +205,9 @@ export function covers(wide: Json, narrow: Json, ctx: Ctx): string[] {
   const wVals = valuesOf(wide);
   if (wVals) {
     const nVals = valuesOf(narrow);
-    const extra = nVals?.filter((v) => !wVals.some((w) => JSON.stringify(w) === JSON.stringify(v)));
+    const extra = nVals?.filter(
+      (v) => !wVals.some((w) => JSON.stringify(w) === JSON.stringify(v)) && !neverSent(ctx, v),
+    );
     if (!nVals) widened(`any value → only ${JSON.stringify(wVals)}`);
     else if (extra?.length) widened(`new values ${JSON.stringify(extra)}`);
   }
