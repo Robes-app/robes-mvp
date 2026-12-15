@@ -37,13 +37,23 @@ export interface Garment {
 
 const UNDER = new Set(['Tops', 'Dresses']);
 
+// A piece whose category says nothing of what it is: none at all, or "Other", where a pasted
+// link's piece sits until its photo is read (Eimear, 15 Dec 2026: a leather jacket, a jumper and
+// jeans all "Other", so no layers were named and her legs were called bare). Its name decides.
+const unsorted = (p: Pick<Garment, 'category'>) => !p.category || p.category === 'Other';
+
 // The layers from the skin out, named in order, whenever a look has more than one: the model
 // otherwise layers them as it likes and reshapes a garment to make them fit (21 Nov: a grey crew
 // jumper drawn as a V-neck over a polo neck). '' for a look of one layer.
 export function layersLine(pieces: readonly Garment[]): string {
-  const under = pieces.filter((p) => UNDER.has(p.category ?? '') && !isTopLayer(p.name));
-  const mid = pieces.filter((p) => p.category === 'Tops' && isTopLayer(p.name));
-  const outer = pieces.filter((p) => p.category === 'Outerwear');
+  const under = pieces.filter((p) =>
+    unsorted(p) ? coversTorso(p) : UNDER.has(p.category ?? '') && !isTopLayer(p.name),
+  );
+  const mid = pieces.filter((p) => (p.category === 'Tops' || unsorted(p)) && isTopLayer(p.name));
+  const outer = pieces.filter(
+    (p) =>
+      p.category === 'Outerwear' || (unsorted(p) && OUTER_NAME.test(p.name) && !isTopLayer(p.name)),
+  );
   const order = [...under, ...mid, ...outer];
   if (order.length < 2) return '';
   const the = (p: Garment) => `the ${p.name.slice(0, 120)}`;
@@ -62,18 +72,18 @@ export function layersLine(pieces: readonly Garment[]): string {
 // alone may carry no category, so its name decides.
 const OUTER_NAME = /\b(coats?|jackets?|blazers?|trench(es)?|parkas?|puffers?|anoraks?|macs?)\b/i;
 const COVER_NAME =
-  /\b(tops?|tees?|t-shirts?|shirts?|blouses?|jumpers?|sweaters?|sweatshirts?|hoodies?|knits?|polos?|turtlenecks?|camis(oles)?|tanks?|bodysuits?|corsets?|bustiers?|dress(es)?|gowns?|jumpsuits?|playsuits?|swimsuits?|bikinis?)\b/i;
+  /\b(tops?|tees?|t-shirts?|shirts?|blouses?|jumpers?|sweaters?|sweatshirts?|hoodies?|knits?|polos?|turtlenecks?|camis(oles)?|tanks?|bodysuits?|corsets?|bustiers?|dress(es)?|(night)?gowns?|nightdress(es)?|jumpsuits?|playsuits?|swimsuits?|bikinis?)\b/i;
 
 function isOpenLayer(p: Pick<Garment, 'name' | 'category'>): boolean {
   if (p.category === 'Outerwear') return true;
   if (p.category === 'Tops') return isTopLayer(p.name);
-  return !p.category && (OUTER_NAME.test(p.name) || isTopLayer(p.name));
+  return unsorted(p) && (OUTER_NAME.test(p.name) || isTopLayer(p.name));
 }
 
 function coversTorso(p: Pick<Garment, 'name' | 'category'>): boolean {
   if (p.category === 'Tops') return !isTopLayer(p.name);
   if (p.category === 'Dresses' || p.category === 'Swimwear') return true;
-  return !p.category && COVER_NAME.test(p.name) && !OUTER_NAME.test(p.name) && !isTopLayer(p.name);
+  return unsorted(p) && COVER_NAME.test(p.name) && !OUTER_NAME.test(p.name) && !isTopLayer(p.name);
 }
 
 // The open layers worn with nothing under them; [] when a top, dress or swimsuit is on the look.
@@ -89,11 +99,11 @@ export function bareUnderLayers<P extends Pick<Garment, 'name' | 'category'>>(
 // reference portrait instead. A piece drawn from words alone may carry no category, so its name
 // decides.
 const LEGS_NAME =
-  /\b(trousers?|pants|jeans|skirts?|shorts|leggings|joggers|chinos|culottes|dress(es)?|gowns?|jumpsuits?|playsuits?|swimsuits?|bikinis?)\b/i;
+  /\b(trousers?|pants?|jeans?|skirts?|shorts|leggings|joggers|chinos|culottes|dress(es)?|(night)?gowns?|nightdress(es)?|jumpsuits?|playsuits?|swimsuits?|bikinis?)\b/i;
 const LEGS = new Set(['Bottoms', 'Dresses', 'Swimwear']);
 
 export function legsBare(pieces: readonly Pick<Garment, 'name' | 'category'>[]): boolean {
-  return !pieces.some((p) => LEGS.has(p.category ?? '') || (!p.category && LEGS_NAME.test(p.name)));
+  return !pieces.some((p) => LEGS.has(p.category ?? '') || (unsorted(p) && LEGS_NAME.test(p.name)));
 }
 
 const SHAPE_WORD = /^[\p{L}\p{N}][\p{L}\p{N} '’-]{0,29}$/u;
