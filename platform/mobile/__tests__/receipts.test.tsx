@@ -70,7 +70,7 @@ test('a new address replaces the old one; turning off hides it', async () => {
 });
 
 // A receipt forwarded before her yes to Google Gemini is dropped unread: until it is on her
-// account the box and Agree stand where the address would, and her tick shows it.
+// account the box stands where the address would, and her tick saves it and shows it.
 test('her address waits for her yes to Google Gemini, and shows once it is saved', async () => {
   const calls = mockFetch({
     'GET /me/consents': { ...AGREED, ai_processing: null },
@@ -80,11 +80,7 @@ test('her address waits for her yes to Google Gemini, and shows once it is saved
   await renderWithApi(<ForwardReceipts />);
   expect(await screen.findByTestId('ai-consent-inline')).toBeTruthy();
   expect(screen.queryByText(SPLIT)).toBeNull();
-  expect(screen.getByTestId('ai-consent-inline-agree').props.accessibilityState?.disabled).toBe(
-    true,
-  );
   await fireEvent.press(screen.getByRole('checkbox', { name: consent.aiAgree }));
-  await fireEvent.press(screen.getByTestId('ai-consent-inline-agree'));
   expect(await screen.findByText(SPLIT)).toBeTruthy();
   expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
     source: 'ios',

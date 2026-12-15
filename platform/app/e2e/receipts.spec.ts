@@ -71,12 +71,10 @@ test('You shows the address with copy, new address and turn off', async ({ page 
   await page.goto('/you/receipts');
   const section = page.getByRole('region', { name: 'Your own address.' });
   const address = section.getByTestId('inbox-address');
-  // No address before her yes to Gemini (App Store 5.1.2(i)): the box and Agree stand in its place.
+  // No address before her yes to Gemini (App Store 5.1.2(i)): the box stands in its place, and
+  // her tick saves it.
   await expect(address).toHaveCount(0);
-  const agree = section.getByRole('button', { name: 'Agree' });
-  await expect(agree).toBeDisabled();
   await section.getByRole('checkbox', { name: /Google Gemini/ }).check();
-  await agree.click();
   await expect(address).toHaveText(/@in\.robes\.local$/);
   const first = await address.textContent();
   await section.getByRole('button', { name: 'New address' }).click();
