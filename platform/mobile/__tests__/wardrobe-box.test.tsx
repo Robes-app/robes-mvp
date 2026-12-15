@@ -1,6 +1,7 @@
 import { wardrobeBox as copy } from '@robes/copy';
+import { wardrobeBox } from '@robes/core/wardrobe-box';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { WardrobeBox, WardrobeProgress } from '../src/features/home/WardrobeBox';
+import { BoxCard, WardrobeBox, WardrobeProgress } from '../src/features/home/WardrobeBox';
 import { nativeAnalytics } from '../src/lib/analytics';
 import { mockFetch, renderWithApi } from './support/api';
 import { mockRouter } from './support/router';
@@ -96,7 +97,25 @@ test('the Wardrobe card: the line and counter under fifty, nothing at fifty', as
   expect(screen.getByTestId('wardrobe-progress')).toBeTruthy();
   expect(screen.getByText(/Two more pieces\./)).toBeTruthy();
   expect(screen.queryByText('Capsule')).toBeNull();
-  first.unmount();
+  await first.unmount();
   await renderWithApi(<WardrobeProgress pieces={50} />);
   expect(screen.queryByTestId('wardrobe-progress')).toBeNull();
+});
+
+// Tester, 15 Dec 2026: "Create a capsule war…" was cut off on the Wardrobe. The line wraps instead.
+test('the line is never cut off, on the box or the Wardrobe card', async () => {
+  const view = wardrobeBox(10, 'styling', 0);
+  if (!view) throw new Error('no box');
+  const noop = () => {};
+  const box = await renderWithApi(
+    <BoxCard view={view} preview={false} onAdd={noop} onPreview={noop} onOpenLooks={noop} />,
+  );
+  expect(screen.getByTestId('wardrobe-box-line').props.numberOfLines).toBeUndefined();
+  expect(screen.getByText('Create a capsule wardrobe.')).toBeTruthy();
+  await box.unmount();
+  await renderWithApi(<WardrobeProgress pieces={10} />);
+  expect(screen.getByText('Create a capsule wardrobe.')).toBeTruthy();
+  for (const text of screen.getAllByText(/Add your staples\./)) {
+    expect(text.props.numberOfLines).toBeUndefined();
+  }
 });
