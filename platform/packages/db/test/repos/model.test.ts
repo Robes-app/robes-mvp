@@ -355,4 +355,41 @@ describe('look rendered on her model', () => {
       recordImage: 'photo',
     });
   });
+
+  // Avatar v20: a fresh picture becomes the one redraws anchor on; an anchored one leaves it.
+  it('records a fresh picture as the anchor, keeps it through an anchored one, only on her look', async () => {
+    const look = await repos.looks.create(niall, {
+      name: 'Anchor',
+      nameProvisional: false,
+      pieces: [],
+    });
+    const anchor = {
+      on: 'w-r1@v2',
+      note: null,
+      rack: [{ key: 'p', name: 'Dress', category: 'Dresses', styled: null }],
+    };
+    const fresh = await system.styling.createGeneratedAsset(niall);
+    expect(await repos.looks.claimRender(niall, look.id, 'a1')).toBe(true);
+    // Another woman's job lands no anchor on her look.
+    expect(await system.modelRender.setRender(bea, look.id, 'a1', fresh, anchor)).toBe(false);
+    expect((await system.modelRender.look(niall, look.id))?.look).toMatchObject({
+      renderAnchorAssetId: null,
+      renderAnchor: null,
+    });
+    expect(await system.modelRender.setRender(niall, look.id, 'a1', fresh, anchor)).toBe(true);
+    expect((await repos.looks.renderState(niall, look.id))?.renderAssetId).toBe(fresh);
+    expect((await system.modelRender.look(niall, look.id))?.look).toMatchObject({
+      renderAnchorAssetId: fresh,
+      renderAnchor: anchor,
+    });
+    const anchored = await system.styling.createGeneratedAsset(niall);
+    expect(await repos.looks.claimRender(niall, look.id, 'a2')).toBe(true);
+    expect(await system.modelRender.setRender(niall, look.id, 'a2', anchored)).toBe(true);
+    expect((await repos.looks.renderState(niall, look.id))?.renderAssetId).toBe(anchored);
+    expect((await system.modelRender.look(niall, look.id))?.look).toMatchObject({
+      renderAnchorAssetId: fresh,
+      renderAnchor: anchor,
+    });
+    expect(await system.modelRender.look(bea, look.id)).toBeUndefined();
+  });
 });

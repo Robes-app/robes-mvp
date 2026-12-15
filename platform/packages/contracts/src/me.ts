@@ -1,5 +1,6 @@
 import { GENDER_IDENTITIES, HAIR_SWATCHES } from '@robes/core/avatar';
 import { COLOUR_FAMILY_IDS, PATTERNS, SHADE_IDS } from '@robes/core/colour';
+import { COUNTRIES } from '@robes/core/country';
 import { STYLE_TYPE_NAMES } from '@robes/core/style-dna';
 import { isTimeZone, TIMEZONE_MAX } from '@robes/core/timezone';
 import { z } from 'zod';
@@ -44,6 +45,10 @@ export const Me = z.object({
   locale: z.string(),
   timezone: z.string(),
   currency: z.string(),
+  // Her home country: the one she picked, else her timezone's; null outside the countries Robes
+  // knows. It decides °C or °F (temperatureUnitOf); her currency already follows it. Defaulted, so
+  // an older server's /me still parses.
+  country: z.enum(COUNTRIES).nullable().default(null),
   homeCity: z.string().nullable(),
   onboarded: z.boolean(),
   notifications: NotificationPrefs,
@@ -75,6 +80,11 @@ export const UpdateMeInput = z
     // An IANA name Intl can read: a bad one would break every "today" she loads.
     timezone: z.string().max(TIMEZONE_MAX).refine(isTimeZone),
     currency: z.string().regex(/^[A-Z]{3}$/),
+    // Picking a country also sets her currency to its own.
+    country: z.enum(COUNTRIES),
+    // Her App Store account's country (StoreKit, alpha-3: "USA"), sent by the iPhone: it sets her
+    // country only while she has none, so her own pick always stands. Never stored as sent.
+    storefront: z.string().regex(/^[A-Za-z]{3}$/),
     homeCity: z.string().trim().max(120),
     notifications: z.object(NotificationPrefs.shape).partial().strict(),
   })

@@ -23,11 +23,16 @@ export interface RackItem {
   // The shop's page for a proposal the Shop's finder matched.
   url?: string | null;
   wishlistItemId?: string | null;
-  // The wish a draft was started from: it holds its slot as her own piece does.
+  // What the look is built around: the wish a draft was started from, which holds its slot as her
+  // own piece does, or her own piece (Style this piece), which beats her other pieces for it.
   anchor?: boolean;
 }
 
 const isSlot = (c: string): c is SingleSlot => (SINGLE_SLOTS as readonly string[]).includes(c);
+
+// A dress is worn instead of a bottom, never with one (Abby, 12 Dec 2026: a draft drew her dress
+// with her skirt and a vest). The two slots are one place on her: a look holds a dress or a bottom.
+const INSTEAD: Partial<Record<SingleSlot, SingleSlot>> = { Dresses: 'Bottoms', Bottoms: 'Dresses' };
 
 // The slot a row fills, if it is one a look wears once. The stored category decides; only a row
 // filed as Accessories or Other is read from its name ("Loewe Puzzle bag" is a bag).
@@ -78,13 +83,20 @@ export function sameItem(a: RackItem, b: RackItem): boolean {
 }
 
 // The rack with each piece once and one row per single slot, in its own order. Her pieces are
-// never dropped for a slot (only a second copy of one of hers by id); a proposal goes when it
-// repeats a row kept before it, or its slot is already worn. Her pieces are kept first, then the
-// anchor wish, then the rest in the order given.
+// never dropped for a slot (only a second copy of one of hers by id), except that a dress and a
+// bottom are never kept together: the piece the look is built around wins, else the dress. A
+// proposal goes when it repeats a row kept before it, or its slot (or the dress-or-bottom place)
+// is already worn. Her pieces are kept first, then the anchor wish, then the rest in the order
+// given.
 export function oneOfEach<T>(rows: readonly T[], view: (row: T) => RackItem): T[] {
   const items = rows.map((row, i) => ({ i, item: view(row) }));
-  const rank = (x: RackItem) => (x.pieceId ? 0 : x.anchor ? 1 : 2);
-  const order = [...items].sort((a, b) => rank(a.item) - rank(b.item) || a.i - b.i);
+  // The piece the look is built around first, then her pieces, then the anchor wish, then the
+  // rest; between two of hers, a dress before a bottom, so the dress is the one worn.
+  const rank = (x: RackItem) => (x.pieceId ? (x.anchor ? -1 : 0) : x.anchor ? 1 : 2);
+  const dressFirst = (x: RackItem) => (slotOf(x) === 'Dresses' ? 0 : 1);
+  const order = [...items].sort(
+    (a, b) => rank(a.item) - rank(b.item) || dressFirst(a.item) - dressFirst(b.item) || a.i - b.i,
+  );
   const kept: RackItem[] = [];
   const keep = new Set<number>();
   const worn = new Set<SingleSlot>();
@@ -92,6 +104,9 @@ export function oneOfEach<T>(rows: readonly T[], view: (row: T) => RackItem): T[
     if (kept.some((k) => sameItem(k, item))) continue;
     const slot = slotOf(item);
     if (!item.pieceId && slot && worn.has(slot)) continue;
+    // A dress and a bottom are never worn together, hers or not.
+    const instead = slot ? INSTEAD[slot] : undefined;
+    if (instead && worn.has(instead)) continue;
     if (slot) worn.add(slot);
     kept.push(item);
     keep.add(i);

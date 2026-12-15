@@ -54,6 +54,7 @@ export {
   MIN_TOUCH,
   maxFontSizeMultiplier,
   TOAST_DEFAULT_DURATION,
+  TOAST_FLASH_DURATION,
   TOAST_MIN_DURATION,
   typeStyle,
 } from './scale';

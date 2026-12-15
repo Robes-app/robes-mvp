@@ -15,7 +15,7 @@ export const wardrobe = {
   // The empty wardrobe (Front Door PRD rev 3 §7.2): a hanger on a white disc, one line, one door.
   empty: {
     title: 'Your wardrobe is empty',
-    body: 'Add pieces from a photo, a product link or a receipt. Robes fills in the details for you to review.',
+    body: 'Add a photo, a link or a receipt',
     action: 'Add pieces',
   },
   deleted: 'Piece removed.',
@@ -34,8 +34,8 @@ export const wardrobe = {
   deletePiece: (label: string): string => `Delete ${label}`,
   photoAlt: (label: string): string => `Photo of ${label}`,
   wishlistEmpty: {
-    title: 'Pieces you’re after live here.',
-    body: 'Keep a list of what you want, then tell Robes when you buy it.',
+    title: 'Nothing on your wishlist',
+    body: 'Save the pieces you love and try them on with your wardrobe',
   },
   piece: {
     back: 'Wardrobe',
@@ -66,7 +66,8 @@ export const wardrobe = {
     // Robes named the house from the design, not a label it could read.
     brandCheck: 'Robes named this brand from the design. Check it.',
     // The pill on the record's photograph (legacy rb-pc-rephoto); with no photo, it adds one.
-    changePhoto: 'Change photo',
+    changePhoto: 'Replace photo',
+    rotatePhoto: 'Rotate photo',
     addPhoto: 'Add a photo',
     // The disc on the photograph opens the piece camera, the Add pieces camera taking one photo
     // (Annie, 19 Nov: the twin's disc, never the legacy picker).

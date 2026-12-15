@@ -72,8 +72,9 @@ describe('the styling door', () => {
 });
 
 describe('members (§5.1)', () => {
-  it('lists members with a piece and a yes, until their set is sent, with who holds it', async () => {
-    // Dee: a piece and a yes. Eve: a piece, a yes taken back. Fay: a yes, no piece. Gus: sent.
+  it('lists members with a piece and a yes, styled before or not, with who holds a set', async () => {
+    // Dee: a piece and a yes. Eve: a piece, a yes taken back. Fay: a yes, no piece. Gus: sent to
+    // before, still listed (Annie, 15 Dec 2026: styling her goes on after a send).
     await repos.wardrobe.create(dee, { label: 'Navy blazer' });
     await repos.wardrobe.create(eve, { label: 'Grey knit' });
     await repos.wardrobe.create(gus, { label: 'White shirt' });
@@ -99,7 +100,8 @@ describe('members (§5.1)', () => {
     const list = await stylist.members(as(admin));
     const ids = list.map((m) => m.id);
     expect(ids).toContain(dee);
-    for (const out of [eve, fay, gus]) expect(ids).not.toContain(out);
+    expect(ids).toContain(gus);
+    for (const out of [eve, fay]) expect(ids).not.toContain(out);
     expect(list.find((m) => m.id === dee)).toMatchObject({
       pieces: 1,
       looks: 1,

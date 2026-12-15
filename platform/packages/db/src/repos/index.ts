@@ -198,6 +198,7 @@ export {
 } from './style-dna';
 export type { StyleOverrides } from './style-profile';
 export {
+  STYLIST_LOOKS_MAX,
   STYLIST_SET_SIZE,
   type StylistFrameClaim,
   type StylistLook,
@@ -205,6 +206,7 @@ export {
   type StylistRackPiece,
   type StylistSet,
   type StylistSetWithLooks,
+  stylingOf,
   stylistFrameKey,
 } from './stylist';
 export type { SuggestedSpec } from './suggested';

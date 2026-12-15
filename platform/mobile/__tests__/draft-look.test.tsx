@@ -669,18 +669,24 @@ test('the Edit look sheet: Schedule look at rest, Update look after a change, ×
     model: piece().image,
     onModel: 'ready',
   });
+  const kept = { ...saved, pieces: [saved.pieces[0]], updatedAt: new Date().toISOString() };
+  // Once its picture is asked for, the look reads as drawing, then drawn anew.
+  let asked = false;
+  let reads = 0;
   const calls = mockFetch({
     ...BASE,
     'GET /wardrobe/items': { items: [piece()], nextCursor: null },
-    [`GET /looks/${LOOK_ID}`]: saved,
-    [`PATCH /looks/${LOOK_ID}`]: {
-      ...saved,
-      pieces: [saved.pieces[0]],
-      updatedAt: new Date().toISOString(),
+    [`GET /looks/${LOOK_ID}`]: () => {
+      if (!asked) return saved;
+      reads += 1;
+      return reads < 2
+        ? { ...kept, onModel: 'pending' }
+        : { ...kept, onModel: 'ready', model: { ...piece().image, assetId: 'drawn-anew' } };
     },
-    [`POST /looks/${LOOK_ID}/render`]: {
-      jobId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
-      status: 'queued',
+    [`PATCH /looks/${LOOK_ID}`]: kept,
+    [`POST /looks/${LOOK_ID}/render`]: () => {
+      asked = true;
+      return { jobId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', status: 'queued' };
     },
   });
   const onClose = jest.fn();
@@ -707,7 +713,10 @@ test('the Edit look sheet: Schedule look at rest, Update look after a change, ×
   // without a question.
   await fireEvent.press(update());
   await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
-  expect(await screen.findByText(lookbook.updated)).toBeTruthy();
+  // "Look updated" once the new picture lands, never while it is drawn (Abby, TestFlight 12 Dec).
+  await waitFor(() => expect(asked).toBe(true));
+  expect(screen.queryByText(lookbook.updated)).toBeNull();
+  expect(await screen.findByText(lookbook.updated, {}, { timeout: 15000 })).toBeTruthy();
   expect(onClose).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.queryByTestId('update-look')).toBeNull());
   await fireEvent.press(screen.getByTestId('draft-close'));

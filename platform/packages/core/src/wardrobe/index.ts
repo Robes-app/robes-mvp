@@ -94,11 +94,23 @@ export function countByCategory(
   return [...counts].map(([category, count]) => ({ category, count }));
 }
 
+// The English its own country writes a currency in, so a dollar reads "$89" where it is spent
+// (en-GB wrote "US$89" and "A$89"; home country, 14 Dec). Anything else is written as in Ireland.
+const PRICE_LOCALE: Record<string, string> = {
+  GBP: 'en-GB',
+  USD: 'en-US',
+  CAD: 'en-CA',
+  AUD: 'en-AU',
+  NZD: 'en-NZ',
+};
+export const priceLocale = (currency: string | null | undefined): string =>
+  PRICE_LOCALE[currency ?? ''] ?? 'en-IE';
+
 // A wish's price on its status line ("€27.95"); nothing when there's no price.
 export function formatPrice(amount: number | null, currency: string | null): string | null {
   if (amount === null || !(amount > 0)) return null;
   try {
-    return new Intl.NumberFormat('en-GB', {
+    return new Intl.NumberFormat(priceLocale(currency), {
       style: 'currency',
       currency: currency ?? 'EUR',
       minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
@@ -108,11 +120,15 @@ export function formatPrice(amount: number | null, currency: string | null): str
   }
 }
 
-// The Price drawer's currencies (beta: £ GBP / € EUR / $ USD), in the order the chips read.
+// The Price drawer's currencies (beta: £ GBP / € EUR / $ USD; the dollars of the countries Robes
+// opens in since 14 Dec), in the order the chips read.
 export const PRICE_CURRENCIES = [
   { code: 'GBP', symbol: '£' },
   { code: 'EUR', symbol: '€' },
   { code: 'USD', symbol: '$' },
+  { code: 'CAD', symbol: '$' },
+  { code: 'AUD', symbol: '$' },
+  { code: 'NZD', symbol: '$' },
 ] as const;
 export type PriceCurrency = (typeof PRICE_CURRENCIES)[number]['code'];
 
@@ -121,9 +137,15 @@ export function isPriceCurrency(code: string | null | undefined): code is PriceC
 }
 
 const GBP_REGIONS = new Set(['GB', 'UK', 'GG', 'JE', 'IM']);
+const REGION_CURRENCY: Record<string, PriceCurrency> = {
+  US: 'USD',
+  CA: 'CAD',
+  AU: 'AUD',
+  NZ: 'NZD',
+};
 
-// The chip a fresh price opens on, from the device's locale ("en-GB" → GBP, "en-US" → USD);
-// euro otherwise, the house currency.
+// The chip a fresh price opens on, from the device's locale ("en-GB" → GBP, "en-US" → USD,
+// "en-AU" → AUD); euro otherwise, the house currency.
 export function currencyForLocale(locale: string | null | undefined): PriceCurrency {
   const region = (locale ?? '')
     .split(/[-_]/)
@@ -131,8 +153,7 @@ export function currencyForLocale(locale: string | null | undefined): PriceCurre
     .find((part) => /^[A-Za-z]{2}$/.test(part))
     ?.toUpperCase();
   if (region && GBP_REGIONS.has(region)) return 'GBP';
-  if (region === 'US') return 'USD';
-  return 'EUR';
+  return REGION_CURRENCY[region ?? ''] ?? 'EUR';
 }
 
 // What she typed in the Price field as a number: "89.99", "89,99", "1,200", "€ 340". Null when it
@@ -203,3 +224,4 @@ export function shopName(url: string | null | undefined): string | null {
   }
 }
 export * from './length';
+export * from './turn';

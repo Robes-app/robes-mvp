@@ -353,6 +353,8 @@ export interface Looks {
   pictureNote: string | null;
   proposals: Json | null;
   recordImage: string | null;
+  renderAnchor: Json | null;
+  renderAnchorAssetId: string | null;
   renderAssetId: string | null;
   renderClaimedAt: Timestamp | null;
   renderJobId: string | null;
@@ -427,6 +429,7 @@ export interface Profiles {
   bustCup: string | null;
   chestCm: Numeric | null;
   collarCm: Numeric | null;
+  country: string | null;
   createdAt: Generated<Timestamp>;
   currency: Generated<string>;
   firstName: string | null;
@@ -594,6 +597,7 @@ export interface StylistLooks {
   setId: string;
   stoodOn: string | null;
   stoodOnCell: string | null;
+  styling: Generated<Json>;
   tags: Generated<string[]>;
   updatedAt: Generated<Timestamp>;
   userId: string;

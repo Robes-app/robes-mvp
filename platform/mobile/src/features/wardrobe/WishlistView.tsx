@@ -185,7 +185,11 @@ export function WishlistView() {
               icon="heart"
               title={copy.wishlistEmpty.title}
               body={copy.wishlistEmpty.body}
-              action={{ label: copy.header.savePiece, onPress: () => setAdding(true) }}
+              action={{
+                label: `+ ${copy.empty.action}`,
+                variant: 'primary',
+                onPress: () => setAdding(true),
+              }}
             />
           ) : (
             <View className="items-start gap-3 py-6">

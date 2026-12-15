@@ -1,6 +1,7 @@
 import { queryKeys } from '@robes/api-client/react';
 import { consent, filters, lookbook, tags as tagsCopy, ui, wardrobe, you } from '@robes/copy';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { useState } from 'react';
 import { AddPiecesSheet } from '../src/features/wardrobe/add/AddPiecesSheet';
 import { PieceDetail } from '../src/features/wardrobe/PieceDetail';
@@ -71,10 +72,12 @@ test('an empty wardrobe invites her to add pieces: the Add pieces sheet, its thr
   expect(await screen.findByText(wardrobe.addSheet.linkTitle)).toBeTruthy();
   await fireEvent.changeText(screen.getByTestId('add-sheet-url'), 'https://shop.test/coat');
   await fireEvent.press(screen.getByTestId('add-sheet-read'));
-  expect(mockRouter.push).toHaveBeenCalledWith({
-    pathname: '/wardrobe/link',
-    params: { to: 'wardrobe', url: 'https://shop.test/coat' },
-  });
+  await waitFor(() =>
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/wardrobe/link',
+      params: { to: 'wardrobe', url: 'https://shop.test/coat' },
+    }),
+  );
 });
 
 // The canvas's piece page (3b): the bar names it ("New piece" while Robes reads), ‹ at the left, the
@@ -119,6 +122,76 @@ test('a piece Robes couldn’t read offers Try again, which reads it anew', asyn
     expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/read'))).toBe(true),
   );
   expect(await screen.findByText(wardrobe.reading)).toBeTruthy();
+});
+
+test('Rotate spins her photograph at the tap; taps made meanwhile go together once it lands', async () => {
+  const prefetch = jest.spyOn(ExpoImage, 'prefetch').mockResolvedValue(true);
+  const TURNED = ['5b0a3c2e-1d4f-4a6b-9c8d-7e6f5a4b3c21', '6c1b4d3f-2e5a-4b7c-8d9e-8f7a6b5c4d32'];
+  // The photograph the piece shows: RenditionFn hands it the turned one once it has rendered.
+  let shown: string | null = null;
+  let land: () => void = () => {};
+  const image = (assetId: string) => {
+    const base = piece().image;
+    if (!base) throw new Error('the fixture has a photo');
+    return { ...base, assetId };
+  };
+  const calls = mockFetch({
+    [`GET /wardrobe/items/${PIECE_ID}`]: () => (shown ? piece({ image: image(shown) }) : piece()),
+    [`GET /wardrobe/items/${PIECE_ID}/wears`]: { items: [], undated: 0 },
+    // The first turn renders when the test says; the next at once.
+    [`POST /wardrobe/items/${PIECE_ID}/rotate`]: () => {
+      const n = calls.filter((c) => c.path.endsWith('/rotate')).length - 1;
+      const assetId = TURNED[n] as string;
+      if (n === 0) {
+        land = () => {
+          shown = assetId;
+        };
+      } else shown = assetId;
+      return { assetId };
+    },
+    'GET /wardrobe/items': { items: [], nextCursor: null },
+  });
+  await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  const rotate = await screen.findByRole('button', { name: wardrobe.piece.rotatePhoto });
+  await fireEvent.press(rotate);
+  await fireEvent.press(rotate);
+  await fireEvent.press(rotate);
+  // Replace stays to hand while a turn is on its way (a tester, 14 Dec), and Rotate keeps
+  // answering.
+  expect(
+    screen.getByRole('button', { name: wardrobe.piece.changePhoto }).props.accessibilityState,
+  ).toMatchObject({ disabled: false });
+  const rotations = () => calls.filter((c) => c.path.endsWith('/rotate')).map((c) => c.body);
+  await waitFor(() => expect(rotations()).toEqual([{ degrees: 90 }]));
+  await act(async () => land());
+  // Once the first quarter lands, the two taps made meanwhile go as one half turn.
+  await waitFor(() => expect(rotations()).toEqual([{ degrees: 90 }, { degrees: 180 }]), {
+    timeout: 5000,
+  });
+  // Both turns land: each turned photograph is loaded before it stands in.
+  await waitFor(() => expect(prefetch).toHaveBeenCalledTimes(2), { timeout: 5000 });
+  prefetch.mockRestore();
+}, 15_000);
+
+test('a piece with only a Shop picture has nothing of hers to rotate', async () => {
+  mockFetch({
+    [`GET /wardrobe/items/${PIECE_ID}`]: piece({
+      image: {
+        assetId: '00000000-0000-0000-0000-000000000000',
+        status: 'ready',
+        width: null,
+        height: null,
+        blurhash: null,
+        renditions: [],
+        cutout: 'https://cdn.test/coat.png',
+      },
+    }),
+    [`GET /wardrobe/items/${PIECE_ID}/wears`]: { items: [], undated: 0 },
+    'GET /wardrobe/items': { items: [], nextCursor: null },
+  });
+  await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  expect(await screen.findByRole('button', { name: wardrobe.piece.changePhoto })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: wardrobe.piece.rotatePhoto })).toBeNull();
 });
 
 test('each fact is its own drawer: a brand saves and the PIECE row shows it at once', async () => {
@@ -1051,7 +1124,28 @@ test('Add pieces: with her yes given, From receipt opens the Receipts at once', 
     expect(queryClient.getQueryData(queryKeys.call('me.consents.get'))).toBeDefined(),
   );
   await fireEvent.press(screen.getByTestId('add-sheet-receipt'));
-  // The tile sheet goes first, then the door opens: no Agree sheet on the way.
+  // The tile sheet goes first, then the door opens: no Agree sheet on the way. Pushed while the
+  // sheet was still leaving, the Receipts never showed over a draft look and the draft's × and
+  // Home's Create stopped answering (Abby, TestFlight 0.10.0, 11 Dec).
+  expect(mockRouter.push).not.toHaveBeenCalled();
   await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/wardrobe/inbox'));
   expect(screen.queryByTestId('ai-consent')).toBeNull();
+});
+
+test('Add pieces: a link is read once the sheet has gone', async () => {
+  mockFetch({
+    'GET /me/consents': AGREED,
+    'GET /inbox': { items: [], count: 0, counts: { inbox: 0, added: 0, discarded: 0 } },
+  });
+  await renderWithApi(<AddSheet />);
+  await fireEvent.press(screen.getByTestId('add-sheet-link'));
+  await fireEvent.changeText(screen.getByTestId('add-sheet-url'), 'https://shop.test/coat');
+  await fireEvent.press(screen.getByTestId('add-sheet-read'));
+  expect(mockRouter.push).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/wardrobe/link',
+      params: { to: 'wardrobe', url: 'https://shop.test/coat' },
+    }),
+  );
 });

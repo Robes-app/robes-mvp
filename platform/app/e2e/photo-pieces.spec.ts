@@ -167,11 +167,9 @@ test('removing rows: the list, then the one piece, then back to the camera', asy
   await signIn(page);
   await declineConsent(page);
   await page.goto('/wardrobe/camera');
-  // Reached by its address, the camera waits for her yes to Gemini: the box, then Agree.
+  // Reached by its address, the camera waits for her yes to Gemini: her tick saves it.
   await expect(page.getByTestId('piece-camera')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Agree' })).toBeDisabled();
   await page.getByRole('checkbox', { name: /Google Gemini/ }).check();
-  await page.getByRole('button', { name: 'Agree' }).click();
   await fromCameraRoll(page);
   const rows = page.getByTestId('review-row');
   await expect(rows).toHaveCount(3, { timeout: 30_000 });

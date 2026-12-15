@@ -1,4 +1,5 @@
 import { presenceOf } from '@robes/core/avatar';
+import { currencyOf } from '@robes/core/country';
 import {
   ageBandLabel,
   factsFor,
@@ -46,6 +47,7 @@ export function stylingRepo(db: Db) {
           'styleBrands',
           'investmentLevel',
           'currency',
+          'country',
           'timezone',
           'heightCm',
           'sizeUk',
@@ -201,7 +203,8 @@ export function stylingRepo(db: Db) {
         gender: presenceOf(profile?.genderIdentity),
         // Where and how dear she shops, for the pieces Robes finds in the Shop's catalogue.
         shop: {
-          currency: profile?.currency ?? null,
+          // Her country's currency until she picks one (home country, 14 Dec).
+          currency: profile ? currencyOf(profile) : null,
           timezone: profile?.timezone ?? null,
           investmentLevel: profile?.investmentLevel ?? null,
         },

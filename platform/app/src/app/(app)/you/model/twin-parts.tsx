@@ -198,8 +198,8 @@ const tile =
   'relative h-[132px] w-[104px] shrink-0 overflow-hidden rounded-soft border bg-surface focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
 
 // The lineup (plan 2026-11-05 §1.4–1.5): her own model, once she has one, and the five Robes
-// models, in a fixed order until she chooses; the one her looks stand on then leads, ringed
-// (lineupOrder). Choosing a Robes model keeps her selfie and twin on file; choosing herself again
+// models, in a fixed order that a pick never changes: the one her looks stand on is ringed where
+// it stands (design "C · Twin made, Robes model picked", Annie 13 Dec). Choosing a Robes model keeps her selfie and twin on file; choosing herself again
 // hands the stand back. Native twin: features/you/twin.tsx.
 export function Lineup({ model, pick, pending }: { model: Model; pick: Pick; pending: boolean }) {
   const onRobes = model.stand?.on === 'robes';
@@ -229,7 +229,7 @@ export function Lineup({ model, pick, pending }: { model: Model; pick: Pick; pen
       aria-label={twin.twinPage.lineup}
       className="flex min-w-0 gap-1.5 overflow-x-auto [scrollbar-width:none]"
     >
-      {lineupOrder({ own, chosen: chosen ?? 'own' }).map((slot) => {
+      {lineupOrder({ own, chosen: own ? 'own' : null }).map((slot) => {
         if (slot === 'own') {
           return (
             <button

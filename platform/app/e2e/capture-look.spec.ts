@@ -53,6 +53,8 @@ test('capture → use photo → save: the look is in the Lookbook and on today, 
 
   const review = page.getByTestId('capture-review');
   await expect(review.getByText('Whole outfit in frame?')).toBeVisible();
+  // A photo from her library is shown whole, never cropped to the screen (a tester, 12 Dec).
+  await expect(review.getByTestId('capture-still')).toHaveCSS('object-fit', 'contain');
   // Retake and Back both return to the viewfinder.
   await review.getByRole('button', { name: 'Retake' }).click();
   await expect(camera).toBeVisible();

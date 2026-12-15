@@ -4,7 +4,7 @@ import { Proposal } from '@robes/contracts';
 import { SHOP_IMAGE_ORIGIN } from '@robes/core/shop';
 import { verifiedUserId } from '@robes/db';
 import { describe, expect, it, vi } from 'vitest';
-import { createStylePieceHandler, holdWish, specFromWay } from './style-piece';
+import { createStylePieceHandler, holdWish, oneOfEachPiece, specFromWay } from './style-piece';
 
 const USER = verifiedUserId('11111111-1111-4111-8111-111111111111');
 const PIECE = '22222222-2222-4222-8222-222222222222';
@@ -189,7 +189,7 @@ describe('key_piece handler (suggested looks)', () => {
       USER,
       expect.objectContaining({
         title: 'Camel coat',
-        data: expect.objectContaining({ set: true, mode: 'piece', promptVersion: 16 }),
+        data: expect.objectContaining({ set: true, mode: 'piece', promptVersion: 17 }),
       }),
     );
     const specs = suggested.mintSet.mock.calls[0]?.[2] as ReturnType<typeof specFromWay>[];
@@ -1170,5 +1170,25 @@ describe('specFromWay (plan 2026-12-10, S4: one builder for pieces to find)', ()
     // Nothing of the model's own piece rides into the stored row.
     expect(Object.keys(loafers ?? {})).not.toContain('colorHex');
     expect(Object.keys(loafers ?? {})).not.toContain('pieceId');
+  });
+});
+
+// Abby, 12 Dec 2026: her "camisole top" filed as a dress was styled with her skirt.
+describe("oneOfEachPiece: a dress or a bottom, by her wardrobe's own categories", () => {
+  const closet = [
+    { id: 'd', category: 'Dresses' },
+    { id: 's', category: 'Bottoms' },
+  ];
+  // The stylist called her dress a top; her wardrobe files it as a dress.
+  const rows = [
+    { pieceId: 'd', name: 'Black camisole top with fish embroidery', category: 'Tops' },
+    { pieceId: 's', name: 'Beige wrap mini skirt', category: 'Bottoms' },
+  ] as never[];
+
+  it('keeps the dress, unless the look is built around the skirt', () => {
+    expect(oneOfEachPiece(rows, closet).map((p: { pieceId: string }) => p.pieceId)).toEqual(['d']);
+    expect(oneOfEachPiece(rows, closet, 's').map((p: { pieceId: string }) => p.pieceId)).toEqual([
+      's',
+    ]);
   });
 });

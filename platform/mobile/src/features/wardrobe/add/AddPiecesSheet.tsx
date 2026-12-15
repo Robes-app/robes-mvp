@@ -44,12 +44,16 @@ export function AddPiecesSheet({
   const receipts = inbox.data?.count ?? 0;
   const [link, setLink] = useState(false);
   const [url, setUrl] = useState('');
+  // Every door waits for the sheet to have gone: iOS refuses to present over a dismissing modal,
+  // and a screen pushed meanwhile is in the route but never on screen. Over a draft look that left
+  // the draft's × and Home's Create answering nothing (Abby, TestFlight 0.10.0, 11 Dec).
+  const next = useRef<Parameters<typeof router.push>[0] | null>(null);
   const go = (href: Parameters<typeof router.push>[0]) => {
+    next.current = href;
     onClose();
-    router.push(href);
   };
-  // The camera (or the Agree sheet before it) waits for the sheet to have gone (iOS refuses to
-  // present over a dismissing modal); so does the Agree sheet before the Receipts.
+  // The camera (or the Agree sheet before it) waits for the sheet too; so does the Agree sheet
+  // before the Receipts.
   const photoNext = useRef(false);
   const receiptNext = useRef(false);
   const close = () => {
@@ -70,6 +74,9 @@ export function AddPiecesSheet({
         open={open}
         onClose={close}
         onClosed={() => {
+          const href = next.current;
+          next.current = null;
+          if (href) router.push(href);
           if (receiptNext.current) {
             receiptNext.current = false;
             gated(() => router.push('/wardrobe/inbox'));

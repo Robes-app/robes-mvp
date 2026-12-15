@@ -1,12 +1,13 @@
 import { frameKey } from '@robes/core/looks';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { NotAdmin, StylistSetClosed, StylistSetNotReady } from '../../src/errors';
+import { NotAdmin, StylistSetClosed, StylistSetFull, StylistSetNotReady } from '../../src/errors';
 import type { UserId } from '../../src/ids';
 import { createRepositories, createSystemRepositories, stylistFrameKey } from '../../src/repos';
 import { createTestDb, createTestUser, deleteTestUsers } from '../fixtures';
 
-// Send (plan 2026-12-10 §5.5, PR 6): a ready set's three looks land in her Suggested, signed Robes,
-// drawn and tagged as the workbench left them, in one transaction, once.
+// Send (plan 2026-12-10 §5.5, PR 6): a ready set's looks land in her Suggested, signed Robes,
+// drawn, worn and tagged as the workbench left them, in one transaction, each look once. The set
+// stays open for more (Annie, 15 Dec 2026).
 const db = createTestDb();
 const repos = createRepositories(db);
 const { stylistFrames, styling } = createSystemRepositories(db);
@@ -95,8 +96,31 @@ describe('sending a stylist’s set', () => {
       ],
       tags: ['Work', 'Weekend'],
       seasons: ['autumn', 'winter'],
+      // How each piece is worn (Liberty, 15 Dec 2026); a note for a row not on the rack is dropped.
+      styling: { [coat]: 'Over the shoulders', 'p-loafers1': 'No socks', [tee]: 'Tucked' },
+    });
+    expect((await row(a)).styling).toEqual({
+      [coat]: 'Over the shoulders',
+      'p-loafers1': 'No socks',
     });
     await draw(a);
+    // A note changed leaves the drawing stale, as a piece changed does; taking the coat off takes
+    // its note with it.
+    const drawn = stylistFrameKey(await row(a));
+    await stylist.patchLook(as(liberty), a, {
+      styling: { [coat]: 'Buttoned', 'p-loafers1': 'No socks' },
+    });
+    expect(stylistFrameKey(await row(a))).not.toBe(drawn);
+    await stylist.patchLook(as(liberty), a, { pieces: [{ pieceId: jeans, role: null }] });
+    expect((await row(a)).styling).toEqual({ 'p-loafers1': 'No socks' });
+    await stylist.patchLook(as(liberty), a, {
+      pieces: [
+        { pieceId: jeans, role: null },
+        { pieceId: coat, role: null },
+      ],
+      styling: { [coat]: 'Over the shoulders', 'p-loafers1': 'No socks' },
+    });
+    expect(stylistFrameKey(await row(a))).toBe(drawn);
     // Named but undrawn; drawn but unnamed.
     await stylist.patchLook(as(liberty), b, {
       name: 'Easy white',
@@ -141,7 +165,7 @@ describe('sending a stylist’s set', () => {
     expect((await stylist.get(as(liberty), setId))?.status).toBe('open');
   });
 
-  it('lands the ticked looks in her Suggested as Robes’ own, once, and audits it', async () => {
+  it('lands the ticked looks in her Suggested as Robes’ own, each once, and audits it', async () => {
     // A tag she deletes before the send stays deleted: the look lands without it.
     await db
       .updateTable('tags')
@@ -178,6 +202,8 @@ describe('sending a stylist’s set', () => {
       stoodOn: 'robes',
       stoodOnCell: 'w-r1',
       proposals: [{ key: 'p-loafers1', name: 'Loafers', category: 'Shoes', brand: 'Gucci' }],
+      // How each piece is worn travels with it, so her redraws keep it.
+      styling: { [coat]: 'Over the shoulders', 'p-loafers1': 'No socks' },
     });
     expect(three).toMatchObject({
       frameAssetId: third.frameAssetId,
@@ -196,13 +222,13 @@ describe('sending a stylist’s set', () => {
       frameKey(
         pieces.map((p) => p.wardrobeItemId),
         [{ key: 'p-loafers1', name: 'Loafers', brand: 'Gucci' }],
-        {},
+        { [coat]: 'Over the shoulders', 'p-loafers1': 'No socks' },
       ),
     );
-    // One set record for the three, which the set keeps.
+    // One set record for the three, which the set keeps; the set stays open (15 Dec 2026).
     expect(new Set(looks.map((l) => l.setId)).size).toBe(1);
     const set = await stylist.get(as(liberty), setId);
-    expect(set).toMatchObject({ status: 'sent', sentSetId: one?.setId });
+    expect(set).toMatchObject({ status: 'open', sentSetId: one?.setId });
     expect(set?.sentAt).toBeInstanceOf(Date);
     // The record is a suggested-look set, never an idea her Home reads (11 Dec 2026: an unmarked
     // record took a tester's Home down), and it is found as her set.
@@ -229,13 +255,15 @@ describe('sending a stylist’s set', () => {
       { action: 'stylist.send', subjectUserId: dee, subjectId: setId, detail: { looks: sent } },
     ]);
 
-    // Once: a second send, a patch or a drawing of a sent set is refused, and nothing doubles.
+    // Each look once: a second send, a patch or a drawing of a look sent is refused, and nothing
+    // doubles.
     await expect(stylist.send(as(liberty), setId, lookIds)).rejects.toBeInstanceOf(
       StylistSetClosed,
     );
     await expect(stylist.patchLook(as(liberty), a, { name: 'Later' })).rejects.toBeInstanceOf(
       StylistSetClosed,
     );
+    await expect(stylist.claimFrame(as(liberty), a)).rejects.toBeInstanceOf(StylistSetClosed);
     expect(await hersNow()).toHaveLength(3);
     // Nothing of hers reaches another account.
     expect(await db.selectFrom('looks').select('id').where('userId', '=', eve).execute()).toEqual(
@@ -269,7 +297,7 @@ describe('sending a stylist’s set', () => {
     expect((await stylist.get(as(liberty), set.id))?.status).toBe('open');
   });
 
-  it('sends only the looks ticked, one or two, and leaves the rest on the workbench (Annie, 11 Dec)', async () => {
+  it('sends only the looks ticked, and the rest later, a look added at a time (Annie, 11 and 15 Dec)', async () => {
     const set = await stylist.current(as(liberty), eve);
     if (!set) throw new Error('no set');
     const [one, two, three] = set.looks.map((l) => l.id) as [string, string, string];
@@ -308,9 +336,27 @@ describe('sending a stylist’s set', () => {
     expect((await row(one)).sentLookId).toBe(sent?.[0]);
     expect((await row(two)).sentLookId).toBeNull();
     expect((await row(three)).sentLookId).toBeNull();
-    // A set goes once: what was left can't follow later.
-    expect((await stylist.get(as(liberty), set.id))?.status).toBe('sent');
-    await expect(stylist.send(as(liberty), set.id, [two])).rejects.toBeInstanceOf(StylistSetClosed);
+    // The set stays open: what was left follows later, under a set record of its own.
+    expect((await stylist.get(as(liberty), set.id))?.status).toBe('open');
+    const later = await stylist.send(as(liberty), set.id, [three]);
+    expect(later).toHaveLength(1);
+    const landed = await db
+      .selectFrom('looks')
+      .select(['id', 'setId', 'setIndex'])
+      .where('id', 'in', [sent?.[0] ?? '', later?.[0] ?? ''])
+      .execute();
+    expect(new Set(landed.map((l) => l.setId)).size).toBe(2);
+    expect(landed.map((l) => l.setIndex)).toEqual([0, 0]);
+    expect((await row(two)).sentLookId).toBeNull();
+
+    // Another look, after the last, to thirty at most; a set stood down takes none.
+    const added = await stylist.addLook(as(liberty), set.id);
+    expect((await row(added ?? '')).position).toBe(3);
+    await expect(stylist.addLook(as(plain), set.id)).rejects.toBeInstanceOf(NotAdmin);
+    for (let i = 4; i < 30; i++) await stylist.addLook(as(liberty), set.id);
+    await expect(stylist.addLook(as(liberty), set.id)).rejects.toBeInstanceOf(StylistSetFull);
+    expect(await stylist.abandon(as(liberty), set.id)).toBe(true);
+    expect(await stylist.addLook(as(liberty), set.id)).toBeNull();
   });
 
   it('sends a look of pieces to find alone, a wish of hers landing as hers, never filed twice', async () => {

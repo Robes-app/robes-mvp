@@ -1,4 +1,9 @@
-import { Image as ExpoImage, type ImageContentFit, type ImageContentPosition } from 'expo-image';
+import {
+  Image as ExpoImage,
+  type ImageContentFit,
+  type ImageContentPosition,
+  type ImageLoadEventData,
+} from 'expo-image';
 import { View } from 'react-native';
 import { cx } from './cx';
 import { photoSource } from './photo-source';
@@ -20,6 +25,11 @@ export interface ImageProps {
   blurRadius?: number;
   className?: string;
   testID?: string;
+  // The fade from one picture to the next, in ms (200). 0 swaps at once: a picture already
+  // loaded standing in for one it matches (rotate's turned photograph).
+  transition?: number;
+  // The picture's own size once it has loaded.
+  onLoadSize?: (size: { width: number; height: number }) => void;
 }
 
 // Fixed frame so the layout never shifts while the image or its placeholder loads.
@@ -34,6 +44,8 @@ export function Image({
   blurRadius,
   className,
   testID,
+  transition = 200,
+  onLoadSize,
 }: ImageProps) {
   const decorative = alt === '';
   return (
@@ -59,7 +71,8 @@ export function Image({
         {...(contentPosition ? { contentPosition } : {})}
         recyclingKey={recyclingKey}
         {...(blurRadius ? { blurRadius } : {})}
-        transition={200}
+        transition={transition}
+        {...(onLoadSize ? { onLoad: (e: ImageLoadEventData) => onLoadSize(e.source) } : {})}
         accessible={false}
         style={{ width: '100%', height: '100%' }}
       />

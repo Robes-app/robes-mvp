@@ -8,7 +8,7 @@ import {
   presentationDragIndicator,
 } from '@expo/ui/swift-ui/modifiers';
 import { useColor, useToastLift } from '@robes/ui-native';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 // The docked prompt's bar and thread as iOS's own sheet (docked prompt PRD phase 3, N1–N3), on
@@ -29,6 +29,11 @@ const TOAST_GAP = 8;
 // Pulled this far past the bar, the sheet shows the thread while she is still dragging, and below
 // it the bar again: the content follows her finger instead of waiting for the drag to settle.
 const PULL = 48;
+// iOS says a sheet has gone (onDismiss) only for one it presented. Closed before it rose, or
+// refused while something else was presenting, it never says so, and the screen waited on it for
+// good: back, × and Schedule look did nothing (Abby, TestFlight 12 Dec). Closed by the screen and
+// still unheard of after this long, well past iOS's own dismissal, it counts as gone.
+export const DOCK_GONE_MS = 900;
 
 function same(a: PresentationDetent, b: PresentationDetent): boolean {
   if (typeof a === 'string' || typeof b === 'string') return a === b;
@@ -89,9 +94,22 @@ export function DockSheet({
   meant.current = open;
   const up = useRef(onUp);
   up.current = onUp;
+  // Whether `onUp(false)` has been said since the sheet was last asked to open.
+  const told = useRef(true);
+  const gone = useCallback(() => {
+    if (told.current) return;
+    told.current = true;
+    up.current?.(false);
+  }, []);
   useEffect(() => {
-    if (open) up.current?.(true);
-  }, [open]);
+    if (open) {
+      told.current = false;
+      up.current?.(true);
+      return;
+    }
+    const t = setTimeout(gone, DOCK_GONE_MS);
+    return () => clearTimeout(t);
+  }, [open, gone]);
   return (
     <Host style={{ position: 'absolute', width: 0, height: 0 }}>
       <BottomSheet
@@ -99,7 +117,7 @@ export function DockSheet({
         onIsPresentedChange={(presented) => {
           if (!presented && meant.current) onDismiss();
         }}
-        onDismiss={() => up.current?.(false)}
+        onDismiss={gone}
       >
         <Group
           modifiers={[

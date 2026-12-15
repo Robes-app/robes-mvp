@@ -11,8 +11,10 @@ import { Icon } from '@robes/icons/web';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { useTemperatureUnit } from '@/lib/temperature';
 import { DayCard } from './day-card';
 import { DiaryStrip } from './diary-strip';
+import { WardrobeBox } from './wardrobe-box';
 
 // The draft Robes is making for a day (plan 2026-11-03): read every 2 s. Home shows no tray of
 // jobs (design 1b).
@@ -64,6 +66,7 @@ export function DiaryHome({
     refetchOnMount: 'always',
     refetchInterval: (q) => (isRunning(q.state.data) ? 2_000 : false),
   });
+  const unit = useTemperatureUnit();
   const weather = useApi('today.weather', undefined, {
     staleTime: WEATHER_STALE_MS,
     refetchOnWindowFocus: false,
@@ -98,7 +101,11 @@ export function DiaryHome({
   const wx = weather.data;
   const wxIcon = weatherIcon(wx?.code);
   const name = greetingName(data.firstName);
-  const metaLine = homeCopy.meta(weekdayLong(today), wx?.city ?? null, wx ? weatherTemp(wx) : null);
+  const metaLine = homeCopy.meta(
+    weekdayLong(today),
+    wx?.city ?? null,
+    wx ? weatherTemp(wx, unit) : null,
+  );
 
   return (
     <div
@@ -124,6 +131,9 @@ export function DiaryHome({
       {diary ? (
         <DiaryStrip days={diary.days} today={today} selected={current.date} onSelect={pick} />
       ) : null}
+
+      {/* Her wardrobe's progress, between the strip and the day (wardrobe box PRD, 14 Dec). */}
+      <WardrobeBox />
 
       {/* Keyed by the day: a day change starts the pager on its first page (PRD rev 3 §3). */}
       <DayCard

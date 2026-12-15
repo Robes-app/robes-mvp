@@ -4,24 +4,25 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./prompts/wardrobe-analyse": "./src/prompts/wardrobe-analyse/v7.ts",
-    "./prompts/style-piece": "./src/prompts/style-piece/v16.ts",
+    "./prompts/wardrobe-analyse": "./src/prompts/wardrobe-analyse/v8.ts",
+    "./prompts/style-piece": "./src/prompts/style-piece/v17.ts",
     "./prompts/style-analyse": "./src/prompts/style-analyse/v1.ts",
     "./prompts/daily": "./src/prompts/daily/v4.ts",
     "./prompts/travel": "./src/prompts/travel/v3.ts",
     "./prompts/receipt-read": "./src/prompts/receipt-read/v2.ts",
     "./prompts/receipt-photo": "./src/prompts/receipt-photo/v3.ts",
-    "./prompts/avatar": "./src/prompts/avatar/v19.ts",
+    "./prompts/avatar": "./src/prompts/avatar/v20.ts",
     "./prompts/style-brief": "./src/prompts/style-brief/v2.ts",
-    "./prompts/wardrobe-pieces": "./src/prompts/wardrobe-pieces/v6.ts",
+    "./prompts/wardrobe-pieces": "./src/prompts/wardrobe-pieces/v7.ts",
     "./prompts/wardrobe-detail": "./src/prompts/wardrobe-detail/v3.ts",
     "./prompts/style-piece/v2": "./src/prompts/style-piece/v2.ts",
-    "./prompts/look-ask": "./src/prompts/look-ask/v10.ts"
+    "./prompts/look-ask": "./src/prompts/look-ask/v11.ts"
   },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
-    "trial:render": "tsx scripts/render-trial.ts"
+    "trial:render": "tsx scripts/render-trial.ts",
+    "trial:redraw": "tsx scripts/redraw-trial.ts"
   },
   "dependencies": {
     "@google/genai": "2.24.0",
