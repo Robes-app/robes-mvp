@@ -30,6 +30,9 @@ export interface Garment {
   // hem at the ankle"; @robes/core drawnLength). Hers, so it outranks the photograph (avatar v17,
   // style-piece v16).
   length?: string | null;
+  // How it is worn in this look ("untucked", "thrown over the shoulders"), as a look's styling
+  // holds it. Rides a frame's garment line last from style-piece v17, as avatar v10 says it.
+  styled?: string | null;
 }
 
 const UNDER = new Set(['Tops', 'Dresses']);
@@ -204,6 +207,31 @@ export function withLengths(prompt: string, pieces: readonly Garment[]): string 
     const i = at[k] as number;
     lines[i] =
       `${lines[i]} Its length, as she set it: ${length}. That is true, whatever its photograph seems to show.`;
+  });
+  return lines.join('\n');
+}
+
+// From style-piece v17 (Liberty, 15 Dec 2026): how a piece is worn, said last on its garment line
+// in avatar v10's words (`wornLine`), so it overrides how its photograph shows it worn. A suggestion's frame
+// read the styling into its key but never said it, so a stylist's "over the shoulders" was drawn
+// as the photograph showed the jumper.
+const WORN_MAX = 120;
+
+export function withWorn(prompt: string, pieces: readonly Garment[]): string {
+  const said = pieces.map((p) =>
+    String(p.styled ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, WORN_MAX),
+  );
+  if (!said.some(Boolean)) return prompt;
+  const lines = prompt.split('\n');
+  const at = garmentLines(lines, pieces.length);
+  said.forEach((worn, k) => {
+    if (!worn) return;
+    const i = at[k] as number;
+    lines[i] =
+      `${lines[i]} How it is worn in this look: ${worn}. This overrides how it is worn in its photograph: whatever that photograph shows (tucked in or left out, buttoned or open, sleeves rolled or down), draw it worn this way.`;
   });
   return lines.join('\n');
 }

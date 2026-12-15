@@ -4,7 +4,7 @@ import { clientIp } from '@/server/client-ip';
 import { route } from '@/server/route';
 import { send } from '@/server/stylist';
 
-// Sends the looks ticked, one to three, into her Suggested (§5.5). Once per account.
+// Sends the looks ticked, one to three, into her Suggested (§5.5); the set stays open for more.
 export const POST = route({
   auth: 'stylist',
   input: SendStylistSetInput,

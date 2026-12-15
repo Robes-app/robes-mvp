@@ -33,8 +33,9 @@ import {
   NotHerTag,
   StylistLookEmpty,
   StylistSetClosed,
+  StylistSetFull,
   StylistSetNotReady,
-  StylistSetSent,
+  stylingOf,
   stylistFrameKey,
   type UserId,
   verifiedUserId,
@@ -60,7 +61,7 @@ async function staff<T>(run: () => Promise<T>): Promise<T> {
     return await run();
   } catch (err) {
     if (err instanceof NotAdmin) throw new ApiError('forbidden');
-    if (err instanceof StylistSetSent) throw new ApiError('conflict');
+    if (err instanceof StylistSetFull) throw new ApiError('conflict');
     if (err instanceof StylistSetClosed) throw new ApiError('conflict');
     if (err instanceof NotHerPiece) {
       throw new ApiError('invalid_input', { details: { pieceIds: err.pieceIds } });
@@ -121,6 +122,7 @@ async function lookOut(row: LookRow): Promise<StylistLook> {
     note: row.note,
     pieces: Array.isArray(row.pieces) ? row.pieces : [],
     proposals,
+    styling: stylingOf(row),
     tags: row.tags,
     seasons: row.seasons,
     frame: {
@@ -337,9 +339,10 @@ export async function shopFor(actor: AdminActor, setId: string, q: string): Prom
   return searchShop(verifiedUserId(userId), q);
 }
 
-// Send (§5.5): the looks ticked land in her Suggested, signed Robes; the workbench reads as sent.
-// The notify tick tells her, as Liberty, by email and push (`liberty_ready`, Annie 15 Dec 2026;
-// supersedes outreach by hand, 10 Dec); nothing is sent from here.
+// Send (§5.5): the looks ticked land in her Suggested, signed Robes; they read as sent on the
+// workbench, which stays open for more (Annie, 15 Dec 2026). Nothing is sent to her from here: the
+// notify tick tells her of her first set, as Liberty, by email and push (`liberty_ready`, Annie
+// 15 Dec 2026; supersedes outreach by hand, 10 Dec).
 export async function send(
   actor: AdminActor,
   setId: string,
@@ -347,6 +350,12 @@ export async function send(
 ): Promise<StylistBench> {
   const sent = await staff(() => repos.stylist.send(actor, setId, input.lookIds));
   if (!sent) throw new ApiError('not_found');
+  return bench(actor, setId);
+}
+
+// Another look to style for her, after the last (Annie, 15 Dec 2026).
+export async function addLook(actor: AdminActor, setId: string): Promise<StylistBench> {
+  if (!(await staff(() => repos.stylist.addLook(actor, setId)))) throw new ApiError('not_found');
   return bench(actor, setId);
 }
 

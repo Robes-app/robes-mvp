@@ -31,6 +31,7 @@ export const ONCE_KINDS = [
   'box_capsule',
   'box_occasions',
   'box_liberty',
+  'liberty_ready',
   'week_one',
 ] as const;
 
@@ -259,7 +260,8 @@ export function plan(
     candidates.push({ kind: 'welcome', ref: 'welcome', pref: 'nudges' });
   }
   // Liberty's three looks are in Suggested (Annie, 15 Dec 2026): by email and push, under her
-  // looks-ready preference, once per set, while at least one still waits.
+  // looks-ready preference, while at least one still waits. Once ever: its words are for her first
+  // three, and the workbench can send her more later (keep sending, 15 Dec), which stay quiet.
   const liberty = state.liberty;
   if (
     liberty &&

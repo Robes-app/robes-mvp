@@ -407,7 +407,7 @@ describe('Liberty’s looks ready (Annie, 15 Dec 2026)', () => {
       liberty: { id: 'set1', sentAt: new Date(MID.getTime() - 3_600_000), waiting: 3, ...over },
     });
 
-  it('goes once per set, under her looks-ready preference, with her first name', () => {
+  it('goes once ever, under her looks-ready preference, with her first name', () => {
     expect(decide(user({ firstName: ' Chloe ' }), set(), MID)[0]).toEqual({
       kind: 'liberty_ready',
       ref: 'set1',
@@ -419,6 +419,9 @@ describe('Liberty’s looks ready (Annie, 15 Dec 2026)', () => {
       { kind: 'liberty_ready', ref: 'set1', sentAt: new Date(MID.getTime() - 2 * DAY) },
     ];
     expect(decide(user(), { ...set(), ledger: sent }, MID)).toEqual([]);
+    // A later send from the workbench is quiet: the note is for her first three looks.
+    const later = set({ id: 'set2' });
+    expect(decide(user(), { ...later, onceSent: ['welcome', 'liberty_ready'] }, MID)).toEqual([]);
     expect(decide(user({ prefs: { ...user().prefs, looksReady: false } }), set(), MID)).toEqual([]);
   });
 

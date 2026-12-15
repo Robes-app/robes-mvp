@@ -51,6 +51,8 @@ export interface FrameRackPiece {
   detail?: string | null;
   // Where its hem falls as she set it, in the drawing's words (style-piece v16); none for a proposal.
   length?: string | null;
+  // How it is worn in this look, as its styling holds it (style-piece v17).
+  styled?: string | null;
 }
 
 type Ctx = { jobId: string; userId: UserId; signal: AbortSignal };
@@ -242,6 +244,7 @@ export async function drawSuggestedFrame(
       shape: p.shape ?? [],
       detail: p.detail ?? null,
       length: p.length ?? null,
+      styled: p.styled ?? null,
     });
   }
   const feature = opts.feature ?? `${FEATURE}.image`;

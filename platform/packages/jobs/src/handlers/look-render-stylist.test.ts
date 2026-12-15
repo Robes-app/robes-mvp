@@ -78,6 +78,7 @@ function setup(
                 role: 'anchor',
               },
             ],
+            styling: {},
             aiProcessing: true,
             ...o.found,
           },
@@ -150,6 +151,16 @@ describe('look_render: a stylist’s look', () => {
     expect(writeStage).toHaveBeenCalledWith('images', {
       images: [{ idx: 0, status: 'ready', assetId: ASSET }],
     });
+  });
+
+  it('draws each piece as Liberty said it is worn (15 Dec 2026)', async () => {
+    const { run, generateImage } = setup({
+      found: { styling: { [PIECE]: 'thrown over the shoulders', 'p-loafers1': 'no socks' } },
+    });
+    await expect(run()).resolves.toEqual({ status: 'succeeded' });
+    const prompt = generateImage.mock.calls[0]?.[0]?.prompt;
+    expect(prompt).toContain('thrown over the shoulders');
+    expect(prompt).toContain('no socks');
   });
 
   it('draws on her twin when she has one, recorded as her twin', async () => {

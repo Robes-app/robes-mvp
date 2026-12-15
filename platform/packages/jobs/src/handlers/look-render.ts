@@ -757,10 +757,11 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
       renderProposals(found.look.proposals),
       MAX_PIECE_REFERENCES,
     );
+    // How Liberty said each piece is worn ("untucked", "over the shoulders"; 15 Dec 2026).
     const rack = frameRack(
       found.pieces,
       StoredProposals.parse(found.look.proposals ?? []),
-      {},
+      found.styling,
       photos,
     );
     if (rack.length === 0) return fail('empty_look');
