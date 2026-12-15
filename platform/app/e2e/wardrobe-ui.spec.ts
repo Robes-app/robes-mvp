@@ -198,7 +198,7 @@ test('a wish becomes a piece from Save to wardrobe on its page, and removal can 
   await signIn(page);
   await declineConsent(page);
   await page.goto('/wardrobe/wishlist');
-  await expect(page.getByRole('heading', { name: 'Pieces you’re after live here.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nothing on your wishlist' })).toBeVisible();
   // Wishes arrive through Add pieces now (walked in inbox-ui / photo-pieces); seed them directly.
   for (const label of ['Black leather loafers', 'Silk scarf']) {
     const created = await page.request.post('/api/v1/wishlist/items', { data: { label } });

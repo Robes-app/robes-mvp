@@ -55,7 +55,7 @@ export const lookbook = {
   // Front Door PRD rev 3 §5.4.
   savedEmpty: {
     title: 'No saved looks yet',
-    body: 'Describe a look, start from a photo or build one from your pieces. Looks you save from Suggested land here too.',
+    body: 'A selfie, a screenshot or your pieces',
   },
   noMatch: 'No looks match',
   // A seeded drop's header over Suggested while its looks wait (plan "Seeded Christmas looks"),

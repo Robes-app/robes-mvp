@@ -17,7 +17,7 @@ import {
   useToast,
 } from '@robes/ui-native';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { DetentSheet } from '@/components/DetentSheet';
 import { FilterRow } from '@/features/filters/FilterRow';
@@ -56,6 +56,7 @@ export function LookPicker({
   const api = useApiClient();
   const toast = useToast();
   const router = useRouter();
+  const firstLook = useRef(false);
   const refreshDays = useRefreshDays();
   const ink = useColor('ink');
   const muted = useColor('ink-muted');
@@ -135,6 +136,13 @@ export function LookPicker({
     <DetentSheet
       open={open}
       onClose={onClose}
+      // iOS presents nothing over a sheet still on screen: New look opens on the Lookbook only
+      // once this one has gone.
+      onClosed={() => {
+        if (!firstLook.current) return;
+        firstLook.current = false;
+        router.push('/looks?new=1');
+      }}
       title={eyebrow}
       // × · the day · Done: Done shows only once her picks change the day (Annie, 2 Dec: a faint
       // Done did nothing; until then × closes the sheet). What it will do ("Schedule 2 Looks") is
@@ -166,13 +174,13 @@ export function LookPicker({
             {copy.drawer.emptyLine}
           </Text>
           <Button
-            variant="outline"
+            variant="primary"
             onPress={() => {
+              firstLook.current = true;
               onClose();
-              router.push('/looks');
             }}
           >
-            {copy.drawer.toLooks}
+            {`+ ${copy.drawer.firstLook}`}
           </Button>
         </View>
       ) : (

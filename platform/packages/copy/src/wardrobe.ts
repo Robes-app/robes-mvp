@@ -15,7 +15,7 @@ export const wardrobe = {
   // The empty wardrobe (Front Door PRD rev 3 §7.2): a hanger on a white disc, one line, one door.
   empty: {
     title: 'Your wardrobe is empty',
-    body: 'Add pieces from a photo, a product link or a receipt. Robes fills in the details for you to review.',
+    body: 'Add a photo, a link or a receipt',
     action: 'Add pieces',
   },
   deleted: 'Piece removed.',
@@ -34,8 +34,8 @@ export const wardrobe = {
   deletePiece: (label: string): string => `Delete ${label}`,
   photoAlt: (label: string): string => `Photo of ${label}`,
   wishlistEmpty: {
-    title: 'Pieces you’re after live here.',
-    body: 'Keep a list of what you want, then tell Robes when you buy it.',
+    title: 'Nothing on your wishlist',
+    body: 'Save the pieces you love and try them on with your wardrobe',
   },
   piece: {
     back: 'Wardrobe',

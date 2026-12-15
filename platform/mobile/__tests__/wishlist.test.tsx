@@ -38,7 +38,7 @@ test('an empty wishlist opens the Add pieces sheet on the wishlist', async () =>
   });
   await renderWithApi(<WishlistView />);
   expect(await screen.findByText(wardrobe.wishlistEmpty.title)).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: wardrobe.header.savePiece }));
+  await fireEvent.press(screen.getByRole('button', { name: `+ ${wardrobe.empty.action}` }));
   expect(await screen.findByTestId('add-pieces-sheet')).toBeTruthy();
   // Titled by where it files; a receipt is for pieces she bought, so From receipt is inactive.
   expect(screen.getByRole('header', { name: wardrobe.addSheet.titleTo.wishlist })).toBeTruthy();
