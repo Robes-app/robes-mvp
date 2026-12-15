@@ -124,7 +124,8 @@ export function BoxCard({
     <View
       className="justify-between rounded-xl bg-surface-raised border-rule-mid"
       style={{
-        height: WARDROBE_BOX_HEIGHT,
+        minHeight: WARDROBE_BOX_HEIGHT,
+        gap: 6,
         borderWidth: FINE_EDGE,
         paddingTop: 12,
         paddingHorizontal: 16,
@@ -168,7 +169,6 @@ export function BoxCard({
         />
       </View>
       <RNText
-        numberOfLines={1}
         maxFontSizeMultiplier={maxFontSizeMultiplier.label}
         style={{ fontFamily: fonts.displayRegular, fontSize: 17, lineHeight: 20, color: ink }}
         testID="wardrobe-box-line"
@@ -394,9 +394,8 @@ export function WardrobeProgress({ pieces }: { pieces: number }) {
       style={{ borderWidth: FINE_EDGE, paddingVertical: 12, paddingHorizontal: 16 }}
       testID="wardrobe-progress"
     >
-      <View className="flex-row items-center gap-3">
+      <View className="flex-row items-start gap-3">
         <RNText
-          numberOfLines={1}
           maxFontSizeMultiplier={maxFontSizeMultiplier.label}
           className="flex-1"
           style={{ fontFamily: fonts.displayRegular, fontSize: 17, lineHeight: 20, color: ink }}
@@ -412,6 +411,7 @@ export function WardrobeProgress({ pieces }: { pieces: number }) {
           style={{
             fontFamily: fonts.sansRegular,
             fontSize: 13,
+            lineHeight: 20,
             color: faint,
             fontVariant: ['tabular-nums'],
           }}

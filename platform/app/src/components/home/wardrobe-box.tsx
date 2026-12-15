@@ -73,7 +73,7 @@ export function WardrobeBox() {
 function Counter({ view }: { view: BoxView }) {
   return (
     <span
-      className="font-sans text-[13px] text-ink-faint tabular-nums"
+      className="font-sans text-[13px] text-ink-faint leading-5 tabular-nums"
       data-testid="wardrobe-box-counter"
     >
       <span aria-hidden>
@@ -86,10 +86,7 @@ function Counter({ view }: { view: BoxView }) {
 
 function Line({ roman, italic, rose }: { roman: string | null; italic: string; rose: boolean }) {
   return (
-    <p
-      className="truncate font-display text-[17px] text-ink leading-5"
-      data-testid="wardrobe-box-line"
-    >
+    <p className="font-display text-[17px] text-ink leading-5" data-testid="wardrobe-box-line">
       {roman ? `${roman} ` : null}
       <em className={rose ? 'text-accent-warm' : 'text-ink-muted'}>{italic}</em>
     </p>
@@ -114,7 +111,7 @@ export function BoxCard({
   const corner = 'flex size-11 flex-none items-center justify-center -my-1.5 -mr-2';
   return (
     <section
-      className="flex h-[126px] flex-col justify-between rounded-xl border-[0.5px] border-rule-mid bg-surface-raised px-4 pt-3 pb-2.5"
+      className="flex min-h-[126px] flex-col justify-between gap-1.5 rounded-xl border-[0.5px] border-rule-mid bg-surface-raised px-4 pt-3 pb-2.5"
       aria-label={copy.eyebrow}
       data-testid="wardrobe-box"
     >
@@ -262,7 +259,7 @@ export function WardrobeProgress({ pieces }: { pieces: number }) {
       className="flex flex-col gap-2.5 rounded-xl border-[0.5px] border-rule-mid bg-surface-raised px-4 py-3"
       data-testid="wardrobe-progress"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <Line roman={line.roman} italic={line.italic} rose={false} />
         </div>
