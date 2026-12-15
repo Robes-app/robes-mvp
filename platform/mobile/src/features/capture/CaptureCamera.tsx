@@ -124,11 +124,15 @@ export function CaptureCamera({
       testID={photo ? 'capture-review' : 'capture-camera'}
     >
       {photo ? (
+        // A shot fills the screen as the viewfinder did; a photo from her library is shown whole on
+        // the ink, as it will be kept (a tester, 12 Dec 2026: a product photo, cropped to the
+        // screen's shape, read as zoomed way in).
         <Image
           source={{ uri: photo.shot.uri }}
-          contentFit="cover"
+          contentFit={photo.from === 'library' ? 'contain' : 'cover'}
           accessible={false}
           style={FILL}
+          testID="capture-still"
         />
       ) : live ? (
         <CameraView

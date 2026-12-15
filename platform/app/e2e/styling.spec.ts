@@ -20,6 +20,7 @@ const STYLING_API: [string, string][] = [
   ['GET', `/api/v1/admin/styling/sets/${NO_ID}`],
   ['POST', `/api/v1/admin/styling/sets/${NO_ID}/abandon`],
   ['POST', `/api/v1/admin/styling/sets/${NO_ID}/send`],
+  ['POST', `/api/v1/admin/styling/sets/${NO_ID}/looks`],
   ['POST', `/api/v1/admin/styling/sets/${NO_ID}/photos`],
   ['GET', `/api/v1/admin/styling/sets/${NO_ID}/photos/${NO_ID}`],
   ['POST', `/api/v1/admin/styling/sets/${NO_ID}/photos/${NO_ID}/complete`],
@@ -93,6 +94,13 @@ test('a stylist claims a member, reads her style, builds a look and draws it', a
   await look.getByLabel('Name').blur();
   expect((await named).ok()).toBe(true);
   await expect(look.getByText('Black loafers')).toBeVisible();
+  // How a piece is worn, which the drawing follows (Liberty, 15 Dec 2026).
+  await look.getByLabel('How Camel wool coat is worn').fill('Over the shoulders');
+  const worn = page.waitForResponse(
+    (r) => r.url().includes('/admin/styling/looks/') && r.request().method() === 'PATCH',
+  );
+  await look.getByLabel('How Camel wool coat is worn').blur();
+  expect(Object.values((await (await worn).json()).styling)).toEqual(['Over the shoulders']);
 
   const drawn = page.waitForResponse((r) => r.url().endsWith('/frame'));
   await look.getByRole('button', { name: 'Draw on her' }).click();
@@ -107,6 +115,10 @@ test('a stylist claims a member, reads her style, builds a look and draws it', a
   await page.getByRole('button', { name: 'Camel wool coat, look 2' }).click();
   expect((await added).ok()).toBe(true);
   await expect(second.getByText('Camel wool coat')).toBeVisible();
+
+  // Another look, to keep styling her after a send (Annie, 15 Dec 2026).
+  await page.getByRole('button', { name: 'Add a look' }).click();
+  await expect(page.getByRole('region', { name: 'Look 4' })).toBeVisible();
 
   expect(await seriousViolations(page)).toEqual([]);
 });

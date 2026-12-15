@@ -7,9 +7,20 @@ import {
 } from '@robes/api-client/react';
 import type { ListPiecesInput, Piece, PiecePage } from '@robes/contracts';
 import { wardrobe as copy, errors } from '@robes/copy';
+import {
+  spinDone,
+  TURN_IDLE,
+  type TurnEvent,
+  type TurnState,
+  turnLanded,
+  turnNext,
+  turnShown,
+} from '@robes/core/wardrobe';
 import { useToast } from '@robes/ui-native';
 import { type InfiniteData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Image as ExpoImage } from 'expo-image';
+import { useRef, useState } from 'react';
+import { pieceDetailUri } from '@/lib/images';
 import { type PickedPhoto, uploadPhoto } from './add-pieces';
 
 const PAGE = 40;
@@ -118,27 +129,91 @@ export function useStarPiece() {
   };
 }
 
-// Change photo (legacy __rbPiecePhotoPick): the same upload door as the look's photograph, then
-// `wardrobe.photo` puts it on the piece. What she picked shows until the renditions land.
-// Web twin: app/src/components/wardrobe/use-piece-photo.ts.
+// Replace photo (legacy __rbPiecePhotoPick): the same upload door as the look's photograph, then
+// `wardrobe.photo` puts it on the piece. What she picked shows until the renditions land. Rotate
+// spins her photograph at the tap and turns it on the server behind (`turnNext`): RenditionFn
+// renders the turned photograph and the piece takes it (`turnLanded`), which is loaded before it
+// stands in for the spun one, so it never shows sideways again on
+// the way. Web twin: app/src/components/wardrobe/use-piece-photo.ts.
 export function usePiecePhoto(id: string) {
   const api = useApiClient();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
+  const [turn, setTurn] = useState<TurnState>(TURN_IDLE);
+  const turnRef = useRef<TurnState>(TURN_IDLE);
+  const spunAt = useRef(0);
+  // A photo she replaced mid-turn lets the turn go: answers for a turn sent before then are
+  // dropped (`epoch`), and the turn waits only while the piece still shows the photo it turned.
+  const epoch = useRef(0);
+  const sentEpoch = useRef(0);
+  const turnedFrom = useRef<string | null>(null);
+  const show = (piece: Piece) => {
+    queryClient.setQueryData(queryKeys.call('wardrobe.get', { params: { id } }), piece);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.route('wardrobe.list') });
+  };
   const attach = useApiMutation('wardrobe.photo', {
-    onSuccess: (piece) => {
-      queryClient.setQueryData(queryKeys.call('wardrobe.get', { params: { id } }), piece);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.route('wardrobe.list') });
-    },
+    onSuccess: show,
     onError: () => {
       setPreview(null);
       toast.show({ message: errors.internal });
     },
   });
+  // The turned photograph on its way: RenditionFn turns it, and the piece takes it when ready.
+  const [awaiting, setAwaiting] = useState<string | null>(null);
+  const failTurn = () => {
+    setAwaiting(null);
+    step('failed');
+    toast.show({ message: errors.internal });
+  };
+  const turnMutation = useApiMutation('wardrobe.rotate', {
+    onSuccess: async ({ assetId }) => {
+      if (sentEpoch.current !== epoch.current) return;
+      setAwaiting(assetId);
+      const read = () => api.call('wardrobe.get', { params: { id } });
+      const piece = await turnLanded(read, assetId, turnedFrom.current);
+      if (sentEpoch.current !== epoch.current) return;
+      if (piece === 'moved') {
+        setAwaiting(null);
+        return step('dropped');
+      }
+      if (!piece) return failTurn();
+      const uri = pieceDetailUri(piece.image);
+      await Promise.all([
+        // A picture that will not load here loads as it would have.
+        uri ? ExpoImage.prefetch(uri).catch(() => false) : null,
+        spinDone(spunAt.current),
+      ]);
+      if (sentEpoch.current !== epoch.current) return;
+      show(piece);
+      setAwaiting(null);
+      step('landed');
+    },
+    onError: () => {
+      if (sentEpoch.current === epoch.current) failTurn();
+    },
+  });
+  function step(event: TurnEvent) {
+    const next = turnNext(turnRef.current, event);
+    turnRef.current = next.state;
+    setTurn(next.state);
+    if (next.send) {
+      sentEpoch.current = epoch.current;
+      turnedFrom.current =
+        queryClient.getQueryData<Piece>(queryKeys.call('wardrobe.get', { params: { id } }))?.image
+          ?.assetId ?? null;
+      turnMutation.mutate({ params: { id }, input: { degrees: next.send } });
+    }
+  }
   // The photograph from the piece camera; true once it is uploaded and on its way to the piece.
   const use = async (picked: PickedPhoto): Promise<boolean> => {
+    // A new photograph replaces the one turning: the turn is let go of, with no word.
+    if (turnRef.current.sent > 0) {
+      epoch.current += 1;
+      setAwaiting(null);
+      step('dropped');
+    }
     setUploading(true);
     try {
       const assetId = await uploadPhoto(api, picked);
@@ -151,7 +226,19 @@ export function usePiecePhoto(id: string) {
       setUploading(false);
     }
   };
-  return { use, preview, busy: uploading || attach.isPending };
+  return {
+    use,
+    preview,
+    rotate: () => {
+      spunAt.current = Date.now();
+      step('tap');
+    },
+    // The turn to draw over the photograph the page shows (`turnShown`).
+    turnFor: (shownAssetId: string | null | undefined) => turnShown(turn, shownAssetId, awaiting),
+    // A new photograph on its way can't be turned; one turning can be replaced at any time.
+    busy: uploading || attach.isPending,
+    turning: turn.sent > 0,
+  };
 }
 
 // Soft delete that disappears at once and offers Undo for ≥6 s (UX-13/15).

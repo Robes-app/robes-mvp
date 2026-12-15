@@ -3,7 +3,7 @@ import { asCutPlan, type CutPlan } from '@robes/core/cutout';
 import { type PieceBox, WHOLE_FRAME } from '@robes/core/photo-pieces';
 import { type CutoutFallback, type CutoutOutcome, cutOut } from './cutout';
 import { detectImageFormat } from './detect';
-import { mediaKeys, parseCutKey, parseOriginalKey } from './keys';
+import { mediaKeys, parseCutKey, parseOriginalKey, parseTurnKey } from './keys';
 import type { RenditionManifest } from './manifest';
 import {
   cropImage,
@@ -13,7 +13,9 @@ import {
   renderFromMaster,
   renderMasterImage,
 } from './render';
+import { storeTurnedCutout, turnPhoto } from './rotate';
 import { deleteAssetObjects, type MediaStorage } from './storage';
+import { readTurnRequest, type TurnRequest } from './turn-request';
 
 export type { CutoutFallback, CutoutOutcome } from './cutout';
 export { cropImage, IMAGE_LIMITS, RejectedImage, type RejectReason, renderImage } from './render';
@@ -44,6 +46,8 @@ export interface AssetStore {
   markFailed(assetId: string, error: string): Promise<void>;
   // A cutout was stored beside an asset already rendered (a cut request).
   markCutout(assetId: string): Promise<boolean>;
+  // A turned photograph is ready: the piece takes it, if it still shows the one turned.
+  adoptTurned?(userId: string, pieceId: string, from: string, to: string): Promise<boolean>;
 }
 
 export interface ProcessUploadDeps {
@@ -188,7 +192,10 @@ export async function recutAsset(deps: RecutDeps, assetId: string): Promise<Recu
 export async function processUpload(deps: ProcessUploadDeps, key: string): Promise<ProcessResult> {
   const cut = parseCutKey(key);
   if (cut) return processCut(deps, key, cut);
-  const ids = parseOriginalKey(key);
+  // Rotate on the piece page: the request names a piece's photograph the old way up, to be turned
+  // and rendered as this asset.
+  const turnIds = parseTurnKey(key);
+  const ids = turnIds ?? parseOriginalKey(key);
   if (!ids) return { status: 'skipped', reason: 'not_an_upload' };
   const { userId, assetId } = ids;
 
@@ -197,7 +204,12 @@ export async function processUpload(deps: ProcessUploadDeps, key: string): Promi
   if (asset.userId !== userId) return { status: 'skipped', reason: 'owner_mismatch' };
   if (asset.status !== 'pending') return { status: 'skipped', reason: 'not_pending' };
 
-  const original = await deps.storage.getObject(key);
+  let turn: TurnRequest | null = null;
+  if (turnIds) {
+    turn = await readTurnRequest(deps.storage, userId, assetId);
+    if (!turn) return { status: 'skipped', reason: 'missing' };
+  }
+  const original = await deps.storage.getObject(turn ? mediaKeys.turnPhoto(userId, assetId) : key);
   if (!original) return { status: 'skipped', reason: 'missing' };
 
   const fail = async (reason: RejectReason): Promise<ProcessResult> => {
@@ -214,7 +226,9 @@ export async function processUpload(deps: ProcessUploadDeps, key: string): Promi
   try {
     master = crop
       ? await renderMasterImage(await cropImage(original, crop), 'jpeg')
-      : await renderMasterImage(original, format);
+      : turn
+        ? await renderMasterImage(await turnPhoto(original, turn.degrees), 'jpeg')
+        : await renderMasterImage(original, format);
   } catch (err) {
     if (err instanceof RejectedImage) return fail(err.reason);
     throw err;
@@ -245,6 +259,9 @@ export async function processUpload(deps: ProcessUploadDeps, key: string): Promi
     ),
   );
 
+  const turnedCutout = turn?.cutout
+    ? await storeTurnedCutout(deps.storage, userId, assetId, turn.degrees)
+    : false;
   const plan = crop ? asCutPlan((asset.crop as { cut?: unknown }).cut) : null;
   const cutout =
     plan && asset.sourceAssetId
@@ -268,7 +285,7 @@ export async function processUpload(deps: ProcessUploadDeps, key: string): Promi
     height,
     blurhash: rendered.blurhash,
     renditions: manifest,
-    ...(cutout?.status === 'ok' ? { hasCutout: true } : {}),
+    ...(cutout?.status === 'ok' || turnedCutout ? { hasCutout: true } : {}),
   });
   // Discarded while it rendered (uploads.discard, the stale-upload sweep): its row went before
   // these files landed, so nothing else would ever remove them.
@@ -277,5 +294,6 @@ export async function processUpload(deps: ProcessUploadDeps, key: string): Promi
     return { status: 'skipped', reason: 'unknown_asset' };
   }
   if (cutout) await deps.onCutout?.({ userId, assetId, outcome: cutout }).catch(() => {});
+  if (turn) await deps.assets.adoptTurned?.(userId, turn.pieceId, turn.from, assetId);
   return { status: 'ready', assetId, manifest };
 }

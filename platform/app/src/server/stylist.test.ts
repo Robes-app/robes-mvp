@@ -4,8 +4,8 @@ import {
   NotHerPiece,
   StylistLookEmpty,
   StylistSetClosed,
+  StylistSetFull,
   StylistSetNotReady,
-  StylistSetSent,
   verifiedUserId,
 } from '@robes/db';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,6 +24,7 @@ const repos = {
     shopFor: vi.fn(),
     abandon: vi.fn(),
     send: vi.fn(),
+    addLook: vi.fn(),
     addFor: vi.fn(),
     photo: vi.fn(),
     link: vi.fn(),
@@ -65,6 +66,7 @@ const lookRow = (over: Record<string, unknown> = {}) => ({
   note: null,
   pieces: [{ pieceId: coat, role: 'anchor' }],
   proposals: [],
+  styling: {},
   tags: [],
   seasons: ['autumn'],
   frameAssetId: null,
@@ -82,8 +84,8 @@ describe('the workbench refusals', () => {
   it('answers 403, 409 and 400 for the repository’s refusals, never 500', async () => {
     repos.stylist.members.mockRejectedValue(new NotAdmin());
     await expect(stylist.members(actor)).rejects.toMatchObject({ code: 'forbidden' });
-    repos.stylist.claim.mockRejectedValue(new StylistSetSent());
-    await expect(stylist.claim(actor, her)).rejects.toMatchObject({ code: 'conflict' });
+    repos.stylist.addLook.mockRejectedValue(new StylistSetFull());
+    await expect(stylist.addLook(actor, setId)).rejects.toMatchObject({ code: 'conflict' });
     repos.stylist.patchLook.mockRejectedValue(new StylistSetClosed());
     await expect(stylist.updateLook(actor, lookId, { name: 'x' })).rejects.toMatchObject({
       code: 'conflict',
@@ -103,6 +105,7 @@ describe('the workbench refusals', () => {
     repos.stylist.bench.mockResolvedValue(null);
     repos.stylist.abandon.mockResolvedValue(false);
     repos.stylist.send.mockResolvedValue(null);
+    repos.stylist.addLook.mockResolvedValue(null);
     repos.stylist.shopFor.mockResolvedValue(null);
     for (const p of [
       stylist.claim(actor, her),
@@ -110,6 +113,7 @@ describe('the workbench refusals', () => {
       stylist.bench(actor, setId),
       stylist.abandon(actor, setId),
       stylist.send(actor, setId, { lookIds: [lookId] }),
+      stylist.addLook(actor, setId),
       stylist.shopFor(actor, setId, 'loafers'),
     ]) {
       await expect(p).rejects.toMatchObject({ code: 'not_found' });
@@ -180,6 +184,19 @@ describe('a look on the workbench', () => {
     });
     expect(sent[1].key).toEqual(expect.any(String));
     expect(sent[1]).toMatchObject({ name: 'Silk scarf', retailerHint: '', role: null });
+  });
+
+  it('says how each piece on the rack is worn, and only for a piece on it', async () => {
+    repos.stylist.patchLook.mockResolvedValue(
+      lookRow({ styling: { [coat]: 'Over the shoulders', gone: 'Tucked' } }),
+    );
+    const out = await stylist.updateLook(actor, lookId, {
+      styling: { [coat]: 'Over the shoulders' },
+    });
+    expect(out.styling).toEqual({ [coat]: 'Over the shoulders' });
+    expect(repos.stylist.patchLook.mock.calls[0]?.[2].styling).toEqual({
+      [coat]: 'Over the shoulders',
+    });
   });
 
   it('says a drawing is stale once the rack has changed since it was drawn', async () => {

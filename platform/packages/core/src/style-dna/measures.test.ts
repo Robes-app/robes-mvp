@@ -4,6 +4,7 @@ import {
   bustOf,
   bustPatch,
   CLEARED_FACTS,
+  countryUnits,
   cupOf,
   displayOf,
   FACT_ROWS,
@@ -270,5 +271,47 @@ describe('restingPatch', () => {
 
   it('never replaces her tape-measured bust with a size she did not pick', () => {
     expect(rest('bust', facts({ bustCm: 92 }))).toBeNull();
+  });
+});
+
+describe("her country's units (home country, 14 Dec)", () => {
+  it('reads the US in inches and US sizes, and Australia in cm and UK sizes', () => {
+    const us = countryUnits('US', 'woman');
+    expect(factRows(facts(), us, 'woman').map((r) => r.unit)).toEqual([
+      'in',
+      'us',
+      'us',
+      'in',
+      'us',
+    ]);
+    const au = countryUnits('AU', 'woman');
+    expect(factRows(facts(), au, 'woman').map((r) => r.unit)).toEqual([
+      'cm',
+      'uk',
+      'uk',
+      'cm',
+      'uk',
+    ]);
+  });
+
+  it('keeps his waist in inches everywhere', () => {
+    expect(countryUnits('AU', 'man').waist).toBe('in');
+    expect(countryUnits('AU', 'man').chest).toBe('cm');
+  });
+
+  it('yields to her own pick, and leaves other countries on the defaults', () => {
+    const units = { ...countryUnits('US', 'woman'), ...readUnitPrefs({ shoes: 'uk' }) };
+    expect(unitFor(units, 'shoes', 'woman')).toBe('uk');
+    expect(unitFor(units, 'size', 'woman')).toBe('us');
+    expect(countryUnits('FR', 'woman')).toEqual({});
+    expect(countryUnits(null, 'woman')).toEqual({});
+  });
+
+  it('only offers units each row has', () => {
+    for (const c of ['US', 'CA', 'GB', 'IE', 'AU', 'NZ']) {
+      for (const [field, unit] of Object.entries(countryUnits(c, 'woman'))) {
+        expect(FIELD_UNITS[field as keyof typeof FIELD_UNITS]).toContain(unit);
+      }
+    }
   });
 });

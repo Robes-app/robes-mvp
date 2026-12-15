@@ -41,3 +41,22 @@ export function pieceSources(image: Pick<PieceImage, 'renditions' | 'cutout'> | 
   }
   return imageSources(image.renditions);
 }
+
+// Loads and decodes a piece's picture as PieceImage will show it, so a swap to it shows at once
+// (rotate's turned photograph standing in for the spun one). Never fails: a picture that will not
+// load here loads as it would have.
+export async function preloadPieceImage(
+  image: Pick<PieceImage, 'renditions' | 'cutout'> | null | undefined,
+  sizes: string,
+): Promise<void> {
+  if (!image || typeof window === 'undefined') return;
+  const img = new window.Image();
+  const sources = image.cutout ? null : imageSources(image.renditions);
+  if (image.cutout) img.src = image.cutout;
+  else if (sources) {
+    img.sizes = sizes;
+    img.srcset = sources.srcSet;
+    img.src = sources.src;
+  } else return;
+  await img.decode().catch(() => {});
+}

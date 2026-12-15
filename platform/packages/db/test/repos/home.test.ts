@@ -72,4 +72,30 @@ describe('home reads', () => {
     expect(await looks.hasOwnLook(ann)).toBe(true);
     expect(await looks.hasOwnLook(bea)).toBe(false);
   });
+
+  it('stylist looks: sent counts deleted ones, waiting only live suggestions, hers alone', async () => {
+    expect(await looks.stylistLooks(ann)).toEqual({ sent: 0, waiting: 0 });
+    const sent = async (user: UserId, status: 'suggested' | 'saved', deleted = false) =>
+      db
+        .insertInto('looks')
+        .values({
+          userId: user,
+          name: 'Sent',
+          source: 'stylist',
+          status,
+          ...(deleted ? { deletedAt: new Date() } : {}),
+        })
+        .execute();
+    await sent(ann, 'suggested');
+    await sent(ann, 'suggested', true);
+    await sent(ann, 'saved');
+    // A seeded suggestion is no stylist's.
+    await db
+      .insertInto('looks')
+      .values({ userId: ann, name: 'Seed', source: 'seed', status: 'suggested' })
+      .execute();
+    await sent(bea, 'suggested');
+    expect(await looks.stylistLooks(ann)).toEqual({ sent: 3, waiting: 1 });
+    expect(await looks.stylistLooks(bea)).toEqual({ sent: 1, waiting: 1 });
+  });
 });

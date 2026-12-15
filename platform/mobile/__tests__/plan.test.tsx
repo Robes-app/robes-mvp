@@ -274,6 +274,22 @@ test('Pick opens the drawer, which schedules several looks at once', async () =>
   expect(pins.map((c) => c.body)).toEqual([{ dates: [today] }, { dates: [today] }]);
 });
 
+test('an empty drawer offers First look, which opens New look on the Lookbook once it has gone', async () => {
+  const today = localDate();
+  mockFetch({
+    [`GET /plan/days/${today}`]: dayCard(today, {}, { today }),
+    'GET /me/model': MODEL,
+    'GET /plan': { from: today, to: today, days: [{ date: today, name: null, entries: [] }] },
+    'GET /looks': { items: [], nextCursor: null },
+  });
+  await renderWithApi(<DayView date={today} />);
+  await fireEvent.press(await screen.findByTestId('disc-pick'));
+  expect(await screen.findByText(diary.drawer.empty)).toBeTruthy();
+  expect(screen.getByText(diary.drawer.emptyLine)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: `+ ${diary.drawer.firstLook}` }));
+  await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/looks?new=1'));
+});
+
 test('an empty day can be named, so she can plan a week before adding outfits', async () => {
   const calls = mockFetch({
     [`GET /plan/days/${DAY}`]: dayCard(DAY),

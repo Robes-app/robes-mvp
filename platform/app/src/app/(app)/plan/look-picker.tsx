@@ -143,8 +143,8 @@ export function LookPicker({
         <div className="flex flex-col items-center gap-3 py-6 text-center">
           <p className="font-display font-light text-2xl text-ink">{copy.drawer.empty}</p>
           <p className="font-sans text-ink-muted text-sm">{copy.drawer.emptyLine}</p>
-          <Link href="/looks" className={buttonClasses({ variant: 'outline' })}>
-            {copy.drawer.toLooks}
+          <Link href="/looks?new=1" className={buttonClasses({ variant: 'primary' })}>
+            + {copy.drawer.firstLook}
           </Link>
         </div>
       ) : (

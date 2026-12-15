@@ -28,15 +28,15 @@ describe('stylist workbench schema', () => {
       await expectPgError(q, '23514', "update app.stylist_sets set status = 'sent' where id = $1", [
         SET_A,
       ]);
-      await q("update app.stylist_sets set status = 'sent', sent_at = now() where id = $1", [
-        SET_A,
-      ]);
+      // An open set can carry its last send (Annie, 15 Dec 2026: a set is sent more than once).
+      await q('update app.stylist_sets set sent_at = now() where id = $1', [SET_A]);
+      await q("update app.stylist_sets set status = 'sent' where id = $1", [SET_A]);
       await expectPgError(q, '23514', "update app.stylist_sets set status = 'gone' where id = $1", [
         SET_B,
       ]);
     }));
 
-  it('holds a look to its account’s set, three places and a tile’s name', () =>
+  it('holds a look to its account’s set, thirty places and a tile’s name', () =>
     inTx(async (q) => {
       await setup(q);
       await q('insert into app.stylist_looks (set_id, user_id, position) values ($1, $2, 0)', [
@@ -59,8 +59,20 @@ describe('stylist workbench schema', () => {
       await expectPgError(
         q,
         '23514',
-        'insert into app.stylist_looks (set_id, user_id, position) values ($1, $2, 3)',
+        'insert into app.stylist_looks (set_id, user_id, position) values ($1, $2, 30)',
         [SET_A, USER_A],
+      );
+      // More looks after a send (Annie, 15 Dec 2026).
+      await q('insert into app.stylist_looks (set_id, user_id, position) values ($1, $2, 29)', [
+        SET_A,
+        USER_A,
+      ]);
+      // How a piece is worn is a map, as a look's styling is.
+      await expectPgError(
+        q,
+        '23514',
+        "update app.stylist_looks set styling = '[]' where set_id = $1",
+        [SET_A],
       );
       await expectPgError(
         q,

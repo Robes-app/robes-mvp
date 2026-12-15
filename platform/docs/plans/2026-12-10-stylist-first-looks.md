@@ -1,7 +1,7 @@
 # Stylist first looks: Liberty styles three looks from her capsule (plan, 10 Dec 2026)
 
-**Status: proposal, not started.** Annie's decisions of 10 Dec are in §9 and are folded in
-throughout.
+**Status: PRs 1–6 live (11 Dec 2026); keep sending and how a piece is worn added 15 Dec (§11).**
+Annie's decisions of 10 Dec are in §9 and are folded in throughout.
 
 ## 1. The idea
 
@@ -69,7 +69,8 @@ member's quota, (d) the send step, (e) a list of members to pick from.
   from her own styling's.
 - **S8. Liberty chooses who to style.** No readiness threshold (Annie, 10 Dec): the list shows
   every member with pieces, and Liberty picks.
-- **S9. Once only.** An account gets one stylist set (like `user_seeds`): deleting the three never
+- **S9. Once only.** *Superseded 15 Dec 2026 (§11): a set stays open after a send, and Liberty
+  keeps styling and sending in it.* An account gets one stylist set (like `user_seeds`): deleting the three never
   brings them back, and a second set is a deliberate admin act, not a re-run.
 - **S10. Her style is read, never changed.** The style panel (§5.3) is read-only: Liberty reads
   her looks, inspiration and Style DNA, and nothing she does there writes to the member's memory,
@@ -317,3 +318,21 @@ Ops numbers: time from claim to sent, Liberty's minutes per set, frames drawn pe
 
 PRs 1–6 are the shippable core. PR 7 is optional and comes later. Members see no new screens: the
 Lookbook's Suggested tab already carries the looks on web and native.
+
+## 11. After the first sends (15 Dec 2026)
+
+- **Keep sending (Annie).** Liberty sent Annie one look and the set locked. A send no longer closes
+  a set: `repos.stylist.send` lands the ticked looks and leaves the set `open` with `sent_at` as the
+  last send (each send its own set record, `set_index` its place in that send). A look sent stays on
+  the workbench as the record and can't be changed, drawn or sent again (`StylistSetClosed`); the
+  rest can be sent later, and **Add a look** (`POST /admin/styling/sets/:setId/looks`,
+  `repos.stylist.addLook`) adds another, thirty at most (`StylistSetFull`). The members list keeps a
+  member styled before, and the Sent list is every set with a send. Migration
+  `20261215120000_stylist_keep_sending` reopened the sets already sent.
+- **How a piece is worn (Liberty).** Each row on a workbench look has a line for how it is worn
+  ("untucked", "jumper over the shoulders"), stored as `stylist_looks.styling` keyed as
+  `looks.styling` is (her piece's id or a piece to find's key; a row taken off takes its note). It is
+  part of the drawing's key, so a note changed leaves the drawing stale; the drawing says it last on
+  the piece's garment line (style-piece v17 `withWorn`, avatar v10's words); Send copies it to the
+  look she gets, so her redraws keep it. Style-piece v17 also makes a suggestion's frame follow
+  `looks.styling`, which it keyed but never said.

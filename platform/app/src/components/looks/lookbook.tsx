@@ -6,8 +6,8 @@ import { lookbookCounts, showLookbookSearch } from '@robes/core/looks';
 import { waitingSeed } from '@robes/core/seeds';
 import { Icon } from '@robes/icons/web';
 import { Button, CardSkeleton, EmptyState, ErrorText, Eyebrow, IconButton, Tabs } from '@robes/ui';
-import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 import { FilterRow } from '@/components/filters/filter-row';
 import { FilterSheet } from '@/components/filters/filter-sheet';
 import { useLookFilters } from '@/components/filters/use-look-filters';
@@ -36,7 +36,18 @@ export function Lookbook({ tab }: { tab: LookbookTab }) {
   const suggested = useLooksByStatus('suggested');
   const letGo = useLetGo();
   const save = useSaveLook(undefined, 'suggested');
-  const [newLook, setNewLook] = useState(false);
+  // `?new=1` (the empty LookPicker's First look): New look up on arrival, once. The address is
+  // dropped in place (no navigation to race the sheet's own push), so a later visit opens on the
+  // grid. Native twin: LooksView.
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const asked = params.get('new') === '1';
+  const [newLook, setNewLook] = useState(asked);
+  useEffect(() => {
+    if (!asked) return;
+    setNewLook(true);
+    window.history.replaceState(null, '', pathname);
+  }, [asked, pathname]);
   const [sheet, setSheet] = useState(false);
   // A suggestion's Delete look (its card's menu) asks first (design "Suggested looks" 07).
   const [deleting, setDeleting] = useState<string | null>(null);

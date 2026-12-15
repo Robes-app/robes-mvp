@@ -13,8 +13,10 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import { useTabScroll } from '@/components/TabScreen';
 import { errorMessage } from '@/lib/errors';
 import { usePullRefresh } from '@/lib/pull-refresh';
+import { useTemperatureUnit } from '@/lib/temperature';
 import { DayCard } from './DayCard';
 import { DiaryStrip } from './DiaryStrip';
+import { WardrobeBox } from './WardrobeBox';
 
 // The draft Robes is making for a day (plan 2026-11-03), or a look's picture still landing (her
 // photograph's renditions come after the upload): read every 2 s. Home shows no tray of jobs
@@ -64,6 +66,7 @@ export function DiaryHome({
   });
   // The day's forecast changes slowly: no refetch on every focus or mount.
   const pull = usePullRefresh(query.refetch);
+  const unit = useTemperatureUnit();
   const weather = useApi('today.weather', undefined, {
     staleTime: WEATHER_STALE_MS,
     refetchOnWindowFocus: false,
@@ -115,7 +118,11 @@ export function DiaryHome({
   const wx = weather.data;
   const wxIcon = weatherIcon(wx?.code);
   // Today's weather, only ever today's: the day she picks on the strip never moves it.
-  const metaLine = homeCopy.meta(weekdayLong(today), wx?.city ?? null, wx ? weatherTemp(wx) : null);
+  const metaLine = homeCopy.meta(
+    weekdayLong(today),
+    wx?.city ?? null,
+    wx ? weatherTemp(wx, unit) : null,
+  );
 
   return (
     <ScrollView
@@ -143,6 +150,10 @@ export function DiaryHome({
         {diary ? (
           <DiaryStrip days={diary.days} today={today} selected={current.date} onSelect={pick} />
         ) : null}
+
+        {/* Her wardrobe's progress (PRD 14 Dec 2026): the day's slot below measures from under it,
+            so the look takes the height left and Home still opens with nothing to scroll. */}
+        <WardrobeBox />
 
         {/* Keyed by the day: a day change starts the pager on its first page (PRD rev 3 §3). */}
         <View onLayout={(e) => setSlotTop(e.nativeEvent.layout.y)} testID="day-slot-room">

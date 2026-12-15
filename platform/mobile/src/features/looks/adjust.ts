@@ -260,7 +260,8 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
   const busy = ask.reading || redressJob !== null || drawing;
 
   // `hush`: drawn on Robes' own account after a change, so no line asks for it or reports it.
-  const updateModel = (quiet = false, hush = false) => {
+  // Resolves whether a new picture is being drawn.
+  const updateModel = (quiet = false, hush = false): Promise<boolean> => {
     nativeAnalytics.track('draft_model_updated', { surface, pending: badge });
     if (!quiet) {
       if (!hush) dispatch({ type: 'her', text: d.modelAsked });
@@ -270,16 +271,17 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
       setDrawing(true);
     }
     dispatch({ type: 'drawn' });
-    editor.redraw().then(
+    return editor.redraw().then(
       (started) => {
         // Nothing new to draw (the picture already wears this rack): Robes asks now, never after
         // waiting out DRAW_TIMEOUT_MS for a picture that is not coming (19 Nov: two minutes,
         // then "How does the coat sit with the hoodie?" over the old picture).
-        if (started || quiet) return;
+        if (started || quiet) return started;
         sawPending.current = false;
         setDrawing(false);
         dispatch({ type: 'settle' });
         askHeld.current();
+        return false;
       },
       (err) => {
         setDrawing(false);
@@ -287,6 +289,7 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
         // No picture is coming: Robes asks about the change as it stands.
         askHeld.current();
         if (!quiet) toast.show({ message: errorMessage(err) });
+        return false;
       },
     );
   };
@@ -488,9 +491,8 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
     updateModel: () => {
       if (!busy) updateModel();
     },
-    drawForSave: () => {
-      if (stale) updateModel(true);
-    },
+    // Resolves whether a new picture is being drawn (Update look's toast waits for it to land).
+    drawForSave: (): Promise<boolean> => (stale ? updateModel(true) : Promise.resolve(false)),
     // A saved look's prompt change, once kept: the model wears it at once, with nothing said.
     drawNow: () => {
       if (stale) updateModel(false, true);

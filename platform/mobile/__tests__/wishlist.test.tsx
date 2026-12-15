@@ -38,7 +38,7 @@ test('an empty wishlist opens the Add pieces sheet on the wishlist', async () =>
   });
   await renderWithApi(<WishlistView />);
   expect(await screen.findByText(wardrobe.wishlistEmpty.title)).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: wardrobe.header.savePiece }));
+  await fireEvent.press(screen.getByRole('button', { name: `+ ${wardrobe.empty.action}` }));
   expect(await screen.findByTestId('add-pieces-sheet')).toBeTruthy();
   // Titled by where it files; a receipt is for pieces she bought, so From receipt is inactive.
   expect(screen.getByRole('header', { name: wardrobe.addSheet.titleTo.wishlist })).toBeTruthy();
@@ -50,10 +50,12 @@ test('an empty wishlist opens the Add pieces sheet on the wishlist', async () =>
   await fireEvent.press(screen.getByTestId('add-sheet-link'));
   await fireEvent.changeText(screen.getByTestId('add-sheet-url'), 'https://shop.test/loafers');
   await fireEvent.press(screen.getByTestId('add-sheet-read'));
-  expect(mockRouter.push).toHaveBeenCalledWith({
-    pathname: '/wardrobe/link',
-    params: { to: 'wishlist', url: 'https://shop.test/loafers' },
-  });
+  await waitFor(() =>
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/wardrobe/link',
+      params: { to: 'wishlist', url: 'https://shop.test/loafers' },
+    }),
+  );
 });
 
 // The shared piece row (canvas 3b): brand under the name, the price and the rose heart at the

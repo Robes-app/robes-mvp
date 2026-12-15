@@ -4,11 +4,13 @@ import { type BatchPiecesOutput, Piece, type PieceImage, shopPictureImage } from
 import { wardrobe as copy } from '@robes/copy';
 import { shopPicture } from '@robes/core/shop';
 import { detailOf } from '@robes/core/taxonomy';
-import { lengthOf } from '@robes/core/wardrobe';
-import type { UserId } from '@robes/db';
-import { mediaKeys } from '@robes/media';
+import { lengthOf, type QuarterTurn } from '@robes/core/wardrobe';
+import type { AssetKind, UserId } from '@robes/db';
+import { catalogMasterKey, encodeTurnRequest, mediaKeys } from '@robes/media';
+import { after } from 'next/server';
 import { toImage } from './asset-urls';
 import { repos } from './db';
+import { env } from './env';
 import { createAndEnqueueJob } from './jobs';
 import { mediaDelivery, mediaStorage } from './media';
 
@@ -103,6 +105,72 @@ export async function loadPiece(userId: UserId, id: string): Promise<Piece> {
   const [piece] = await toPieces(userId, [row]);
   if (!piece) throw new ApiError('not_found');
   return piece;
+}
+
+// Rotate (a tester, Dec 2026: a jumper photographed sideways stayed sideways). The API may not
+// read or write media/ (ADR-021: uploads/ only), so it hands the turn to RenditionFn, as the
+// photo-read hands it a cut request: it reads the photograph and its cutout pair through her
+// signed delivery, puts them in uploads/ beside a new asset, and the request (`TurnRequest`) last,
+// whose arrival turns and renders the lot. Once ready the piece takes it
+// (`adoptTurned`); until then it keeps the photo she turned. Nothing is read again and nothing is
+// spent. A piece with no photograph of her own (a Shop picture) has nothing to turn.
+export async function rotatePiece(
+  userId: UserId,
+  id: string,
+  degrees: QuarterTurn,
+): Promise<{ assetId: string }> {
+  const row = await repos.wardrobe.get(userId, id);
+  if (!row?.imageAssetId) throw new ApiError('not_found');
+  const asset = await repos.assets.getForUser(userId, row.imageAssetId);
+  if (asset?.status !== 'ready') throw new ApiError('not_found');
+  const [master, cutout, reference] = await Promise.all([
+    delivered(
+      asset.catalogBase ? catalogMasterKey(asset.catalogBase) : mediaKeys.master(userId, asset.id),
+    ),
+    asset.hasCutout ? delivered(mediaKeys.cutout(userId, asset.id)) : null,
+    asset.hasCutout ? delivered(mediaKeys.cutoutReference(userId, asset.id)) : null,
+  ]);
+  if (!master) throw new ApiError('not_found');
+  const turned = await repos.assets.createPending(userId, {
+    kind: asset.kind as AssetKind,
+    contentType: 'image/jpeg',
+    bytes: master.byteLength,
+  });
+  const put = (key: string, body: Uint8Array, contentType: string) =>
+    mediaStorage.putObject(key, body, { contentType });
+  const withCutout = Boolean(cutout && reference);
+  await Promise.all([
+    put(mediaKeys.turnPhoto(userId, turned.id), master, 'image/jpeg'),
+    ...(cutout && reference
+      ? [
+          put(mediaKeys.turnCutout(userId, turned.id), cutout, 'image/webp'),
+          put(mediaKeys.turnCutoutReference(userId, turned.id), reference, 'image/jpeg'),
+        ]
+      : []),
+  ]);
+  // The request last: its arrival is what has RenditionFn turn the rest.
+  const request = mediaKeys.turn(userId, turned.id);
+  await put(
+    request,
+    encodeTurnRequest({ pieceId: id, from: asset.id, degrees, cutout: withCutout }),
+    'application/json',
+  );
+  // Dev has no S3 event: render here, as a finished upload does (upload-deps.ts).
+  if (env.APP_ENV === 'dev') {
+    after(async () => (await import('./local-rendition')).renderLocally(request));
+  }
+  return { assetId: turned.id };
+}
+
+// One of her media files, read through her signed delivery (the API holds no rights on media/).
+// Null when it cannot be had.
+async function delivered(key: string): Promise<Uint8Array | null> {
+  try {
+    const res = await fetch(await mediaDelivery.url(key), { signal: AbortSignal.timeout(10_000) });
+    return res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
 }
 
 // Photos → reading pieces + one analyse job each. Re-sending the same photos returns the

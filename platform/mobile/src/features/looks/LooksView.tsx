@@ -40,7 +40,7 @@ const labelOf = (tab: Tab): TabLabel => (tab === 'saved' ? copy.tabs.saved : cop
 // grid. Web twin: app/src/components/looks/lookbook.tsx.
 export function LooksView() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ tab?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; new?: string }>();
   const [tab, setTab] = useState<Tab>(params.tab === 'suggested' ? 'suggested' : 'saved');
   // A door that names a tab (the deck's See Suggested) switches it even while Looks is mounted.
   useEffect(() => {
@@ -52,6 +52,13 @@ export function LooksView() {
   const letGo = useLetGo();
   const save = useSaveLook(undefined, 'suggested');
   const [newLook, setNewLook] = useState(false);
+  // `?new=1` (the empty LookPicker's First look): New look up over Saved, once.
+  useEffect(() => {
+    if (params.new !== '1') return;
+    setTab('saved');
+    setNewLook(true);
+    router.setParams({ new: undefined });
+  }, [params.new, router]);
   const [sheet, setSheet] = useState(false);
   // The calendar on a card opens the same diary sheet, over the grid — she never leaves it.
   const [diary, setDiary] = useState<Look | null>(null);

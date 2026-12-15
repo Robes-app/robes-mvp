@@ -108,13 +108,29 @@ export type StylistStyle = z.infer<typeof StylistStyle>;
 export const StylistRackPiece = z.object({ pieceId: id, role: LookRole.nullable() });
 export type StylistRackPiece = z.infer<typeof StylistRackPiece>;
 
+// How a piece on a look is worn ("untucked", "jumper over the shoulders"; Liberty, 15 Dec 2026),
+// keyed by her piece's id or a piece to find's key, as a look's styling is. The drawing reads it.
+export const STYLIST_STYLED_MAX = 120;
+export const StylistStyling = z.record(
+  z.string().min(1).max(64),
+  z.string().trim().max(STYLIST_STYLED_MAX),
+);
+export type StylistStyling = z.infer<typeof StylistStyling>;
+
+// A set holds up to thirty looks: three to start, more added as she keeps styling (Annie, 15 Dec).
+export const STYLIST_LOOKS_MAX = 30;
 export const StylistLook = z.object({
   id,
-  position: z.number().int().min(0).max(2),
+  position: z
+    .number()
+    .int()
+    .min(0)
+    .max(STYLIST_LOOKS_MAX - 1),
   name: z.string(),
   note: z.string().nullable(),
   pieces: z.array(StylistRackPiece),
   proposals: z.array(Proposal),
+  styling: StylistStyling.default({}),
   tags: z.array(z.string()),
   seasons: z.array(Season),
   // The drawing on her (§5.4): stale once the rack has changed since it was drawn.
@@ -124,7 +140,8 @@ export const StylistLook = z.object({
     stale: z.boolean(),
     model: StylistModel.nullable(),
   }),
-  // Sent into her Suggested (Annie, 11 Dec: Send takes the looks ticked, one to three).
+  // Sent into her Suggested (Annie, 11 Dec: Send takes the looks ticked, one to three). A sent
+  // look stays on the workbench as the record and can't be changed.
   sent: z.boolean(),
   // Once sent, what she has done with it: still in her Suggested, saved, or let go.
   her: z.enum(['suggested', 'saved', 'deleted']).nullable().default(null),
@@ -200,6 +217,8 @@ export const PatchStylistLookInput = z.object({
   note: z.string().trim().max(2000).nullable().optional(),
   pieces: z.array(StylistRackPiece).max(20).optional(),
   proposals: z.array(StylistProposalInput).max(20).optional(),
+  // The whole map: a note for a row no longer on the rack is dropped by the server.
+  styling: StylistStyling.optional(),
   tags: z.array(z.string().trim().min(1).max(60)).max(2).optional(),
   seasons: z.array(Season).max(4).optional(),
 });
@@ -209,7 +228,8 @@ export type PatchStylistLookInput = z.infer<typeof PatchStylistLookInput>;
 export const StylistClaim = z.object({ setId: id });
 export type StylistClaim = z.infer<typeof StylistClaim>;
 
-// Send (§5.5): the looks to send, one to three of the set's own.
+// Send (§5.5): the looks to send, one to three of the set's own not sent yet. A set is sent as
+// often as she likes (Annie, 15 Dec 2026).
 export const SendStylistSetInput = z.object({
   lookIds: z.array(id).min(1).max(3),
 });

@@ -17,6 +17,7 @@ import {
   MIN_TOUCH,
   maxFontSizeMultiplier,
   TOAST_DEFAULT_DURATION,
+  TOAST_FLASH_DURATION,
   TOAST_MIN_DURATION,
 } from './scale';
 
@@ -32,6 +33,8 @@ export interface ToastOptions {
   body?: string;
   action?: ToastAction;
   duration?: number;
+  // An edit to a look, on screen and changeable again: it flashes, Undo and all.
+  flash?: boolean;
 }
 
 interface ToastState extends ToastOptions {
@@ -152,9 +155,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     else Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }).start();
     const timer = setTimeout(
       () => setToast((current) => (current?.id === toast.id ? null : current)),
-      toast.action
-        ? Math.max(toast.duration ?? TOAST_MIN_DURATION, TOAST_MIN_DURATION)
-        : (toast.duration ?? TOAST_DEFAULT_DURATION),
+      toast.flash
+        ? TOAST_FLASH_DURATION
+        : toast.action
+          ? Math.max(toast.duration ?? TOAST_MIN_DURATION, TOAST_MIN_DURATION)
+          : (toast.duration ?? TOAST_DEFAULT_DURATION),
     );
     return () => clearTimeout(timer);
   }, [toast, reduced, opacity]);

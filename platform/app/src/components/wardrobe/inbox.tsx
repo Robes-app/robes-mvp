@@ -4,6 +4,7 @@ import { queryKeys, useApi, useApiMutation } from '@robes/api-client/react';
 import type { InboxEntry, InboxItemState } from '@robes/contracts';
 import { wardrobe, you } from '@robes/copy';
 import { receivedDay, splitAddress } from '@robes/core/inbox';
+import { priceLocale } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/web';
 import { buttonClasses, CardSkeleton, ErrorText, Tabs, Text, useToast } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
@@ -29,7 +30,7 @@ const discBase = `flex size-8 items-center justify-center rounded-pill disabled:
 function money(price: number | null, currency: string | null): string | null {
   if (price === null) return null;
   try {
-    return new Intl.NumberFormat('en-IE', {
+    return new Intl.NumberFormat(priceLocale(currency), {
       style: 'currency',
       currency: currency ?? 'EUR',
     }).format(price);

@@ -959,6 +959,19 @@ test('a quick chip narrows the grid live; nothing left reads No looks match; a t
   expect(await screen.findByRole('button', { name: filters.showLooks(3) })).toBeTruthy();
 });
 
+test('the empty drawer’s First look lands on Saved with New look up, once', async () => {
+  mockFetch({
+    'GET /me': ME,
+    'GET /looks': byStatus({}),
+    'GET /plan': { from: localDate(), to: localDate(), days: [] },
+  });
+  mockParams.new = '1';
+  await renderWithApi(<LooksView />);
+  expect(await screen.findByTestId('new-look-sheet')).toBeTruthy();
+  expect(mockRouter.setParams).toHaveBeenCalledWith({ new: undefined });
+  delete mockParams.new;
+});
+
 test('a suggestion’s menu saves it; + opens New Look; an empty Saved says so', async () => {
   const calls = mockFetch({
     'GET /me': ME,

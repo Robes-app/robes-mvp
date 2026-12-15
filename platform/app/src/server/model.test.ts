@@ -546,6 +546,12 @@ describe('a look on her model', () => {
     expect(key).toBe(plain);
     expect(opts).toEqual({ force: true });
     expect(repos.looks.setPictureNote).not.toHaveBeenCalled();
+    // Drawn anew, never on the picture she already has (avatar v20).
+    expect(startJob).toHaveBeenCalledWith(USER, req, {
+      kind: 'look_render',
+      input: { target: 'look', lookId: LOOK, renderKey: plain, fresh: true },
+      quota: { metric: 'generation.image', cost: 1 },
+    });
   });
 
   it('keeps the note already on the look, and an empty one clears it', async () => {

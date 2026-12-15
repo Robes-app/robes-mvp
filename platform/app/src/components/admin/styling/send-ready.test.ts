@@ -10,6 +10,7 @@ const look = (position: number, over: Partial<StylistLook> = {}): StylistLook =>
   note: null,
   pieces: [{ pieceId: coat, role: null }],
   proposals: [],
+  styling: {},
   tags: [],
   seasons: [],
   frame: { image: 'https://media.test/f.webp', status: 'ready', stale: false, model: 'robes' },

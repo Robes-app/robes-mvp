@@ -6,6 +6,7 @@ import {
   lengthChoicesOf,
   lengthToConfirm,
   type PieceLength,
+  priceLocale,
   suggestPieceName,
 } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/native';
@@ -148,7 +149,7 @@ function NameRow({
 export const money = (price: number | null, currency: string | null): string | null =>
   price === null
     ? null
-    : new Intl.NumberFormat('en-GB', {
+    : new Intl.NumberFormat(priceLocale(currency), {
         style: 'currency',
         currency: currency ?? 'EUR',
         maximumFractionDigits: 0,

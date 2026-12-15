@@ -193,7 +193,7 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     answer: (result: LookAskResult) => {
       if (askChanges(result)) change(applyAsk(rack, result));
     },
-    // A swap lands at once behind a 6 s Undo that puts the rack back (beta's swap pill). A draft
+    // A swap lands at once behind a flashed Undo that puts the rack back (beta's swap pill). A draft
     // writes the rack back (its rack is re-read from the server after each write); a saved look
     // being edited goes back to how it stood, unsaved changes and all, unless she has changed it
     // again since (L5, L10).
@@ -208,6 +208,7 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       change(next);
       toast.show({
         message: lookbook.swap.swapped(piece.label),
+        flash: true,
         action: {
           label: ui.undo,
           onPress: () => {
@@ -285,6 +286,7 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       change(next);
       toast.show({
         message: lookbook.rack.removed,
+        flash: true,
         action: {
           label: ui.undo,
           onPress: () => {

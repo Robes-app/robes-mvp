@@ -14,17 +14,14 @@ import {
 } from '@robes/ai/prompts/look-ask';
 import { LookAskJobInput, type LookAskResult } from '@robes/contracts';
 import { type RackItem, sameItem, slotOf } from '@robes/core/looks';
-import { isPieceLength, lengthChoicesOf, renameFor } from '@robes/core/wardrobe';
+import { formatPrice, isPieceLength, lengthChoicesOf, renameFor } from '@robes/core/wardrobe';
 import type { SystemRepositories } from '@robes/db';
 import { JobError, type JobHandler } from '../runtime';
 import type { Found, ShopFinder } from '../shop/find';
 
-// A wish's price as a proposal's price point ("€120"); none when it has no price.
-function priceOf(price: number | null, currency: string | null): string {
-  if (price === null || !(price > 0)) return '';
-  const sign = currency === 'GBP' ? '£' : currency === 'USD' ? '$' : '€';
-  return `${sign}${Number.isInteger(price) ? price : price.toFixed(2)}`;
-}
+// A wish's price as a proposal's price point ("€120", "$89"); none when it has no price.
+const priceOf = (price: number | null, currency: string | null): string =>
+  formatPrice(price, currency) ?? '';
 
 type AskChange = Pick<LookAskResult, 'swaps' | 'adds'>;
 type AskTo = LookAskResult['adds'][number];

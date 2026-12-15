@@ -10,8 +10,8 @@ export {
   StylistLookEmpty,
   type StylistNotReadyReason,
   StylistSetClosed,
+  StylistSetFull,
   StylistSetNotReady,
-  StylistSetSent,
 } from './errors';
 export { type UserId, verifiedUserId } from './ids';
 export * from './repos';

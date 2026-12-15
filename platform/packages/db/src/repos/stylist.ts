@@ -11,8 +11,8 @@ import {
   StylistLookEmpty,
   type StylistNotReadyReason,
   StylistSetClosed,
+  StylistSetFull,
   StylistSetNotReady,
-  StylistSetSent,
 } from '../errors';
 import type { UserId } from '../ids';
 import type { AdminActor } from './admin-reads';
@@ -30,8 +30,12 @@ import { RACK_PIECE_COLUMNS } from './suggested';
 // Her photos a piece to find may carry: one added for her, or a pasted link's (`receipt`).
 const STILL_KINDS = ['wishlist', 'receipt'] as const;
 const STYLING_ROLES = new Set(['admin', 'stylist']);
-// A set holds three looks (positions 0, 1, 2), made empty with the claim.
+// A set starts with three empty looks (positions 0, 1, 2), made with the claim, and grows a look
+// at a time as she keeps styling, to thirty at most (Annie, 15 Dec 2026).
 export const STYLIST_SET_SIZE = 3;
+export const STYLIST_LOOKS_MAX = 30;
+// How one piece is worn, as the contract holds it (STYLIST_STYLED_MAX).
+const STYLED_MAX = 120;
 // A drawing asked for longer ago than this is taken to have died; the look can be drawn again.
 const FRAME_CLAIM_MINUTES = 10;
 
@@ -53,6 +57,7 @@ export interface StylistLookPatch {
   note?: string | null;
   pieces?: readonly StylistRackPiece[];
   proposals?: readonly Record<string, unknown>[];
+  styling?: Readonly<Record<string, string>>;
   tags?: readonly string[];
   seasons?: readonly Season[];
 }
@@ -69,13 +74,45 @@ function rackOf(look: Pick<StylistLook, 'pieces' | 'proposals'>) {
   return { pieces, proposals };
 }
 
-// The key of the rack a drawing shows, as a sent look will compute it (`frameKey`).
-export function stylistFrameKey(look: Pick<StylistLook, 'pieces' | 'proposals'>): string {
+// How each piece on a look is worn, as stored: a note per row still on the rack, never empty.
+export function stylingOf(
+  look: Pick<StylistLook, 'pieces' | 'proposals' | 'styling'>,
+): Record<string, string> {
+  const raw = look.styling;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const { pieces, proposals } = rackOf(look);
+  return onRack(pieces, proposals, raw as Record<string, unknown>);
+}
+
+// The notes kept for a rack: one per piece or piece to find on it, trimmed, the empty ones gone.
+function onRack(
+  pieces: readonly StylistRackPiece[],
+  proposals: readonly { key?: unknown }[],
+  styling: Readonly<Record<string, unknown>>,
+): Record<string, string> {
+  const keys = [
+    ...pieces.map((p) => p.pieceId),
+    ...proposals.flatMap((p) => (typeof p.key === 'string' ? [p.key] : [])),
+  ];
+  return Object.fromEntries(
+    keys.flatMap((k) => {
+      const note = styling[k];
+      const worn = typeof note === 'string' ? note.trim().slice(0, STYLED_MAX) : '';
+      return worn ? [[k, worn]] : [];
+    }),
+  );
+}
+
+// The key of the rack a drawing shows, how each piece is worn included, as a sent look will
+// compute it (`frameKey`): a note changed leaves the drawing stale, as a piece changed does.
+export function stylistFrameKey(
+  look: Pick<StylistLook, 'pieces' | 'proposals' | 'styling'>,
+): string {
   const { pieces, proposals } = rackOf(look);
   return frameKey(
     pieces.map((p) => p.pieceId),
     proposals,
-    {},
+    stylingOf(look),
   );
 }
 
@@ -243,8 +280,9 @@ export function stylistRepo(db: Db) {
   }
 
   return {
-    // Members a stylist could style (§5.1): a piece filed, a yes to Gemini reading her photos,
-    // and no set sent yet. An open set shows who holds it. One audit row for the list.
+    // Members a stylist could style (§5.1): a piece filed and a yes to Gemini reading her photos.
+    // A member styled before is still listed: her set stays open after a send (Annie, 15 Dec
+    // 2026). An open set shows who started it. One audit row for the list.
     async members(actor: AdminActor) {
       await authorise(actor);
       const rows = await db
@@ -278,16 +316,6 @@ export function stylistRepo(db: Db) {
               .select('w.id')
               .whereRef('w.userId', '=', 'u.id')
               .where('w.deletedAt', 'is', null),
-          ),
-        )
-        .where(({ not, exists, selectFrom }) =>
-          not(
-            exists(
-              selectFrom('stylistSets as sent')
-                .select('sent.id')
-                .whereRef('sent.userId', '=', 'u.id')
-                .where('sent.status', '=', 'sent'),
-            ),
           ),
         )
         .orderBy('u.createdAt', 'desc')
@@ -502,8 +530,9 @@ export function stylistRepo(db: Db) {
       };
     },
 
-    // The sets sent, newest first (Annie, 11 Dec: a record of what went, to revisit): whose,
-    // when, by whom, and what she has done with the looks since. One audit row for the list.
+    // The sets with a look sent, the latest send first (Annie, 11 Dec: a record of what went, to
+    // revisit): whose, when last, by whom, and what she has done with the looks since. A set sent
+    // stays open (Annie, 15 Dec 2026), so it is listed by its last send. One audit row.
     async sentSets(actor: AdminActor) {
       await authorise(actor);
       const rows = await db
@@ -527,7 +556,7 @@ export function stylistRepo(db: Db) {
             on l.id = sl.sent_look_id and l.user_id = sl.user_id
             where sl.set_id = s.id and l.deleted_at is not null)`.as('deleted'),
         ])
-        .where('s.status', '=', 'sent')
+        .where('s.sentAt', 'is not', null)
         .orderBy('s.sentAt', 'desc')
         .limit(MEMBERS_LIMIT)
         .execute();
@@ -548,8 +577,8 @@ export function stylistRepo(db: Db) {
     // Opens the account's set and its three empty looks, claimed by the actor. An open set is the
     // styling team's, not one stylist's (Annie, 11 Dec 2026: she opened a set and Liberty, who
     // does the work, saw it Taken): claiming it again, by anyone, returns it, and `claimedBy`
-    // only says who started it. An account that has had its set is refused (StylistSetSent, S9).
-    // Null when there's no account.
+    // only says who started it. A set stays open after a send, so styling her goes on in it
+    // (Annie, 15 Dec 2026). Null when there's no account.
     async claim(actor: AdminActor, userId: string): Promise<StylistSetWithLooks | null> {
       await authorise(actor);
       const user = await db
@@ -566,15 +595,12 @@ export function stylistRepo(db: Db) {
           .where('id', '=', userId)
           .forUpdate()
           .executeTakeFirstOrThrow();
-        const had = await trx
+        const open = await trx
           .selectFrom('stylistSets')
           .selectAll()
           .where('userId', '=', userId)
-          .where('status', 'in', ['open', 'sent'])
-          .orderBy('createdAt', 'desc')
-          .execute();
-        if (had.some((s) => s.status === 'sent')) throw new StylistSetSent();
-        const open = had.find((s) => s.status === 'open');
+          .where('status', '=', 'open')
+          .executeTakeFirst();
         if (open) return { set: open, created: false };
         const made = await trx
           .insertInto('stylistSets')
@@ -607,7 +633,7 @@ export function stylistRepo(db: Db) {
         .selectAll()
         .where('userId', '=', userId)
         .where('status', 'in', ['open', 'sent'])
-        // An open set before a sent one: at most one of each (stylist_sets_one_open, S9).
+        // An open set before one sent before sets stayed open (Annie, 15 Dec 2026).
         .orderBy(({ case: c }) => c().when('status', '=', 'open').then(0).else(1).end())
         .orderBy('createdAt', 'desc')
         .executeTakeFirst();
@@ -633,8 +659,10 @@ export function stylistRepo(db: Db) {
       return withLooks(set);
     },
 
-    // Changes one look of an open set. Her pieces must be hers and still in her wardrobe
-    // (NotHerPiece names the rest); a piece twice keeps its first row. Null when there's no look.
+    // Changes one look of an open set, never one sent (StylistSetClosed: it is the record). Her
+    // pieces must be hers and still in her wardrobe (NotHerPiece names the rest); a piece twice
+    // keeps its first row. How a piece is worn is kept only for rows still on the rack. Null when
+    // there's no look.
     async patchLook(
       actor: AdminActor,
       lookId: string,
@@ -646,11 +674,19 @@ export function stylistRepo(db: Db) {
         .innerJoin('stylistSets as s', (j) =>
           j.onRef('s.id', '=', 'l.setId').onRef('s.userId', '=', 'l.userId'),
         )
-        .select(['l.id', 'l.userId', 's.status'])
+        .select([
+          'l.id',
+          'l.userId',
+          'l.pieces',
+          'l.proposals',
+          'l.styling',
+          'l.sentLookId',
+          's.status',
+        ])
         .where('l.id', '=', lookId)
         .executeTakeFirst();
       if (!look) return null;
-      if (look.status !== 'open') throw new StylistSetClosed();
+      if (look.status !== 'open' || look.sentLookId) throw new StylistSetClosed();
 
       let pieces: StylistRackPiece[] | undefined;
       if (patch.pieces) {
@@ -736,6 +772,17 @@ export function stylistRepo(db: Db) {
         if (not.length) throw new NotHerPiece(not);
       }
 
+      // How each piece is worn, for the rack as it will stand: a row taken off takes its note.
+      const was = rackOf(look);
+      const styling =
+        pieces || patch.proposals || patch.styling
+          ? onRack(
+              pieces ?? was.pieces,
+              patch.proposals ?? was.proposals,
+              patch.styling ?? stylingOf(look),
+            )
+          : undefined;
+
       const row = await db
         .updateTable('stylistLooks')
         .set({
@@ -743,6 +790,7 @@ export function stylistRepo(db: Db) {
           ...(patch.note !== undefined ? { note: patch.note?.trim() || null } : {}),
           ...(pieces ? { pieces: JSON.stringify(pieces) } : {}),
           ...(patch.proposals ? { proposals: JSON.stringify(patch.proposals) } : {}),
+          ...(styling ? { styling: JSON.stringify(styling) } : {}),
           ...(tags ? { tags } : {}),
           ...(patch.seasons ? { seasons: [...new Set(patch.seasons)] } : {}),
         })
@@ -764,8 +812,8 @@ export function stylistRepo(db: Db) {
     // Asks for a drawing of a look's rack as it stands now (plan 2026-12-10, PR 3). Claimed: the
     // caller starts the job (`frameJob` once it is queued, `releaseFrame` if it can't be). Not
     // claimed: that rack is drawn already, or drawing (its job, once recorded). Null when there's
-    // no look; StylistSetClosed once its set is sent or stood down; StylistLookEmpty with nothing
-    // on the rack to draw.
+    // no look; StylistSetClosed once the look is sent or its set stood down; StylistLookEmpty with
+    // nothing on the rack to draw.
     async claimFrame(actor: AdminActor, lookId: string): Promise<StylistFrameClaim | null> {
       await authorise(actor);
       const look = await db
@@ -778,15 +826,17 @@ export function stylistRepo(db: Db) {
           'l.userId',
           'l.pieces',
           'l.proposals',
+          'l.styling',
           'l.frameKey',
           'l.frameAssetId',
           'l.renderJobId',
+          'l.sentLookId',
           's.status',
         ])
         .where('l.id', '=', lookId)
         .executeTakeFirst();
       if (!look) return null;
-      if (look.status !== 'open') throw new StylistSetClosed();
+      if (look.status !== 'open' || look.sentLookId) throw new StylistSetClosed();
       const { pieces, proposals } = rackOf(look);
       if (pieces.length + proposals.length === 0) throw new StylistLookEmpty();
       const key = stylistFrameKey(look);
@@ -964,12 +1014,51 @@ export function stylistRepo(db: Db) {
       };
     },
 
-    // Sends an open set (plan §5.5): the looks Liberty ticked, one, two or three (Annie, 11 Dec),
-    // land in her Suggested as Robes' own, named, drawn and tagged as she left them, and the set is
-    // marked sent; the looks she didn't tick stay on the workbench as the record. One transaction:
-    // every ticked look is ready or nothing is written (StylistSetNotReady names what each still
-    // needs). Null when there's no set or a look named isn't one of its own; StylistSetClosed once
-    // it is sent or stood down. Her new looks' ids, in order.
+    // Adds an empty look to an open set, after its last (Annie, 15 Dec 2026: styling her goes on
+    // after a send). Null when there's no open set; StylistSetFull at thirty looks.
+    async addLook(actor: AdminActor, setId: string): Promise<string | null> {
+      await authorise(actor);
+      const added = await db.transaction().execute(async (trx) => {
+        // Serialises two adds to one set: the second waits, then takes the next place.
+        const set = await trx
+          .selectFrom('stylistSets')
+          .select(['id', 'userId'])
+          .where('id', '=', setId)
+          .where('status', '=', 'open')
+          .forUpdate()
+          .executeTakeFirst();
+        if (!set) return null;
+        const last = await trx
+          .selectFrom('stylistLooks')
+          .select(({ fn }) => fn.max('position').as('position'))
+          .where('setId', '=', set.id)
+          .where('userId', '=', set.userId)
+          .executeTakeFirst();
+        const position = last?.position == null ? 0 : Number(last.position) + 1;
+        if (position >= STYLIST_LOOKS_MAX) throw new StylistSetFull();
+        const look = await trx
+          .insertInto('stylistLooks')
+          .values({ setId: set.id, userId: set.userId, position })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        return { userId: set.userId, lookId: look.id };
+      });
+      if (!added) return null;
+      await audit(actor, 'stylist.look.add', {
+        userId: added.userId,
+        table: 'stylist_looks',
+        id: added.lookId,
+      });
+      return added.lookId;
+    },
+
+    // Sends looks of an open set (plan §5.5): the looks Liberty ticked, one, two or three (Annie,
+    // 11 Dec), land in her Suggested as Robes' own, named, drawn, worn and tagged as she left them.
+    // The set stays open (Annie, 15 Dec 2026: she keeps sending): each look sent stays on the
+    // workbench as the record, and the others can be sent later. One transaction: every ticked look
+    // is ready or nothing is written (StylistSetNotReady names what each still needs). Null when
+    // there's no set or a look named isn't one of its own; StylistSetClosed when the set is stood
+    // down or a look ticked was sent already. Her new looks' ids, in order.
     async send(
       actor: AdminActor,
       setId: string,
@@ -999,6 +1088,8 @@ export function stylistRepo(db: Db) {
           .orderBy('position')
           .execute();
         if (looks.length !== wanted.length) return null;
+        // A look goes once: a second send would give her the same look twice.
+        if (looks.some((l) => l.sentLookId)) throw new StylistSetClosed();
         const racks = looks.map((l) => rackOf(l));
         const ids = [...new Set(racks.flatMap((r) => r.pieces.map((p) => p.pieceId)))];
         const owned = ids.length
@@ -1068,7 +1159,8 @@ export function stylistRepo(db: Db) {
               source: 'stylist',
               status: 'suggested',
               setId: record.id,
-              setIndex: l.position,
+              // Its place in this send (a set record holds three at most, looks.set_index).
+              setIndex: i,
               seasons: l.seasons,
               proposals: proposals.length ? JSON.stringify(proposals) : null,
               // The drawing she sees is the one Liberty approved, keyed as a frame Robes drew.
@@ -1078,6 +1170,8 @@ export function stylistRepo(db: Db) {
               renderStatus: 'ready',
               stoodOn: l.stoodOn,
               stoodOnCell: l.stoodOnCell,
+              // How each piece is worn, as she drew it: her redraws keep it.
+              styling: Object.keys(stylingOf(l)).length ? JSON.stringify(stylingOf(l)) : null,
               // The first look first in her Lookbook: newest first, so it is a second newer.
               createdAt: sql`now() - make_interval(secs => ${i})`,
             })
@@ -1130,9 +1224,10 @@ export function stylistRepo(db: Db) {
             .execute();
           sentIds.push(row.id);
         }
+        // The last send, on a set that stays open.
         await trx
           .updateTable('stylistSets')
-          .set({ status: 'sent', sentAt: sql`now()`, sentSetId: record.id })
+          .set({ sentAt: sql`now()`, sentSetId: record.id })
           .where('id', '=', set.id)
           .where('userId', '=', userId)
           .execute();
@@ -1191,6 +1286,7 @@ export function stylistFramesRepo(db: Db) {
           'l.position',
           'l.pieces',
           'l.proposals',
+          'l.styling',
           'l.renderKey',
         ])
         .where('l.userId', '=', userId)
@@ -1225,7 +1321,12 @@ export function stylistFramesRepo(db: Db) {
         .orderBy('createdAt', 'desc')
         .limit(1)
         .executeTakeFirst();
-      return { look, pieces, aiProcessing: consent?.granted === true };
+      return {
+        look,
+        pieces,
+        styling: stylingOf(look),
+        aiProcessing: consent?.granted === true,
+      };
     },
 
     // Lands a drawing only while the look still wants the rack it was drawn for, its set is still

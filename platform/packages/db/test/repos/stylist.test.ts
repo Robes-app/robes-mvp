@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { NotAdmin, NotHerPiece, StylistSetClosed, StylistSetSent } from '../../src/errors';
+import { NotAdmin, NotHerPiece, StylistSetClosed } from '../../src/errors';
 import type { UserId } from '../../src/ids';
 import { createRepositories, createSystemRepositories } from '../../src/repos';
 import { createTestDb, createTestUser, deleteTestUsers } from '../fixtures';
@@ -209,27 +209,25 @@ describe('stylist workbench (plan 2026-12-10, SEC-11)', () => {
     expect(next?.claimedBy).toBe(felix);
   });
 
-  it('never opens a second set for an account that has had one (S9)', async () => {
+  it('keeps styling her in the same set after a send (Annie, 15 Dec 2026)', async () => {
     const set = await stylist.current(as(felix), ann);
     if (!set) throw new Error('no set');
-    // Send lands in PR 6; until then, mark it sent as the send will.
+    // A send leaves the set open with its time; claiming her again returns it.
     await db
       .updateTable('stylistSets')
-      .set({ status: 'sent', sentAt: new Date() })
+      .set({ sentAt: new Date() })
       .where('id', '=', set.id)
       .execute();
-    await expect(stylist.claim(as(liberty), ann)).rejects.toBeInstanceOf(StylistSetSent);
-    expect((await stylist.current(as(liberty), ann))?.status).toBe('sent');
-    await expect(
-      stylist.patchLook(as(liberty), set.looks[0]?.id ?? '', { name: 'After' }),
-    ).rejects.toBeInstanceOf(StylistSetClosed);
-    expect(await stylist.abandon(as(liberty), set.id)).toBe(false);
+    expect((await stylist.claim(as(liberty), ann))?.id).toBe(set.id);
+    expect(
+      await stylist.patchLook(as(liberty), set.looks[1]?.id ?? '', { name: 'After' }),
+    ).toMatchObject({ name: 'After' });
   });
 
   it('puts her sets and looks in her data export, without the stylist, and only hers', async () => {
     const { dataExport } = createSystemRepositories(db);
     const doc = await dataExport.collect(ann);
-    expect(doc.stylistSets.map((s) => s.status).sort()).toEqual(['abandoned', 'sent']);
+    expect(doc.stylistSets.map((s) => s.status).sort()).toEqual(['abandoned', 'open']);
     expect(doc.stylistLooks).toHaveLength(6);
     expect(doc.stylistLooks.map((l) => l.name)).toContain('Camel, sharpened');
     const json = JSON.stringify({ sets: doc.stylistSets, looks: doc.stylistLooks });

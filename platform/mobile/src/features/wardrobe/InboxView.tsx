@@ -2,6 +2,7 @@ import { useApi } from '@robes/api-client/react';
 import type { InboxEntry, InboxItemState } from '@robes/contracts';
 import { wardrobe as copy, you } from '@robes/copy';
 import { receivedDay, splitAddress } from '@robes/core/inbox';
+import { priceLocale } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/native';
 import {
   Button,
@@ -37,7 +38,7 @@ const STATE_OF: Record<Tab, InboxItemState> = {
 function money(price: number | null, currency: string | null): string | null {
   if (price === null) return null;
   try {
-    return new Intl.NumberFormat('en-IE', {
+    return new Intl.NumberFormat(priceLocale(currency), {
       style: 'currency',
       currency: currency ?? 'EUR',
     }).format(price);

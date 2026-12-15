@@ -12,10 +12,13 @@ import {
   type StyleProfile,
   type UpdateStyleDnaInput,
 } from '@robes/contracts';
+import { countryOf } from '@robes/core/country';
 import {
   chooseSeason,
+  countryUnits,
   cupOf,
   iconTag,
+  measurePresenceOf,
   readUnitPrefs,
   type SeasonName,
 } from '@robes/core/style-dna';
@@ -115,7 +118,15 @@ async function toStyleDna(userId: UserId, snap: Snapshot, last: LastRead): Promi
       collarCm: profile?.collarCm ?? null,
       shoulderWidthCm: profile?.shoulderWidthCm ?? null,
     },
-    units: readUnitPrefs(profile?.unitPrefs),
+    // Her picks over her country's units (home country, 14 Dec): a phone already installed reads
+    // the right ones as well.
+    units: {
+      ...countryUnits(
+        profile ? countryOf(profile) : null,
+        measurePresenceOf(profile?.genderIdentity),
+      ),
+      ...readUnitPrefs(profile?.unitPrefs),
+    },
     gender: profile?.genderIdentity ?? 'woman',
     pieces,
     brief: {

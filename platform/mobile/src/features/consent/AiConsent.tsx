@@ -14,12 +14,14 @@ export function useAiConsent(): {
   known: boolean;
   agreed: boolean;
   agree: () => Promise<boolean>;
+  answer: (yes: boolean) => Promise<boolean>;
 } {
   const { consents, confirm } = useConsents();
   return {
     known: consents !== undefined,
     agreed: consents?.ai_processing === true,
     agree: () => confirm({ ai_processing: true }),
+    answer: (yes) => confirm({ ai_processing: yes }),
   };
 }
 
@@ -37,32 +39,55 @@ export function AiConsentBox({ ticked, onToggle }: { ticked: boolean; onToggle: 
 
 // An onboarding photo step (design "Gemini consent — onboarding uploads", 4 Dec): the box sits
 // above the step's one action until her yes is on her account, and the action waits for the tick.
-// The first photo step she reaches asks; once she has said yes, the next shows no box at all.
+// Her tick is her answer and is saved the moment she gives it, whether she goes on or skips
+// (Annie, 15 Dec 2026: a tick then Skip was lost); the box stays, ticked, on the step she ticked it
+// on, and untick there takes it back. Once she has said yes, the next step shows no box at all.
+// `asking` is true until her yes is on her account.
 export function useAiConsentStep(): {
   box: ReactNode;
+  asking: boolean;
   blocked: boolean;
   saving: boolean;
   start: (open: () => void) => void;
 } {
-  const { known, agreed, agree } = useAiConsent();
+  const { known, agreed, answer } = useAiConsent();
+  const [here, setHere] = useState(false);
   const [ticked, setTicked] = useState(false);
   const [status, setStatus] = useState<'idle' | 'saving' | 'failed'>('idle');
-  const asking = known && !agreed;
+  const pending = useRef<Promise<boolean> | null>(null);
+  const shown = (known && !agreed) || here;
+
+  function toggle() {
+    const yes = !ticked;
+    setHere(true);
+    setTicked(yes);
+    setStatus('saving');
+    const save = answer(yes);
+    pending.current = save;
+    void save.then((ok) => {
+      if (pending.current !== save) return;
+      pending.current = null;
+      setStatus(ok ? 'idle' : 'failed');
+      if (!ok) setTicked(!yes);
+    });
+  }
+
   return {
-    box: asking ? (
+    box: shown ? (
       <View className="gap-1" testID="ai-consent-step">
-        <AiConsentBox ticked={ticked} onToggle={() => setTicked((t) => !t)} />
+        <AiConsentBox ticked={ticked} onToggle={toggle} />
         {status === 'failed' ? <ErrorText>{copy.failed}</ErrorText> : null}
       </View>
     ) : null,
-    blocked: !known || (asking && !ticked),
+    asking: known && !agreed,
+    blocked: !known || (shown && !ticked),
     saving: status === 'saving',
     start(open) {
-      if (!asking) return open();
+      if (!shown) return open();
       if (!ticked) return;
-      setStatus('saving');
-      void agree().then((ok) => {
-        setStatus(ok ? 'idle' : 'failed');
+      const save = pending.current;
+      if (!save) return open();
+      void save.then((ok) => {
         if (ok) open();
       });
     },
@@ -70,27 +95,14 @@ export function useAiConsentStep(): {
 }
 
 // Where her receipts forwarding address stands (Receipts, You › Receipts): a receipt forwarded
-// before her yes is dropped unread, so until it is on her account the box and Agree stand in the
-// address's place. Web twin: app/src/components/consent/ai-consent.tsx.
+// before her yes is dropped unread, so until it is on her account the box stands in the address's
+// place, and her tick saves it. Web twin: app/src/components/consent/ai-consent.tsx.
 export function AiConsentInline({ children }: { children: ReactNode }) {
   const { known, agreed } = useAiConsent();
   const step = useAiConsentStep();
   if (!known) return null;
   if (agreed) return <>{children}</>;
-  return (
-    <View className="gap-3" testID="ai-consent-inline">
-      {step.box}
-      <Button
-        variant="outline"
-        disabled={step.blocked}
-        loading={step.saving}
-        onPress={() => step.start(() => undefined)}
-        testID="ai-consent-inline-agree"
-      >
-        {copy.aiAskGo}
-      </Button>
-    </View>
-  );
+  return <View testID="ai-consent-inline">{step.box}</View>;
 }
 
 // A photo door outside onboarding: `gate(open)` opens the door at once once her yes is on her
