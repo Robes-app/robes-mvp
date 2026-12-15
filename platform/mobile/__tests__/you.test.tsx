@@ -1,4 +1,4 @@
-import { consent, twin, you } from '@robes/copy';
+import { consent, twin, ui, you } from '@robes/copy';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 import { DeleteAccount } from '../src/features/you/DeleteAccount';
@@ -97,6 +97,37 @@ test('Settings (Felix SettingsView): Tabs over one drill card each; Account keep
   await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/sign-in'));
   expect(mockSignOut).toHaveBeenCalled();
   expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+});
+
+test('Country and Default location are their own rows, each saved from its drawer', async () => {
+  const calls = mockFetch({
+    'GET /me': { ...ME, country: 'IE' },
+    'GET /me/dna': styleDna(),
+    'GET /me/notifications': { items: [], cards: [] },
+    'PATCH /me': (init: RequestInit) => ({ ...ME, ...JSON.parse(String(init.body)) }),
+  });
+  await renderWithApi(<YouMenu initialTab="account" />);
+  await fireEvent.press(
+    await screen.findByRole('button', {
+      name: `${you.account.country} · ${you.account.countries.IE}`,
+    }),
+  );
+  expect(screen.getByText(you.account.countryHint)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: you.account.countries.US }));
+  await waitFor(() =>
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ country: 'US' }),
+  );
+
+  await fireEvent.press(
+    screen.getByRole('button', { name: `${you.account.homeCity} · ${twin.dnaPage.notYet}` }),
+  );
+  expect(screen.getByText(you.account.homeCityHint)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(you.account.homeCity), 'Dublin');
+  const [done] = screen.getAllByRole('button', { name: ui.done }).slice(-1);
+  if (done) await fireEvent.press(done);
+  await waitFor(() =>
+    expect(calls.filter((c) => c.method === 'PATCH').at(-1)?.body).toEqual({ homeCity: 'Dublin' }),
+  );
 });
 
 test('with nothing waiting, Notifications carries no value', async () => {
