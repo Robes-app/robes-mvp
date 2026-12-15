@@ -25,13 +25,13 @@ export class HeroRackFull extends Error {
   }
 }
 
-// Stylist first looks (plan 2026-12-10): the account has a set open with another stylist, or has
-// had its set already (a set lands once, S9); a set or look that isn't open can't be changed.
-export class StylistSetSent extends Error {
+// Stylist first looks (plan 2026-12-10): a set holds thirty looks at most (STYLIST_LOOKS_MAX).
+export class StylistSetFull extends Error {
   constructor() {
-    super('stylist_set_sent');
+    super('stylist_set_full');
   }
 }
+// A set stood down, or a look already sent (kept as the record), can't be changed.
 export class StylistSetClosed extends Error {
   constructor() {
     super('stylist_set_closed');

@@ -1329,6 +1329,14 @@ export const routes = {
     input: SendStylistSetInput,
     output: StylistBench,
   },
+  'stylist.sets.addLook': {
+    method: 'POST',
+    path: '/admin/styling/sets/:setId/looks',
+    auth: 'stylist',
+    params: StylistSetParams,
+    input: EmptyInput,
+    output: StylistBench,
+  },
   'stylist.photos.create': {
     method: 'POST',
     path: '/admin/styling/sets/:setId/photos',

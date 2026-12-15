@@ -5,10 +5,13 @@ import {
   LEGACY_CATEGORY,
   type Proposal,
   type Season,
+  STYLIST_LOOKS_MAX,
+  STYLIST_STYLED_MAX,
   type StylistBench,
   type StylistLook,
   type StylistProposalInput,
   type StylistRackPiece,
+  type StylistStyling,
 } from '@robes/contracts';
 import { admin as copy, filters } from '@robes/copy';
 import { SINGLE_SLOTS, slotOf } from '@robes/core/looks';
@@ -32,10 +35,12 @@ import { when } from '../dates';
 import { comingWishes, wishKey } from './coming-wishes';
 import { sendNeeds } from './send-ready';
 
-// The workbench (plan 2026-12-10-stylist-first-looks §5.2): three looks built from her wardrobe,
-// her wishlist, pieces to find and the Shop, each drawn on her. Every change is saved as it is
-// made; the page asks again only while a drawing is out. Send lands the looks ticked, one to three,
-// in her Suggested (§5.5; Annie, 11 Dec), once each of them is ready.
+// The workbench (plan 2026-12-10-stylist-first-looks §5.2): looks built from her wardrobe, her
+// wishlist, pieces to find and the Shop, each drawn on her as each piece is worn. Every change is
+// saved as it is made; the page asks again only while a drawing is out. Send lands the looks
+// ticked, one to three, in her Suggested (§5.5; Annie, 11 Dec), once each of them is ready. A look
+// sent stays as the record; the set stays open, so she keeps styling and sending, a look added
+// at a time (Annie, 15 Dec 2026).
 
 const b = copy.styling.bench;
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const satisfies readonly Season[];
@@ -49,6 +54,7 @@ type Patch = {
   note?: string | null;
   pieces?: StylistRackPiece[];
   proposals?: StylistProposalInput[];
+  styling?: StylistStyling;
   tags?: string[];
   seasons?: Season[];
 };
@@ -98,6 +104,8 @@ export function Workbench({ initial }: { initial: StylistBench }) {
   // The looks ticked to send: none until Liberty picks.
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const open = data.set.status === 'open';
+  // Only a look not sent yet can be changed: one sent is the record of what she got.
+  const editable = (look: StylistLook) => open && !look.sent;
   const toSend = data.looks.filter((l) => picked.has(l.id));
   const firstNeed = sendNeeds({ looks: toSend, pieces: data.pieces })[0];
   const pick = (id: string, on: boolean) =>
@@ -109,7 +117,10 @@ export function Workbench({ initial }: { initial: StylistBench }) {
     });
   const piecesById = new Map(data.pieces.map((p) => [p.id, p]));
   const wishImages = new Map(data.wishlist.map((w) => [w.id, w.image]));
-  const activeLook = data.looks[active] ?? data.looks[0];
+  // The look being worked in: the one picked, else the first not sent.
+  const working =
+    data.looks[active] && editable(data.looks[active]) ? active : data.looks.findIndex(editable);
+  const activeLook = working < 0 ? undefined : data.looks[working];
 
   const replace = (look: StylistLook) =>
     qc.setQueryData<StylistBench>(benchKey, (old) =>
@@ -148,6 +159,13 @@ export function Workbench({ initial }: { initial: StylistBench }) {
       qc.invalidateQueries({ queryKey: benchKey });
       toast({ message: e.code === 'invalid_input' ? b.notReady : failedMessage(e.code) });
     },
+  });
+  const addLook = useApiMutation('stylist.sets.addLook', {
+    onSuccess: (next) => {
+      qc.setQueryData(benchKey, next);
+      setActive(next.looks.length - 1);
+    },
+    onError: (e) => toast({ message: e.code === 'conflict' ? b.full : b.saveFailed }),
   });
   const abandon = useApiMutation('stylist.sets.abandon', {
     onSuccess: () => router.push('/admin/styling'),
@@ -202,10 +220,10 @@ export function Workbench({ initial }: { initial: StylistBench }) {
 
   return (
     <div className="flex flex-col gap-8">
-      {data.set.status === 'sent' ? (
-        <p className="type-eyebrow text-accent-warm">{b.sentAt(when(data.set.sentAt, ''))}</p>
-      ) : data.set.status === 'abandoned' ? (
+      {data.set.status === 'abandoned' ? (
         <p className="type-eyebrow text-ink-muted">{b.abandoned}</p>
+      ) : data.set.sentAt ? (
+        <p className="type-eyebrow text-accent-warm">{b.sentAt(when(data.set.sentAt, ''))}</p>
       ) : null}
       <div className="grid gap-4 lg:grid-cols-3">
         {data.looks.map((look, i) => (
@@ -213,8 +231,8 @@ export function Workbench({ initial }: { initial: StylistBench }) {
             key={look.id}
             look={look}
             index={i}
-            active={i === active}
-            open={open}
+            active={i === working}
+            open={editable(look)}
             piecesById={piecesById}
             wishImages={wishImages}
             herTags={data.tags}
@@ -227,80 +245,94 @@ export function Workbench({ initial }: { initial: StylistBench }) {
           />
         ))}
       </div>
+      {open && data.looks.length < STYLIST_LOOKS_MAX ? (
+        <div>
+          <Button
+            variant="outline"
+            loading={addLook.isPending}
+            onClick={() => addLook.mutate({ params: { setId: data.set.id } })}
+          >
+            {b.addLook}
+          </Button>
+        </div>
+      ) : null}
 
       {open ? (
         <>
-          {/* Stays in view over her pieces, so it's plain which look a tap adds to (Annie, 11 Dec). */}
-          <fieldset className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-2 border-b-[0.5px] border-rule-mid bg-surface px-1 py-2">
-            <legend className="sr-only">{b.addTo}</legend>
-            <span aria-hidden className="type-eyebrow text-accent-warm">
-              {b.addTo}
-            </span>
-            {data.looks.map((look, i) => (
-              <Pill key={look.id} selected={i === active} onClick={() => setActive(i)}>
-                {b.lookNamed(i + 1, look.name)}
-              </Pill>
-            ))}
-          </fieldset>
+          {activeLook ? (
+            <>
+              {/* Stays in view over her pieces, so it's plain which look a tap adds to (Annie, 11 Dec). */}
+              <fieldset className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-2 border-b-[0.5px] border-rule-mid bg-surface px-1 py-2">
+                <legend className="sr-only">{b.addTo}</legend>
+                <span aria-hidden className="type-eyebrow text-accent-warm">
+                  {b.addTo}
+                </span>
+                {data.looks.map((look, i) =>
+                  editable(look) ? (
+                    <Pill key={look.id} selected={i === working} onClick={() => setActive(i)}>
+                      {b.lookNamed(i + 1, look.name)}
+                    </Pill>
+                  ) : null,
+                )}
+              </fieldset>
 
-          <section aria-label={b.pieces} className="flex flex-col gap-2">
-            <h2 className="type-eyebrow text-accent-warm">{b.pieces}</h2>
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
-              {data.pieces.map((p) => (
-                <li key={p.id}>
-                  <PickTile
-                    label={b.add(p.label, active + 1)}
-                    name={p.label}
-                    meta={copy.styling.style.worn(p.wears, null)}
-                    image={p.image}
-                    on={Boolean(activeLook?.pieces.some((r) => r.pieceId === p.id))}
-                    onClick={() => togglePiece(p)}
-                  />
-                </li>
-              ))}
-            </ul>
-          </section>
+              <section aria-label={b.pieces} className="flex flex-col gap-2">
+                <h2 className="type-eyebrow text-accent-warm">{b.pieces}</h2>
+                <ul className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
+                  {data.pieces.map((p) => (
+                    <li key={p.id}>
+                      <PickTile
+                        label={b.add(p.label, working + 1)}
+                        name={p.label}
+                        meta={copy.styling.style.worn(p.wears, null)}
+                        image={p.image}
+                        on={Boolean(activeLook?.pieces.some((r) => r.pieceId === p.id))}
+                        onClick={() => togglePiece(p)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </section>
 
-          {data.wishlist.length || coming.length ? (
-            <section aria-label={b.wishlist} className="flex flex-col gap-2">
-              <h2 className="type-eyebrow text-accent-warm">{b.wishlist}</h2>
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
-                {/* Joining her wishlist at Send, from the looks (Annie, 11 Dec). */}
-                {coming.map((w) => (
-                  <li key={w.key}>
-                    <PickTile
-                      label={b.add(w.proposal.name, active + 1)}
-                      name={w.proposal.name}
-                      meta={[w.proposal.brand, b.onSend].filter(Boolean).join(' · ')}
-                      image={w.image}
-                      on={Boolean(activeLook?.proposals.some((p) => wishKey(p) === w.key))}
-                      onClick={() => toggleComing(w.key, w.proposal)}
-                    />
-                  </li>
-                ))}
-                {data.wishlist.map((w) => (
-                  <li key={w.id}>
-                    <PickTile
-                      label={b.add(w.label, active + 1)}
-                      name={w.label}
-                      meta={[w.brand, w.price].filter(Boolean).join(' · ')}
-                      image={w.image}
-                      on={Boolean(activeLook?.proposals.some((p) => p.wishlistItemId === w.id))}
-                      onClick={() => toggleWish(w)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </section>
+              {data.wishlist.length || coming.length ? (
+                <section aria-label={b.wishlist} className="flex flex-col gap-2">
+                  <h2 className="type-eyebrow text-accent-warm">{b.wishlist}</h2>
+                  <ul className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
+                    {/* Joining her wishlist at Send, from the looks (Annie, 11 Dec). */}
+                    {coming.map((w) => (
+                      <li key={w.key}>
+                        <PickTile
+                          label={b.add(w.proposal.name, working + 1)}
+                          name={w.proposal.name}
+                          meta={[w.proposal.brand, b.onSend].filter(Boolean).join(' · ')}
+                          image={w.image}
+                          on={Boolean(activeLook?.proposals.some((p) => wishKey(p) === w.key))}
+                          onClick={() => toggleComing(w.key, w.proposal)}
+                        />
+                      </li>
+                    ))}
+                    {data.wishlist.map((w) => (
+                      <li key={w.id}>
+                        <PickTile
+                          label={b.add(w.label, working + 1)}
+                          name={w.label}
+                          meta={[w.brand, w.price].filter(Boolean).join(' · ')}
+                          image={w.image}
+                          on={Boolean(activeLook?.proposals.some((p) => p.wishlistItemId === w.id))}
+                          onClick={() => toggleWish(w)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+
+              <div className="grid gap-6 lg:grid-cols-2">
+                <FindForm setId={data.set.id} onAdd={(p) => addProposal(activeLook, p)} />
+                <ShopSearch setId={data.set.id} onAdd={(p) => addProposal(activeLook, p)} />
+              </div>
+            </>
           ) : null}
-
-          <div className="grid gap-6 lg:grid-cols-2">
-            <FindForm setId={data.set.id} onAdd={(p) => activeLook && addProposal(activeLook, p)} />
-            <ShopSearch
-              setId={data.set.id}
-              onAdd={(p) => activeLook && addProposal(activeLook, p)}
-            />
-          </div>
 
           {/* Pinned to the foot of the screen, so Send is always in reach (Annie, 11 Dec). */}
           <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-3 border-t-[0.5px] border-rule-mid bg-surface px-1 py-3">
@@ -324,7 +356,7 @@ export function Workbench({ initial }: { initial: StylistBench }) {
           <AlertDialog
             open={sending}
             title={b.sendTitle(toSend.length)}
-            message={b.sendMessage(toSend.length < data.looks.length)}
+            message={b.sendMessage}
             onDismiss={() => setSending(false)}
             actions={[
               {
@@ -497,7 +529,10 @@ function LookColumn({
                 className="flex items-center gap-2 rounded-[8px] border-[0.5px] border-rule-mid bg-surface-raised p-1.5"
               >
                 <Thumb src={piece?.image ?? null} />
-                <span className="min-w-0 flex-1 truncate font-sans text-sm text-ink">{name}</span>
+                <span className="min-w-0 flex-1 font-sans text-sm">
+                  <span className="block truncate text-ink">{name}</span>
+                  <Worn look={look} rowKey={r.pieceId} name={name} open={open} onPatch={onPatch} />
+                </span>
                 {open ? (
                   <Button
                     variant="quiet"
@@ -529,6 +564,7 @@ function LookColumn({
                 <span className="block truncate text-xs text-ink-muted">
                   {[p.brand, p.pricePoint, b.toFind].filter(Boolean).join(' · ')}
                 </span>
+                <Worn look={look} rowKey={p.key} name={p.name} open={open} onPatch={onPatch} />
               </span>
               {open ? (
                 <Button
@@ -598,6 +634,46 @@ function LookColumn({
         })}
       </PillGroup>
     </section>
+  );
+}
+
+// How one piece on the look is worn ("untucked", "over the shoulders"; Liberty, 15 Dec 2026): the
+// drawing follows it, and a change leaves the drawing stale until it is drawn again. Saved as she
+// leaves the line; a look sent shows what it went with.
+function Worn({
+  look,
+  rowKey,
+  name,
+  open,
+  onPatch,
+}: {
+  look: StylistLook;
+  rowKey: string;
+  name: string;
+  open: boolean;
+  onPatch: (input: Patch) => void;
+}) {
+  const saved = look.styling[rowKey] ?? '';
+  const [text, setText] = useState(saved);
+  if (!open) {
+    return saved ? <span className="block text-xs text-ink-muted italic">{saved}</span> : null;
+  }
+  return (
+    <input
+      type="text"
+      value={text}
+      maxLength={STYLIST_STYLED_MAX}
+      placeholder={b.worn}
+      aria-label={b.wornLabel(name)}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => {
+        const worn = text.trim();
+        if (worn === saved) return;
+        const { [rowKey]: _was, ...rest } = look.styling;
+        onPatch({ styling: worn ? { ...rest, [rowKey]: worn } : rest });
+      }}
+      className="mt-0.5 block min-h-8 w-full rounded-[6px] border-[0.5px] border-rule-mid bg-surface-raised px-2 font-sans text-xs text-ink placeholder:text-ink-muted"
+    />
   );
 }
 

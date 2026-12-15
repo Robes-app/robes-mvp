@@ -597,6 +597,7 @@ export interface StylistLooks {
   setId: string;
   stoodOn: string | null;
   stoodOnCell: string | null;
+  styling: Generated<Json>;
   tags: Generated<string[]>;
   updatedAt: Generated<Timestamp>;
   userId: string;

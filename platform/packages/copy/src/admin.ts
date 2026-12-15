@@ -378,6 +378,9 @@ export const admin = {
       rack: 'Rack',
       emptyRack: 'Pick her pieces below.',
       remove: (name: string): string => `Remove ${name}`,
+      // How a piece is worn, as the drawing follows it (Liberty, 15 Dec 2026).
+      worn: 'How it’s worn',
+      wornLabel: (name: string): string => `How ${name} is worn`,
       twice: (slot: string): string => `Two ${slot.toLowerCase()}`,
       toFind: 'To find',
       pieces: 'Her pieces',
@@ -423,7 +426,7 @@ export const admin = {
       busy: 'Drawing is busy. Try again shortly.',
       saveFailed: 'That didn’t save.',
       notHers: 'That piece is no longer hers.',
-      closed: 'This set is closed.',
+      closed: 'This look can’t be changed now.',
       send: (n: number): string => (n === 1 ? 'Send 1 look' : `Send ${n} looks`),
       pickToSend: 'Pick a look to send',
       sendThis: 'Send this look',
@@ -451,15 +454,15 @@ export const admin = {
       },
       sendTitle: (n: number): string =>
         n === 1 ? 'Send this look to her?' : `Send these ${n} looks to her?`,
-      // A set is sent once (S9): a look left unticked stays on the workbench.
-      sendMessage: (others: boolean): string =>
-        others
-          ? 'They land in her Suggested, signed Robes, and pieces to find go to her wishlist. The others can’t be sent later.'
-          : 'They land in her Suggested, signed Robes, and pieces to find go to her wishlist.',
+      // A look left unticked can be sent later (Annie, 15 Dec 2026).
+      sendMessage:
+        'They land in her Suggested, signed Robes, and pieces to find go to her wishlist.',
       sendConfirm: 'Send',
       sent: 'In her Suggested.',
       notReady: 'Something changed. Check each look.',
-      sentAt: (when: string): string => `Sent ${when}`,
+      sentAt: (when: string): string => `Last sent ${when}`,
+      addLook: 'Add a look',
+      full: 'Thirty looks is the most a set holds.',
       abandoned: 'Stood down',
       abandon: 'Stand down',
       abandonTitle: 'Stand this set down?',
