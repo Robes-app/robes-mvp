@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EMAIL_LINKS,
   renderEmail,
+  renderNoteEmail,
   renderWelcomeEmail,
   signClick,
   signToken,
@@ -100,6 +101,50 @@ describe('renderWelcomeEmail', () => {
     expect(text).toContain('See all six on one page: https://www.byrobes.com/trial');
     expect(text).toContain('\nAnnie\n');
     expect(text.trim().endsWith('Stop these emails: https://app.test/unsubscribe?t=x')).toBe(true);
+  });
+});
+
+describe('renderNoteEmail', () => {
+  const note = {
+    ...base,
+    preheader: 'They’re in Suggested.',
+    eyebrow: 'From your stylist',
+    heading: 'Styled for you.',
+    greeting: 'Chloe,',
+    paragraphs: ['First <b>line</b>.', 'Second line.'],
+    signoff: { name: 'Liberty', role: 'Your stylist at Robes' },
+    cta: { label: 'See your three looks', url: 'https://app.test/looks?tab=suggested' },
+  };
+
+  it('reads as a note: greeting, paragraphs, signature, then the button', () => {
+    const { html, text } = renderNoteEmail(note);
+    const order = [
+      'From your stylist',
+      'Styled for you.',
+      'Chloe,',
+      'Second line.',
+      'Liberty',
+      'See your three looks',
+    ];
+    const body = html.slice(html.indexOf('<body'));
+    const at = order.map((s) => body.indexOf(s));
+    expect(at.every((i) => i > 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(html).toContain('First &lt;b&gt;line&lt;/b&gt;.');
+    expect(html).not.toContain('<b>line');
+    expect(html).not.toContain('<img');
+    expect(text).toContain('See your three looks: https://app.test/looks?tab=suggested');
+    expect(text).toContain('Stop these emails: https://app.test/unsubscribe?t=x');
+  });
+
+  it('leaves out the greeting with no name, and a button that is not http(s)', () => {
+    const { html, text } = renderNoteEmail({
+      ...note,
+      greeting: undefined,
+      cta: { label: 'Go', url: 'javascript:alert(1)' },
+    });
+    expect(text.split('\n')[2]).toBe('First <b>line</b>.');
+    expect(html).not.toContain('javascript:');
   });
 });
 
