@@ -316,9 +316,10 @@ export const diary = {
     clearDay: (day: string): string => `Clear ${day}`,
     schedule: (n: number): string =>
       n === 0 ? 'Schedule Looks' : `Schedule ${n} ${n === 1 ? 'Look' : 'Looks'}`,
-    empty: 'Nothing saved yet.',
-    emptyLine: 'Save a look you like and it can go on a day.',
-    toLooks: 'Go to Lookbook',
+    // Nothing saved yet: First look opens the Lookbook with New look up (Annie, 15 Dec 2026).
+    empty: 'No saved looks yet',
+    emptyLine: 'A selfie, a screenshot or your pieces',
+    firstLook: 'First look',
     added: (n: number, day: string): string =>
       n === 1 ? `Added to ${day}.` : `${n} looks added to ${day}.`,
     changed: (day: string): string => `${day}’s look changed.`,

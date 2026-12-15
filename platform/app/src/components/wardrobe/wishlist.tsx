@@ -138,7 +138,7 @@ export function Wishlist() {
           body={wardrobe.wishlistEmpty.body}
           action={
             <Button variant="primary" onClick={() => setAdding(true)}>
-              {wardrobe.header.savePiece}
+              + {wardrobe.empty.action}
             </Button>
           }
         />
