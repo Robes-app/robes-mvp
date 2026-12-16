@@ -126,7 +126,7 @@ test('the Lookbook: Saved leads with drafts in progress; a suggestion is deleted
   await waitFor(() => expect(calls.some((c) => c.path.endsWith('/restore'))).toBe(true));
 });
 
-test('a seeded drop waiting: the Lookbook still opens on Saved; Suggested carries its header, each card signed by Robes', async () => {
+test('a seeded drop waiting: the Lookbook still opens on Saved; Suggested has no header, each card signed by Robes', async () => {
   mockFetch({
     'GET /me': ME,
     'GET /looks': byStatus({
@@ -142,19 +142,14 @@ test('a seeded drop waiting: the Lookbook still opens on Saved; Suggested carrie
   expect(screen.queryByText('Red sequins')).toBeNull();
   await fireEvent.press(screen.getByRole('tab', { name: `${lookbook.tabs.suggested} 1` }));
   expect(await screen.findByText('Red sequins')).toBeTruthy();
-  const drop = lookbook.seedDrops['xmas-2026'];
-  expect(screen.getByText(drop?.title ?? '')).toBeTruthy();
-  expect(screen.getByText(`${drop?.line} ${lookbook.seedKeep}`)).toBeTruthy();
+  // No drop header over the grid (Annie, 16 Dec 2026): the cards carry the drop alone.
+  expect(screen.queryByTestId('seed-header')).toBeNull();
   // The card: the photograph, the name, Suggested by Robes, and nothing on the photograph.
   expect(screen.getByText(lookbook.suggestedTile.by)).toBeTruthy();
   expect(screen.queryByRole('button', { name: /for another look/ })).toBeNull();
   // Each tab counts what it holds (never as a fraction).
   expect(screen.getByRole('tab', { name: `${lookbook.tabs.saved} 1` })).toBeTruthy();
   expect(screen.getByRole('tab', { name: `${lookbook.tabs.suggested} 1` })).toBeTruthy();
-  // Back on Saved, the drop's header goes with Suggested.
-  await fireEvent.press(screen.getByRole('tab', { name: `${lookbook.tabs.saved} 1` }));
-  expect(await screen.findByText('Weekend navy')).toBeTruthy();
-  expect(screen.queryByText(lookbook.seedKeep, { exact: false })).toBeNull();
 });
 
 test('a saved card on iOS: a tap opens the look; its long-press menu deletes with Undo, no ✕ at rest', async () => {

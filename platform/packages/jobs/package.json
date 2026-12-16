@@ -8,7 +8,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
-    "test:db": "vitest run --config vitest.db.config.ts"
+    "test:db": "vitest run --config vitest.db.config.ts",
+    "seed:drop": "tsx scripts/build-seed-drop.ts"
   },
   "dependencies": {
     "@aws-sdk/client-sqs": "3.1138.0",
@@ -24,6 +25,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

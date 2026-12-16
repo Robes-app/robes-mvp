@@ -18,6 +18,7 @@ import { deleteAssetObjects, type MediaStorage } from './storage';
 import { readTurnRequest, type TurnRequest } from './turn-request';
 
 export type { CutoutFallback, CutoutOutcome } from './cutout';
+export { detectImageFormat } from './detect';
 export { cropImage, IMAGE_LIMITS, RejectedImage, type RejectReason, renderImage } from './render';
 
 const CONTENT_TYPES = { avif: 'image/avif', webp: 'image/webp' } as const;

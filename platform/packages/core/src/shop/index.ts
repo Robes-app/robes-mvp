@@ -182,7 +182,15 @@ export function arrangeShop<T extends Shoppable>(
 export function pricePoint(price: number | null, currency: string | null): string {
   if (price === null || !(price > 0)) return '';
   const sign =
-    currency === 'GBP' ? '£' : currency === 'USD' ? '$' : currency === 'AUD' ? 'A$' : '€';
+    currency === 'GBP'
+      ? '£'
+      : currency === 'USD'
+        ? '$'
+        : currency === 'AUD'
+          ? 'A$'
+          : currency === 'CAD'
+            ? 'C$'
+            : '€';
   return `${sign}${price}`.slice(0, 20);
 }
 
