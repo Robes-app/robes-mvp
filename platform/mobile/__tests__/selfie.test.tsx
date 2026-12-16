@@ -1,5 +1,5 @@
 import { twin, wardrobe, you } from '@robes/copy';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { SelfieCamera } from '../src/features/you/SelfieCamera';
 import { errorReply, mockFetch, renderWithApi } from './support/api';
@@ -142,7 +142,12 @@ test('a refused camera says so and offers Settings; her photos still work', asyn
   mockFetch(UPLOAD);
   await renderWithApi(<SelfieCamera />);
   expect(screen.getByText(wardrobe.camera.unreachable)).toBeTruthy();
-  expect(screen.getByRole('button', { name: wardrobe.camera.allow })).toBeTruthy();
+  // In a row of its own, so the button keeps its height (16 Dec: it filled the screen).
+  expect(
+    within(screen.getByTestId('selfie-allow-row')).getByRole('button', {
+      name: wardrobe.camera.allow,
+    }),
+  ).toBeTruthy();
   expect(screen.getByRole('button', { name: copy.shutter }).props.accessibilityState).toMatchObject(
     { disabled: true },
   );
