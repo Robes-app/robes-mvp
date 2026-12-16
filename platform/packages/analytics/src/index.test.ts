@@ -49,11 +49,19 @@ describe('event catalogue', () => {
     for (const schema of Object.values(EVENTS)) {
       for (const prop of Object.values(schema.shape)) {
         const { type, format } = (prop as { def: { type: string; format?: string } }).def;
-        // A string is only ever an id: free text can't be catalogued.
+        // A string is only ever an id or a shop's hostname (link import, 16 Dec 2026): free text
+        // can't be catalogued.
         expect(type === 'string' ? `string:${format}` : type).toMatch(
-          /^(enum|number|boolean|string:uuid)$/,
+          /^(enum|number|boolean|string:uuid|string:hostname)$/,
         );
       }
+    }
+  });
+
+  it('takes a shop’s hostname on a link import, never a link or words', () => {
+    expect(parseEvent('link_import_blocked', { domain: 'dior.com', entry: 'shop' }).ok).toBe(true);
+    for (const domain of ['https://www.dior.com/en_ie/bag', 'black midi skirt', '']) {
+      expect(parseEvent('link_import_blocked', { domain, entry: 'shop' }).ok).toBe(false);
     }
   });
 

@@ -1,11 +1,14 @@
 import { useApi, useApiMutation } from '@robes/api-client/react';
 import { wardrobe } from '@robes/copy';
-import { isShopRefusal } from '@robes/core/jobs';
+import { isShopRefusal, LINK_IMPORT_LIMIT_MS } from '@robes/core/jobs';
+import { pastedShop } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/native';
 import {
   Button,
   Em,
   ErrorText,
+  FINE_EDGE,
+  fonts,
   Heading,
   MIN_TOUCH,
   PrimaryScope,
@@ -25,6 +28,8 @@ import {
   View,
 } from 'react-native';
 import { PinnedAction } from '@/components/PinnedAction';
+import { useAiConsentGate } from '@/features/consent/AiConsent';
+import { nativeAnalytics } from '@/lib/analytics';
 import { errorMessage } from '@/lib/errors';
 import { isTerminal } from '../looks/ideas';
 import { destinationOf, reviewHref } from './add/flow';
@@ -36,10 +41,14 @@ const copy = wardrobe.add.link;
 // (the link is almost always on the clipboard) and a clear ×, one line on where the piece goes
 // (chosen on the Add pieces sheet), and "Read the page" docked above the keyboard. The isolated
 // fetcher reads the page (SEC-40), then Review opens on the piece — nothing files before it; a
-// page that can't be read keeps her here. Web twin: components/wardrobe/link-import.tsx.
+// page that can't be read keeps her here. A shop that refuses us (403) gets the blocked card
+// (link import handoff, 16 Dec 2026, board A): its web address, one line, and Add a screenshot
+// in place of Read the page; a read with no answer after LINK_IMPORT_LIMIT_MS stops spinning and
+// offers the same. Web twin: components/wardrobe/link-import.tsx.
 export function LinkImport() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ to?: string; url?: string }>();
+  const params = useLocalSearchParams<{ to?: string; url?: string; from?: string }>();
+  const entry = params.from === 'shop' ? 'shop' : 'add_pieces';
   const ink = useColor('ink');
   const faint = useColor('ink-faint');
   // A link pasted on the Add pieces sheet (PRD rev 3 §7.4) arrives here and is read at once.
@@ -47,6 +56,10 @@ export function LinkImport() {
   const to = destinationOf(params.to);
   const field = useRef<TextInputInstance>(null);
   const start = useApiMutation('imports.link');
+  const consent = useAiConsentGate();
+  // The link last sent to be read; each send is a new value, so the time limit starts afresh.
+  const [sent, setSent] = useState<{ url: string } | null>(null);
+  const [late, setLate] = useState(false);
   const jobId = start.data?.jobId ?? '';
   const job = useApi(
     'jobs.get',
@@ -58,19 +71,50 @@ export function LinkImport() {
   );
   const inboxId = job.data?.status === 'succeeded' ? job.data.output.inboxId : undefined;
   const failed = job.data && isTerminal(job.data) && !inboxId;
-  const blocked = !!failed && isShopRefusal(job.data?.error);
-  const reading = start.isPending || (jobId !== '' && !isTerminal(job.data));
+  const working = start.isPending || (jobId !== '' && !isTerminal(job.data));
+  // She changed the link since it was sent: what that read said no longer stands.
+  const stale = !!sent && url.trim() !== sent.url;
+  const timedOut = late && working && !stale;
+  const reading = working && !late;
+  const blocked = !!failed && isShopRefusal(job.data?.error) && !stale;
+  const shop = sent ? pastedShop(sent.url) : null;
+
+  function read(link: string) {
+    setLate(false);
+    setSent({ url: link });
+    const started = pastedShop(link)?.domain;
+    if (started) nativeAnalytics.track('link_import_started', { domain: started, entry });
+    start.mutate({ input: { url: link, as: to } });
+  }
+
+  useEffect(() => {
+    if (!sent) return;
+    const timer = setTimeout(() => setLate(true), LINK_IMPORT_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [sent]);
+  const domain = shop?.domain ?? '';
+  useEffect(() => {
+    if (blocked && domain) nativeAnalytics.track('link_import_blocked', { domain, entry });
+  }, [blocked, domain, entry]);
+  useEffect(() => {
+    if (timedOut && domain) nativeAnalytics.track('link_import_timeout', { domain, entry });
+  }, [timedOut, domain, entry]);
+
+  const screenshot = () =>
+    consent.gate(() => router.replace({ pathname: '/wardrobe/camera', params: { to } }));
+  const byHand = () => router.replace({ pathname: '/wardrobe/manual', params: { to } });
 
   useEffect(() => {
     if (inboxId) router.replace(reviewHref({ to, link: inboxId }));
   }, [inboxId, router, to]);
   const handed = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the link she arrived with, once.
   useEffect(() => {
     const given = params.url?.trim();
     if (!given || handed.current) return;
     handed.current = true;
-    start.mutate({ input: { url: given, as: to } });
-  }, [params.url, start, to]);
+    read(given);
+  }, [params.url]);
 
   async function paste() {
     const text = (await Clipboard.getStringAsync().catch(() => '')).trim();
@@ -146,51 +190,69 @@ export function LinkImport() {
           </Text>
           {start.isError ? (
             <ErrorText>{errorMessage(start.error)}</ErrorText>
-          ) : failed ? (
-            <Text size="small" tone="muted" accessibilityRole="alert">
-              {blocked ? copy.blocked : copy.failed}{' '}
-              {blocked ? (
-                <Text
-                  size="small"
-                  accessibilityRole="link"
-                  className="underline"
-                  onPress={() => router.replace({ pathname: '/wardrobe/camera', params: { to } })}
-                >
-                  {copy.fromPhoto}
-                </Text>
-              ) : (
-                <Text
-                  size="small"
-                  accessibilityRole="button"
-                  className="underline"
-                  onPress={() => field.current?.focus()}
-                >
-                  {copy.fixIt}
-                </Text>
-              )}
-              {' · '}
+          ) : blocked ? (
+            <View
+              accessibilityRole="alert"
+              className="gap-1.5 rounded-card border-rule-mid bg-surface-raised p-5"
+              style={{ borderWidth: FINE_EDGE }}
+            >
+              <Heading size="md">{copy.blocked(shop?.address ?? '')}</Heading>
               <Text
-                size="small"
-                accessibilityRole="link"
-                className="underline"
-                onPress={() => router.replace({ pathname: '/wardrobe/manual', params: { to } })}
+                tone="muted"
+                style={{ fontFamily: fonts.displayRegularItalic, fontSize: 17, lineHeight: 21 }}
               >
-                {wardrobe.add.review.fillIn}
+                {copy.blockedLine}
               </Text>
+            </View>
+          ) : failed || timedOut ? (
+            <Text size="small" tone="muted" accessibilityRole="alert">
+              {copy.failed}
+              {timedOut ? null : (
+                <>
+                  {' '}
+                  <Text
+                    size="small"
+                    accessibilityRole="button"
+                    className="underline"
+                    onPress={() => field.current?.focus()}
+                  >
+                    {copy.fixIt}
+                  </Text>
+                  {' · '}
+                  <Text
+                    size="small"
+                    accessibilityRole="link"
+                    className="underline"
+                    onPress={byHand}
+                  >
+                    {wardrobe.add.review.fillIn}
+                  </Text>
+                </>
+              )}
             </Text>
           ) : null}
         </ScrollView>
         <PinnedAction>
-          <Button
-            disabled={empty || reading}
-            loading={reading}
-            loadingLabel={copy.reading}
-            onPress={() => start.mutate({ input: { url: url.trim(), as: to } })}
-          >
-            {copy.read}
-          </Button>
+          {blocked || timedOut ? (
+            <>
+              <Button onPress={screenshot}>{copy.addScreenshot}</Button>
+              <Button variant="quiet" onPress={byHand}>
+                {wardrobe.add.review.fillIn}
+              </Button>
+            </>
+          ) : (
+            <Button
+              disabled={empty || reading}
+              loading={reading}
+              loadingLabel={copy.reading}
+              onPress={() => read(url.trim())}
+            >
+              {copy.read}
+            </Button>
+          )}
         </PinnedAction>
       </KeyboardAvoidingView>
+      {consent.ask}
     </PrimaryScope>
   );
 }

@@ -108,6 +108,17 @@ export const EVENTS = {
   // look. Where and how many; never her words, the piece or the shop.
   // `swap` and `add` name the picker's two uses (Shop, Wardrobe & Wishlist PRD, 2 Dec: prompts
   // sent from Shop, Swap and Add pieces are counted apart); `picker` is what older builds send.
+  // Link import (handoff, 16 Dec 2026): `domain` is the shop's host ("dior.com"), never the link,
+  // and only ever a hostname (z.hostname rejects words); `entry` is where the link was pasted.
+  link_import_started: z
+    .object({ domain: z.hostname().max(253), entry: z.enum(['add_pieces', 'shop']) })
+    .strict(),
+  link_import_blocked: z
+    .object({ domain: z.hostname().max(253), entry: z.enum(['add_pieces', 'shop']) })
+    .strict(),
+  link_import_timeout: z
+    .object({ domain: z.hostname().max(253), entry: z.enum(['add_pieces', 'shop']) })
+    .strict(),
   shop_searched: z
     .object({ surface: z.enum(['wardrobe', 'picker', 'swap', 'add']), results: count })
     .strict(),

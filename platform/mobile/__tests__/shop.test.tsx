@@ -91,6 +91,22 @@ test('at rest: the prompt and the starters; a starter fills the box and searches
   expect(screen.getByText(copy.startWith)).toBeTruthy();
 });
 
+test('a link pasted in the Shop goes to link import, filed to her wishlist, not the search', async () => {
+  const calls = mockFetch({ 'GET /shop/search': { items: [jeans] } });
+  await renderWithApi(<ShopView />);
+  const pasted = 'https://www.zara.com/ie/en/wide-leg-trousers-p1.html?v1=1&utm_source=google';
+  await fireEvent.changeText(screen.getByTestId('shop-field'), pasted);
+  // The box takes the whole link, past the search's own length.
+  expect(screen.getByTestId('shop-field').props.value).toBe(pasted);
+  await fireEvent.press(screen.getByTestId('shop-send'));
+  expect(mockRouter.push).toHaveBeenCalledWith({
+    pathname: '/wardrobe/link',
+    params: { to: 'wishlist', url: pasted, from: 'shop' },
+  });
+  expect(calls.some((c) => c.url.includes('/shop/search'))).toBe(false);
+  expect(screen.getByTestId('shop-field').props.value).toBe('');
+});
+
 test('she searches the Shop; the heart saves the piece, then removes it', async () => {
   const calls = mockFetch({
     'GET /shop/search': { items: [jeans] },
