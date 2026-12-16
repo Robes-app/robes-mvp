@@ -924,8 +924,6 @@ export const notify = {
     subject: 'Nothing planned this week.',
     body: 'Name a day and Robes dresses it — tomorrow, Thursday, the dinner you’ve been thinking about. The plan keeps the week.',
     cta: 'Open the plan',
-    footer:
-      'Want a line each morning on the days you’ve planned? Turn it on in You › Notifications.',
   },
   // Annie's welcome (7 Dec 2026; layout C "Start here" and her copy from the canvas, 8 Dec):
   // step 1 as the hero, the other five as rows, each linking its video on byrobes.com.

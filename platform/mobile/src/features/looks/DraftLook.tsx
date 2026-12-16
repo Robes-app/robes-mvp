@@ -11,7 +11,7 @@ import {
   type Wish,
   wishRow,
 } from '@robes/contracts';
-import { lookbook, looks as looksCopy, ui } from '@robes/copy';
+import { lookbook, looks as looksCopy, ui, wardrobe } from '@robes/copy';
 import { readsAsThey } from '@robes/core/avatar';
 import {
   type Balance,
@@ -66,6 +66,7 @@ import {
   Animated,
   Easing,
   type HostInstance,
+  Linking,
   Pressable,
   ScrollView,
   type ScrollViewInstance,
@@ -167,6 +168,7 @@ export function useDressingLine(lines: readonly string[], on: boolean): string {
 // A photograph from the picker's "Photograph one": the camera, then the piece it is filed as.
 function useSnap(onFiled: (piece: Piece) => void) {
   const photo = usePhotoFiling();
+  const [refused, setRefused] = useState(false);
   const filed = photo.filing.phase === 'filed' ? photo.filing.piece : null;
   const done = useRef(onFiled);
   done.current = onFiled;
@@ -179,9 +181,37 @@ function useSnap(onFiled: (piece: Piece) => void) {
     reading: photo.filing.phase === 'uploading' || photo.filing.phase === 'reading',
     snap: async () => {
       const picked = await pickOne('camera');
-      if (picked && picked !== 'denied') void photo.file(picked);
+      if (picked === 'denied') setRefused(true);
+      else if (picked) void photo.file(picked);
     },
+    refused,
+    dismiss: () => setRefused(false),
   };
+}
+
+// A camera she refused before: what is wrong, and the way to put it right.
+function CameraOffAlert({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const c = wardrobe.camera;
+  return (
+    <AlertDialog
+      open={open}
+      title={c.unreachable}
+      message={wardrobe.capture.camera.denied}
+      actions={[
+        {
+          label: c.settings,
+          variant: 'primary',
+          onPress: () => {
+            onClose();
+            void Linking.openSettings();
+          },
+        },
+        { label: c.notNow, variant: 'outline', onPress: onClose },
+      ]}
+      onDismiss={onClose}
+      testID="camera-off"
+    />
+  );
 }
 
 // The prompt's two sources (look prompt PRD S1–S6): her wardrobe alone once she has one, Shop
@@ -942,7 +972,8 @@ function NewDraft({
       busy ||
       adding ||
       full !== null ||
-      consent.asking,
+      consent.asking ||
+      snap.refused,
     () => {
       setTyping(false);
       setFolded(true);
@@ -1089,6 +1120,7 @@ function NewDraft({
         draft
       />
       {consent.askWhen(dockYield.gate)}
+      <CameraOffAlert open={dockYield.gate(snap.refused)} onClose={snap.dismiss} />
       <AlertDialog
         open={dockYield.gate(full !== null)}
         title={lookbook.drafts.fullTitle}
@@ -1718,7 +1750,8 @@ function DraftBody({
       subview !== null ||
       diary ||
       dialog !== null ||
-      consent.asking,
+      consent.asking ||
+      snap.refused,
     () => setDockState('spark'),
   );
   const dockWas = useRef(dockState);
@@ -2153,6 +2186,7 @@ function DraftBody({
         draft
       />
       {consent.askWhen(dockYield.gate)}
+      <CameraOffAlert open={dockYield.gate(snap.refused)} onClose={snap.dismiss} />
       <TagsView
         look={look}
         open={dockYield.gate(subview === 'tags')}

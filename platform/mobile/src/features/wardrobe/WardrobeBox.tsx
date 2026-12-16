@@ -283,7 +283,9 @@ function Tracker({
             {liberty ? <Seal solid={view.phase !== 'progress'} /> : null}
             <RNText
               numberOfLines={1}
-              maxFontSizeMultiplier={maxFontSizeMultiplier.label}
+              // Four captions share the card's width: larger, they cut to "Occa…". The headline and
+              // the count above grow, and the row speaks the count.
+              maxFontSizeMultiplier={1}
               style={{
                 fontFamily: fonts.displayRegularItalic,
                 fontSize: 15,
