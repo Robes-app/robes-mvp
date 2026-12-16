@@ -54,9 +54,10 @@ list of every drop in `app/src/server/seeds/index.ts` (`DROPS`), and the builder
    - `look_id` and `position` (1–6) are already filled in.
    - `category`: Tops, Knitwear, Bottoms, Dresses, Outerwear, Tailoring & suiting, Shoes, Bags,
      Accessories, Jewellery.
-   - `product_url_uk` and/or `product_url_ie`: **paste the product link.** A UK account is sent to
-     the UK link and every other account to the Irish one. Each falls back to the other, so one link
-     is enough. Paste the plain product page, without tracking (`utm_…`, `gclid`).
+   - `product_url`: **paste the product link**, from any country's site. One link is enough: the
+     build finds the same product in every market, and each member sees her own country's shop and
+     price. Paste the plain product page, without tracking (`utm_…`, `gclid`). (Older sheets'
+     `product_url_uk` / `product_url_ie` columns still work.)
    - That's all a piece needs. The build reads each link for the piece's name and brand, then finds
      that piece in the Shop's catalogue at the same shop, for its Channel3 link, picture and price.
    - **Or name it in words alone** (`name`, and `brand` if it matters, no link): the build takes the

@@ -55,6 +55,7 @@ if (!catalogue)
   console.error('no CHANNEL3_API_KEY: links go straight to the shops, earning nothing');
 const UK: ShopMarket = { country: 'GB', currency: 'GBP' };
 const IE: ShopMarket = { country: 'IE', currency: 'EUR' };
+const US: ShopMarket = { country: 'US', currency: 'USD' };
 const hostOf = (link: string | undefined) => (link ? new URL(link).hostname : null);
 
 // RFC 4180 CSV: quoted fields, doubled quotes, commas and newlines inside quotes.
@@ -239,12 +240,19 @@ for (const row of looksRows) {
   const pieces = [];
   // A row with neither a name nor a link is an unused slot: the sheet pre-lists six per look.
   const rows = piecesRows
-    .filter((p) => p.look_id === lookId && (p.name || p.product_url_uk || p.product_url_ie))
+    .filter(
+      (p) =>
+        p.look_id === lookId && (p.name || p.product_url || p.product_url_uk || p.product_url_ie),
+    )
     .sort((a, b) => Number(a.position) - Number(b.position));
   for (const [i, p] of rows.entries()) {
     const what = `${lookId} piece ${p.position || i + 1}`;
-    const uk = p.product_url_uk ? await page(p.product_url_uk, what) : null;
-    const ie = p.product_url_ie ? await page(p.product_url_ie, what) : null;
+    // One link from any country's site serves every market; a UK or Irish link, where the sheet
+    // still gives one, wins for its market.
+    const ukLink = p.product_url_uk || p.product_url || undefined;
+    const ieLink = p.product_url_ie || p.product_url || undefined;
+    const uk = ukLink ? await page(ukLink, what) : null;
+    const ie = ieLink ? await page(ieLink, what) : null;
     const shop = uk ?? ie;
     const name = p.name || shop?.label;
     if (!name) {
@@ -256,7 +264,7 @@ for (const row of looksRows) {
     // The catalogue's piece in each market: by her link's shop where she gave one, else in words.
     // A piece linked for the other market only is not looked for here (it may be another piece):
     // that market's account falls back to the other link, as landing does.
-    const linked = Boolean(p.product_url_uk || p.product_url_ie);
+    const linked = Boolean(ukLink || ieLink);
     const found = async (market: ShopMarket, link: string | undefined) => {
       if (!catalogue || (linked && !link)) return null;
       const want = { name, category, brand: brand || null, host: hostOf(link) };
@@ -266,9 +274,11 @@ for (const row of looksRows) {
         return null;
       });
     };
-    const ukItem = await found(UK, p.product_url_uk);
-    const ieItem = await found(IE, p.product_url_ie);
-    const either: CatalogueItem | null = ukItem ?? ieItem;
+    const ukItem = await found(UK, ukLink);
+    const ieItem = await found(IE, ieLink);
+    // A shop that sells only in the US is anchored there.
+    const either: CatalogueItem | null =
+      ukItem ?? ieItem ?? (p.product_url ? await found(US, p.product_url) : null);
     // Her pick in every market, so each member sees it in her own shop and currency.
     const offers =
       catalogue && either
@@ -314,8 +324,8 @@ for (const row of looksRows) {
       // Channel3's link where the catalogue has the piece, else the page's own address once read
       // (a shop's redirect lands on the product itself).
       urls: {
-        uk: ukItem?.url ?? url(uk?.sourceUrl ?? p.product_url_uk),
-        ie: ieItem?.url ?? url(ie?.sourceUrl ?? p.product_url_ie),
+        uk: ukItem?.url ?? url(uk?.sourceUrl ?? ukLink),
+        ie: ieItem?.url ?? url(ie?.sourceUrl ?? ieLink),
       },
       // Stills key by their place among the pieces kept, as landing reads them.
       image: photo ? await render(photo, `${base}-${i + 1}`) : null,
