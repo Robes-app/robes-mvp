@@ -1,6 +1,8 @@
 import { styleDnaPromptBlock } from '@robes/core/style-dna';
+import { categoryFromWords } from '@robes/core/taxonomy';
 import { z } from 'zod';
 import { fenceUserText } from '../../fence';
+import { isTopLayer } from '../garments';
 import { NON_BINARY_DIRECTIVE } from '../gender';
 import { FALLBACK_PIECE, type Gender } from './v1';
 
@@ -107,6 +109,19 @@ const txt = (v: string | null | undefined, n: number) =>
     .trim()
     .slice(0, n);
 
+// The role and category as the model says them: Gemini drops "The" and answers "top", "layer" or
+// "shoes", which left every proposed piece Other, and so past one per slot (16 Dec 2026).
+const roleOf = (said: string) => {
+  const bare = said.toLowerCase().replace(/^the /, '');
+  return PIECE_ROLES.find((r) => r.toLowerCase() === `the ${bare}`) ?? null;
+};
+function categoryOf(said: string, name: string): Category {
+  const read = categoryFromWords(said, name);
+  if (read !== 'Other') return read;
+  if (isTopLayer(name)) return 'Tops';
+  return said.toLowerCase() === 'layer' ? 'Outerwear' : 'Other';
+}
+
 const SINGLE_SLOTS: readonly Category[] = ['Shoes', 'Bags', 'Bottoms', 'Dresses'];
 
 // Legacy normStylePieces (2026-10-13): safe fields, owned pieces resolved, ONE PIECE PER SLOT
@@ -120,8 +135,8 @@ export function normalisePieces(
     const name = txt(p.name, 80);
     if (!name) continue;
     const owned = p.wardrobe_index >= 0 ? closet[p.wardrobe_index] : undefined;
-    const role = PIECE_ROLES.find((r) => r.toLowerCase() === txt(p.role, 40).toLowerCase()) ?? null;
-    const category = CATEGORIES.find((c) => c === txt(p.category, 40)) ?? 'Other';
+    const role = roleOf(txt(p.role, 40));
+    const category = categoryOf(txt(p.category, 40), name);
     const hex = txt(p.color_hex, 20);
     out.push({
       name,

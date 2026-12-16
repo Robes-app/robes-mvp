@@ -100,6 +100,13 @@ describe('categoryFromWords', () => {
     expect(categoryFromWords('Coats', 'Camel wrap')).toBe('Outerwear');
     expect(categoryFromWords('', 'Off-white trail running trainers')).toBe('Shoes');
   });
+  it('reads a category said in the singular, or in a plain word of its own (16 Dec)', () => {
+    expect(categoryFromWords('top', 'Ivory top')).toBe('Tops');
+    expect(categoryFromWords('bottom', 'Black velvet trousers')).toBe('Bottoms');
+    expect(categoryFromWords('Trousers', 'Black velvet trousers')).toBe('Bottoms');
+    expect(categoryFromWords('dress', 'Rust midi')).toBe('Dresses');
+    expect(categoryFromWords('constructor', 'Something')).toBe('Other');
+  });
   it('decides nothing from a word filed under two categories', () => {
     expect(categoryFromWords('Other', 'Black top')).toBe('Other');
     expect(categoryFromWords('nonsense', 'Something')).toBe('Other');

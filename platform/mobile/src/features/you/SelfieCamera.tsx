@@ -164,30 +164,33 @@ export function SelfieCamera() {
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         />
       ) : null}
-      {/* The face guide: the frame dimmed around an oval with a dashed edge. */}
-      <Svg
-        pointerEvents="none"
-        width={width}
-        height={height}
-        style={{ position: 'absolute', top: 0, left: 0 }}
-        accessible={false}
-      >
-        <Path
-          fill={DIM}
-          fillRule="evenodd"
-          d={`M0 0H${width}V${height}H0Z M${cx - ovalW / 2} ${cy}a${ovalW / 2} ${ovalH / 2} 0 1 0 ${ovalW} 0a${ovalW / 2} ${ovalH / 2} 0 1 0 ${-ovalW} 0Z`}
-        />
-        <Ellipse
-          cx={cx}
-          cy={cy}
-          rx={ovalW / 2}
-          ry={ovalH / 2}
-          fill="none"
-          stroke={CREAM}
-          strokeWidth={1.5}
-          strokeDasharray="5 4"
-        />
-      </Svg>
+      {/* The face guide: the frame dimmed around an oval with a dashed edge. None on a refused camera,
+          whose line it would cross. */}
+      {refused ? null : (
+        <Svg
+          pointerEvents="none"
+          width={width}
+          height={height}
+          style={{ position: 'absolute', top: 0, left: 0 }}
+          accessible={false}
+        >
+          <Path
+            fill={DIM}
+            fillRule="evenodd"
+            d={`M0 0H${width}V${height}H0Z M${cx - ovalW / 2} ${cy}a${ovalW / 2} ${ovalH / 2} 0 1 0 ${ovalW} 0a${ovalW / 2} ${ovalH / 2} 0 1 0 ${-ovalW} 0Z`}
+          />
+          <Ellipse
+            cx={cx}
+            cy={cy}
+            rx={ovalW / 2}
+            ry={ovalH / 2}
+            fill="none"
+            stroke={CREAM}
+            strokeWidth={1.5}
+            strokeDasharray="5 4"
+          />
+        </Svg>
+      )}
       {/* Never a blank viewfinder: a line while the camera opens, the way to Settings if refused. */}
       {!live || !ready ? (
         <View
@@ -203,11 +206,15 @@ export function SelfieCamera() {
             {refused ? cam.unreachable : cam.waiting}
           </Text>
           {refused || (permission && !permission.granted) ? (
-            <Wide
-              label={cam.allow}
-              tone="light"
-              onPress={() => (refused ? void Linking.openSettings() : void requestPermission())}
-            />
+            // Wide fills its row: straight in this column it grew to the whole screen and pushed the
+            // words under the Dynamic Island.
+            <View className="w-full flex-row" testID="selfie-allow-row">
+              <Wide
+                label={cam.allow}
+                tone="light"
+                onPress={() => (refused ? void Linking.openSettings() : void requestPermission())}
+              />
+            </View>
           ) : null}
         </View>
       ) : null}

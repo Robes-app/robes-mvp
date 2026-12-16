@@ -154,6 +154,29 @@ describe('looks.style_piece v3 (legacy beta 2026-10-13)', () => {
     expect(sceneOf({ outfit: 'legacy prose' })).toBe('legacy prose');
   });
 
+  it('reads the category and role as Gemini says them, and still keeps one per slot (16 Dec)', () => {
+    const out = normalisePieces(
+      [
+        raw({ name: 'Black silk camisole', category: 'top', role: 'Canvas' }),
+        raw({ name: 'Black velvet trousers', category: 'bottom', role: 'Anchor' }),
+        raw({ name: 'Indigo jeans', category: 'bottom', role: 'Anchor' }),
+        raw({ name: 'Black wool blazer', category: 'layer', role: 'Texture' }),
+        raw({ name: 'Grey cardigan', category: 'layer', role: 'texture' }),
+        raw({ name: 'Black satin mules', category: 'shoes', role: 'Exclamation Point' }),
+        raw({ name: 'Something', category: 'nonsense', role: 'nonsense' }),
+      ],
+      closet,
+    );
+    expect(out.map((p) => [p.name, p.category, p.role])).toEqual([
+      ['Black silk camisole', 'Tops', 'The Canvas'],
+      ['Black velvet trousers', 'Bottoms', 'The Anchor'],
+      ['Black wool blazer', 'Outerwear', 'The Texture'],
+      ['Grey cardigan', 'Tops', 'The Texture'],
+      ['Black satin mules', 'Shoes', 'The Exclamation Point'],
+      ['Something', 'Other', null],
+    ]);
+  });
+
   it('draws the frame from the rack: model, key piece, then her photographs', () => {
     const prompt = buildImagePrompt({
       wearer: 'woman',
