@@ -12,6 +12,7 @@ import { mockRouter } from './support/router';
 jest.mock('expo-router', () => jest.requireActual('./support/router').mockRouterModule);
 jest.mock('../src/lib/auth-client', () => ({ authClient: { getCookie: () => null } }));
 jest.mock('expo-image-picker', () => ({
+  getCameraPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
   requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true })),
   launchCameraAsync: jest.fn(async () => ({ canceled: true, assets: [] })),
   launchImageLibraryAsync: jest.fn(async () => ({

@@ -143,6 +143,16 @@ test('with nothing waiting, Notifications carries no value', async () => {
   expect(screen.queryByText(/ new$/)).toBeNull();
 });
 
+// Nothing sends a morning cue yet (Annie, 16 Dec), so she is never offered one.
+test('Notifications offers only what Robes sends', async () => {
+  mockFetch({ 'GET /me': ME });
+  await renderWithApi(<Notifications />);
+  expect(await screen.findByLabelText(you.notifications.looksReady)).toBeTruthy();
+  expect(screen.getByLabelText(you.notifications.nudges)).toBeTruthy();
+  expect(screen.getByLabelText(you.notifications.receipts)).toBeTruthy();
+  expect(screen.queryByLabelText(you.notifications.morningCue)).toBeNull();
+});
+
 test('a notification toggle flips at once and saves just that key', async () => {
   const calls = mockFetch({
     'GET /me': ME,

@@ -107,6 +107,18 @@ describe('categoryFromWords', () => {
     expect(categoryFromWords('dress', 'Rust midi')).toBe('Dresses');
     expect(categoryFromWords('constructor', 'Something')).toBe('Other');
   });
+
+  it.each([
+    ['Pleated Wide-Leg Trousers', 'Bottoms'],
+    ['Cropped pants', 'Bottoms'],
+    ['Linen shorts', 'Bottoms'],
+    ['Silk slip dress', 'Dresses'],
+    ['Beach trousers', 'Other'],
+    ['Swim shorts', 'Other'],
+  ])('a name ending on a plain garment word says its category: %s', (name, category) => {
+    expect(categoryFromWords('', name)).toBe(category);
+    expect(categoryFromWords('anchor', name)).toBe(category);
+  });
   it('decides nothing from a word filed under two categories', () => {
     expect(categoryFromWords('Other', 'Black top')).toBe('Other');
     expect(categoryFromWords('nonsense', 'Something')).toBe('Other');

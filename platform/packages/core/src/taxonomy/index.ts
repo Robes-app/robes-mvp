@@ -117,11 +117,28 @@ const SAID: Readonly<Record<string, LegacyCategory>> = {
   bottom: 'Bottoms',
   trouser: 'Bottoms',
   trousers: 'Bottoms',
+  pants: 'Bottoms',
+  shorts: 'Bottoms',
   dress: 'Dresses',
   shoe: 'Shoes',
   bag: 'Bags',
   jewellery: 'Accessories',
 };
+
+// Heads the tree leaves undecided only because the beach has its own ("Beach trousers", "Beach
+// dress", "Swim shorts"), or never uses ("pants"): away from the beach each is one category.
+// Without it "Pleated Wide-Leg Trousers" was filed as Other (staging, 16 Dec 2026).
+const PLAIN: Readonly<Record<string, LegacyCategory>> = {
+  trousers: 'Bottoms',
+  pants: 'Bottoms',
+  shorts: 'Bottoms',
+  dress: 'Dresses',
+};
+const BEACH = /\b(beach|swim|bikini)/i;
+function plainHead(name: string): LegacyCategory | undefined {
+  const last = name.toLowerCase().match(/[a-z]+(?=[^a-z]*$)/)?.[0] ?? '';
+  return !BEACH.test(name) && Object.hasOwn(PLAIN, last) ? PLAIN[last] : undefined;
+}
 
 // The category of a piece a model named, when the category it gave is not one of ours or is
 // "Other": its own word for it ("Coats"), else the garment its name ends on. A proposed coat
@@ -131,7 +148,9 @@ export function categoryFromWords(category: string, name: string): LegacyCategor
   const legacy = LEGACY_CATEGORIES.find((c) => c.toLowerCase() === said);
   if (legacy && legacy !== 'Other') return legacy;
   if (Object.hasOwn(SAID, said)) return SAID[said] as LegacyCategory;
-  return HEADS.get(headOf(category)) ?? HEADS.get(headOf(name)) ?? legacy ?? 'Other';
+  return (
+    HEADS.get(headOf(category)) ?? HEADS.get(headOf(name)) ?? plainHead(name) ?? legacy ?? 'Other'
+  );
 }
 
 // A piece's shape as its photo read filed it (item_dna.structural_dna.silhouette_fit): the

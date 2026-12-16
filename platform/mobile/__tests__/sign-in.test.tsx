@@ -301,3 +301,17 @@ test('a new code asked for says it is on its way, and the link rests', async () 
   expect(screen.queryByText(auth.notArrived.link)).toBeNull();
   expect(mockSendVerificationOtp).toHaveBeenCalledTimes(2);
 });
+
+test('Return on sign up goes on to her first name, then sends the code', async () => {
+  mockFetch(EMAIL_ONLY);
+  await renderWithApi(<SignUp />);
+  const email = screen.getByLabelText('Email');
+  expect(email.props).toMatchObject({ returnKeyType: 'next', submitBehavior: 'submit' });
+  await fireEvent.changeText(email, 'niall@test.dev');
+  await fireEvent(email, 'submitEditing');
+  expect(mockSendVerificationOtp).not.toHaveBeenCalled();
+  const name = screen.getByLabelText(auth.firstNameLabel);
+  await fireEvent.changeText(name, 'Niall');
+  await fireEvent(name, 'submitEditing');
+  await waitFor(() => expect(mockSendVerificationOtp).toHaveBeenCalledTimes(1));
+});

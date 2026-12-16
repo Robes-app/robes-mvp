@@ -545,6 +545,9 @@ export const wardrobe = {
     // The viewfinder before the camera answers, and the door when she refused it.
     waiting: 'The camera is opening.',
     allow: 'Allow the camera',
+    // The alert where a refused camera was asked for from a button.
+    settings: 'Open Settings',
+    notNow: 'Not now',
     useDevice: 'Use the phone’s camera',
     leave: (n: number): string => (n === 1 ? 'Leave this photo?' : `Leave these ${n} photos?`),
     leaveBody: 'Nothing is filed until you review them.',

@@ -200,7 +200,6 @@ export function composeEmail(
           subject: copy.weekEmpty.subject,
           body: copy.weekEmpty.body,
           cta: { label: copy.weekEmpty.cta, url: link('/plan') },
-          footer: copy.weekEmpty.footer,
         };
       case 'first_piece':
         return {

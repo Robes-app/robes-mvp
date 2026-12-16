@@ -1,9 +1,15 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { Pressable, Text } from 'react-native';
-import { usePhotoFiling } from '../src/features/home/file-photo';
+import { pickOne, usePhotoFiling } from '../src/features/home/file-photo';
 import { mockFetch, renderWithApi } from './support/api';
 import { ASSET_ID, PIECE_ID, piece } from './support/fixtures';
 
+jest.mock('expo-image-picker', () => ({
+  getCameraPermissionsAsync: jest.fn(),
+  requestCameraPermissionsAsync: jest.fn(),
+  launchCameraAsync: jest.fn(async () => ({ canceled: false, assets: [{ uri: 'file:///a.jpg' }] })),
+}));
 jest.mock('../src/lib/auth-client', () => ({ authClient: { getCookie: () => null } }));
 
 function Harness() {
@@ -65,4 +71,33 @@ test('a late answer for a photo she removed never comes back into the box', asyn
     answer(null);
   });
   await waitFor(() => expect(screen.getByTestId('phase').props.children).toBe('idle'));
+});
+
+// The launch review, 16 Dec: "Photograph one" did nothing once she had refused the camera.
+describe('the camera, asked for one piece', () => {
+  const picker = jest.mocked(ImagePicker);
+  const permission = (granted: boolean, canAskAgain: boolean) =>
+    ({ granted, canAskAgain }) as ImagePicker.CameraPermissionResponse;
+
+  beforeEach(() => jest.clearAllMocks());
+
+  test('allowed, it opens', async () => {
+    picker.getCameraPermissionsAsync.mockResolvedValue(permission(true, true));
+    expect(await pickOne('camera')).toMatchObject({ uri: 'file:///a.jpg' });
+    expect(picker.requestCameraPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  test('refused before, it says denied without opening anything', async () => {
+    picker.getCameraPermissionsAsync.mockResolvedValue(permission(false, false));
+    expect(await pickOne('camera')).toBe('denied');
+    expect(picker.requestCameraPermissionsAsync).not.toHaveBeenCalled();
+    expect(picker.launchCameraAsync).not.toHaveBeenCalled();
+  });
+
+  test('a no she gives iOS now stands, and is not called denied', async () => {
+    picker.getCameraPermissionsAsync.mockResolvedValue(permission(false, true));
+    picker.requestCameraPermissionsAsync.mockResolvedValue(permission(false, false));
+    expect(await pickOne('camera')).toBeNull();
+    expect(picker.launchCameraAsync).not.toHaveBeenCalled();
+  });
 });
