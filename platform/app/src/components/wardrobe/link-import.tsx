@@ -5,7 +5,7 @@ import { wardrobe } from '@robes/copy';
 import { isShopRefusal, isTerminalJobStatus, LINK_IMPORT_LIMIT_MS } from '@robes/core/jobs';
 import { pastedShop } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/web';
-import { Button, ErrorText, Eyebrow, Heading, Text } from '@robes/ui';
+import { Button, ErrorText, Eyebrow, Heading } from '@robes/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
@@ -168,19 +168,6 @@ export function LinkImport({
           )}
         </div>
       </div>
-      <Text size="small" tone="muted">
-        {copy.filingTo[to]} ·{' '}
-        {/* Toggles where it files, in place (twin of native LinkImport's Change). */}
-        <Link
-          // Only `to`: a `url` in the address is read at once. What she typed stays in the field.
-          href={`/wardrobe/link?to=${to === 'wishlist' ? 'wardrobe' : 'wishlist'}`}
-          replace
-          scroll={false}
-          className="text-ink underline underline-offset-4 focus-visible:outline-[1.5px] focus-visible:outline-focus-ring"
-        >
-          {copy.change}
-        </Link>
-      </Text>
       {start.isError ? (
         <ErrorText>{errorCopy(start.error)}</ErrorText>
       ) : blocked ? (
@@ -219,6 +206,20 @@ export function LinkImport({
           )}
         </p>
       ) : null}
+      {/* Where it files, under the card (board A); the link files it to the other place, in
+          place (twin of native LinkImport's). */}
+      <div className="flex items-center justify-between gap-3 font-sans text-ink-muted text-sm">
+        <span>{copy.filingTo[to]}</span>
+        <Link
+          // Only `to`: a `url` in the address is read at once. What she typed stays in the field.
+          href={`/wardrobe/link?to=${to === 'wishlist' ? 'wardrobe' : 'wishlist'}`}
+          replace
+          scroll={false}
+          className="text-ink underline underline-offset-4 focus-visible:outline-[1.5px] focus-visible:outline-focus-ring"
+        >
+          {copy.switchTo[to]}
+        </Link>
+      </div>
       <PinnedAction>
         {blocked || timedOut ? (
           <>

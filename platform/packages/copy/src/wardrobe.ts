@@ -429,12 +429,16 @@ export const wardrobe = {
       placeholder: 'https://',
       paste: 'Paste',
       clear: 'Clear the link',
-      // Where the piece goes, chosen on the Add pieces sheet; Change toggles it in place.
+      // Where the piece goes, chosen on the Add pieces sheet; the link beside it files it to the
+      // other place instead, in place (Annie, 16 Dec 2026).
       filingTo: {
         wardrobe: 'Filing to your wardrobe',
         wishlist: 'Filing to your wishlist',
       },
-      change: 'Change',
+      switchTo: {
+        wardrobe: 'Add to wishlist instead',
+        wishlist: 'Add to wardrobe instead',
+      },
       read: 'Read the page',
       reading: 'Reading the page…',
       failed: 'Robes couldn’t read that page.',
