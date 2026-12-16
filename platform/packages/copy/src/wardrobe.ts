@@ -439,9 +439,11 @@ export const wardrobe = {
       reading: 'Reading the page…',
       failed: 'Robes couldn’t read that page.',
       fixIt: 'Fix it',
-      // The shop refused us (a 403): the link is fine, so offer the other ways in.
-      blocked: 'This shop doesn’t let Robes read its pages.',
-      fromPhoto: 'Add it from a photo',
+      // The shop refused us (a 403): the link is fine, so the card offers a screenshot instead
+      // (link import handoff, 16 Dec 2026, board A). The shop is named by its web address.
+      blocked: (address: string) => `${address} keeps its pages private.`,
+      blockedLine: 'Screenshot the product page and we’ll fill in the piece’s details.',
+      addScreenshot: 'Add a screenshot',
     },
     manual: {
       eyebrow: 'Without a photo',

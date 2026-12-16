@@ -48,7 +48,16 @@ export function ShopView() {
           // The band above holds only the tabs: the prompt stands in the page (PRD, Resting). The
           // room over it is the header's own: the tab's list sets its container's top padding.
           <View className="gap-4 px-1 pt-5 pb-4">
-            <ShopField shop={shop} raised />
+            <ShopField
+              shop={shop}
+              raised
+              onLink={(url) =>
+                router.push({
+                  pathname: '/wardrobe/link',
+                  params: { to: 'wishlist', url, from: 'shop' },
+                })
+              }
+            />
             {shop.asked === null ? <ShopStarters shop={shop} /> : <ShopStatus shop={shop} />}
           </View>
         }

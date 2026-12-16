@@ -251,3 +251,25 @@ export function wishAction(wish: { link: boolean; shopOpen: boolean }): WishActi
   if (wish.link) return 'shop';
   return wish.shopOpen ? 'find' : 'save';
 }
+
+// What she put in the Shop's box, when it is a link to a product page rather than words to
+// search (link import handoff, 16 Dec 2026): a pasted URL goes to link import. An http(s) URL,
+// or a bare domain with a path ("dior.com/en_ie/…"), read as https. Words with spaces never are.
+export function shopLink(text: string): string | null {
+  const t = text.trim();
+  if (!t || /\s/.test(t)) return null;
+  const withScheme = /^https?:\/\//i.test(t)
+    ? t
+    : /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+\/\S/i.test(t)
+      ? `https://${t}`
+      : null;
+  if (!withScheme) return null;
+  try {
+    const url = new URL(withScheme);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    if (!url.hostname.includes('.')) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}

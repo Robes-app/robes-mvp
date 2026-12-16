@@ -46,3 +46,7 @@ const SHOP_REFUSALS = new Set(['fetch_status_401', 'fetch_status_403', 'fetch_st
 export function isShopRefusal(error: string | null | undefined): boolean {
   return !!error && SHOP_REFUSALS.has(error);
 }
+
+// How long a link import may spin with no answer before the page stops it and offers a
+// screenshot (link import handoff, 16 Dec 2026). A job that lands later still files as usual.
+export const LINK_IMPORT_LIMIT_MS = 20_000;
