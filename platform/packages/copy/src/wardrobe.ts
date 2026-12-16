@@ -5,7 +5,8 @@ import { countWord } from './words';
 const ONE_PIECE_HINT = 'One piece per photo · Lay it flat or hang it up';
 
 export const wardrobe = {
-  title: 'Your wardrobe',
+  // The tab's name, as the other tabs' headers (Annie, 16 Dec: "Your wardrobe" twice with the box).
+  title: 'Wardrobe',
   newPiece: 'New piece',
   reading: 'Robes is reading this piece…',
   noPieceFound: 'Robes couldn’t see a piece in this photo.',

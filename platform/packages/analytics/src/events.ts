@@ -223,14 +223,14 @@ export const EVENTS = {
   first_look_saved: none,
   // Home: the wardrobe and first-look steps are both done (seen on home).
   home_activated: none,
-  // Home's wardrobe box (PRD 14 Dec 2026). A piece saved is `wardrobe_added`, as from anywhere.
+  // The wardrobe box (PRD 14 Dec 2026; on the Wardrobe since 16 Dec). A piece saved is
+  // `wardrobe_added`, as from anywhere.
   // `next_unlock` is the stage the box counts towards; `piece_count` her Owned count.
   wardrobe_box_viewed: z
     .object({ piece_count: count, next_unlock: z.enum(WARDROBE_STAGES) })
     .strict(),
-  wardrobe_box_add_tapped: z.object({ piece_count: count }).strict(),
-  // The Add pieces drawer opens from the box's + or the Wardrobe's.
-  add_pieces_drawer_opened: z.object({ source: z.enum(['home_box', 'wardrobe']) }).strict(),
+  // The Add pieces drawer opens from the Wardrobe's +.
+  add_pieces_drawer_opened: z.object({ source: z.enum(['wardrobe']) }).strict(),
   // The box sees her count cross 5, 15, 30 or 50 between two reads.
   unlock_reached: z.object({ stage: z.enum(WARDROBE_STAGES) }).strict(),
   stylist_preview_tapped: z.object({ piece_count: count }).strict(),

@@ -4,7 +4,7 @@ import { verifiedUserId } from '@robes/db';
 import { repos } from '@/server/db';
 import { route } from '@/server/route';
 
-// Home's wardrobe box (PRD 14 Dec 2026): her Owned count, live, and Liberty's looks once sent.
+// The wardrobe box (PRD 14 Dec 2026; on the Wardrobe since 16 Dec): her Owned count, live, and Liberty's looks once sent.
 export const GET = route({
   auth: 'user',
   input: EmptyInput,

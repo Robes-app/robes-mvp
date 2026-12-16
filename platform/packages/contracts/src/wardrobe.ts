@@ -330,9 +330,9 @@ export const WardrobeSummary = z.object({
 });
 export type WardrobeSummary = z.infer<typeof WardrobeSummary>;
 
-// Home's wardrobe box (PRD "Your wardrobe box", 14 Dec 2026): every piece she owns, and where
-// Liberty's three looks stand once she reaches 50. The rules that read it are
-// @robes/core/wardrobe-box; an unknown state from a later server reads as styling.
+// The wardrobe box (PRD "Your wardrobe box", 14 Dec 2026; on the Wardrobe since 16 Dec): every
+// piece she owns, and where Liberty's three looks stand once she reaches 50. The rules that read it
+// are @robes/core/wardrobe-box; an unknown state from a later server reads as styling.
 export const WardrobeBox = z.object({
   pieces: z.number().int().min(0),
   liberty: z.enum(LIBERTY_STATES).catch('styling'),

@@ -80,6 +80,36 @@ test('an empty wardrobe invites her to add pieces: the Add pieces sheet, its thr
   );
 });
 
+// The wardrobe box moved off Home (Annie, 16 Dec 2026): under the filters on her whole wardrobe,
+// put away while she searches; above the empty state at none, where the header's ink + steps aside.
+test('the box sits on unfiltered Owned and goes while she searches', async () => {
+  mockFetch({
+    'GET /me': ME,
+    'GET /wardrobe/items': { items: [piece()], nextCursor: null },
+    'GET /wardrobe/summary': { total: 6, categories: [{ category: 'Outerwear', count: 6 }] },
+  });
+  await renderWithApi(<WardrobeView />);
+  expect(await screen.findByTestId('wardrobe-box')).toBeTruthy();
+  expect(screen.getByTestId('wardrobe-add').props.className).toContain('bg-ink');
+  await fireEvent.changeText(screen.getByTestId('wardrobe-search'), 'coat');
+  await waitFor(() => expect(screen.queryByTestId('wardrobe-box')).toBeNull());
+  await fireEvent.changeText(screen.getByTestId('wardrobe-search'), '');
+  expect(await screen.findByTestId('wardrobe-box')).toBeTruthy();
+});
+
+test('at none the box leads the empty state, whose button is the only add', async () => {
+  mockFetch({
+    'GET /me': ME,
+    'GET /wardrobe/items': { items: [], nextCursor: null },
+    'GET /wardrobe/summary': { total: 0, categories: [] },
+  });
+  await renderWithApi(<WardrobeView />);
+  expect(await screen.findByText(wardrobe.empty.title)).toBeTruthy();
+  expect(await screen.findByTestId('wardrobe-box')).toBeTruthy();
+  expect(screen.getByRole('button', { name: `+ ${wardrobe.empty.action}` })).toBeTruthy();
+  await waitFor(() => expect(screen.queryByTestId('wardrobe-add')).toBeNull());
+});
+
 // The canvas's piece page (3b): the bar names it ("New piece" while Robes reads), ‹ at the left, the
 // Hero Rack star at the right; no styling buttons above the tabs (Annie, 9 Nov).
 test('a reading piece says so in its bar, under ‹ and beside the star', async () => {

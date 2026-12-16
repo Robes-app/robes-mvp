@@ -66,6 +66,9 @@ export function Lookbook({ tab }: { tab: LookbookTab }) {
   // always opens on Saved from the menu (staging, 2 Dec 2026); only a door naming the tab opens it.
   const seed = waitingSeed(suggested.data?.items ?? []);
   const drop = seed ? copy.seedDrops[seed] : undefined;
+  // The saved empty state's own button makes the look, so the header's + steps aside.
+  const savedEmpty =
+    tab === 'saved' && saved.data?.items.length === 0 && !draftItems.length && !filters.active;
   return (
     <div className="flex flex-col gap-5">
       {/* The dock names the place; the page title is read to assistive tech (as Diary, Wardrobe). */}
@@ -82,11 +85,12 @@ export function Lookbook({ tab }: { tab: LookbookTab }) {
           label={copy.title}
           icons={{ [copy.tabs.saved]: 'bookmark', [copy.tabs.suggested]: 'looks' }}
           counts={tabCounts}
-          // New look only on Saved: Suggested is what Robes brings (Annie, P2 15 Nov).
+          // New look only on Saved: Suggested is what Robes brings (Annie, P2 15 Nov). The ink +
+          // (Annie, 16 Dec: testers missed the white one). Native twin: LooksView.
           trailing={
-            tab === 'saved' ? (
+            tab === 'saved' && !savedEmpty ? (
               <IconButton
-                framed
+                filled
                 icon="plus"
                 label={copy.newLook}
                 onClick={() => setNewLook(true)}

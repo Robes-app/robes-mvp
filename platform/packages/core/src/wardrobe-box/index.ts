@@ -1,5 +1,5 @@
-// Home's wardrobe box (PRD "Your wardrobe box and adding pieces from Home", 14 Dec 2026; design
-// canvas iteration 3): her Owned count, the next stage, one line and a four-stage tracker that runs
+// The wardrobe box (PRD "Your wardrobe box and adding pieces from Home", 14 Dec 2026; design canvas
+// iteration 3; on the Wardrobe since 16 Dec): her Owned count, the next stage, one line and a four-stage tracker that runs
 // to 50 pieces, where Liberty styles three looks. The count is live: deleting pieces can move the
 // box back a stage (Annie, 14 Dec: no stored stage). Every rule lives here so web and native agree.
 
@@ -14,7 +14,7 @@ export const STAGE_AT: Record<WardrobeStage, number> = {
 export const LIBERTY_AT = STAGE_AT.liberty;
 // The line counts down once she is this close to the next stage.
 export const COUNTDOWN_FROM = 3;
-// Between these counts the line is a rotating prompt, one per Home visit (PRD "Rotating prompts").
+// Between these counts the line is a rotating prompt, one per Wardrobe visit (PRD "Rotating prompts").
 export const PROMPTS_FROM = 16;
 export const PROMPT_COUNT = 7;
 
@@ -69,7 +69,7 @@ function fillsFor(pieces: number): BoxView['fills'] {
 }
 
 // The box for her count; null once it has retired (every look Liberty sent is saved or deleted).
-// `visit` turns the rotating prompt: one per Home visit.
+// `visit` turns the rotating prompt: one per Wardrobe visit.
 export function wardrobeBox(pieces: number, liberty: LibertyState, visit = 0): BoxView | null {
   const n = Math.max(0, Math.floor(pieces));
   if (n >= LIBERTY_AT) {

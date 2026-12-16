@@ -84,6 +84,9 @@ export function LooksView() {
   const open = (look: Look) =>
     router.push(look.status === 'draft' ? `/looks/draft/${look.id}` : `/look/${look.id}`);
 
+  // The saved empty state's own button makes the look, so the header's + steps aside.
+  const savedEmpty =
+    tab === 'saved' && saved.data?.items.length === 0 && !draftItems.length && !filters.active;
   const toolbar = (
     <Tabs
       items={TABS}
@@ -91,12 +94,13 @@ export function LooksView() {
       onChange={(label) => setTab(tabOf(label))}
       icons={{ [copy.tabs.saved]: 'bookmark', [copy.tabs.suggested]: 'looks' }}
       counts={tabCounts}
-      // New look only on Saved: Suggested is what Robes brings (Annie, P2 15 Nov).
-      {...(tab === 'saved'
+      // New look only on Saved: Suggested is what Robes brings (Annie, P2 15 Nov). The ink +
+      // (Annie, 16 Dec: testers missed the white one). Web twin: lookbook.tsx.
+      {...(tab === 'saved' && !savedEmpty
         ? {
             trailing: (
               <IconButton
-                framed
+                filled
                 icon="plus"
                 label={copy.newLook}
                 onPress={() => setNewLook(true)}

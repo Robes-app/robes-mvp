@@ -447,7 +447,7 @@ export const wardrobeBox = {
     capsule: 'Add your staples.',
     occasions: 'At thirty pieces.',
   },
-  // From 16 to 49 pieces, one per Home visit.
+  // From 16 to 49 pieces, one per Wardrobe visit.
   prompts: [
     ['Your going-out shoes.', 'Add them.'],
     ['The bag you save for best.', 'Add it.'],
@@ -460,7 +460,6 @@ export const wardrobeBox = {
   styling: 'Liberty is styling your three looks.',
   ready: 'Your three looks are ready.',
   preview: 'Unlock three looks styled by Liberty.',
-  add: 'Add a piece',
   previewLabel: 'Stylist, at 50 pieces',
   closePreview: 'Back to your progress',
   openLooks: 'See your three looks',

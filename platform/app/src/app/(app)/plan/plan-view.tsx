@@ -37,8 +37,9 @@ export function PlanView() {
           label={plan.view.label}
           trailing={
             // The trip is hidden, so the + adds a look straight away (legacy 2eacfb4).
+            // The ink + (Annie, 16 Dec), as the Lookbook and Wardrobe. Native twin: PlanView.
             <IconButton
-              framed
+              filled
               icon="plus"
               label={plan.header.add}
               aria-expanded={picking}

@@ -1018,9 +1018,11 @@ test('nothing suggested says so in one line, with Go to Saved and no New look or
   expect(screen.queryByRole('button', { name: `+ ${lookbook.newLook}` })).toBeNull();
   expect(screen.queryByRole('button', { name: lookbook.newLook })).toBeNull();
   expect(screen.queryByTestId('draft-prompt')).toBeNull();
-  // Go to Saved, and the + is there again.
+  // Go to Saved: nothing saved either, so the empty state's + New look adds and the header's ink +
+  // steps aside (Annie, 16 Dec 2026: never both).
   await fireEvent.press(screen.getByRole('button', { name: lookbook.suggestedEmpty.action }));
-  expect(await screen.findByRole('button', { name: lookbook.newLook })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: `+ ${lookbook.newLook}` })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: lookbook.newLook })).toBeNull();
   delete mockParams.tab;
 });
 
