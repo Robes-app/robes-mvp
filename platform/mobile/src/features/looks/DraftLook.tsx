@@ -963,6 +963,10 @@ function NewDraft({
   };
   // A photo waits for her yes to Google Gemini (the Agree sheet, presented as the dock steps aside).
   const consent = useAiConsentGate();
+  // So do the words she asks with.
+  const sendWords = () => {
+    if (prompt.trim().length >= 2 && !busy) consent.gate(() => void generate(), 'look');
+  };
   // iOS's own sheet steps aside for what this screen presents (useDockYield).
   const dockYield = useDockYield(
     // Picks waiting, or the draft being made from them: the dock stays away until it opens.
@@ -1024,7 +1028,7 @@ function NewDraft({
                 {...(sent === null ? context : { inline: true })}
                 {...box}
                 onOpen={() => setTyping(true)}
-                onSend={() => (prompt.trim() ? void generate() : setFolded(true))}
+                onSend={() => (prompt.trim() ? sendWords() : setFolded(true))}
                 emptySend="send"
               />
             }
@@ -1035,7 +1039,7 @@ function NewDraft({
               {...(sent === null ? { ...context, card: true } : { inline: true, boxed: true })}
               {...box}
               autoFocus
-              onSend={() => void generate()}
+              onSend={sendWords}
               emptySend="minimise"
               onEmpty={() => {
                 setTyping(false);
@@ -1854,7 +1858,10 @@ function DraftBody({
     onChange: setPrompt,
     busy,
   };
-  const send = mode === 'edit' ? ask : generate;
+  // Her words wait for her yes to Google Gemini, as a photo does.
+  const send = () => {
+    if (!busy && (words || picked)) consent.gate(mode === 'edit' ? ask : generate, 'look');
+  };
   // On the saved look's page the resting sparkle stands beside its one button (design 2c), while
   // that button stands (not while a prompt change is being kept).
   const besideButton = presentation === 'saved' && dockState === 'spark' && applying === null;

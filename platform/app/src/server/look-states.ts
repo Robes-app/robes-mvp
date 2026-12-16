@@ -14,6 +14,7 @@ import { lookDateName } from '@robes/core/calendar';
 import { frameKey } from '@robes/core/looks';
 import { DraftsFull, type UserId } from '@robes/db';
 import { z } from 'zod';
+import { requireLookConsent } from './consents';
 import { repos } from './db';
 import { startJob } from './jobs';
 import { toLook, toLooks } from './looks-entity';
@@ -92,6 +93,7 @@ export async function promptLook(
   req: Request,
   input: PromptLookInput,
 ): Promise<StartJobOutput> {
+  await requireLookConsent(repos, userId, req);
   if (await repos.capacity.isExhausted([...TEXT_FAMILIES, ...IMAGE_FAMILIES])) {
     throw new ApiError('capacity');
   }
@@ -118,6 +120,7 @@ export async function restyleLook(
   if (!['suggested', 'draft'].includes(look.status) || !look.setId || look.source === 'stylist') {
     throw new ApiError('conflict');
   }
+  await requireLookConsent(repos, userId, req);
   if (await repos.capacity.isExhausted([...TEXT_FAMILIES, ...IMAGE_FAMILIES])) {
     throw new ApiError('capacity');
   }
@@ -199,6 +202,7 @@ export async function askLook(
   input: LookAskInput,
 ): Promise<StartJobOutput> {
   if (!(await repos.looks.get(userId, id))) throw new ApiError('not_found');
+  await requireLookConsent(repos, userId, req);
   if (await repos.capacity.isExhausted(TEXT_FAMILIES)) throw new ApiError('capacity');
   return startJob(userId, req, {
     kind: 'look_ask',

@@ -24,6 +24,7 @@ import {
 } from '@robes/core/style-dna';
 import { BriefListFull, type UserId } from '@robes/db';
 import { z } from 'zod';
+import { requireLookConsent } from './consents';
 import { repos } from './db';
 import { startJob } from './jobs';
 import { WARDROBE_READ } from './observations-flag';
@@ -232,6 +233,7 @@ export async function startBriefRead(userId: UserId, req: Request): Promise<Star
   if (!readDue(snap.style?.briefReadAt ?? null, waiting, Date.now(), failedAt(last))) {
     throw new ApiError('conflict');
   }
+  await requireLookConsent(repos, userId, req);
   if (await repos.capacity.isExhausted(['gemini-flash-lite'])) throw new ApiError('capacity');
   return startJob(userId, req, {
     kind: 'style_brief',

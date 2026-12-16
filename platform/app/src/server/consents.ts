@@ -51,6 +51,25 @@ export async function hasAnalyticsConsent(deps: ConsentDeps, userId: UserId): Pr
 // the header ask. Retired with the two-step change once the minimum app version reaches it.
 export const AI_CONSENT_APP_VERSION = '0.10.0';
 
+// The phone build from which a look she asks for waits on the same yes (Annie, 16 Dec 2026): builds
+// 0.10.x ask before a photo only, and would meet a refusal with no way to answer it.
+export const LOOK_CONSENT_APP_VERSION = '1.0.0';
+
+// A look's words and her style go to Google Gemini, so what she asks Robes to style is refused
+// before her yes (App Store 5.1.2(i)). The clients ask first; this is the wall behind them.
+export async function requireLookConsent(
+  deps: { consents: Pick<Repositories['consents'], 'current'> },
+  userId: UserId,
+  req: Request,
+): Promise<void> {
+  const version = req.headers.get(APP_VERSION_HEADER);
+  if (version && compareVersions(version, LOOK_CONSENT_APP_VERSION) < 0) return;
+  if ((await deps.consents.current(userId)).ai_processing === true) return;
+  throw new ApiError('forbidden', {
+    details: { reason: 'consent_required', consent: 'ai_processing' },
+  });
+}
+
 export function asksAiConsent(req: Request): boolean {
   const version = req.headers.get(APP_VERSION_HEADER);
   return !version || compareVersions(version, AI_CONSENT_APP_VERSION) >= 0;

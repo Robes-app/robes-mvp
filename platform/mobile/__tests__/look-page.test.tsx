@@ -7,7 +7,7 @@ import { DraftLook } from '../src/features/looks/DraftLook';
 import { LookScreen } from '../src/features/looks/LookScreen';
 import { localDate, nextDays } from '../src/features/looks/saved-looks';
 import { nativeAnalytics } from '../src/lib/analytics';
-import { errorReply, mockFetch, renderWithApi } from './support/api';
+import { errorReply, mockAgreed as mockFetch, renderWithApi } from './support/api';
 import { drawnOnAsk } from './support/drawn';
 import { LOOK_ID, look, modelData, PIECE_ID, piece } from './support/fixtures';
 import { openAnswer, openPrompt } from './support/prompt';

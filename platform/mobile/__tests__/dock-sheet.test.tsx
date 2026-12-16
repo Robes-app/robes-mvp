@@ -2,7 +2,7 @@ import { lookbook, tags as tagsCopy } from '@robes/copy';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { LookScreen } from '../src/features/looks/LookScreen';
 import { nativeAnalytics } from '../src/lib/analytics';
-import { errorReply, mockFetch, renderWithApi } from './support/api';
+import { errorReply, mockAgreed as mockFetch, renderWithApi } from './support/api';
 import { LOOK_ID, look, PIECE_ID, piece } from './support/fixtures';
 
 jest.spyOn(nativeAnalytics, 'track');

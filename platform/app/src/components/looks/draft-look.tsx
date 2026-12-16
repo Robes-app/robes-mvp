@@ -70,6 +70,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useAnalytics } from '@/components/analytics-provider';
+import { useAiConsentGate } from '@/components/consent/ai-consent';
 import { useFeatures } from '@/components/features';
 import { useHideBack, usePushedView } from '@/components/shell/app-shell';
 import { AddPiecesSheet } from '@/components/wardrobe/add/add-pieces-sheet';
@@ -885,6 +886,10 @@ function NewDraft({
       toast({ message: errorCopy(err) });
     }
   };
+  const consent = useAiConsentGate();
+  const sendWords = () => {
+    if (prompt.trim().length >= 2 && !busy) consent.gate(() => void generate(), 'look');
+  };
   const stand = model.data?.stand?.imageUrl ?? null;
   return (
     <Shell
@@ -925,7 +930,7 @@ function NewDraft({
               placeholders={copy.placeholders}
               value={prompt}
               onChange={setPrompt}
-              onSend={() => void generate()}
+              onSend={sendWords}
               emptySend="minimise"
               onEmpty={() => setFolded(true)}
               busy={busy}
@@ -1015,6 +1020,7 @@ function NewDraft({
         ]}
         onDismiss={() => setFull(null)}
       />
+      {consent.ask}
     </Shell>
   );
 }
@@ -1482,6 +1488,10 @@ function DraftBody({
     if (adjust.send(words, sendOpts)) setApplying('asked');
     setPrompt('');
   };
+  const consent = useAiConsentGate();
+  const send = () => {
+    if (!busy && (words || picked)) consent.gate(mode === 'edit' ? ask : generate, 'look');
+  };
   // A draft's model wears the rack as she builds it (Annie, 16 Nov): pieces added, swapped or
   // taken off by hand dress it at once, the picks of one moment in one picture, and a draft that
   // has pieces but no picture yet is dressed as it opens. Not while a picture is being drawn, nor
@@ -1787,7 +1797,7 @@ function DraftBody({
         onEmpty={() => move('minimise')}
         value={prompt}
         onChange={setPrompt}
-        onSend={mode === 'edit' ? ask : generate}
+        onSend={send}
         busy={busy}
       />
     </PromptDock>
@@ -2091,6 +2101,7 @@ function DraftBody({
         actions={dialog?.actions ?? []}
         onDismiss={() => setConfirm(null)}
       />
+      {consent.ask}
     </Shell>
   );
 }

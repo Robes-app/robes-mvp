@@ -7,6 +7,8 @@ import {
   type ConsentDeps,
   getConsents,
   hasAnalyticsConsent,
+  LOOK_CONSENT_APP_VERSION,
+  requireLookConsent,
   updateConsents,
 } from './consents';
 
@@ -127,6 +129,32 @@ describe('consents', () => {
       consents: { ai_processing: true },
     });
     expect(out).toMatchObject({ ai_processing: true, photo_analysis: null, analytics: null });
+  });
+});
+
+// Onboarding skipped without the tick, then a look asked for (Annie, 16 Dec 2026).
+describe('requireLookConsent', () => {
+  const req = (version?: string) =>
+    new Request('http://x.test', version ? { headers: { 'x-robes-app-version': version } } : {});
+  const said = (ai_processing?: boolean) => ({
+    consents: {
+      current: async () => (ai_processing === undefined ? {} : { ai_processing }),
+    },
+  });
+  const refused = {
+    code: 'forbidden',
+    extra: { details: { reason: 'consent_required', consent: 'ai_processing' } },
+  };
+  it('refuses a look before her yes, and after she takes it back', async () => {
+    await expect(requireLookConsent(said(), ALICE, req())).rejects.toMatchObject(refused);
+    await expect(requireLookConsent(said(false), ALICE, req())).rejects.toMatchObject(refused);
+    await expect(
+      requireLookConsent(said(), ALICE, req(LOOK_CONSENT_APP_VERSION)),
+    ).rejects.toMatchObject(refused);
+  });
+  it('lets her yes through, and a phone build that has no way to ask', async () => {
+    await expect(requireLookConsent(said(true), ALICE, req())).resolves.toBeUndefined();
+    await expect(requireLookConsent(said(), ALICE, req('0.10.0'))).resolves.toBeUndefined();
   });
 });
 

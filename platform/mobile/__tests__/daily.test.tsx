@@ -4,7 +4,7 @@ import { DailyJobView, DailyLookView } from '../src/features/today/DailyLookView
 import { DailyStart } from '../src/features/today/DailyStart';
 import { anchorPending, weatherLine } from '../src/features/today/daily';
 import { Account } from '../src/features/you/Account';
-import { ME, mockFetch, renderWithApi } from './support/api';
+import { ME, mockAgreed as mockFetch, renderWithApi } from './support/api';
 import { JOB_ID, LOOK_ID, look, piece } from './support/fixtures';
 import { mockRouter } from './support/router';
 

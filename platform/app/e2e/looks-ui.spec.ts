@@ -62,6 +62,7 @@ test('a suggestion is its saved look’s page: Save look keeps it; another is sa
   page,
 }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   const piece = await (
     await page.request.post('/api/v1/wardrobe/items', { data: { label: 'Navy blazer' } })
@@ -205,6 +206,7 @@ test('a new look is a draft; the look prompt swaps a piece and names what it rep
 // back in the box so she need not type them again. Native twin: draft-look.test.tsx.
 test('an ask that fails puts her words back in the box', async ({ page }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   const api = page.request;
   const piece = await (
@@ -287,6 +289,7 @@ test('the draft look at 390: her model, the piece picker, and the done disc', as
 
 test('passing every card ends the deck: none kept, a way back', async ({ page }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   await page.goto('/looks/style');
   await page.getByLabel('Or describe it').fill('silk scarf');

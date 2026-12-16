@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Linking } from 'react-native';
 import { DraftLook } from '../src/features/looks/DraftLook';
 import { handPieceStart } from '../src/lib/piece-start';
-import { errorReply, mockFetch, renderWithApi } from './support/api';
+import { errorReply, mockAgreed as mockFetch, renderWithApi } from './support/api';
 import { AGREED, ASSET_ID, LOOK_ID, look, PIECE_ID, piece } from './support/fixtures';
 import { openPrompt } from './support/prompt';
 import { mockNavigation, mockRouter } from './support/router';

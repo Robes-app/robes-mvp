@@ -42,14 +42,16 @@ export function useAiConsent(): {
 export function AiConsentBox({
   ticked,
   onToggle,
+  label = copy.aiAgree,
 }: {
   ticked: boolean;
   onToggle: (ticked: boolean) => void;
+  label?: string;
 }) {
   return (
     <AgreeBox
       agreed={ticked}
-      label={copy.aiAgree}
+      label={label}
       onToggle={onToggle}
       privacy={
         <Link
@@ -69,9 +71,16 @@ export function AiConsentBox({
 // once the yes is saved. A tap before her answer has loaded waits for it, so a yes already on her
 // account never shows the ask (e2e, 16 Dec 2026: a tap right after a reload asked again). Render
 // `ask` beside the door.
-export function useAiConsentGate(): { gate: (open: () => void) => void; ask: ReactNode } {
+// `look` is a look she asks Robes for, whose words and style go to Google Gemini as a photo does
+// (Annie, 16 Dec 2026: onboarding skipped without the tick, then a look asked for unasked).
+export type AiDoor = 'photo' | 'look';
+export function useAiConsentGate(): {
+  gate: (open: () => void, door?: AiDoor) => void;
+  ask: ReactNode;
+} {
   const { settled, agreed, agree } = useAiConsent();
   const [asking, setAsking] = useState(false);
+  const [door, setDoor] = useState<AiDoor>('photo');
   const [waiting, setWaiting] = useState<(() => void) | null>(null);
   const [ticked, setTicked] = useState(false);
   const [status, setStatus] = useState<'idle' | 'saving' | 'failed'>('idle');
@@ -101,8 +110,9 @@ export function useAiConsentGate(): { gate: (open: () => void) => void; ask: Rea
   }, [waiting, settled, agreed]);
 
   return {
-    gate(open) {
+    gate(open, at = 'photo') {
       if (agreed) return open();
+      setDoor(at);
       if (!settled) return setWaiting(() => open);
       pending.current = open;
       setAsking(true);
@@ -110,7 +120,7 @@ export function useAiConsentGate(): { gate: (open: () => void) => void; ask: Rea
     ask: (
       <Drawer
         open={asking}
-        title={copy.aiAskTitle}
+        title={door === 'look' ? copy.aiAskLookTitle : copy.aiAskTitle}
         onClose={close}
         closeLabel={ui.close}
         done={null}
@@ -128,7 +138,11 @@ export function useAiConsentGate(): { gate: (open: () => void) => void; ask: Rea
         }
       >
         <div className="flex flex-col gap-3 px-5 pb-2">
-          <AiConsentBox ticked={ticked} onToggle={setTicked} />
+          <AiConsentBox
+            ticked={ticked}
+            onToggle={setTicked}
+            {...(door === 'look' ? { label: copy.aiAgreeLook } : {})}
+          />
           {status === 'failed' ? <ErrorText>{copy.failed}</ErrorText> : null}
         </div>
       </Drawer>
