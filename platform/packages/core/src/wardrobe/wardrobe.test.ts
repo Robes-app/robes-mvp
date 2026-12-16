@@ -4,9 +4,11 @@ import {
   defaultLayout,
   matchesSearch,
   nameWithoutBrand,
+  pastedShop,
   pieceEyebrow,
   rankCategories,
   seasonBandOn,
+  shopAddress,
   shopName,
 } from './index';
 
@@ -149,5 +151,36 @@ describe('shopName', () => {
     expect(shopName(null)).toBeNull();
     expect(shopName('not a link')).toBeNull();
     expect(shopName('javascript:alert(1)')).toBeNull();
+  });
+});
+
+describe('shopAddress', () => {
+  it('names the shop by its main web address', () => {
+    expect(shopAddress('https://www.dior.com/en_ie/fashion/products/x')).toBe('www.dior.com');
+    expect(shopAddress('https://dior.com/x')).toBe('www.dior.com');
+    expect(shopAddress('https://www.sizeofficial.ie/product/x')).toBe('www.sizeofficial.ie');
+    expect(shopAddress('https://www.marksandspencer.co.uk/x')).toBe('www.marksandspencer.co.uk');
+    expect(shopAddress('https://marksandspencer.co.uk/x')).toBe('www.marksandspencer.co.uk');
+  });
+  it('keeps a subdomain the shop uses', () => {
+    expect(shopAddress('https://www2.hm.com/en_gb/x')).toBe('www2.hm.com');
+  });
+  it('is nothing without a web link', () => {
+    expect(shopAddress('not a link')).toBeNull();
+    expect(shopAddress(null)).toBeNull();
+  });
+});
+
+describe('pastedShop', () => {
+  it('reads the shop from a link as she pasted it', () => {
+    expect(pastedShop(' dior.com/en_ie/x ')).toEqual({
+      domain: 'dior.com',
+      address: 'www.dior.com',
+    });
+    expect(pastedShop('https://www.cos.com/en-ie/x')).toEqual({
+      domain: 'cos.com',
+      address: 'www.cos.com',
+    });
+    expect(pastedShop('')).toBeNull();
   });
 });

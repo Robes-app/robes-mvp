@@ -7,6 +7,7 @@ import {
   priceCeiling,
   SHOP_ASK_MAX,
   shopAsk,
+  shopLink,
   shopPicture,
   shopSend,
   topCeiling,
@@ -192,5 +193,24 @@ describe('wishAction', () => {
   it('finds the piece when there is no link, and never while the Shop is shut', () => {
     expect(wishAction({ link: false, shopOpen: true })).toBe('find');
     expect(wishAction({ link: false, shopOpen: false })).toBe('save');
+  });
+});
+
+describe('shopLink', () => {
+  it('reads a pasted product link, with or without its scheme', () => {
+    expect(shopLink('https://www.dior.com/en_ie/fashion/products/x?gclid=1')).toBe(
+      'https://www.dior.com/en_ie/fashion/products/x?gclid=1',
+    );
+    expect(shopLink('  dior.com/en_ie/fashion/products/x ')).toBe(
+      'https://dior.com/en_ie/fashion/products/x',
+    );
+    expect(shopLink('www.zara.com/ie/en/dress-p1.html')).toBe(
+      'https://www.zara.com/ie/en/dress-p1.html',
+    );
+  });
+  it('leaves words to search', () => {
+    for (const words of ['black midi skirt', 'zara.com', 'a.line', 'cos', '', 'ftp://x.com/a']) {
+      expect(shopLink(words)).toBeNull();
+    }
   });
 });

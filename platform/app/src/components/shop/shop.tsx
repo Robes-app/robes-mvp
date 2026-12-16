@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { WardrobeHeader } from '@/components/wardrobe/wardrobe-header';
 import {
@@ -20,6 +21,7 @@ export function Shop() {
   const shop = useShopSearch('wardrobe');
   const wishes = useShopWishes('wardrobe');
   const [fill, setFill] = useShopFill();
+  const router = useRouter();
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per handoff, not per render.
   useEffect(() => {
     if (fill === null) return;
@@ -30,7 +32,12 @@ export function Shop() {
     <div className="flex flex-col gap-4">
       {/* The band holds only the tabs: the prompt stands in the page (PRD, Resting). */}
       <WardrobeHeader current="/wardrobe/shop" />
-      <ShopField shop={shop} />
+      <ShopField
+        shop={shop}
+        onLink={(url) =>
+          router.push(`/wardrobe/link?to=wishlist&from=shop&url=${encodeURIComponent(url)}`)
+        }
+      />
       {shop.asked === null ? (
         <ShopStarters shop={shop} />
       ) : (

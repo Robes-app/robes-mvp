@@ -251,29 +251,41 @@ test('paste a link reads the page and opens Review on the piece', async () => {
   );
 });
 
-test('a shop that refuses Robes offers a photo, not a fix to the link', async () => {
+test('a shop that refuses Robes shows the blocked card and offers a screenshot', async () => {
   const link = wardrobe.add.link;
   const failedWith = async (error: string) => {
     mockFetch({
       'POST /imports/link': { jobId: JOB_ID, status: 'queued' },
       [`GET /jobs/${JOB_ID}`]: { ...job('failed'), error },
+      'GET /me/consents': AGREED,
     });
     mockParams.to = 'wardrobe';
     mockParams.url = 'https://www.cos.com/en-us/jumper';
     return renderWithApi(<LinkImport />);
   };
   const blocked = await failedWith('fetch_status_403');
-  expect(await screen.findByText(new RegExp(link.blocked))).toBeTruthy();
+  // The card names the shop by its web address; Read the page gives way to Add a screenshot.
+  expect(await screen.findByText(link.blocked('www.cos.com'))).toBeTruthy();
+  expect(screen.getByText(link.blockedLine)).toBeTruthy();
   expect(screen.queryByRole('button', { name: link.fixIt })).toBeNull();
-  await fireEvent.press(screen.getByRole('link', { name: link.fromPhoto }));
+  expect(screen.queryByRole('button', { name: link.read })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: link.addScreenshot }));
+  await waitFor(() =>
+    expect(mockRouter.replace).toHaveBeenCalledWith({
+      pathname: '/wardrobe/camera',
+      params: { to: 'wardrobe' },
+    }),
+  );
+  await fireEvent.press(screen.getByRole('button', { name: wardrobe.add.review.fillIn }));
   expect(mockRouter.replace).toHaveBeenCalledWith({
-    pathname: '/wardrobe/camera',
+    pathname: '/wardrobe/manual',
     params: { to: 'wardrobe' },
   });
   blocked.unmount();
-  // A page Robes couldn't make sense of keeps the old line and its Fix it.
+  // A page Robes couldn't make sense of keeps the old line, its Fix it and Read the page.
   await failedWith('fetch_no_product');
   expect(await screen.findByText(new RegExp(link.failed))).toBeTruthy();
   expect(screen.getByRole('button', { name: link.fixIt })).toBeTruthy();
-  expect(screen.queryByText(new RegExp(link.blocked))).toBeNull();
+  expect(screen.getByRole('button', { name: link.read })).toBeTruthy();
+  expect(screen.queryByText(link.blocked('www.cos.com'))).toBeNull();
 });
