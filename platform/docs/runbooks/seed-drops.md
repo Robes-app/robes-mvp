@@ -8,6 +8,17 @@ calendar), the looks she has not saved leave her Lookbook. The looks she saved s
 
 The Suggested tab has no header for a drop (Annie, 16 Dec 2026). The cards speak for themselves.
 
+**The January drop (Annie, 16 Dec 2026): eight looks, one per archetype** (Classic, Minimalist,
+Magpie, Romantic, Off Duty, Avant-Garde, Modern, Tomboy). Each is one of the three models from the
+canvas "Robes onboarding archetypes: Liberty's looks", with its photograph and its pieces. Every
+member gets all eight.
+
+**Pieces come from the Shop's catalogue (Channel3), so Robes earns on them.** A link through
+Channel3 records the visit and any purchase, and Robes may earn a commission (Terms, "Shop"). A
+plain shop link earns nothing: the Christmas drop's links were plain. The catalogue also gives each
+piece its picture (the product cut out), shown from Channel3's CDN as every Shop piece is, and its
+price in pounds and euro.
+
 The code: the drop's file `app/src/server/seeds/<seed-id>.ts` (generated, never edited by hand), the
 list of every drop in `app/src/server/seeds/index.ts` (`DROPS`), and the builder
 `packages/jobs/scripts/build-seed-drop.ts`.
@@ -16,16 +27,15 @@ list of every drop in `app/src/server/seeds/index.ts` (`DROPS`), and the builder
 
 1. **Copy the template.** Make a Google Sheet with three tabs from `seed-drop-template/`:
    `drop`, `looks` and `pieces`. Keep the header row of each as it is. The column order doesn't
-   matter, and extra columns (for example `avatar`) are kept as notes and ignored by the build.
+   matter, and extra columns (for example `archetype`) are kept as notes and ignored by the build.
 2. **`drop` tab (one row).**
    - `seed_id`: a short name for the drop, lowercase with hyphens, e.g. `jan-2027`. It is never
      shown to members. Each drop needs a new one.
    - `live_from`, `live_until`: the first and last day it shows, as `YYYY-MM-DD`.
 3. **`looks` tab (one row per look).**
    - `order`: 1, 2, 3… the order of the grid.
-   - `look_id`: the seed id's prefix and a number: `jan-01` … `jan-10`.
-   - `avatar`: which of the Robes models (avatars) the look is for. A note for the team; see
-     "One look per avatar" below.
+   - `look_id`: the seed id's prefix and a number: `jan-01` … `jan-08`.
+   - `archetype`: which archetype the look is (a note for the team; the build ignores it).
    - `caption`: the look's name, as members see it on the tile. **22 characters or fewer**, or the
      tile cuts it ("Graphic tee with silv…"). The build warns about any longer one.
    - `tag`: one of Everyday, Work, Weekend, Evening, Occasion, Travel, Active, Lounge (`party` and
@@ -39,10 +49,12 @@ list of every drop in `app/src/server/seeds/index.ts` (`DROPS`), and the builder
    - `product_url_uk` and/or `product_url_ie`: **paste the product link.** A UK account is sent to
      the UK link and every other account to the Irish one. Each falls back to the other, so one link
      is enough. Paste the plain product page, without tracking (`utm_…`, `gclid`).
-   - That's all a piece needs. The build reads each link for the piece's name, brand, price (£
-     from the UK page, € from the Irish page) and photo, as Robes does when a member pastes one.
-   - `name`, `brand`, `price_gbp`, `price_eur`, `image`: **leave blank** unless the page gets
-     something wrong or can't be read. Anything typed here wins over the page.
+   - That's all a piece needs. The build reads each link for the piece's name and brand, then finds
+     that piece in the Shop's catalogue at the same shop, for its Channel3 link, picture and price.
+   - **Or name it in words alone** (`name`, and `brand` if it matters, no link): the build takes the
+     catalogue's nearest piece of that garment, the brand's first. Check what it picked.
+   - `name`, `brand`, `price_gbp`, `price_eur`, `image`: otherwise **leave blank** unless the page
+     gets something wrong or can't be read. Anything typed here wins.
 5. **Photographs.** Put every look photograph (`jan-01.jpg` …) in one Drive folder with the
    sheet. Only add a piece's photo (and its file name in `image`) when the build reports that the
    shop's photo couldn't be read.
@@ -50,20 +62,25 @@ list of every drop in `app/src/server/seeds/index.ts` (`DROPS`), and the builder
    `looks.csv` and `pieces.csv`, and share the folder with Annie or the engineer.
 
 Some shops refuse to let Robes read their pages (Next, Arket and others answer 403; see
-`link-import-health.md`). The build names each piece it couldn't read. For those, fill in `name`,
-`brand`, the price, and add a photo file, then run the build again.
+`link-import-health.md`). The build names each piece it couldn't read. For those, type the `name`
+(and `brand`) beside the link: the catalogue is still searched at that shop. The build also names
+each piece the catalogue doesn't carry: it keeps the shop's own link, which earns nothing. Swap it
+for a piece the catalogue has where you can.
 
 ## Part 2: building and shipping (engineer, or Claude Code)
 
-Run from `platform/`, on the folder Liberty shared:
+Run from `platform/`, on the folder Liberty shared, with the Shop's Channel3 key in the environment
+(the value of the `channel3/api-key` secret in AWS Secrets Manager, as the workers read it). Without
+it the build still runs, and every link goes straight to the shop and earns nothing.
 
 ```bash
-pnpm --filter @robes/jobs seed:drop /path/to/folder
+CHANNEL3_API_KEY=<key> pnpm --filter @robes/jobs seed:drop /path/to/folder
 ```
 
 This reads every link and renders every picture into `/path/to/folder/out` to check. It writes
 `app/src/server/seeds/<seed-id>.ts`. Read what it reports: links it couldn't read, captions that are
-too long, pieces without a photo. Send those back to Liberty, then run it again. Check the generated
+too long, pieces without a photo, and for each piece whether it goes through Channel3 for the UK
+and Ireland. Send those back to Liberty, then run it again. Check the generated
 file: names, brands, prices, both links.
 
 When it's clean, upload the pictures to **both** media buckets (`environments.md`), with that
@@ -96,9 +113,9 @@ hers.
 
 Two drops can overlap. Between drops, Suggested shows whatever else Robes has suggested.
 
-## One look per avatar
+## What the catalogue changes in the app
 
-Today a drop lands **all its looks in every account**. The `avatar` column records which Robes
-model each look was styled for, but nothing yet shows a member only the look for her model.
-Landing one look per account by model would be a change to `landSeeds` (pick the look whose
-avatar matches her filed model in `app.avatars`) and needs a decision first.
+A piece found in the catalogue lands as a Shop piece does: its proposal carries the catalogue's
+`picture` (no still of ours) and its Channel3 link. Her heart files the wish with both, so the
+link from her Wishlist still goes through Channel3. Channel3's prices are the day the drop was
+built: build a drop close to its first day.

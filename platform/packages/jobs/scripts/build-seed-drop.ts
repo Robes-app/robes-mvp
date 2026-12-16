@@ -5,10 +5,12 @@
 // <folder> holds the sheet's three tabs exported as CSV (drop.csv, looks.csv, pieces.csv) and every
 // picture the sheet names (<look-id>.jpg, and a piece's own still only where the shop has none).
 // Columns are read by header, so the sheet may move them, and a column the build does not know is
-// left alone (an avatar, a note). A piece needs only its category and a shop link: the page is read
-// as a pasted link is (`safeFetch` + `parseProduct`, the guards of SEC-40) for its name, brand,
-// price and photo, and what the sheet says wins over what the page says. The runbook is
-// docs/runbooks/seed-drops.md. Each picture is rendered to catalog/seeds/<seed-id>/<name>/{master.jpg,
+// left alone (an avatar, a note). A piece needs only its category and a shop link, or its name in
+// words: the page is read as a pasted link is (`safeFetch` + `parseProduct`, the guards of SEC-40)
+// for its name, brand, price and photo, and what the sheet says wins over what the page says. With
+// CHANNEL3_API_KEY set, each piece is then found in the Shop's catalogue for the UK and Ireland
+// (`findSeedPiece`): its links go through Channel3, so what Robes may earn is recorded, and its
+// picture is the catalogue's, shown from its CDN. The runbook is docs/runbooks/seed-drops.md. Each picture is rendered to catalog/seeds/<seed-id>/<name>/{master.jpg,
 // <w>.avif, <w>.webp}: under <folder>/out to look at, or into the media bucket with --upload (MEDIA_BUCKET,
 // AWS_REGION and the role's own credentials). The drop's file is written to
 // app/src/server/seeds/<seed-id>.ts; review it before a PR (runbook: docs/runbooks/seed-drops.md).
@@ -17,6 +19,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WEAR_FOR_ALL } from '@robes/core/filters';
 import { ROBES_LOOK_NAME_MAX } from '@robes/core/looks';
+import { type ShopMarket, shopPicture } from '@robes/core/shop';
 import { catalogRenditionKeys } from '@robes/media';
 import { detectImageFormat, renderImage } from '@robes/media/process';
 import { createMediaBucket, createMediaStorage } from '@robes/media/storage';
@@ -27,6 +30,8 @@ import {
   parseProduct,
   safeFetch,
 } from '../src/link';
+import { type CatalogueItem, createChannel3 } from '../src/shop/channel3';
+import { findSeedPiece } from '../src/shop/seed';
 
 const [folder, flag] = process.argv.slice(2);
 if (!folder) {
@@ -42,6 +47,13 @@ if (upload && (!bucket || !region)) {
 }
 const storage =
   upload && bucket && region ? createMediaStorage(createMediaBucket({ bucket, region })) : null;
+const channel3Key = process.env.CHANNEL3_API_KEY;
+const catalogue = channel3Key ? createChannel3(channel3Key) : null;
+if (!catalogue)
+  console.error('no CHANNEL3_API_KEY: links go straight to the shops, earning nothing');
+const UK: ShopMarket = { country: 'GB', currency: 'GBP' };
+const IE: ShopMarket = { country: 'IE', currency: 'EUR' };
+const hostOf = (link: string | undefined) => (link ? new URL(link).hostname : null);
 
 // RFC 4180 CSV: quoted fields, doubled quotes, commas and newlines inside quotes.
 function parseCsv(text: string): Record<string, string>[] {
@@ -237,25 +249,57 @@ for (const row of looksRows) {
       problems.push(`${what}: no name, and no shop page to read one from`);
       continue;
     }
+    const category = categoryOf(need(p, 'category', name), name);
+    const brand = p.brand || shop?.brand || '';
+    // The catalogue's piece in each market: by her link's shop where she gave one, else in words.
+    // A piece linked for the other market only is not looked for here (it may be another piece):
+    // that market's account falls back to the other link, as landing does.
+    const linked = Boolean(p.product_url_uk || p.product_url_ie);
+    const found = async (market: ShopMarket, link: string | undefined) => {
+      if (!catalogue || (linked && !link)) return null;
+      const want = { name, category, brand: brand || null, host: hostOf(link) };
+      return findSeedPiece(catalogue, want, market).catch((err: unknown) => {
+        const reason = err instanceof Error ? err.message : 'unknown';
+        console.error(`${what}: the catalogue could not be asked (${reason})`);
+        return null;
+      });
+    };
+    const ukItem = await found(UK, p.product_url_uk);
+    const ieItem = await found(IE, p.product_url_ie);
+    const either: CatalogueItem | null = ukItem ?? ieItem;
+    if (catalogue) {
+      const earns = [ukItem && 'UK', ieItem && 'Ireland'].filter(Boolean).join(' and ');
+      console.error(
+        earns
+          ? `${what}: through Channel3 for ${earns}`
+          : `${what}: not in the catalogue, the shop's own link earns nothing`,
+      );
+    }
+    const picture = shopPicture(either?.image);
     const file = p.image && (await exists(p.image)) ? p.image : null;
     if (p.image && !file) console.error(`${what}: no ${p.image}, trying the shop's photo`);
-    const photo = file ?? (shop?.imageUrl ? await shopPhoto(shop.imageUrl, what) : null);
-    if (!photo) console.error(`${what}: no photo, shown without a still`);
+    // Her file first; else the catalogue's picture, shown from its CDN; else the page's photo.
+    const photo =
+      file ?? (!picture && shop?.imageUrl ? await shopPhoto(shop.imageUrl, what) : null);
+    if (!photo && !picture) console.error(`${what}: no photo, shown without a still`);
+    const itemPrice = (item: CatalogueItem | null) => (item ? Math.round(item.price) : undefined);
     pieces.push({
       name,
-      category: categoryOf(need(p, 'category', name), name),
-      brand: p.brand || shop?.brand || '',
+      category,
+      brand,
       prices: {
-        EUR: price(p.price_eur) ?? priceIn(ie, 'EUR') ?? priceIn(uk, 'EUR'),
-        GBP: price(p.price_gbp) ?? priceIn(uk, 'GBP') ?? priceIn(ie, 'GBP'),
+        EUR: price(p.price_eur) ?? itemPrice(ieItem) ?? priceIn(ie, 'EUR') ?? priceIn(uk, 'EUR'),
+        GBP: price(p.price_gbp) ?? itemPrice(ukItem) ?? priceIn(uk, 'GBP') ?? priceIn(ie, 'GBP'),
       },
-      // The page's own address once read (a shop's redirect lands on the product itself).
+      // Channel3's link where the catalogue has the piece, else the page's own address once read
+      // (a shop's redirect lands on the product itself).
       urls: {
-        uk: url(uk?.sourceUrl ?? p.product_url_uk),
-        ie: url(ie?.sourceUrl ?? p.product_url_ie),
+        uk: ukItem?.url ?? url(uk?.sourceUrl ?? p.product_url_uk),
+        ie: ieItem?.url ?? url(ie?.sourceUrl ?? p.product_url_ie),
       },
       // Stills key by their place among the pieces kept, as landing reads them.
       image: photo ? await render(photo, `${base}-${i + 1}`) : null,
+      ...(photo || !picture ? {} : { picture }),
     });
   }
   const caption = need(row, 'caption', lookId).replace(/\.$/, '');

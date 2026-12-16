@@ -39,6 +39,7 @@ export function landingsOf(drop: SeedDrop, currency: string): SeedLanding[] {
         pricePoint: seedPricePoint(p.prices, currency),
         role: p.role,
         url: seedUrl(p.urls, currency),
+        picture: p.picture,
       }),
     }));
     const base = `catalog/seeds/${drop.seedId}/${look.lookId}`;

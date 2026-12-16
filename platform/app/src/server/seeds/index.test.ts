@@ -99,6 +99,47 @@ describe('landingsOf', () => {
   });
 });
 
+describe('a piece found in the Shop', () => {
+  it('carries the catalogue’s picture and its Channel3 link, and no still of ours', () => {
+    const base = DROP.looks[0];
+    const piece = base?.pieces[0];
+    if (!base || !piece) throw new Error('fixture');
+    const shop = SeedDrop.parse({
+      ...DROP,
+      looks: [
+        {
+          ...base,
+          pieces: [
+            {
+              ...piece,
+              image: null,
+              picture: 'https://cdn.trychannel3.com/skirt',
+              urls: { uk: 'https://buy.trychannel3.com/uk', ie: 'https://buy.trychannel3.com/ie' },
+            },
+          ],
+        },
+      ],
+    });
+    const [look] = landingsOf(shop, 'GBP');
+    expect(Proposal.parse(look?.proposals[0])).toMatchObject({
+      url: 'https://buy.trychannel3.com/uk',
+      picture: 'https://cdn.trychannel3.com/skirt',
+    });
+    expect(look?.stills).toEqual({});
+  });
+
+  it('reads a picture off the catalogue’s CDN as none', () => {
+    const piece = SeedDrop.parse({
+      ...DROP,
+      looks: DROP.looks.map((l) => ({
+        ...l,
+        pieces: l.pieces.map((p) => ({ ...p, picture: 'https://example.com/x.jpg' })),
+      })),
+    }).looks[0]?.pieces[0];
+    expect(piece?.picture).toBeNull();
+  });
+});
+
 describe('landSeeds', () => {
   it('lands a live drop she has not had, in her currency', async () => {
     await landSeeds(ANN, new Date('2026-11-23T09:00:00Z'), [DROP]);

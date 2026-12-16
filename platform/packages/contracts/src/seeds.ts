@@ -1,6 +1,7 @@
 import { WEAR_FOR_ALL } from '@robes/core/filters';
 import { z } from 'zod';
 import { LookRole } from './looks';
+import { ShopPicture } from './shop';
 import { LEGACY_CATEGORY, Seasons } from './wardrobe';
 
 // A seeded drop (plan "Seeded Christmas looks", 23 Nov): looks Robes' stylist made, written into
@@ -39,6 +40,9 @@ export const SeedPiece = z.object({
   role: LookRole.nullable().default(null),
   // The piece's still, rendered into catalog/seeds/<drop>/<look>-<n> as the look's picture is.
   image: SeedImage.nullable().default(null),
+  // Or, for a piece found in the Shop's catalogue, its picture on the catalogue's CDN: shown from
+  // there as a Shop piece's is, never copied to our media.
+  picture: ShopPicture,
 });
 export type SeedPiece = z.infer<typeof SeedPiece>;
 
