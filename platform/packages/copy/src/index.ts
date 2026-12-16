@@ -302,13 +302,14 @@ export const consent = {
   // her sizes included, so the yes is an informed one.
   askTitle: 'Share how you use Robes?',
   askBody:
-    'Usage counts, screen recordings and the looks you ask for, with your sizes, so Robes keeps improving. Never your photos or email. Change any of it in You › Your data.',
+    'Usage counts, screen recordings and the looks you ask for, with your sizes, so Robes keeps improving. Recordings show your photos, never your email. Change any of it in You › Your data.',
   askYes: 'Allow',
   askNo: 'Not now',
   replayLabel: 'Screen recordings',
-  // Her words show, her photos and email never do (owner, 16 Nov 2026).
+  // Her words and her photos show, her email never does (Annie, 26 Nov and 16 Dec 2026). They run
+  // only with usage counts and Share my looks both on.
   replayHint:
-    'Recordings of how you move through Robes, including what you type. Never your photos or email. Needs usage counts.',
+    'Recordings of how you move through Robes, including what you type and your photos. Never your email. Needs usage counts and Share my looks.',
   // Her words and the looks made from them, shared with PostHog (owner, 15 Nov). Its own yes:
   // it needs no usage counts, and turning it off stops anything new being shared.
   sharingLabel: 'Share my looks with Robes',
