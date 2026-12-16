@@ -14,6 +14,7 @@ import { dayWordOf, type PickerMode } from '@/lib/diary';
 import { errorCopy } from '@/lib/error-copy';
 import { DaySlot } from './day-slot';
 import { ModelPicker } from './model-picker';
+import { WhenSheet } from './when-sheet';
 
 // A day and every way into and onto its looks (Felix 3a · 3k; design "Diary & Day", 14 Nov): the
 // day's slot with the camera, the model picker and the look drawer behind its discs. Home's
@@ -46,6 +47,9 @@ export function DayCard({
   const [capturing, setCapturing] = useState(false);
   const consent = useAiConsentGate();
   const [drawer, setDrawer] = useState<PickerMode | null>(null);
+  // The look whose time she is choosing, and the one the card follows to its new place.
+  const [timing, setTiming] = useState<PlanEntry | null>(null);
+  const [follow, setFollow] = useState<{ date: string; id: string } | null>(null);
   useEffect(() => setDayOrigin(origin), [origin]);
   const date = day.date;
   const past = date < today;
@@ -80,9 +84,21 @@ export function DayCard({
       .finally(refresh);
   };
 
+  // When? answered: only this look's time changes; the card follows it to its place in the day.
+  const retime = (entry: PlanEntry, slot: PlanEntry['slot']) => {
+    setTiming(null);
+    void api
+      .call('plan.update', { params: { id: entry.id }, input: { slot } })
+      .then(() => setFollow({ date, id: entry.id }))
+      .catch((err) => toast({ message: errorCopy(err) }))
+      .finally(refresh);
+  };
+
   return (
     <>
       <DaySlot
+        // Another day starts on its first page.
+        follow={follow?.date === date ? follow.id : null}
         day={day}
         today={today}
         dayWord={dayWordOf(date, today)}
@@ -97,12 +113,14 @@ export function DayCard({
           onPick: () => setDrawer('add'),
           onSwap: () => setDrawer('change'),
           onRemove: remove,
+          onTime: setTiming,
           onModel: () => setChoosing(true),
         }}
       />
       <LookCapture open={capturing} day={date} onClose={() => setCapturing(false)} />
       {consent.ask}
       <ModelPicker open={choosing} model={model.data} onClose={() => setChoosing(false)} />
+      <WhenSheet entry={timing} today={today} onPick={retime} onClose={() => setTiming(null)} />
       <LookPicker
         date={drawer ? date : null}
         today={today}

@@ -9,6 +9,7 @@ import {
 import { verifiedUserId } from '@robes/db';
 import { repos } from '@/server/db';
 import { toEntries } from '@/server/plan';
+import { forSlotClient } from '@/server/plan-slots';
 import { route } from '@/server/route';
 
 export const PATCH = route({
@@ -17,12 +18,12 @@ export const PATCH = route({
   params: PlanEntryParams,
   output: PlanEntry,
   rateLimit: { key: 'plan.update', limit: 120, windowSeconds: 60 },
-  handler: async ({ user, input, params }) => {
+  handler: async ({ user, input, params, req }) => {
     const userId = verifiedUserId(user.id);
     const row = await repos.plan.update(userId, params.id, input);
     const [entry] = row ? await toEntries(userId, [row]) : [];
     if (!entry) throw new ApiError('not_found');
-    return entry;
+    return forSlotClient(entry, req);
   },
 });
 

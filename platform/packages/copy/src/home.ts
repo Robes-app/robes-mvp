@@ -285,6 +285,16 @@ export const diary = {
     day: (label: string, looks: number, worn: boolean): string =>
       `${label}, ${worn ? 'worn' : looks === 0 ? 'free' : `${looks} ${look(looks)} planned`}`,
   },
+  // When in the day she wears a look (PRD "Time of day on Home", 15 Dec 2026): the caption under
+  // each look on Home and the Diary's day, and the When? drawer it opens.
+  time: {
+    morning: 'Morning',
+    day: 'Day',
+    evening: 'Evening',
+    change: (time: string, name: string): string => `${time}. Change when you wear ${name}`,
+    past: 'When did you wear it?',
+    ahead: 'When are you wearing it?',
+  },
   slot: {
     open: (name: string): string => `Open ${name}`,
     remove: (name: string, day: string): string => `Take ${name} off ${day}`,

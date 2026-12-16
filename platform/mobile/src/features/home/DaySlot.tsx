@@ -1,6 +1,6 @@
 import type { DiaryDay, Model, PlanEntry } from '@robes/contracts';
 import { diary as copy, lookbook } from '@robes/copy';
-import { dayOotd } from '@robes/core/calendar';
+import { dayLooks } from '@robes/core/calendar';
 import { pictureLanding } from '@robes/core/looks';
 import { Icon } from '@robes/icons/native';
 import {
@@ -17,13 +17,20 @@ import {
   useColor,
 } from '@robes/ui-native';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, Text as RNText, ScrollView, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Pressable,
+  Text as RNText,
+  ScrollView,
+  type ScrollViewInstance,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { LookTile } from '@/features/looks/LookTile';
 import { ImageStack } from '@/features/looks/SavedLook';
 import { ScanLine } from '@/features/looks/ScanLine';
 import { DraftTile } from './DraftTile';
-import { fitPageWidth, PHOTO_RATIO } from './diary';
+import { fitPageWidth, PHOTO_RATIO, timeWord } from './diary';
 import { ModelStack } from './ModelStack';
 
 // The page's own gutter: each page is the content width, one whole page at a time.
@@ -38,13 +45,15 @@ export interface DayActions {
   onSwap: (entry: PlanEntry) => void;
   onEdit: (entry: PlanEntry) => void;
   onRemove: (entry: PlanEntry) => void;
+  // The time under a look opens the When? drawer.
+  onTime: (entry: PlanEntry) => void;
   // The model under the day's looks (Felix ModelStack → ModelPicker, D10).
   onModel: () => void;
 }
 
-// The day on home (Felix 3a · 3k, D7): one page per look — the OOTD first, then the others — each
-// the content width on the tile radius, Swap · Edit standing half over its foot and its name
-// beneath; then the draft Robes is making for the day; and last her model with Capture · Create
+// The day on home (Felix 3a · 3k, D7): one page per look, Morning · Day · Evening (dayLooks), each
+// the content width on the tile radius, Swap · Edit standing half over its foot and its time of
+// day beneath (PRD "Time of day on Home", 15 Dec 2026); then the draft Robes is making for the day; and last her model with Capture · Create
 // · Pick, the way into another look (on an empty day the only page). Pager dots when there is
 // more than one. The web twin is components/home/day-slot.tsx.
 export function DaySlot({
@@ -55,6 +64,7 @@ export function DaySlot({
   model,
   actions,
   room = null,
+  follow = null,
 }: {
   day: DiaryDay;
   today: string;
@@ -66,20 +76,28 @@ export function DaySlot({
   actions: DayActions;
   // The height the slot may take before Home would scroll (DiaryHome measures it).
   room?: number | null;
+  // A look whose time just changed: the card scrolls to its new place.
+  follow?: string | null;
 }) {
   const router = useRouter();
+  const scroller = useRef<ScrollViewInstance>(null);
   const window = useWindowDimensions();
   // What stands under the photograph: the slot's height less the photo's, measured once laid out.
   const [tail, setTail] = useState<number | null>(null);
   const [page, setPage] = useState(0);
-  const ootd = dayOotd(day.entries);
-  const looks = ootd ? [ootd, ...day.entries.filter((e) => e !== ootd)] : [];
+  const looks = dayLooks(day.entries);
   const draft = day.date >= today ? day.draft : null;
   const pages = looks.length + (draft ? 1 : 0) + 1;
   const width = fitPageWidth(window.width - PAGE * 2, room, tail);
   const step = width + PAGE;
   // A page narrower than the screen stands centred; each snap lands the next one there too.
   const inset = (window.width - width) / 2;
+  const followAt = follow ? looks.findIndex((e) => e.id === follow) : -1;
+  useEffect(() => {
+    if (followAt < 0) return;
+    scroller.current?.scrollTo({ x: followAt * step, animated: true });
+    setPage(followAt);
+  }, [followAt, step]);
   return (
     <View
       className="gap-4"
@@ -89,6 +107,7 @@ export function DaySlot({
       }}
     >
       <ScrollView
+        ref={scroller}
         horizontal
         snapToInterval={step}
         decelerationRate="fast"
@@ -153,10 +172,20 @@ export function DaySlot({
                 testID={i === 0 ? 'ootd-edit' : undefined}
               />
             </ActionDiscs>
-            {/* Felix's caption: her look's name, sentence case, under the discs. */}
-            <Text variant="meta" tone="muted" numberOfLines={1} className="mt-3 text-center">
-              {entry.look.name}
-            </Text>
+            {/* The caption is when she wears it, in the name's place and style; a tap opens When?
+                (PRD "Time of day on Home"). Its hit area reaches 44. */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={copy.time.change(timeWord(entry.slot), entry.look.name)}
+              onPress={() => actions.onTime(entry)}
+              hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
+              className="mt-3 self-center"
+              testID={`time-${entry.id}`}
+            >
+              <Text variant="meta" tone="muted" numberOfLines={1} className="text-center">
+                {timeWord(entry.slot)}
+              </Text>
+            </Pressable>
           </View>
         ))}
         {draft ? <DraftTile draft={draft} day={day} today={today} width={width} /> : null}

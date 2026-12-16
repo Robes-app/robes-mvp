@@ -125,7 +125,7 @@ export function DiarySheet({ look, onClose }: { look: Look | null; onClose: () =
       router.push(`/plan/${day}`);
       return;
     }
-    pin.mutate({ params: { id: look.id }, input: { dates: [day], slot: 'day' } });
+    pin.mutate({ params: { id: look.id }, input: { dates: [day] } });
   };
 
   return (

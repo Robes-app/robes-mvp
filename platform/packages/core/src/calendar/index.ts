@@ -37,12 +37,28 @@ export function weekdayDay(date: string): string {
   return `${weekdayShort(date)} ${at(date).getUTCDate()}`;
 }
 
-// The look that leads a day on home (design 3k): what she wore if she logged it, else the first
-// in the day's order (position 0 is the starred OOTD). Shared so web and native never disagree.
-export function dayOotd<T extends { worn: boolean; position: number }>(
-  entries: readonly T[],
-): T | null {
-  return entries.find((e) => e.worn) ?? entries[0] ?? null;
+// When in the day she wears a look (PRD "Time of day on Home", 15 Dec 2026), in the day's order.
+export const DAY_SLOTS = ['morning', 'day', 'evening'] as const;
+export type DaySlotName = (typeof DAY_SLOTS)[number];
+
+// A day's looks as Home and the Diary's day show them: Morning, Day, Evening; two at the same time
+// keep her order (`position`, as the server sends them). Shared so web and native never disagree.
+export function dayLooks<T extends { slot: string; position: number }>(entries: readonly T[]): T[] {
+  const rank = (slot: string) => {
+    const i = (DAY_SLOTS as readonly string[]).indexOf(slot);
+    return i < 0 ? 1 : i;
+  };
+  return entries
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => rank(a.e.slot) - rank(b.e.slot) || a.e.position - b.e.position || a.i - b.i)
+    .map(({ e }) => e);
+}
+
+// The time Robes gives a look joining a day that holds `held` (the slots of its looks): the
+// first is Day; the second Evening, unless the first is Evening, then Day; any later one Day.
+// Robes never sets Morning: only she does.
+export function nextDaySlot(held: readonly string[]): DaySlotName {
+  return held.length === 1 && held[0] !== 'evening' ? 'evening' : 'day';
 }
 
 // The days the save sheet offers (today and the fortnight after); the day her words named leads

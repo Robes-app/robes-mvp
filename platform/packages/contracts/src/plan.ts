@@ -3,7 +3,12 @@ import { Look } from './looks';
 
 // Plan (M5 task 4): a rolling list of days, each holding the looks pinned to it.
 const day = z.iso.date();
-export const PlanSlot = z.enum(['day', 'evening']);
+// When in the day she wears a look (PRD "Time of day on Home", 15 Dec 2026): Morning · Day ·
+// Evening, in that order. `morning` reaches only builds that know it (app/src/server/plan-slots.ts).
+export const PlanSlot = z.enum(['morning', 'day', 'evening']);
+// The first phone build that knows Morning; the server serves older builds 'day' in its place.
+export const MORNING_APP_VERSION = '0.11.0';
+export type PlanSlot = z.infer<typeof PlanSlot>;
 
 export const PlanEntry = z.object({
   id: z.uuid(),
@@ -35,7 +40,9 @@ export type Plan = z.infer<typeof Plan>;
 
 export const PinLookInput = z.object({
   dates: z.array(day).min(1).max(31),
-  slot: PlanSlot.default('day'),
+  // Left out, Robes picks it: Day for the day's first look, Evening for the second unless the
+  // first is Evening, then Day (dayLookSlot). Never Morning: only she sets that.
+  slot: PlanSlot.optional(),
   activity: z.string().trim().max(120).nullable().optional(),
 });
 export const PinnedEntries = z.object({ entries: z.array(PlanEntry) });
