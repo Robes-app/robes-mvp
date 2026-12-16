@@ -116,6 +116,7 @@ test('a new look is a draft; the look prompt swaps a piece and names what it rep
     void explainError(page, err).then((text) => errors.push(`pageerror: ${text}`));
   });
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   for (const label of ['White wide-leg trouser', 'Dark straight jean']) {
     await page.request.post('/api/v1/wardrobe/items', { data: { label, categoryL2: 'Trousers' } });
