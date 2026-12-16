@@ -177,17 +177,6 @@ export function LinkImport() {
               )}
             </View>
           </View>
-          <Text size="small" tone="muted">
-            {copy.filingTo[to]} ·{' '}
-            <Text
-              size="small"
-              accessibilityRole="link"
-              className="underline"
-              onPress={() => router.setParams({ to: to === 'wishlist' ? 'wardrobe' : 'wishlist' })}
-            >
-              {copy.change}
-            </Text>
-          </Text>
           {start.isError ? (
             <ErrorText>{errorMessage(start.error)}</ErrorText>
           ) : blocked ? (
@@ -231,6 +220,21 @@ export function LinkImport() {
               )}
             </Text>
           ) : null}
+          {/* Where it files, under the card (board A); the link files it to the other place. */}
+          <View className="flex-row items-center justify-between gap-3">
+            <Text size="small" tone="muted">
+              {copy.filingTo[to]}
+            </Text>
+            <Text
+              size="small"
+              tone="muted"
+              accessibilityRole="link"
+              className="underline"
+              onPress={() => router.setParams({ to: to === 'wishlist' ? 'wardrobe' : 'wishlist' })}
+            >
+              {copy.switchTo[to]}
+            </Text>
+          </View>
         </ScrollView>
         <PinnedAction>
           {blocked || timedOut ? (

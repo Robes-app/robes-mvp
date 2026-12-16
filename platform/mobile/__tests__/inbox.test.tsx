@@ -235,7 +235,10 @@ test('paste a link reads the page and opens Review on the piece', async () => {
     expect(screen.getByLabelText(link.label).props.value).toBe('https://shop.test/coat'),
   );
   expect(screen.queryByRole('radio')).toBeNull();
-  expect(screen.getByText(new RegExp(link.filingTo.wishlist))).toBeTruthy();
+  expect(screen.getByText(link.filingTo.wishlist)).toBeTruthy();
+  // Filing to her wishlist, the link beside it files to her wardrobe instead.
+  await fireEvent.press(screen.getByRole('link', { name: link.switchTo.wishlist }));
+  expect(mockRouter.setParams).toHaveBeenCalledWith({ to: 'wardrobe' });
   await fireEvent.press(screen.getByRole('button', { name: link.read }));
   await waitFor(() =>
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
