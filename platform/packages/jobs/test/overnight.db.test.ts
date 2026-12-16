@@ -29,6 +29,7 @@ async function sleeper(): Promise<UserId> {
     .where('id', '=', id)
     .execute();
   await repos.profiles.completeOnboarding(id);
+  await repos.consents.record(id, { ai_processing: true }, 'ios');
   await db
     .insertInto('sessions')
     .values({
