@@ -5,6 +5,7 @@ import {
   marketFor,
   onTopic,
   priceCeiling,
+  pricePoint,
   SHOP_ASK_MAX,
   shopAsk,
   shopLink,
@@ -212,5 +213,16 @@ describe('shopLink', () => {
     for (const words of ['black midi skirt', 'zara.com', 'a.line', 'cos', '', 'ftp://x.com/a']) {
       expect(shopLink(words)).toBeNull();
     }
+  });
+});
+
+describe('pricePoint', () => {
+  it('signs each market’s currency', () => {
+    expect(pricePoint(48, 'GBP')).toBe('£48');
+    expect(pricePoint(62, 'EUR')).toBe('€62');
+    expect(pricePoint(60, 'USD')).toBe('$60');
+    expect(pricePoint(120, 'AUD')).toBe('A$120');
+    expect(pricePoint(80, 'CAD')).toBe('C$80');
+    expect(pricePoint(null, 'EUR')).toBe('');
   });
 });

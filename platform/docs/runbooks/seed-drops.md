@@ -16,8 +16,16 @@ member gets all eight.
 **Pieces come from the Shop's catalogue (Channel3), so Robes earns on them.** A link through
 Channel3 records the visit and any purchase, and Robes may earn a commission (Terms, "Shop"). A
 plain shop link earns nothing: the Christmas drop's links were plain. The catalogue also gives each
-piece its picture (the product cut out), shown from Channel3's CDN as every Shop piece is, and its
-price in pounds and euro.
+piece its picture (the product cut out), shown from Channel3's CDN as every Shop piece is.
+
+**Each member sees Liberty's pick in her own shop and currency.** Liberty picks one product ("Zara
+blue denim barrel leg jeans") with one link, from any country's site. The builder anchors it to
+that product in the catalogue and asks for it in every market Robes serves (`SEED_MARKETS`: UK,
+Ireland, France, Germany, Spain, Italy, the Netherlands, the rest of Europe, the US, Australia,
+Canada): the same product's local link and price, else the same brand's same garment there. A
+member gets her market's (`marketFor`: her currency, and her timezone for the euro); a euro member
+with no offer of her own gets Ireland's. Where the brand doesn't sell it, she sees the drop's own
+link with no price. Another brand's piece never stands in for Liberty's.
 
 The code: the drop's file `app/src/server/seeds/<seed-id>.ts` (generated, never edited by hand), the
 list of every drop in `app/src/server/seeds/index.ts` (`DROPS`), and the builder
@@ -79,8 +87,7 @@ CHANNEL3_API_KEY=<key> pnpm --filter @robes/jobs seed:drop /path/to/folder
 
 This reads every link and renders every picture into `/path/to/folder/out` to check. It writes
 `app/src/server/seeds/<seed-id>.ts`. Read what it reports: links it couldn't read, captions that are
-too long, pieces without a photo, and for each piece whether it goes through Channel3 for the UK
-and Ireland. Send those back to Liberty, then run it again. Check the generated
+too long, pieces without a photo, and for each piece the markets it isn't sold in. Send those back to Liberty, then run it again. Check the generated
 file: names, brands, prices, both links.
 
 When it's clean, upload the pictures to **both** media buckets (`environments.md`), with that

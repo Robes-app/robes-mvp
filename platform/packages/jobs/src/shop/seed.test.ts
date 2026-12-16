@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Catalogue, CatalogueItem } from './channel3';
-import { findSeedPiece, matchSeed } from './seed';
+import { findSeedPiece, matchSeed, seedOffers } from './seed';
 
 const item = (over: Partial<CatalogueItem> = {}): CatalogueItem => ({
   id: 'a',
@@ -55,5 +55,63 @@ describe('findSeedPiece', () => {
       market: ie,
     });
     expect(search.mock.calls[1]?.[0]).not.toHaveProperty('brandIds');
+  });
+});
+
+describe('seedOffers', () => {
+  const gb = { country: 'GB', currency: 'GBP' } as const;
+  const us = { country: 'US', currency: 'USD' } as const;
+  const au = { country: 'AU', currency: 'AUD' } as const;
+  const anchor = item({ id: 'cos' });
+
+  it('takes the same product in each market, in that market’s currency and link', async () => {
+    const product = vi.fn(async (_id: string, m: { country: string; currency: string }) =>
+      m.country === 'AU'
+        ? null
+        : item({
+            currency: m.currency,
+            price: 80,
+            url: `https://buy.trychannel3.com/${m.country}`,
+          }),
+    );
+    const catalogue = {
+      product,
+      brandIdsFor: vi.fn(async () => []),
+      search: vi.fn(),
+    } as unknown as Catalogue;
+    const offers = await seedOffers(catalogue, anchor, jumper, [gb, us, au]);
+    expect(product).toHaveBeenCalledWith('cos', us);
+    expect(offers).toEqual({
+      GB: { url: 'https://buy.trychannel3.com/GB', price: 80, currency: 'GBP' },
+      US: { url: 'https://buy.trychannel3.com/US', price: 80, currency: 'USD' },
+    });
+  });
+
+  it('else the same brand’s same garment there, never another brand’s', async () => {
+    const search = vi
+      .fn()
+      .mockResolvedValueOnce([item({ id: 'au', currency: 'AUD', price: 150 })])
+      .mockResolvedValueOnce([item({ id: 'mango', brand: 'Mango', currency: 'AUD' })]);
+    const catalogue = {
+      product: vi.fn(async () => null),
+      brandIdsFor: vi.fn(async () => ['b1']),
+      search,
+    } as unknown as Catalogue;
+    expect(await seedOffers(catalogue, anchor, jumper, [au])).toEqual({
+      AU: { url: 'https://buy.trychannel3.com/a', price: 150, currency: 'AUD' },
+    });
+    expect(search.mock.calls[0]?.[0]).toMatchObject({ brandIds: ['b1'], market: au });
+    expect(await seedOffers(catalogue, anchor, jumper, [au])).toEqual({});
+  });
+
+  it('leaves out a market the catalogue fails on, and says so', async () => {
+    const onError = vi.fn();
+    const catalogue = {
+      product: vi.fn(async () => {
+        throw new Error('status_500');
+      }),
+    } as unknown as Catalogue;
+    expect(await seedOffers(catalogue, anchor, jumper, [us], onError)).toEqual({});
+    expect(onError).toHaveBeenCalledWith(us, expect.any(Error));
   });
 });

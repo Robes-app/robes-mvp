@@ -1,3 +1,5 @@
+import type { ShopCountry, ShopCurrency, ShopMarket } from '../shop';
+
 // Seeded drops (plan "Seeded Christmas looks", 23 Nov): which drops are live on a day, which have
 // ended, and what price a seeded piece shows her.
 
@@ -38,4 +40,39 @@ export function seedPricePoint(prices: { EUR?: number; GBP?: number }, currency:
 // each falling back to the other; none when the drop has neither.
 export function seedUrl(urls: { uk: string | null; ie: string | null }, currency: string) {
   return currency === 'GBP' ? (urls.uk ?? urls.ie) : (urls.ie ?? urls.uk);
+}
+
+// Every market a drop's pieces are found in (docs/runbooks/seed-drops.md): each of the Shop's
+// markets (`marketFor`), so a member sees her own shop's link and price in her own currency.
+export const SEED_MARKETS: readonly ShopMarket[] = [
+  { country: 'GB', currency: 'GBP' },
+  { country: 'IE', currency: 'EUR' },
+  { country: 'FR', currency: 'EUR' },
+  { country: 'DE', currency: 'EUR' },
+  { country: 'ES', currency: 'EUR' },
+  { country: 'IT', currency: 'EUR' },
+  { country: 'NL', currency: 'EUR' },
+  { country: 'EU', currency: 'EUR' },
+  { country: 'US', currency: 'USD' },
+  { country: 'AU', currency: 'AUD' },
+  { country: 'CA', currency: 'CAD' },
+];
+
+// A piece in one market: the catalogue's link (through Channel3) and its price there.
+export interface SeedOffer {
+  url: string;
+  price: number;
+  currency: ShopCurrency;
+}
+
+// Her market's offer; else, for the euro, Ireland's, then Europe's, then any in euro; else none,
+// and the drop's own links stand.
+export function seedOffer(
+  offers: Partial<Record<ShopCountry, SeedOffer>>,
+  market: ShopMarket,
+): SeedOffer | null {
+  const own = offers[market.country];
+  if (own) return own;
+  if (market.currency !== 'EUR') return null;
+  return offers.IE ?? offers.EU ?? Object.values(offers).find((o) => o?.currency === 'EUR') ?? null;
 }

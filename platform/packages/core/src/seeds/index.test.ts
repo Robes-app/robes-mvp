@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { priceFromPoint } from '../looks';
-import { seedPricePoint, seedStates, seedUrl } from '.';
+import { seedOffer, seedPricePoint, seedStates, seedUrl } from '.';
 
 const XMAS = { seedId: 'xmas-2026', liveFrom: '2026-11-23', liveUntil: '2027-01-06' };
 const SPRING = { seedId: 'spring-2027', liveFrom: '2027-01-06', liveUntil: '2027-03-31' };
@@ -47,5 +47,18 @@ describe('seedUrl', () => {
     expect(seedUrl({ uk: null, ie: both.ie }, 'GBP')).toBe(both.ie);
     expect(seedUrl({ uk: both.uk, ie: null }, 'EUR')).toBe(both.uk);
     expect(seedUrl({ uk: null, ie: null }, 'EUR')).toBeNull();
+  });
+});
+
+describe('seedOffer', () => {
+  const ie = { url: 'https://buy.trychannel3.com/ie', price: 50, currency: 'EUR' } as const;
+  const eu = { url: 'https://buy.trychannel3.com/eu', price: 52, currency: 'EUR' } as const;
+  const us = { url: 'https://buy.trychannel3.com/us', price: 60, currency: 'USD' } as const;
+  it('takes her market’s; for the euro, Ireland’s, then Europe’s; else none', () => {
+    expect(seedOffer({ IE: ie, US: us }, { country: 'US', currency: 'USD' })).toBe(us);
+    expect(seedOffer({ IE: ie, EU: eu }, { country: 'DE', currency: 'EUR' })).toBe(ie);
+    expect(seedOffer({ EU: eu }, { country: 'FR', currency: 'EUR' })).toBe(eu);
+    expect(seedOffer({ IE: ie }, { country: 'AU', currency: 'AUD' })).toBeNull();
+    expect(seedOffer({}, { country: 'IE', currency: 'EUR' })).toBeNull();
   });
 });

@@ -8,9 +8,10 @@
 // left alone (an avatar, a note). A piece needs only its category and a shop link, or its name in
 // words: the page is read as a pasted link is (`safeFetch` + `parseProduct`, the guards of SEC-40)
 // for its name, brand, price and photo, and what the sheet says wins over what the page says. With
-// CHANNEL3_API_KEY set, each piece is then found in the Shop's catalogue for the UK and Ireland
-// (`findSeedPiece`): its links go through Channel3, so what Robes may earn is recorded, and its
-// picture is the catalogue's, shown from its CDN. The runbook is docs/runbooks/seed-drops.md. Each picture is rendered to catalog/seeds/<seed-id>/<name>/{master.jpg,
+// CHANNEL3_API_KEY set, each piece is then found in the Shop's catalogue (`findSeedPiece`) and
+// priced in every market (`seedOffers`, `SEED_MARKETS`): each member sees it in her own shop and
+// currency, its links go through Channel3 so what Robes may earn is recorded, and its picture is
+// the catalogue's, shown from its CDN. The runbook is docs/runbooks/seed-drops.md. Each picture is rendered to catalog/seeds/<seed-id>/<name>/{master.jpg,
 // <w>.avif, <w>.webp}: under <folder>/out to look at, or into the media bucket with --upload (MEDIA_BUCKET,
 // AWS_REGION and the role's own credentials). The drop's file is written to
 // app/src/server/seeds/<seed-id>.ts; review it before a PR (runbook: docs/runbooks/seed-drops.md).
@@ -19,6 +20,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WEAR_FOR_ALL } from '@robes/core/filters';
 import { ROBES_LOOK_NAME_MAX } from '@robes/core/looks';
+import { SEED_MARKETS } from '@robes/core/seeds';
 import { type ShopMarket, shopPicture } from '@robes/core/shop';
 import { catalogRenditionKeys } from '@robes/media';
 import { detectImageFormat, renderImage } from '@robes/media/process';
@@ -31,7 +33,7 @@ import {
   safeFetch,
 } from '../src/link';
 import { type CatalogueItem, createChannel3 } from '../src/shop/channel3';
-import { findSeedPiece } from '../src/shop/seed';
+import { findSeedPiece, seedOffers } from '../src/shop/seed';
 
 const [folder, flag] = process.argv.slice(2);
 if (!folder) {
@@ -267,12 +269,30 @@ for (const row of looksRows) {
     const ukItem = await found(UK, p.product_url_uk);
     const ieItem = await found(IE, p.product_url_ie);
     const either: CatalogueItem | null = ukItem ?? ieItem;
+    // Her pick in every market, so each member sees it in her own shop and currency.
+    const offers =
+      catalogue && either
+        ? await seedOffers(
+            catalogue,
+            either,
+            { name, category, brand: brand || null, host: null },
+            SEED_MARKETS,
+            (market, err) => {
+              const reason = err instanceof Error ? err.message : 'unknown';
+              console.error(
+                `${what}: the catalogue could not be asked for ${market.country} (${reason})`,
+              );
+            },
+          )
+        : {};
     if (catalogue) {
-      const earns = [ukItem && 'UK', ieItem && 'Ireland'].filter(Boolean).join(' and ');
+      const missing = SEED_MARKETS.map((m) => m.country).filter((c) => !offers[c]);
       console.error(
-        earns
-          ? `${what}: through Channel3 for ${earns}`
-          : `${what}: not in the catalogue, the shop's own link earns nothing`,
+        !either
+          ? `${what}: not in the catalogue, the shop's own link earns nothing`
+          : missing.length
+            ? `${what}: through Channel3, not sold in ${missing.join(', ')} (the drop's own link stands there)`
+            : `${what}: through Channel3 in every market`,
       );
     }
     const picture = shopPicture(either?.image);
@@ -300,6 +320,8 @@ for (const row of looksRows) {
       // Stills key by their place among the pieces kept, as landing reads them.
       image: photo ? await render(photo, `${base}-${i + 1}`) : null,
       ...(photo || !picture ? {} : { picture }),
+      shopId: either?.id ?? null,
+      offers,
     });
   }
   const caption = need(row, 'caption', lookId).replace(/\.$/, '');

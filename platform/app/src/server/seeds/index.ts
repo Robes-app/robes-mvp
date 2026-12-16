@@ -2,7 +2,8 @@ import 'server-only';
 import type { SeedDrop, SeedImage } from '@robes/contracts';
 import { currencyOf } from '@robes/core/country';
 import { frameKey, proposalOf } from '@robes/core/looks';
-import { seedPricePoint, seedStates, seedUrl } from '@robes/core/seeds';
+import { seedOffer, seedPricePoint, seedStates, seedUrl } from '@robes/core/seeds';
+import { marketFor, pricePoint, type ShopMarket } from '@robes/core/shop';
 import type { SeedLanding, SeedPicture, UserId } from '@robes/db';
 import { repos } from '../db';
 import { env } from '../env';
@@ -28,20 +29,28 @@ function pictureOf(base: string, image: SeedImage): SeedPicture {
   };
 }
 
-export function landingsOf(drop: SeedDrop, currency: string): SeedLanding[] {
+// A piece found in the catalogue shows her own shop's Channel3 link and price in her market
+// (`seedOffer`); else the drop's own UK or Irish link and price.
+export function landingsOf(drop: SeedDrop, market: ShopMarket): SeedLanding[] {
+  const { currency } = market;
   return drop.looks.map((look) => {
     // Spread: stored as a plain record (SeedLanding), as the generator's are.
-    const proposals = look.pieces.map((p) => ({
-      ...proposalOf({
-        name: p.name,
-        category: p.category,
-        brand: p.brand,
-        pricePoint: seedPricePoint(p.prices, currency),
-        role: p.role,
-        url: seedUrl(p.urls, currency),
-        picture: p.picture,
-      }),
-    }));
+    const proposals = look.pieces.map((p) => {
+      const offer = seedOffer(p.offers, market);
+      return {
+        ...proposalOf({
+          name: p.name,
+          category: p.category,
+          brand: p.brand,
+          pricePoint: offer
+            ? pricePoint(Math.round(offer.price), offer.currency)
+            : seedPricePoint(p.prices, currency),
+          role: p.role,
+          url: offer?.url ?? seedUrl(p.urls, currency),
+          picture: p.picture,
+        }),
+      };
+    });
     const base = `catalog/seeds/${drop.seedId}/${look.lookId}`;
     const stills: Record<string, SeedPicture> = {};
     look.pieces.forEach((p, i) => {
@@ -78,6 +87,10 @@ export async function landSeeds(
   const had = await repos.seeds.had(userId);
   for (const drop of drops) {
     if (!live.includes(drop.seedId) || had.has(drop.seedId)) continue;
-    await repos.seeds.land(userId, drop.seedId, landingsOf(drop, currencyOf(profile)));
+    await repos.seeds.land(
+      userId,
+      drop.seedId,
+      landingsOf(drop, marketFor(currencyOf(profile), profile.timezone)),
+    );
   }
 }
