@@ -39,9 +39,3 @@ export function seedPricePoint(prices: { EUR?: number; GBP?: number }, currency:
 export function seedUrl(urls: { uk: string | null; ie: string | null }, currency: string) {
   return currency === 'GBP' ? (urls.uk ?? urls.ie) : (urls.ie ?? urls.uk);
 }
-
-// The drop whose looks still wait in Suggested (the first one met, newest first), else null:
-// while there is one the Lookbook opens on Suggested, under that drop's header.
-export function waitingSeed(suggested: readonly { seedId?: string | null }[]): string | null {
-  return suggested.find((l) => l.seedId)?.seedId ?? null;
-}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { priceFromPoint } from '../looks';
-import { seedPricePoint, seedStates, seedUrl, waitingSeed } from '.';
+import { seedPricePoint, seedStates, seedUrl } from '.';
 
 const XMAS = { seedId: 'xmas-2026', liveFrom: '2026-11-23', liveUntil: '2027-01-06' };
 const SPRING = { seedId: 'spring-2027', liveFrom: '2027-01-06', liveUntil: '2027-03-31' };
@@ -36,14 +36,6 @@ describe('seedPricePoint', () => {
       price: 140,
       currency: 'GBP',
     });
-  });
-});
-
-describe('waitingSeed', () => {
-  it('names the drop whose looks still wait, else none', () => {
-    expect(waitingSeed([{ seedId: null }, { seedId: 'xmas-2026' }])).toBe('xmas-2026');
-    expect(waitingSeed([{ seedId: null }, {}])).toBeNull();
-    expect(waitingSeed([])).toBeNull();
   });
 });
 

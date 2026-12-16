@@ -1,20 +1,32 @@
 // Builds a seeded drop from its sheet and pictures (plan "Seeded Christmas looks").
 //
-//   pnpm --filter @robes/media seed:drop <folder> [--upload]
+//   pnpm --filter @robes/jobs seed:drop <folder> [--upload]
 //
 // <folder> holds the sheet's three tabs exported as CSV (drop.csv, looks.csv, pieces.csv) and every
-// picture the sheet names (<look-id>.jpg, <look-id>-<position>.jpg). Columns are read by header, so
-// the sheet may move them. Each picture is rendered to catalog/seeds/<seed-id>/<name>/{master.jpg,
-// <w>.avif, <w>.webp}: under ./out to look at, or into the media bucket with --upload (MEDIA_BUCKET,
+// picture the sheet names (<look-id>.jpg, and a piece's own still only where the shop has none).
+// Columns are read by header, so the sheet may move them, and a column the build does not know is
+// left alone (an avatar, a note). A piece needs only its category and a shop link: the page is read
+// as a pasted link is (`safeFetch` + `parseProduct`, the guards of SEC-40) for its name, brand,
+// price and photo, and what the sheet says wins over what the page says. The runbook is
+// docs/runbooks/seed-drops.md. Each picture is rendered to catalog/seeds/<seed-id>/<name>/{master.jpg,
+// <w>.avif, <w>.webp}: under <folder>/out to look at, or into the media bucket with --upload (MEDIA_BUCKET,
 // AWS_REGION and the role's own credentials). The drop's file is written to
-// app/src/server/seeds/<seed-id>.ts; review it, and its header's words in @robes/copy, before a PR.
+// app/src/server/seeds/<seed-id>.ts; review it before a PR (runbook: docs/runbooks/seed-drops.md).
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { detectImageFormat } from '../src/detect';
-import { catalogRenditionKeys } from '../src/manifest';
-import { renderImage } from '../src/render';
-import { createMediaBucket, createMediaStorage } from '../src/storage';
+import { WEAR_FOR_ALL } from '@robes/core/filters';
+import { ROBES_LOOK_NAME_MAX } from '@robes/core/looks';
+import { catalogRenditionKeys } from '@robes/media';
+import { detectImageFormat, renderImage } from '@robes/media/process';
+import { createMediaBucket, createMediaStorage } from '@robes/media/storage';
+import {
+  FetchRefused,
+  type ParsedProduct,
+  PHOTO_MAX_BYTES,
+  parseProduct,
+  safeFetch,
+} from '../src/link';
 
 const [folder, flag] = process.argv.slice(2);
 if (!folder) {
@@ -64,8 +76,13 @@ function parseCsv(text: string): Record<string, string>[] {
   return body.map((r) => Object.fromEntries(keys.map((k, i) => [k, (r[i] ?? '').trim()])));
 }
 
-// The sheet's words, mapped to the app's own lists; anything else stops the build by name.
-const TAGS: Record<string, string> = { party: 'Occasion', evening: 'Evening', day: 'Everyday' };
+// The sheet's words, mapped to the app's own lists; anything else stops the build by name. A tag is
+// any of the Lookbook's Wear it for chips, or the Christmas sheet's party / day.
+const TAGS: Record<string, string> = {
+  ...Object.fromEntries(WEAR_FOR_ALL.map((t) => [t.toLowerCase(), t])),
+  party: 'Occasion',
+  day: 'Everyday',
+};
 const SEASONS: Record<string, string[]> = {
   'all year': [],
   'autumn & winter': ['autumn', 'winter'],
@@ -87,7 +104,7 @@ const CATEGORIES: Record<string, string> = {
   jewellery: 'Accessories',
 };
 function categoryOf(sheet: string, name: string): string {
-  const key = sheet.toLowerCase();
+  const key = sheet.trim().toLowerCase();
   if (key === 'tailoring & suiting') {
     return /blazer|jacket|coat|waistcoat/i.test(name) ? 'Outerwear' : 'Bottoms';
   }
@@ -107,10 +124,11 @@ const price = (value: string | undefined) => {
 };
 const url = (value: string | undefined) => value || null;
 
-async function render(file: string, base: string) {
-  const input = new Uint8Array(await readFile(join(folder as string, file)));
+async function render(file: string | Uint8Array, base: string) {
+  const input =
+    typeof file === 'string' ? new Uint8Array(await readFile(join(folder as string, file))) : file;
   const format = detectImageFormat(input);
-  if (!format) throw new Error(`${file}: not an image`);
+  if (!format) throw new Error(`${typeof file === 'string' ? file : base}: not an image`);
   const rendered = await renderImage(input, format);
   const widths = [...new Set(rendered.renditions.map((r) => r.width))];
   const manifest = {
@@ -131,8 +149,8 @@ async function render(file: string, base: string) {
         cacheControl: 'public, max-age=31536000, immutable',
       });
     } else {
-      await mkdir(join('out', key, '..'), { recursive: true });
-      await writeFile(join('out', key), data);
+      await mkdir(join(folder as string, 'out', key, '..'), { recursive: true });
+      await writeFile(join(folder as string, 'out', key), data);
     }
   }
   return {
@@ -150,6 +168,43 @@ async function exists(file: string) {
   );
 }
 
+// A shop's page, read once per link: null (and said why) when the shop refuses or has no product
+// on it, so the sheet's own words carry that piece.
+const pages = new Map<string, ParsedProduct | null>();
+async function page(link: string, what: string): Promise<ParsedProduct | null> {
+  if (pages.has(link)) return pages.get(link) ?? null;
+  let product: ParsedProduct | null = null;
+  try {
+    const fetched = await safeFetch(link);
+    product = parseProduct(fetched.body, fetched.url);
+    if (!product) console.error(`${what}: ${link} shows no product, fill the row by hand`);
+  } catch (err) {
+    const reason = err instanceof FetchRefused ? err.reason : 'network';
+    console.error(`${what}: ${link} could not be read (${reason}), fill the row by hand`);
+  }
+  pages.set(link, product);
+  return product;
+}
+
+// The shop's photo of the piece, fetched with the same guards as the page.
+async function shopPhoto(link: string, what: string): Promise<Uint8Array | null> {
+  try {
+    const fetched = await safeFetch(link.replace(/^http:\/\//i, 'https://'), {
+      kind: 'image',
+      maxBytes: PHOTO_MAX_BYTES,
+    });
+    return fetched.bytes?.length ? new Uint8Array(fetched.bytes) : null;
+  } catch (err) {
+    const reason = err instanceof FetchRefused ? err.reason : 'network';
+    console.error(`${what}: the shop's photo could not be read (${reason}), add a file`);
+    return null;
+  }
+}
+
+// A page's price in the drop's currencies; any other currency is left for the sheet.
+const priceIn = (product: ParsedProduct | null, currency: 'EUR' | 'GBP') =>
+  product?.currency === currency && product.price ? Math.round(product.price) : undefined;
+
 const csv = async (name: string) => parseCsv(await readFile(join(folder, name), 'utf8'));
 const [dropRow] = await csv('drop.csv');
 if (!dropRow) throw new Error('drop.csv: no row');
@@ -158,6 +213,8 @@ const looksRows = (await csv('looks.csv')).sort((a, b) => Number(a.order) - Numb
 const piecesRows = await csv('pieces.csv');
 
 const looks = [];
+// Rows the build cannot fill, all named in one run so the sheet is fixed in one pass.
+const problems: string[] = [];
 for (const row of looksRows) {
   const lookId = need(row, 'look_id', 'look');
   const seasons = SEASONS[(row.seasons ?? '').toLowerCase()];
@@ -166,34 +223,61 @@ for (const row of looksRows) {
   if (!tag) throw new Error(`${lookId}: unknown tag "${row.tag}"`);
   const base = `catalog/seeds/${seedId}/${lookId}`;
   const pieces = [];
-  // An empty name is an unused slot: the sheet pre-lists six per look.
+  // A row with neither a name nor a link is an unused slot: the sheet pre-lists six per look.
   const rows = piecesRows
-    .filter((p) => p.look_id === lookId && p.name)
+    .filter((p) => p.look_id === lookId && (p.name || p.product_url_uk || p.product_url_ie))
     .sort((a, b) => Number(a.position) - Number(b.position));
   for (const [i, p] of rows.entries()) {
-    const name = need(p, 'name', lookId);
-    const picture = p.image && (await exists(p.image)) ? p.image : null;
-    if (p.image && !picture)
-      console.error(`${lookId} ${name}: no ${p.image}, shown without a still`);
+    const what = `${lookId} piece ${p.position || i + 1}`;
+    const uk = p.product_url_uk ? await page(p.product_url_uk, what) : null;
+    const ie = p.product_url_ie ? await page(p.product_url_ie, what) : null;
+    const shop = uk ?? ie;
+    const name = p.name || shop?.label;
+    if (!name) {
+      problems.push(`${what}: no name, and no shop page to read one from`);
+      continue;
+    }
+    const file = p.image && (await exists(p.image)) ? p.image : null;
+    if (p.image && !file) console.error(`${what}: no ${p.image}, trying the shop's photo`);
+    const photo = file ?? (shop?.imageUrl ? await shopPhoto(shop.imageUrl, what) : null);
+    if (!photo) console.error(`${what}: no photo, shown without a still`);
     pieces.push({
       name,
       category: categoryOf(need(p, 'category', name), name),
-      brand: p.brand ?? '',
-      prices: { EUR: price(p.price_eur), GBP: price(p.price_gbp) },
-      urls: { uk: url(p.product_url_uk), ie: url(p.product_url_ie) },
+      brand: p.brand || shop?.brand || '',
+      prices: {
+        EUR: price(p.price_eur) ?? priceIn(ie, 'EUR') ?? priceIn(uk, 'EUR'),
+        GBP: price(p.price_gbp) ?? priceIn(uk, 'GBP') ?? priceIn(ie, 'GBP'),
+      },
+      // The page's own address once read (a shop's redirect lands on the product itself).
+      urls: {
+        uk: url(uk?.sourceUrl ?? p.product_url_uk),
+        ie: url(ie?.sourceUrl ?? p.product_url_ie),
+      },
       // Stills key by their place among the pieces kept, as landing reads them.
-      image: picture ? await render(picture, `${base}-${i + 1}`) : null,
+      image: photo ? await render(photo, `${base}-${i + 1}`) : null,
     });
   }
+  const caption = need(row, 'caption', lookId).replace(/\.$/, '');
+  // The tile cuts a longer name ("Graphic tee with silv…"): say so, the sheet decides.
+  if (caption.length > ROBES_LOOK_NAME_MAX)
+    console.error(`${lookId}: caption over ${ROBES_LOOK_NAME_MAX} characters, cut on the tile`);
   looks.push({
     lookId,
-    name: need(row, 'caption', lookId).replace(/\.$/, ''),
+    name: caption,
     tags: [tag],
     seasons,
     image: await render(need(row, 'image', lookId), base),
     pieces,
   });
-  console.error(`${lookId}: ${pieces.length} pieces ${storage ? 'uploaded' : 'written to ./out'}`);
+  console.error(
+    `${lookId}: ${pieces.length} pieces ${storage ? 'uploaded' : 'written to <folder>/out'}`,
+  );
+}
+
+if (problems.length) {
+  for (const p of problems) console.error(p);
+  process.exit(1);
 }
 
 const drop = {
@@ -211,8 +295,8 @@ await writeFile(
   out,
   `import { SeedDrop } from '@robes/contracts';
 
-// Generated by \`pnpm --filter @robes/media seed:drop\` from the drop's sheet and pictures: re-run
-// it rather than editing by hand. Header words: lookbook.seedDrops['${seedId}'] in @robes/copy.
+// Generated by \`pnpm --filter @robes/jobs seed:drop\` from the drop's sheet and pictures: re-run
+// it rather than editing by hand (docs/runbooks/seed-drops.md).
 export const ${name} = SeedDrop.parse(${JSON.stringify(drop, null, 2)});
 `,
 );

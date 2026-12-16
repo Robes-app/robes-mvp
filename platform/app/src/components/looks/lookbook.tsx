@@ -3,7 +3,6 @@
 import { lookbook as copy, filters as filterCopy, nav } from '@robes/copy';
 import { lookFacets } from '@robes/core/filters';
 import { lookbookCounts, showLookbookSearch } from '@robes/core/looks';
-import { waitingSeed } from '@robes/core/seeds';
 import { Icon } from '@robes/icons/web';
 import { Button, CardSkeleton, EmptyState, ErrorText, Eyebrow, IconButton, Tabs } from '@robes/ui';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -62,10 +61,6 @@ export function Lookbook({ tab }: { tab: LookbookTab }) {
   const filters = useLookFilters(all);
   const items = filters.filtered;
   const draftItems = drafts.data?.items ?? [];
-  // A seeded drop waiting in Suggested (the Christmas trial) heads that tab. The Lookbook itself
-  // always opens on Saved from the menu (staging, 2 Dec 2026); only a door naming the tab opens it.
-  const seed = waitingSeed(suggested.data?.items ?? []);
-  const drop = seed ? copy.seedDrops[seed] : undefined;
   // The saved empty state's own button makes the look, so the header's + steps aside.
   const savedEmpty =
     tab === 'saved' && saved.data?.items.length === 0 && !draftItems.length && !filters.active;
@@ -125,14 +120,6 @@ export function Lookbook({ tab }: { tab: LookbookTab }) {
             className="min-w-0 flex-1 bg-transparent font-sans text-ink text-xs placeholder:text-ink-faint focus:outline-none"
           />
         </label>
-      ) : null}
-      {tab === 'suggested' && drop ? (
-        <header className="flex flex-col gap-2.5 pt-2" data-testid="seed-header">
-          <Eyebrow tone="warm">{drop.title}</Eyebrow>
-          <p className="font-display font-light text-2xl text-ink leading-[1.15]">
-            {drop.line} <em className="text-ink-muted">{copy.seedKeep}</em>
-          </p>
-        </header>
       ) : null}
       {tab === 'saved' && draftItems.length ? (
         <section aria-labelledby="in-progress" className="flex flex-col gap-2.5">
