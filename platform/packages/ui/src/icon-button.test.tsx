@@ -20,6 +20,13 @@ describe('IconButton', () => {
     expect(element).toBeTruthy();
   });
 
+  // The tab root's + (Annie, 16 Dec 2026: testers missed the white one).
+  it('filled is the ink disc with a cream glyph', () => {
+    render(<IconButton icon="plus" label="Add a piece" onClick={() => {}} filled />);
+    const button = screen.getByRole('button', { name: 'Add a piece' });
+    expect(button).toHaveClass('size-11', 'bg-ink', 'text-bg');
+  });
+
   it('has no serious accessibility violations', async () => {
     render(<IconButton icon="more" label="More" outlined />);
     expect(await seriousViolations()).toEqual([]);

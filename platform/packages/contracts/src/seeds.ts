@@ -1,6 +1,9 @@
 import { WEAR_FOR_ALL } from '@robes/core/filters';
+import { SEED_MARKETS } from '@robes/core/seeds';
+import { SHOP_CURRENCIES, type ShopCountry } from '@robes/core/shop';
 import { z } from 'zod';
 import { LookRole } from './looks';
+import { ShopPicture } from './shop';
 import { LEGACY_CATEGORY, Seasons } from './wardrobe';
 
 // A seeded drop (plan "Seeded Christmas looks", 23 Nov): looks Robes' stylist made, written into
@@ -27,6 +30,14 @@ export const SeedImage = z.object({
 });
 export type SeedImage = z.infer<typeof SeedImage>;
 
+const SeedCountry = z.enum(SEED_MARKETS.map((m) => m.country) as [ShopCountry, ...ShopCountry[]]);
+const SeedOffer = z.object({
+  url: ShopUrl.unwrap(),
+  // As the shop shows it, to the cent: a dollar price is rarely whole.
+  price: z.number().positive().max(100_000),
+  currency: z.enum(SHOP_CURRENCIES),
+});
+
 export const SeedPiece = z.object({
   name: z.string().trim().min(1).max(120),
   category: LEGACY_CATEGORY,
@@ -39,6 +50,14 @@ export const SeedPiece = z.object({
   role: LookRole.nullable().default(null),
   // The piece's still, rendered into catalog/seeds/<drop>/<look>-<n> as the look's picture is.
   image: SeedImage.nullable().default(null),
+  // Or, for a piece found in the Shop's catalogue, its picture on the catalogue's CDN: shown from
+  // there as a Shop piece's is, never copied to our media.
+  picture: ShopPicture,
+  // The catalogue's id of the piece Liberty chose, and that piece in each market: her shop's
+  // Channel3 link and price in her currency (`seedOffer`). The urls and prices above stand only
+  // where a market has none.
+  shopId: z.string().trim().min(1).max(64).nullable().default(null),
+  offers: z.partialRecord(SeedCountry, SeedOffer).default({}),
 });
 export type SeedPiece = z.infer<typeof SeedPiece>;
 

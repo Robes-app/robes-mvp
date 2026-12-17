@@ -89,7 +89,7 @@ test('the diary on the picture opens the one diary drawer and pins the chosen lo
   const pin = (globalThis.fetch as jest.Mock).mock.calls.find(([url]) =>
     String(url).includes('/plan/looks/'),
   );
-  expect(JSON.parse(String(pin?.[1]?.body))).toEqual({ dates: [tomorrow], slot: 'day' });
+  expect(JSON.parse(String(pin?.[1]?.body))).toEqual({ dates: [tomorrow] });
   await waitFor(() => expect(track).toHaveBeenCalledWith('look_pinned', { offset_from_today: 1 }));
 });
 

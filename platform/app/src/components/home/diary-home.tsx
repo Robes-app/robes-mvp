@@ -14,7 +14,6 @@ import { useEffect, useState } from 'react';
 import { useTemperatureUnit } from '@/lib/temperature';
 import { DayCard } from './day-card';
 import { DiaryStrip } from './diary-strip';
-import { WardrobeBox } from './wardrobe-box';
 
 // The draft Robes is making for a day (plan 2026-11-03): read every 2 s. Home shows no tray of
 // jobs (design 1b).
@@ -131,9 +130,6 @@ export function DiaryHome({
       {diary ? (
         <DiaryStrip days={diary.days} today={today} selected={current.date} onSelect={pick} />
       ) : null}
-
-      {/* Her wardrobe's progress, between the strip and the day (wardrobe box PRD, 14 Dec). */}
-      <WardrobeBox />
 
       {/* Keyed by the day: a day change starts the pager on its first page (PRD rev 3 §3). */}
       <DayCard

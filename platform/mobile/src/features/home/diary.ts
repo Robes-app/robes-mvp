@@ -89,3 +89,17 @@ export function fitPageWidth(full: number, room: number | null, tail: number | n
   const fits = Math.floor((room - tail) / PHOTO_RATIO);
   return Math.max(Math.min(full, MIN_PAGE_WIDTH), Math.min(full, fits));
 }
+
+// The caption under a look on the day (PRD "Time of day on Home", 15 Dec 2026): its time of day.
+export function timeWord(slot: string): string {
+  return slot === 'morning'
+    ? copy.time.morning
+    : slot === 'evening'
+      ? copy.time.evening
+      : copy.time.day;
+}
+
+// The When? drawer's question: a day gone by asks when she wore it.
+export function timeQuestion(date: string, today: string): string {
+  return date < today ? copy.time.past : copy.time.ahead;
+}

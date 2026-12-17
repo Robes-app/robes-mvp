@@ -40,3 +40,11 @@ test('a header rail takes glyphs, a count, a disabled tab and a trailing control
   expect(screen.getByRole('tab', { name: 'Wishlist 4' })).toBeTruthy();
   expect(screen.getByText('Add')).toBeTruthy();
 });
+
+test('with large text a label shrinks onto its one line', async () => {
+  await render(<Tabs items={['Pieces', 'Details']} value="Pieces" onChange={jest.fn()} />);
+  expect(screen.getByText('Details').props).toMatchObject({
+    numberOfLines: 1,
+    adjustsFontSizeToFit: true,
+  });
+});

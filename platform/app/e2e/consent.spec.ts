@@ -110,7 +110,7 @@ test('the one-time ask: nothing is sent while it waits, and Allow turns on all t
   await page.goto('/you/privacy');
   await expect(page.getByRole('switch', { name: /Usage counts/ })).toBeVisible();
   await expect(ask).toHaveCount(0);
-  for (const name of [/Usage counts/, /Screen recordings/, /Share my looks/]) {
+  for (const name of [/Usage counts/, /Screen recordings/, /^Share my looks/]) {
     await expect(page.getByRole('switch', { name })).toBeChecked();
   }
 });

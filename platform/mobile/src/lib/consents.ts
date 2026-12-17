@@ -15,6 +15,8 @@ type Answers = Partial<Record<keyof Consents, boolean>>;
 // was not saved. The web's counterpart is useAnalytics() in app/src/components/analytics-provider.tsx.
 export function useConsents(): {
   consents: Consents | undefined;
+  // Reading them failed: a door waiting on them shows the ask, the safe default.
+  readFailed: boolean;
   give: (answers: Answers, options?: { wait?: boolean }) => void;
   // Saves and settles once the server has it: true on success. For a yes a door waits on.
   confirm: (answers: Answers) => Promise<boolean>;
@@ -23,13 +25,14 @@ export function useConsents(): {
 } {
   const queryClient = useQueryClient();
   const key = queryKeys.call('me.consents.get');
-  const { data } = useApi('me.consents.get');
+  const { data, isError } = useApi('me.consents.get');
   const update = useApiMutation('me.consents.update', {
     onError: () => void queryClient.invalidateQueries({ queryKey: key }),
     onSuccess: (next) => queryClient.setQueryData(key, next),
   });
   return {
     consents: data,
+    readFailed: isError,
     give(answers, options) {
       if (!options?.wait) {
         void queryClient.cancelQueries({ queryKey: key });

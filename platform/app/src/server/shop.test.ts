@@ -27,6 +27,7 @@ const item = (id: string, brand: string, price: number, category = 'Tops') => ({
   price,
   currency: 'EUR',
   retailer: 'cos.com',
+  domain: 'cos.com',
   url: `https://buy.trychannel3.com/${id}`,
   image: null,
 });

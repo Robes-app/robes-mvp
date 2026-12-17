@@ -10,6 +10,18 @@ export interface Email {
   headers?: Record<string, string>;
   // Where a reply goes when it isn't the sender (the 7-day brief: replies reach Annie).
   replyTo?: string;
+  // The sender's display name for this email alone ("Liberty at Robes"); the address stays the
+  // configured one, so SPF and DKIM are unchanged.
+  fromName?: string;
+}
+
+// The configured sender with another display name: `Robes <hello@x>` or `hello@x` becomes
+// `"Liberty at Robes" <hello@x>`. Quotes, backslashes and line breaks never reach the header.
+export function senderAs(from: string, name: string | undefined): string {
+  const clean = name?.replace(/["\\\r\n]/g, '').trim();
+  if (!clean) return from;
+  const address = /<([^>]+)>/.exec(from)?.[1] ?? from.trim();
+  return `"${clean}" <${address}>`;
 }
 
 export interface Mailer {
@@ -43,8 +55,8 @@ export function createMemoryMailer(): Mailer & { sent: Email[] } {
 function createSmtpMailer(url: string, from: string): Mailer {
   const transport = nodemailer.createTransport(url);
   return {
-    async send(email) {
-      await transport.sendMail({ from, ...email });
+    async send({ fromName, ...email }) {
+      await transport.sendMail({ from: senderAs(from, fromName), ...email });
     },
   };
 }
@@ -67,7 +79,7 @@ export function createSesMailer(
       try {
         await client.send(
           new SendEmailCommand({
-            FromEmailAddress: config.from,
+            FromEmailAddress: senderAs(config.from, email.fromName),
             Destination: { ToAddresses: [email.to] },
             ...(email.replyTo ? { ReplyToAddresses: [email.replyTo] } : {}),
             ConfigurationSetName: config.configurationSet,

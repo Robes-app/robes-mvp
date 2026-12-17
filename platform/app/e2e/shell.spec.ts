@@ -134,7 +134,7 @@ test('a pushed page’s back pill: in the top bar on a phone, at the head of the
       await expect(banner.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
     } else {
       await expect(banner.getByRole('link', { name: 'Home' })).toHaveCount(0);
-      await expect(banner.getByTestId('tab-title')).toHaveText('Your wardrobe');
+      await expect(banner.getByTestId('tab-title')).toHaveText('Wardrobe');
     }
     await expect(page.getByRole('link', { name: 'October 2026' })).toHaveCount(0);
   }
@@ -149,8 +149,8 @@ test('every shell route renders its heading', async ({ page }) => {
   await signIn(page);
   await declineConsent(page);
   const routes: [string, string | RegExp][] = [
-    ['/wardrobe', 'Your wardrobe'],
-    ['/wardrobe/wishlist', 'Your wardrobe'],
+    ['/wardrobe', 'Wardrobe'],
+    ['/wardrobe/wishlist', 'Wardrobe'],
     ['/wardrobe/inbox', 'Inbox'],
     ['/wardrobe/link', 'Add from a shop page.'],
     ['/wardrobe/manual', 'Add a piece.'],

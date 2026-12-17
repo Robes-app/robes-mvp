@@ -2,12 +2,15 @@
 
 import { useApiMutation } from '@robes/api-client/react';
 import { wardrobe } from '@robes/copy';
-import { isShopRefusal, isTerminalJobStatus } from '@robes/core/jobs';
+import { isShopRefusal, isTerminalJobStatus, LINK_IMPORT_LIMIT_MS } from '@robes/core/jobs';
+import { pastedShop } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/web';
-import { Button, ErrorText, Eyebrow, Heading, Text } from '@robes/ui';
+import { Button, ErrorText, Eyebrow, Heading } from '@robes/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { useAnalytics } from '@/components/analytics-provider';
+import { useAiConsentGate } from '@/components/consent/ai-consent';
 import { PinnedAction } from '@/components/pinned-action';
 import type { AddDestination } from '@/lib/add-flow';
 import { errorCopy } from '@/lib/error-copy';
@@ -19,14 +22,20 @@ const copy = wardrobe.add.link;
 // (the link is almost always on the clipboard) and a clear ×, one line on where the piece goes
 // (chosen on the Add pieces sheet), and "Read the page" pinned at the foot. The isolated fetcher
 // reads the page (SEC-40), then Review opens on the piece — nothing files before it; a page that
-// can't be read keeps her here. Native twin: features/wardrobe/LinkImport.tsx.
+// can't be read keeps her here. A shop that refuses us (403) gets the blocked card (link import
+// handoff, 16 Dec 2026, board A): its web address, one line, and Add a screenshot in place of
+// Read the page; a read with no answer after LINK_IMPORT_LIMIT_MS stops spinning and offers the
+// same. Native twin: features/wardrobe/LinkImport.tsx.
 export function LinkImport({
   initial: to,
   url: given = null,
+  entry = 'add_pieces',
 }: {
   initial: AddDestination;
-  // A link pasted on the Add pieces sheet (PRD rev 3 §7.4) arrives here and is read at once.
+  // A link pasted on the Add pieces sheet (PRD rev 3 §7.4) or the Shop's box arrives here and is
+  // read at once.
   url?: string | null;
+  entry?: 'add_pieces' | 'shop';
 }) {
   const router = useRouter();
   const inputId = useId();
@@ -34,12 +43,45 @@ export function LinkImport({
   const [url, setUrl] = useState(given ?? '');
   const [canPaste, setCanPaste] = useState(false);
   const start = useApiMutation('imports.link');
+  const { track } = useAnalytics().analytics;
+  const consent = useAiConsentGate();
+  // The link last sent to be read; each send is a new value, so the time limit starts afresh.
+  const [sent, setSent] = useState<{ url: string } | null>(null);
+  const [late, setLate] = useState(false);
   const { job, connection } = useJob(start.data?.jobId ?? null);
   const settled = !!job && isTerminalJobStatus(job.status);
   const inboxId = job?.status === 'succeeded' ? job.output.inboxId : undefined;
   const failed = (settled && !inboxId) || connection === 'unavailable';
-  const blocked = settled && isShopRefusal(job?.error);
-  const reading = start.isPending || (!!start.data && !settled && !failed);
+  const working = start.isPending || (!!start.data && !settled && !failed);
+  // She changed the link since it was sent: what that read said no longer stands.
+  const stale = !!sent && url.trim() !== sent.url;
+  const timedOut = late && working && !stale;
+  const reading = working && !late;
+  const blocked = settled && isShopRefusal(job?.error) && !stale;
+  const shop = sent ? pastedShop(sent.url) : null;
+  const domain = shop?.domain ?? '';
+
+  function read(link: string) {
+    setLate(false);
+    setSent({ url: link });
+    const started = pastedShop(link)?.domain;
+    if (started) track('link_import_started', { domain: started, entry });
+    start.mutate({ input: { url: link, as: to } });
+  }
+
+  useEffect(() => {
+    if (!sent) return;
+    const timer = setTimeout(() => setLate(true), LINK_IMPORT_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [sent]);
+  useEffect(() => {
+    if (blocked && domain) track('link_import_blocked', { domain, entry });
+  }, [blocked, domain, entry, track]);
+  useEffect(() => {
+    if (timedOut && domain) track('link_import_timeout', { domain, entry });
+  }, [timedOut, domain, entry, track]);
+
+  const screenshot = () => consent.gate(() => router.replace(`/wardrobe/camera?to=${to}`));
 
   // Paste needs the clipboard API; without it the field takes the keyboard's own paste.
   useEffect(() => setCanPaste(typeof navigator.clipboard?.readText === 'function'), []);
@@ -48,11 +90,12 @@ export function LinkImport({
     if (inboxId) router.replace(`/wardrobe/review?to=${to}&link=${inboxId}`);
   }, [inboxId, router, to]);
   const handed = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the link she arrived with, once.
   useEffect(() => {
     if (!given?.trim() || handed.current) return;
     handed.current = true;
-    start.mutate({ input: { url: given.trim(), as: to } });
-  }, [given, start, to]);
+    read(given.trim());
+  }, [given]);
 
   async function paste() {
     const text = (await navigator.clipboard.readText().catch(() => '')).trim();
@@ -62,7 +105,8 @@ export function LinkImport({
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (url.trim()) start.mutate({ input: { url: url.trim(), as: to } });
+    if (blocked || timedOut) screenshot();
+    else if (url.trim()) read(url.trim());
   }
 
   const empty = url.trim() === '';
@@ -124,9 +168,48 @@ export function LinkImport({
           )}
         </div>
       </div>
-      <Text size="small" tone="muted">
-        {copy.filingTo[to]} ·{' '}
-        {/* Toggles where it files, in place (twin of native LinkImport's Change). */}
+      {start.isError ? (
+        <ErrorText>{errorCopy(start.error)}</ErrorText>
+      ) : blocked ? (
+        <section
+          role="alert"
+          className="flex flex-col gap-1.5 rounded-card border-[0.5px] border-rule-mid bg-surface-raised p-5"
+        >
+          <Heading level={2} size="md">
+            {copy.blocked(shop?.address ?? '')}
+          </Heading>
+          <p className="font-display text-ink-muted text-lg italic leading-snug">
+            {copy.blockedLine}
+          </p>
+        </section>
+      ) : failed || timedOut ? (
+        <p role="alert" className="font-sans text-ink-muted text-sm">
+          {copy.failed}
+          {timedOut ? null : (
+            <>
+              {' '}
+              <button
+                type="button"
+                onClick={() => field.current?.focus()}
+                className="text-ink underline underline-offset-4 focus-visible:outline-[1.5px] focus-visible:outline-focus-ring"
+              >
+                {copy.fixIt}
+              </button>
+              {' · '}
+              <Link
+                href={`/wardrobe/manual?to=${to}`}
+                className="text-ink underline underline-offset-4 focus-visible:outline-[1.5px] focus-visible:outline-focus-ring"
+              >
+                {wardrobe.add.review.fillIn}
+              </Link>
+            </>
+          )}
+        </p>
+      ) : null}
+      {/* Where it files, under the card (board A); the link files it to the other place, in
+          place (twin of native LinkImport's). */}
+      <div className="flex items-center justify-between gap-3 font-sans text-ink-muted text-sm">
+        <span>{copy.filingTo[to]}</span>
         <Link
           // Only `to`: a `url` in the address is read at once. What she typed stays in the field.
           href={`/wardrobe/link?to=${to === 'wishlist' ? 'wardrobe' : 'wishlist'}`}
@@ -134,51 +217,38 @@ export function LinkImport({
           scroll={false}
           className="text-ink underline underline-offset-4 focus-visible:outline-[1.5px] focus-visible:outline-focus-ring"
         >
-          {copy.change}
+          {copy.switchTo[to]}
         </Link>
-      </Text>
-      {start.isError ? (
-        <ErrorText>{errorCopy(start.error)}</ErrorText>
-      ) : failed ? (
-        <p role="alert" className="font-sans text-ink-muted text-sm">
-          {blocked ? copy.blocked : copy.failed}{' '}
-          {blocked ? (
-            <Link
-              href={`/wardrobe/camera?to=${to}`}
-              className="text-ink underline underline-offset-4 focus-visible:outline-[1.5px] focus-visible:outline-focus-ring"
-            >
-              {copy.fromPhoto}
-            </Link>
-          ) : (
-            <button
-              type="button"
-              onClick={() => field.current?.focus()}
-              className="text-ink underline underline-offset-4 focus-visible:outline-[1.5px] focus-visible:outline-focus-ring"
-            >
-              {copy.fixIt}
-            </button>
-          )}
-          {' · '}
-          <Link
-            href={`/wardrobe/manual?to=${to}`}
-            className="text-ink underline underline-offset-4 focus-visible:outline-[1.5px] focus-visible:outline-focus-ring"
-          >
-            {wardrobe.add.review.fillIn}
-          </Link>
-        </p>
-      ) : null}
+      </div>
       <PinnedAction>
-        <Button
-          type="submit"
-          variant="primary"
-          block
-          disabled={empty || reading}
-          loading={reading}
-          loadingLabel={copy.reading}
-        >
-          {copy.read}
-        </Button>
+        {blocked || timedOut ? (
+          <>
+            <Button type="submit" variant="primary" block>
+              {copy.addScreenshot}
+            </Button>
+            <Button
+              type="button"
+              variant="quiet"
+              block
+              onClick={() => router.replace(`/wardrobe/manual?to=${to}`)}
+            >
+              {wardrobe.add.review.fillIn}
+            </Button>
+          </>
+        ) : (
+          <Button
+            type="submit"
+            variant="primary"
+            block
+            disabled={empty || reading}
+            loading={reading}
+            loadingLabel={copy.reading}
+          >
+            {copy.read}
+          </Button>
+        )}
       </PinnedAction>
+      {consent.ask}
     </form>
   );
 }

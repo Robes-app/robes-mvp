@@ -350,6 +350,52 @@ describe('inbox repo', () => {
     });
   });
 
+  it('a photo read that lands after she filed the piece files its category, never over hers', async () => {
+    // Eimear, 15 Dec 2026: four pasted pieces filed seconds before their read stayed "Other", so
+    // the drawing was never told her jacket goes over her jumper.
+    const read = {
+      label: 'Black grained leather jacket',
+      categoryL2: 'Jackets',
+      categoryL3: 'Leather / biker jacket',
+      color: null,
+    };
+    const file = async (label: string) => {
+      const id = await held(niall, label);
+      await inboxIntake.queuePhotoReads(niall, id);
+      const added = await inbox.decide(niall, id, 'wardrobe', [0]);
+      return { id, pieceId: added?.filedIds[0] ?? '' };
+    };
+
+    const jacket = await file('Grained leather jacket black');
+    expect(await wardrobe.get(niall, jacket.pieceId)).toMatchObject({
+      category: 'Other',
+      categoryL2: null,
+    });
+    await inboxIntake.applyPhotoRead(niall, jacket.id, 0, read);
+    expect(await wardrobe.get(niall, jacket.pieceId)).toMatchObject({
+      category: 'Outerwear',
+      categoryL2: 'Jackets',
+      categoryL3: 'Leather / biker jacket',
+    });
+
+    const hers = await file('Leather overshirt');
+    await wardrobe.update(niall, hers.pieceId, { categoryL2: 'Shirts & blouses' });
+    await inboxIntake.applyPhotoRead(niall, hers.id, 0, read);
+    expect(await wardrobe.get(niall, hers.pieceId)).toMatchObject({
+      category: 'Tops',
+      categoryL2: 'Shirts & blouses',
+      categoryL3: null,
+    });
+
+    // A category the taxonomy doesn't know leaves the piece as it was.
+    const odd = await file('Mystery piece');
+    await inboxIntake.applyPhotoRead(niall, odd.id, 0, { ...read, categoryL2: 'Spacesuits' });
+    expect(await wardrobe.get(niall, odd.pieceId)).toMatchObject({
+      category: 'Other',
+      categoryL2: null,
+    });
+  });
+
   it("reads a line's fields whichever app wrote them", () => {
     // Rows carried over from beta keep its snake_case keys.
     const beta = { label: 'Pink bustier top', size: ' L ', category_l2: 'Tops', color: 'Pink' };

@@ -10,6 +10,7 @@ const item = (over: Partial<CatalogueItem> = {}): CatalogueItem => ({
   price: 60,
   currency: 'EUR',
   retailer: 'mango.com',
+  domain: 'mango.com',
   url: 'https://buy.trychannel3.com/a',
   image: null,
   ...over,

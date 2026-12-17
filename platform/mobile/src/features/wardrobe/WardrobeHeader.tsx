@@ -27,7 +27,8 @@ const segmentOf = (label: TabLabel): Segment =>
   label === copy.segments.shop ? 'shop' : label === copy.segments.wishlist ? 'wishlist' : 'pieces';
 
 // The tab's pinned toolbar (Front Door PRD rev 3 §7.1): underline tabs with their glyphs and the
-// framed + at the right. Web twin: WardrobeHeader in app/src/components/wardrobe/wardrobe-header.tsx.
+// ink + at the right (Annie, 16 Dec: testers missed the white one), gone while the segment's empty
+// state carries the add. Web twin: WardrobeHeader in app/src/components/wardrobe/wardrobe-header.tsx.
 export function HeaderRow({
   segment,
   onSegment,
@@ -38,7 +39,7 @@ export function HeaderRow({
   segment: Segment;
   onSegment: (s: Segment) => void;
   addLabel: string;
-  onAdd: () => void;
+  onAdd: (() => void) | null;
   // The Shop is open (its flag, GET /me/features).
   shop?: boolean;
 }) {
@@ -54,7 +55,9 @@ export function HeaderRow({
       }}
       disabled={shop ? [] : [copy.segments.shop]}
       trailing={
-        <IconButton icon="plus" label={addLabel} onPress={onAdd} framed testID="wardrobe-add" />
+        onAdd ? (
+          <IconButton icon="plus" label={addLabel} onPress={onAdd} filled testID="wardrobe-add" />
+        ) : undefined
       }
       testID="wardrobe-tabs"
     />

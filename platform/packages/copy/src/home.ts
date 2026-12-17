@@ -285,6 +285,16 @@ export const diary = {
     day: (label: string, looks: number, worn: boolean): string =>
       `${label}, ${worn ? 'worn' : looks === 0 ? 'free' : `${looks} ${look(looks)} planned`}`,
   },
+  // When in the day she wears a look (PRD "Time of day on Home", 15 Dec 2026): the caption under
+  // each look on Home and the Diary's day, and the When? drawer it opens.
+  time: {
+    morning: 'Morning',
+    day: 'Day',
+    evening: 'Evening',
+    change: (time: string, name: string): string => `${time}. Change when you wear ${name}`,
+    past: 'When did you wear it?',
+    ahead: 'When are you wearing it?',
+  },
   slot: {
     open: (name: string): string => `Open ${name}`,
     remove: (name: string, day: string): string => `Take ${name} off ${day}`,
@@ -437,7 +447,7 @@ export const wardrobeBox = {
     capsule: 'Add your staples.',
     occasions: 'At thirty pieces.',
   },
-  // From 16 to 49 pieces, one per Home visit.
+  // From 16 to 49 pieces, one per Wardrobe visit.
   prompts: [
     ['Your going-out shoes.', 'Add them.'],
     ['The bag you save for best.', 'Add it.'],
@@ -450,7 +460,6 @@ export const wardrobeBox = {
   styling: 'Liberty is styling your three looks.',
   ready: 'Your three looks are ready.',
   preview: 'Unlock three looks styled by Liberty.',
-  add: 'Add a piece',
   previewLabel: 'Stylist, at 50 pieces',
   closePreview: 'Back to your progress',
   openLooks: 'See your three looks',

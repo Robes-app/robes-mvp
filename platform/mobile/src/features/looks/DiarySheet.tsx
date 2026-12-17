@@ -107,7 +107,7 @@ export function DiarySheet({ look, onClose }: { look: Look | null; onClose: () =
       router.push(`/day/${day}`);
       return;
     }
-    pin.mutateAsync({ params: { id: look.id }, input: { dates: [day], slot: 'day' } }).then(
+    pin.mutateAsync({ params: { id: look.id }, input: { dates: [day] } }).then(
       () => {
         nativeAnalytics.track('look_pinned', { offset_from_today: daysBetween(today, day) });
         settle(copy.diary.inDiaryFor(look.name, dayLabel(day)));

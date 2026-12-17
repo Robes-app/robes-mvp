@@ -2,7 +2,6 @@ import type { Look } from '@robes/contracts';
 import { lookbook as copy, filters as filterCopy, ui } from '@robes/copy';
 import { lookFacets } from '@robes/core/filters';
 import { lookbookCounts, showLookbookSearch } from '@robes/core/looks';
-import { waitingSeed } from '@robes/core/seeds';
 import {
   CardSkeleton,
   EmptyState,
@@ -72,11 +71,6 @@ export function LooksView() {
   const filters = useLookFilters(all);
   const items = filters.filtered;
   const draftItems = drafts.data?.items ?? [];
-  // A seeded drop waiting in Suggested (the Christmas trial) heads that tab. The Lookbook itself
-  // always opens on Saved from the menu (staging, 2 Dec 2026); only a door naming the tab opens it.
-  // Web twin: lookbook.tsx.
-  const seed = waitingSeed(suggested.data?.items ?? []);
-  const drop = seed ? copy.seedDrops[seed] : undefined;
   // Each tab's count once it holds a look, and the tab in view's always (design "Suggested
   // looks": Saved 1 · Suggested 9, and Suggested 0 when the last has gone). Web twin: lookbook.tsx.
   const counted = lookbookCounts(tab, saved.data?.items.length, suggested.data?.items.length);
@@ -84,6 +78,9 @@ export function LooksView() {
   const open = (look: Look) =>
     router.push(look.status === 'draft' ? `/looks/draft/${look.id}` : `/look/${look.id}`);
 
+  // The saved empty state's own button makes the look, so the header's + steps aside.
+  const savedEmpty =
+    tab === 'saved' && saved.data?.items.length === 0 && !draftItems.length && !filters.active;
   const toolbar = (
     <Tabs
       items={TABS}
@@ -91,12 +88,13 @@ export function LooksView() {
       onChange={(label) => setTab(tabOf(label))}
       icons={{ [copy.tabs.saved]: 'bookmark', [copy.tabs.suggested]: 'looks' }}
       counts={tabCounts}
-      // New look only on Saved: Suggested is what Robes brings (Annie, P2 15 Nov).
-      {...(tab === 'saved'
+      // New look only on Saved: Suggested is what Robes brings (Annie, P2 15 Nov). The ink +
+      // (Annie, 16 Dec: testers missed the white one). Web twin: lookbook.tsx.
+      {...(tab === 'saved' && !savedEmpty
         ? {
             trailing: (
               <IconButton
-                framed
+                filled
                 icon="plus"
                 label={copy.newLook}
                 onPress={() => setNewLook(true)}
@@ -134,21 +132,6 @@ export function LooksView() {
           onChange={filters.setQuery}
           testID="lookbook-search"
         />
-      ) : null}
-      {tab === 'suggested' && drop ? (
-        <View className="gap-[10px] pt-2" testID="seed-header">
-          <Eyebrow className="text-accent-warm">{drop.title}</Eyebrow>
-          <Text
-            className="text-ink"
-            style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 28 }}
-            maxFontSizeMultiplier={maxFontSizeMultiplier.body}
-          >
-            {`${drop.line} `}
-            <Text className="text-ink-muted" style={{ fontFamily: fonts.displayItalic }}>
-              {copy.seedKeep}
-            </Text>
-          </Text>
-        </View>
       ) : null}
       {tab === 'saved' && draftItems.length ? (
         <View className="gap-[10px]">

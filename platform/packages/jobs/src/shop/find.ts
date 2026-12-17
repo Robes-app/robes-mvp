@@ -52,7 +52,7 @@ export function priceIn(pricePoint: string | null | undefined): number | null {
   return real.length ? real.reduce((a, b) => a + b, 0) / real.length : null;
 }
 
-const categoryOf = (category: string): ShopCategory =>
+export const categoryOf = (category: string): ShopCategory =>
   (SHOP_CATEGORIES as readonly string[]).includes(category) ? (category as ShopCategory) : 'Other';
 
 // Her words for the piece: its colour leads unless the name already says it.
