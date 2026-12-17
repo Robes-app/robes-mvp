@@ -28,6 +28,19 @@ describe('the production workers diff guard', () => {
     expect(hasChanges(codeOnly)).toBe(true);
   });
 
+  it('passes the media stack when only the rendition function changed (7 Dec)', () => {
+    const media = `Stack Production/Media (Prod-Media)
+Resources
+[~] AWS::Lambda::Function Media/RenditionFn/Fn RenditionFn76463D17
+ └─ [~] Code
+     └─ [~] .S3Key:
+         ├─ [-] 8f83.zip
+         └─ [+] 7f59.zip
+`;
+    expect(notLambdaCode(media)).toEqual([]);
+    expect(hasChanges(media)).toBe(true);
+  });
+
   it('passes an empty diff, with nothing to deploy', () => {
     const none = 'Stack Production/Workers (Prod-Workers)\nThere were no differences\n';
     expect(notLambdaCode(none)).toEqual([]);
@@ -46,6 +59,11 @@ describe('the production workers diff guard', () => {
     ['a queue', '[~] AWS::SQS::Queue Q Q1\n └─ [~] VisibilityTimeout\n'],
     ['an alarm removed', '[-] AWS::CloudWatch::Alarm A A1 destroy\n'],
     ['IAM', 'IAM Statement Changes\n┌───┬──────┐\n'],
+    // An inline CloudFront key that lost its trailing newline: replacing it breaks signed media URLs.
+    [
+      'the media signing key',
+      '[~] AWS::CloudFront::PublicKey Media/SigningPublicKey SigningPublicKey89B1E9A4\n └─ [~] PublicKeyConfig\n',
+    ],
   ])('stops %s', (_, diff) => {
     expect(notLambdaCode(diff).length).toBeGreaterThan(0);
   });
