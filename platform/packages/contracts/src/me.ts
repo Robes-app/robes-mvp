@@ -12,7 +12,8 @@ export const NotificationPrefs = z.object({
   looksReady: z.boolean().default(true),
   // Off until she asks for it (beta: the morning line is opt-in, never on by default).
   morningCue: z.boolean().default(false),
-  nudges: z.boolean().default(false),
+  // On until she turns them off (Annie, 17 Dec 2026), like the looks-ready and receipt notes.
+  nudges: z.boolean().default(true),
   receipts: z.boolean().default(true),
 });
 export type NotificationPrefs = z.infer<typeof NotificationPrefs>;
