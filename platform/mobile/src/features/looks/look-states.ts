@@ -72,7 +72,7 @@ function withoutLook(old: unknown, id: string): unknown {
   return page?.items ? { ...page, items: page.items.filter((l) => l.id !== id) } : old;
 }
 
-// ✕ / pass / Discard: the look goes at once, behind "Removed · Undo" (legacy 6 s hold).
+// ✕ / pass / Discard: the look goes at once, behind "Removed · Undo" (5 s, OD-9).
 export function useLetGo(label: string = copy.removed, onUndo?: (id: string) => void) {
   const api = useApiClient();
   const toast = useToast();

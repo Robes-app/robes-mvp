@@ -120,6 +120,8 @@ export function dataExportRepo(db: Db) {
         plan,
         dayNames,
         seeds,
+        stylistSets,
+        stylistLooks,
         dayPlaces,
         ideas,
         shares,
@@ -229,6 +231,33 @@ export function dataExportRepo(db: Db) {
           .select(['seedId', 'seededAt'])
           .where('userId', '=', userId)
           .orderBy('seededAt')
+          .execute(),
+        // Looks Robes' stylist built for her account, sent or not (plan 2026-12-10). Which member of
+        // staff worked it is theirs, not hers, and stays out.
+        db
+          .selectFrom('stylistSets')
+          .select(['id', 'status', 'sentAt', 'sentSetId', 'createdAt', 'updatedAt'])
+          .where('userId', '=', userId)
+          .orderBy('createdAt')
+          .execute(),
+        db
+          .selectFrom('stylistLooks')
+          .select([
+            'setId',
+            'position',
+            'name',
+            'note',
+            'pieces',
+            'proposals',
+            'tags',
+            'seasons',
+            'frameAssetId',
+            'createdAt',
+            'updatedAt',
+          ])
+          .where('userId', '=', userId)
+          .orderBy('setId')
+          .orderBy('position')
           .execute(),
         db
           .selectFrom('dayPlaces')
@@ -341,6 +370,9 @@ export function dataExportRepo(db: Db) {
         dayPlaces,
         // The seeded drops her account has had (plan "Seeded Christmas looks").
         seeds,
+        // Looks Robes' stylist built for her (plan 2026-12-10-stylist-first-looks).
+        stylistSets,
+        stylistLooks,
         ideas,
         shares,
         assets,

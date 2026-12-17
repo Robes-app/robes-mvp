@@ -5,7 +5,8 @@ import { countWord } from './words';
 const ONE_PIECE_HINT = 'One piece per photo · Lay it flat or hang it up';
 
 export const wardrobe = {
-  title: 'Your wardrobe',
+  // The tab's name, as the other tabs' headers (Annie, 16 Dec: "Your wardrobe" twice with the box).
+  title: 'Wardrobe',
   newPiece: 'New piece',
   reading: 'Robes is reading this piece…',
   noPieceFound: 'Robes couldn’t see a piece in this photo.',
@@ -15,7 +16,7 @@ export const wardrobe = {
   // The empty wardrobe (Front Door PRD rev 3 §7.2): a hanger on a white disc, one line, one door.
   empty: {
     title: 'Your wardrobe is empty',
-    body: 'Add pieces from a photo, a product link or a receipt. Robes fills in the details for you to review.',
+    body: 'Add a photo, a link or a receipt',
     action: 'Add pieces',
   },
   deleted: 'Piece removed.',
@@ -34,8 +35,8 @@ export const wardrobe = {
   deletePiece: (label: string): string => `Delete ${label}`,
   photoAlt: (label: string): string => `Photo of ${label}`,
   wishlistEmpty: {
-    title: 'Pieces you’re after live here.',
-    body: 'Keep a list of what you want, then tell Robes when you buy it.',
+    title: 'Nothing on your wishlist',
+    body: 'Save the pieces you love and try them on with your wardrobe',
   },
   piece: {
     back: 'Wardrobe',
@@ -66,7 +67,8 @@ export const wardrobe = {
     // Robes named the house from the design, not a label it could read.
     brandCheck: 'Robes named this brand from the design. Check it.',
     // The pill on the record's photograph (legacy rb-pc-rephoto); with no photo, it adds one.
-    changePhoto: 'Change photo',
+    changePhoto: 'Replace photo',
+    rotatePhoto: 'Rotate photo',
     addPhoto: 'Add a photo',
     // The disc on the photograph opens the piece camera, the Add pieces camera taking one photo
     // (Annie, 19 Nov: the twin's disc, never the legacy picker).
@@ -117,6 +119,8 @@ export const wardrobe = {
       // The one feature that makes the piece itself ("Strong padded shoulder"): Robes reads it
       // from her photograph, she can put it her way, and drawn looks keep it.
       detail: 'Detail',
+      // Where its hem falls, hers to set (plan 2026-12-08-piece-length); drawn looks keep it.
+      length: 'Length',
       // A wish's retailer, where an owned piece reads Brand (Front Door PRD rev 3 §7.3).
       shop: 'Shop',
       // The Wearing tab's record rows (§7.3): "8 times · last 27 Oct", "3".
@@ -166,6 +170,49 @@ export const wardrobe = {
     print: 'Print',
     plain: 'Plain',
     check: 'Robes wasn’t sure of this colour. Check it.',
+  },
+  // A piece's length (plan 2026-12-08-piece-length): her family's choices, by @robes/core id.
+  length: {
+    title: 'Length',
+    clear: 'Not set',
+    choices: {
+      cropped: 'Cropped',
+      waist: 'Waist',
+      hip: 'Hip',
+      longline: 'Longline',
+      thigh: 'Thigh',
+      knee: 'Knee',
+      midi: 'Midi',
+      ankle: 'Ankle',
+      floor: 'Floor',
+      mini: 'Mini',
+      full: 'Full length',
+      short: 'Short',
+      capri: 'Capri',
+    },
+    // A length an older name guessed from a hanger photo, asked about on the piece's Length row
+    // until she sets one (Annie, 10 Dec 2026): "Is this midi?", with the rose Check mark.
+    ask: (length: string): string => `Is this ${length}?`,
+    asked: {
+      cropped: 'cropped',
+      waist: 'waist length',
+      hip: 'hip length',
+      longline: 'longline',
+      thigh: 'thigh length',
+      knee: 'knee length',
+      midi: 'midi',
+      ankle: 'ankle length',
+      floor: 'floor length',
+      mini: 'mini',
+      full: 'full length',
+      short: 'short',
+      capri: 'capri',
+    },
+    check: 'Robes guessed this length from the photo. Check it.',
+    // Offered when the name says another length; never applied without her tap.
+    renameOffer: (name: string): string => `Rename it ${name}?`,
+    rename: 'Rename',
+    renamed: 'Renamed.',
   },
   // The material model on a piece (legacy 2026-10-24): one material, the one it is mostly made of.
   // The family and material names live with the list in @robes/core/material.
@@ -247,6 +294,8 @@ export const wardrobe = {
       brand?.trim() ? `${category} · ${brand.trim()}` : category,
     shopAt: (retailer: string): string => `Shop at ${retailer}`,
     gone: 'This piece is no longer in the Shop.',
+    // A heart the catalogue didn't answer, after the app tried again.
+    unreachable: 'The Shop isn’t answering. Try again shortly.',
   },
   // The one header (legacy a268ef0/809b13e): track + circle, category tabs, the 32pt count row.
   header: {
@@ -272,6 +321,8 @@ export const wardrobe = {
     // The star (Shop, Wardrobe & Wishlist PRD, 2 Dec): a favourite. Her favourites are the Hero Rack.
     star: (label: string): string => `Add ${label} to favourites`,
     unstar: (label: string): string => `Remove ${label} from favourites`,
+    // In a picker the star only says a piece is a favourite (sheet taps brief, 9 Dec).
+    favourite: (label: string): string => `${label} is a favourite`,
     starred: 'Added to favourites',
     unstarred: 'Removed from favourites',
     heroFull: 'The Hero Rack holds ten. Remove one first.',
@@ -379,16 +430,25 @@ export const wardrobe = {
       placeholder: 'https://',
       paste: 'Paste',
       clear: 'Clear the link',
-      // Where the piece goes, chosen on the Add pieces sheet; Change toggles it in place.
+      // Where the piece goes, chosen on the Add pieces sheet; the link beside it files it to the
+      // other place instead, in place (Annie, 16 Dec 2026).
       filingTo: {
         wardrobe: 'Filing to your wardrobe',
         wishlist: 'Filing to your wishlist',
       },
-      change: 'Change',
+      switchTo: {
+        wardrobe: 'Add to wishlist instead',
+        wishlist: 'Add to wardrobe instead',
+      },
       read: 'Read the page',
       reading: 'Reading the page…',
       failed: 'Robes couldn’t read that page.',
       fixIt: 'Fix it',
+      // The shop refused us (a 403): the link is fine, so the card offers a screenshot instead
+      // (link import handoff, 16 Dec 2026, board A). The shop is named by its web address.
+      blocked: (address: string) => `${address} keeps its pages private.`,
+      blockedLine: 'Screenshot the product page and we’ll fill in the piece’s details.',
+      addScreenshot: 'Add a screenshot',
     },
     manual: {
       eyebrow: 'Without a photo',
@@ -485,6 +545,9 @@ export const wardrobe = {
     // The viewfinder before the camera answers, and the door when she refused it.
     waiting: 'The camera is opening.',
     allow: 'Allow the camera',
+    // The alert where a refused camera was asked for from a button.
+    settings: 'Open Settings',
+    notNow: 'Not now',
     useDevice: 'Use the phone’s camera',
     leave: (n: number): string => (n === 1 ? 'Leave this photo?' : `Leave these ${n} photos?`),
     leaveBody: 'Nothing is filed until you review them.',

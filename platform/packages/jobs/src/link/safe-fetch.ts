@@ -2,6 +2,8 @@ import { lookup as dnsLookup } from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
+import type { Readable } from 'node:stream';
+import zlib from 'node:zlib';
 import { isBlockedAddress } from './address';
 
 export class FetchRefused extends Error {
@@ -103,6 +105,23 @@ type HopOptions = {
   resolve: LookupFunction;
 };
 
+function decoded(res: Readable, encoding: string): Readable {
+  switch (encoding.trim().toLowerCase()) {
+    case '':
+    case 'identity':
+      return res;
+    case 'gzip':
+    case 'x-gzip':
+      return res.pipe(zlib.createGunzip());
+    case 'deflate':
+      return res.pipe(zlib.createInflate());
+    case 'br':
+      return res.pipe(zlib.createBrotliDecompress());
+    default:
+      throw new FetchRefused('encoding');
+  }
+}
+
 function requestOnce(url: URL, opts: HopOptions) {
   return new Promise<HopResult>((resolve, reject) => {
     const lib = url.protocol === 'https:' ? https : http;
@@ -133,18 +152,30 @@ function requestOnce(url: URL, opts: HopOptions) {
           res.destroy();
           return reject(new FetchRefused('too_large'));
         }
+        // Shops compress whether asked or not (Dunnes, Amazon): read as text, gzip is noise and
+        // the page has "no product". The cap counts what it decompresses to, so a small bomb
+        // can't grow past it.
+        let body: Readable;
+        try {
+          body = decoded(res, String(res.headers['content-encoding'] ?? ''));
+        } catch (err) {
+          res.destroy();
+          return reject(err);
+        }
         const chunks: Buffer[] = [];
         let size = 0;
-        res.on('data', (chunk: Buffer) => {
+        body.on('data', (chunk: Buffer) => {
           size += chunk.length;
           if (size > opts.maxBytes) {
             res.destroy();
+            body.destroy();
             reject(new FetchRefused('too_large'));
             return;
           }
           chunks.push(chunk);
         });
-        res.on('end', () => {
+        body.on('error', () => reject(new FetchRefused('encoding')));
+        body.on('end', () => {
           const bytes = Buffer.concat(chunks);
           resolve(
             opts.kind === 'image'
@@ -167,7 +198,8 @@ function requestOnce(url: URL, opts: HopOptions) {
 export async function safeFetch(raw: string, options: SafeFetchOptions = {}): Promise<FetchedPage> {
   const opts = {
     kind: options.kind ?? 'page',
-    maxBytes: options.maxBytes ?? 2_000_000,
+    // Counted decompressed: a shop's product page runs to a few MB (Dunnes: 3.5).
+    maxBytes: options.maxBytes ?? 6_000_000,
     timeoutMs: options.timeoutMs ?? 8_000,
     maxRedirects: options.maxRedirects ?? 3,
     allowPrivate: options.allowPrivate ?? false,

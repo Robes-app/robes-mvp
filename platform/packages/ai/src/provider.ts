@@ -14,6 +14,9 @@ export interface Usage {
   images: number;
   costMicros: number;
   latencyMs: number;
+  // Why Gemini gave nothing back: its own enum (finish or block reason, "IMAGE_SAFETY"), never
+  // its text (SEC-31). Set only on a 'blocked' AiError.
+  refusal?: string;
 }
 
 export interface JsonRequest<T> {

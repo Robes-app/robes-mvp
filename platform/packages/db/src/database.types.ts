@@ -187,6 +187,14 @@ export interface DayPlaces {
   userId: string;
 }
 
+export interface EmailClicks {
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  kind: string;
+  link: string;
+  userId: string;
+}
+
 export interface EmailSuppressions {
   createdAt: Generated<Timestamp>;
   email: string;
@@ -345,6 +353,8 @@ export interface Looks {
   pictureNote: string | null;
   proposals: Json | null;
   recordImage: string | null;
+  renderAnchor: Json | null;
+  renderAnchorAssetId: string | null;
   renderAssetId: string | null;
   renderClaimedAt: Timestamp | null;
   renderJobId: string | null;
@@ -419,6 +429,7 @@ export interface Profiles {
   bustCup: string | null;
   chestCm: Numeric | null;
   collarCm: Numeric | null;
+  country: string | null;
   createdAt: Generated<Timestamp>;
   currency: Generated<string>;
   firstName: string | null;
@@ -505,6 +516,15 @@ export interface Shares {
   viewCount: Generated<number>;
 }
 
+export interface ShopProducts {
+  country: string;
+  currency: string;
+  expiresAt: Timestamp;
+  item: Json;
+  productId: string;
+  readAt: Generated<Timestamp>;
+}
+
 export interface StyleBriefLines {
   because: string | null;
   chip: string | null;
@@ -556,6 +576,42 @@ export interface StyleProfiles {
   updatedAt: Generated<Timestamp>;
   userId: string;
   userOverrides: Generated<Json>;
+}
+
+export interface StylistLooks {
+  createdAt: Generated<Timestamp>;
+  frameAssetId: string | null;
+  frameKey: string | null;
+  id: Generated<string>;
+  name: Generated<string>;
+  note: string | null;
+  pieces: Generated<Json>;
+  position: number;
+  proposals: Generated<Json>;
+  renderClaimedAt: Timestamp | null;
+  renderJobId: string | null;
+  renderKey: string | null;
+  renderStatus: string | null;
+  seasons: Generated<string[]>;
+  sentLookId: string | null;
+  setId: string;
+  stoodOn: string | null;
+  stoodOnCell: string | null;
+  styling: Generated<Json>;
+  tags: Generated<string[]>;
+  updatedAt: Generated<Timestamp>;
+  userId: string;
+}
+
+export interface StylistSets {
+  claimedBy: string | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  sentAt: Timestamp | null;
+  sentSetId: string | null;
+  status: Generated<string>;
+  updatedAt: Generated<Timestamp>;
+  userId: string;
 }
 
 export interface TagLooks {
@@ -768,6 +824,7 @@ export interface WishlistItems {
   price: Numeric | null;
   print: string | null;
   promotedItemId: string | null;
+  shopProductId: string | null;
   size: string | null;
   sourceLabel: string | null;
   sourceType: Generated<string>;
@@ -790,6 +847,7 @@ export interface DB {
   dataExportRequests: DataExportRequests;
   dayNames: DayNames;
   dayPlaces: DayPlaces;
+  emailClicks: EmailClicks;
   emailSuppressions: EmailSuppressions;
   entitlements: Entitlements;
   events: Events;
@@ -813,9 +871,12 @@ export interface DB {
   rateLimits: RateLimits;
   sessions: Sessions;
   shares: Shares;
+  shopProducts: ShopProducts;
   styleBriefLines: StyleBriefLines;
   styleMemory: StyleMemory;
   styleProfiles: StyleProfiles;
+  stylistLooks: StylistLooks;
+  stylistSets: StylistSets;
   tagLooks: TagLooks;
   tagPieces: TagPieces;
   tags: Tags;

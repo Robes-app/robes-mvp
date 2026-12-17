@@ -3,7 +3,13 @@ import { ApiError } from '@robes/api';
 import type { TodayWeather } from '@robes/contracts';
 import { diaryWindow, monthLong } from '@robes/core/calendar';
 import type { UserId } from '@robes/db';
-import { createLiveWeather, createRangeWeather, createWeather } from '@robes/jobs';
+import {
+  createLiveWeather,
+  createPlaceSearch,
+  createRangeWeather,
+  createWeather,
+  placeIsWide,
+} from '@robes/jobs';
 import { repos } from './db';
 import { addDays, todayIn } from './plan';
 
@@ -13,6 +19,7 @@ import { addDays, todayIn } from './plan';
 const weatherFor = createWeather();
 const liveFor = createLiveWeather();
 const rangeFor = createRangeWeather();
+const placesFor = createPlaceSearch();
 
 // Open-Meteo forecasts 16 days; past that there is nothing to say. Days gone by are read as far
 // back as the diary home shows them (plan 2026-11-02).
@@ -75,11 +82,24 @@ export async function loadDiaryWeather(
   const placeKey = (p: DiaryPlaceAt) => `${p.lat ?? ''},${p.lon ?? ''},${p.city ?? ''}`;
   const places = new Map<string, DiaryPlaceAt>([[placeKey(home), home]]);
   for (const d of days) if (d.place) places.set(placeKey(d.place), d.place);
+  const homeKey = placeKey(home);
+  // A day set in a country or region has no one forecast (its centre point is not where she is).
+  const wide = async (key: string, p: DiaryPlaceAt) =>
+    key !== homeKey &&
+    p.city !== null &&
+    p.lat !== null &&
+    p.lon !== null &&
+    (await placeIsWide(placesFor, { city: p.city, lat: p.lat, lon: p.lon }));
   const readings = new Map(
     await Promise.all(
       [...places.entries()].map(
         async ([key, p]) =>
-          [key, await rangeFor({ ...p, from: window.from, to: window.to })] as const,
+          [
+            key,
+            (await wide(key, p))
+              ? null
+              : await rangeFor({ ...p, from: window.from, to: window.to }),
+          ] as const,
       ),
     ),
   );

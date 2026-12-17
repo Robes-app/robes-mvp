@@ -2,6 +2,8 @@ import { COLOUR_EXTRA_MAX, COLOUR_FAMILY_IDS, PATTERN_IDS, SHADE_IDS } from '@ro
 import { TAGS_MAX } from '@robes/core/filters';
 import { MATERIAL_IDS } from '@robes/core/material';
 import { DETAIL_MAX, detailOf } from '@robes/core/taxonomy';
+import { LENGTH_IDS } from '@robes/core/wardrobe';
+import { LIBERTY_STATES } from '@robes/core/wardrobe-box';
 import { z } from 'zod';
 import { AssetRendition } from './media';
 
@@ -77,6 +79,9 @@ export const Piece = z.object({
   // Its one defining detail ("Strong padded shoulder"): Robes reads it from her photograph and
   // she can put it in her own words; what a drawn look must keep. Defaulted across version skew.
   detail: z.string().nullable().default(null),
+  // Where its hem falls, as she set it (plan 2026-12-08-piece-length); none until she does.
+  // Defaulted across version skew.
+  length: z.enum(LENGTH_IDS).nullable().default(null),
   heroPosition: z.number().int().min(1).max(10).nullable(),
   seasonBand: SeasonBand,
   // The seasons it is for (D12); the band above is derived from them. Defaulted across skew.
@@ -118,6 +123,17 @@ export const PieceParams = z.object({ id: z.uuid() });
 // Change photo: an asset she uploaded (kind `wardrobe`) becomes the piece's photograph.
 export const PiecePhotoInput = z.object({ assetId: z.uuid() });
 export type PiecePhotoInput = z.infer<typeof PiecePhotoInput>;
+
+// Rotate: her photograph turned clockwise by a quarter, a half or three quarters. The rotate
+// disc sends 90 a tap, and the taps made while one is on its way together.
+export const PieceRotateInput = z.object({
+  degrees: z.union([z.literal(90), z.literal(180), z.literal(270)]),
+});
+export type PieceRotateInput = z.infer<typeof PieceRotateInput>;
+// The turned photograph on its way: the piece takes it once it has rendered, a few seconds on,
+// and until then keeps the one she turned.
+export const PieceRotateOutput = z.object({ assetId: z.uuid() });
+export type PieceRotateOutput = z.infer<typeof PieceRotateOutput>;
 
 // A piece's own record: the days it was on her, and the look she wore it in. A wear is
 // immutable, so these rows keep saying what was worn after the look moves on.
@@ -222,6 +238,8 @@ export const UpdatePieceInput = z
       .max(DETAIL_MAX)
       .refine((v) => v === '' || detailOf(v) !== null)
       .nullable(),
+    // Her length for the piece, one of its family's (`lengthChoicesOf`); null clears it.
+    length: z.enum(LENGTH_IDS).nullable(),
   })
   .partial();
 export type UpdatePieceInput = z.infer<typeof UpdatePieceInput>;
@@ -311,3 +329,12 @@ export const WardrobeSummary = z.object({
   wearFor: z.array(z.string()).default([]),
 });
 export type WardrobeSummary = z.infer<typeof WardrobeSummary>;
+
+// The wardrobe box (PRD "Your wardrobe box", 14 Dec 2026; on the Wardrobe since 16 Dec): every
+// piece she owns, and where Liberty's three looks stand once she reaches 50. The rules that read it
+// are @robes/core/wardrobe-box; an unknown state from a later server reads as styling.
+export const WardrobeBox = z.object({
+  pieces: z.number().int().min(0),
+  liberty: z.enum(LIBERTY_STATES).catch('styling'),
+});
+export type WardrobeBox = z.infer<typeof WardrobeBox>;

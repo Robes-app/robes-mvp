@@ -278,3 +278,28 @@ export function dockNext(
 export function dockDot(state: DockState, adjust: Pick<AdjustState, 'verdict'>): boolean {
   return state === 'spark' && adjust.verdict === 'ask';
 }
+
+// An answer that only says again how pieces are already worn (Liberty, 9 Dec 2026: "button the
+// coat" asked three times over a coat noted "buttoned up"): nothing on the look changes, so the
+// picture is what she is saying is wrong. The client draws it again rather than claim a change.
+export function restatesStyling(
+  result: {
+    swaps: readonly unknown[];
+    adds?: readonly unknown[];
+    back: readonly unknown[];
+    backAll: boolean;
+    styled: readonly { key: string; note: string }[];
+  },
+  styling: Readonly<Record<string, string | null | undefined>>,
+): boolean {
+  const same = (a: string | null | undefined, b: string) =>
+    (a ?? '').trim().toLowerCase() === b.trim().toLowerCase();
+  return (
+    result.styled.length > 0 &&
+    result.swaps.length === 0 &&
+    (result.adds?.length ?? 0) === 0 &&
+    result.back.length === 0 &&
+    !result.backAll &&
+    result.styled.every((s) => same(styling[s.key], s.note))
+  );
+}

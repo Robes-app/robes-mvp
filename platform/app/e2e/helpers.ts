@@ -174,8 +174,8 @@ const PLATFORM = fileURLToPath(new URL('../..', import.meta.url));
 
 // The documented way to make someone an admin locally (docs/DEVELOPING.md → Admin), against the
 // e2e server's database (app/.env.local may name another one).
-export function grantAdmin(email: string): void {
-  execFileSync('pnpm', ['--filter', '@robes/db', 'admin:grant', email], {
+export function grantAdmin(email: string, role: 'admin' | 'stylist' = 'admin'): void {
+  execFileSync('pnpm', ['--filter', '@robes/db', 'admin:grant', email, role], {
     cwd: PLATFORM,
     stdio: 'pipe',
     env: { ...process.env, DATABASE_URL: E2E_DATABASE_URL },

@@ -15,7 +15,6 @@ function AccountForm({ me }: { me: Me }) {
   const queryClient = useQueryClient();
   const [firstName, setFirstName] = useState(me.firstName ?? '');
   const [lastName, setLastName] = useState(me.lastName ?? '');
-  const [homeCity, setHomeCity] = useState(me.homeCity ?? '');
   const update = useApiMutation('me.update', {
     onSuccess: (next) => queryClient.setQueryData(queryKeys.call('me.get'), next),
   });
@@ -40,13 +39,6 @@ function AccountForm({ me }: { me: Me }) {
         maxLength={60}
         autoComplete="family-name"
       />
-      <Field
-        label={copy.homeCity}
-        value={homeCity}
-        onChangeText={setHomeCity}
-        maxLength={120}
-        hint={copy.homeCityHint}
-      />
       {/* Her email never shows in a screen recording. Web twin: you/account/account-form.tsx. */}
       <Unrecorded>
         <Field label={copy.email} value={me.email} editable={false} hint={copy.emailHint} />
@@ -60,7 +52,6 @@ function AccountForm({ me }: { me: Me }) {
               input: {
                 firstName: firstName.trim(),
                 lastName: lastName.trim(),
-                homeCity: homeCity.trim(),
               },
             })
           }

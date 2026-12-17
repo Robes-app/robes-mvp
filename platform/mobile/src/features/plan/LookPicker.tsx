@@ -10,13 +10,14 @@ import {
   FINE_EDGE,
   fonts,
   Heading,
+  maxFontSizeMultiplier,
   Skeleton,
   Text,
   useColor,
   useToast,
 } from '@robes/ui-native';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { DetentSheet } from '@/components/DetentSheet';
 import { FilterRow } from '@/features/filters/FilterRow';
@@ -55,6 +56,7 @@ export function LookPicker({
   const api = useApiClient();
   const toast = useToast();
   const router = useRouter();
+  const firstLook = useRef(false);
   const refreshDays = useRefreshDays();
   const ink = useColor('ink');
   const muted = useColor('ink-muted');
@@ -134,6 +136,13 @@ export function LookPicker({
     <DetentSheet
       open={open}
       onClose={onClose}
+      // iOS presents nothing over a sheet still on screen: New look opens on the Lookbook only
+      // once this one has gone.
+      onClosed={() => {
+        if (!firstLook.current) return;
+        firstLook.current = false;
+        router.push('/looks?new=1');
+      }}
       title={eyebrow}
       // × · the day · Done: Done shows only once her picks change the day (Annie, 2 Dec: a faint
       // Done did nothing; until then × closes the sheet). What it will do ("Schedule 2 Looks") is
@@ -165,13 +174,13 @@ export function LookPicker({
             {copy.drawer.emptyLine}
           </Text>
           <Button
-            variant="outline"
+            variant="primary"
             onPress={() => {
+              firstLook.current = true;
               onClose();
-              router.push('/looks');
             }}
           >
-            {copy.drawer.toLooks}
+            {`+ ${copy.drawer.firstLook}`}
           </Button>
         </View>
       ) : (
@@ -192,7 +201,7 @@ export function LookPicker({
             testID="filter-row"
           />
           <View
-            className="mt-3 h-10 flex-row items-center gap-2 rounded-pill border-rule-mid bg-surface-raised px-3.5"
+            className="mt-3 min-h-10 flex-row items-center gap-2 rounded-pill border-rule-mid bg-surface-raised px-3.5"
             style={{ borderWidth: FINE_EDGE }}
           >
             <Icon name="search" size={13} color={muted} />
@@ -202,7 +211,8 @@ export function LookPicker({
               placeholder={copy.drawer.search}
               placeholderTextColor={faint}
               accessibilityLabel={copy.drawer.search}
-              className="min-w-0 flex-1 py-0 text-xs"
+              maxFontSizeMultiplier={maxFontSizeMultiplier.control}
+              className="min-h-10 min-w-0 flex-1 self-stretch py-1 text-xs"
               style={{ fontFamily: fonts.sans, color: ink }}
               testID="look-search"
             />

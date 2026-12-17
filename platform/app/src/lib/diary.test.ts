@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { dayWordOf, drawerCta, drawerLine, flyoutCta, placeChipLabel, whenWord } from './diary';
+import {
+  dayWordOf,
+  drawerCta,
+  drawerLine,
+  flyoutCta,
+  placeChipLabel,
+  timeQuestion,
+  timeWord,
+  whenWord,
+} from './diary';
 
 const today = '2026-11-02';
 
@@ -67,5 +76,14 @@ describe('the drawer (design 3k)', () => {
     expect(flyoutCta(1, 0)).toEqual({ label: 'Include 1 Piece', ready: true });
     expect(flyoutCta(2, 1)).toEqual({ label: 'Include 2 Pieces', ready: true });
     expect(flyoutCta(0, 2)).toEqual({ label: 'Clear pieces', ready: true });
+  });
+});
+
+describe('the time of day', () => {
+  it('names each slot, and asks in the right tense', () => {
+    expect(['morning', 'day', 'evening'].map(timeWord)).toEqual(['Morning', 'Day', 'Evening']);
+    expect(timeQuestion('2026-12-13', '2026-12-15')).toBe('When did you wear it?');
+    expect(timeQuestion('2026-12-15', '2026-12-15')).toBe('When are you wearing it?');
+    expect(timeQuestion('2026-12-17', '2026-12-15')).toBe('When are you wearing it?');
   });
 });

@@ -17,12 +17,19 @@ export type Filing =
 export type PhotoSource = 'camera' | 'library';
 
 // One photo from the camera or the roll (JPEG from the picker, so HEIC never reaches the server).
+// iOS asks for the camera once: 'denied' is a camera she had already refused, which the caller must
+// say ("Photograph one" did nothing at all, launch review, 16 Dec). A no she gives iOS now is her
+// answer and stands, as null.
 export async function pickOne(
   source: PhotoSource,
 ): Promise<ImagePicker.ImagePickerAsset | 'denied' | null> {
   // The iOS photo picker needs no library permission; only the camera asks.
-  if (source === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
-    return 'denied';
+  if (source === 'camera') {
+    const before = await ImagePicker.getCameraPermissionsAsync();
+    if (!before.granted) {
+      if (!before.canAskAgain) return 'denied';
+      if (!(await ImagePicker.requestCameraPermissionsAsync()).granted) return null;
+    }
   }
   const result =
     source === 'camera'

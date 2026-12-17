@@ -13,7 +13,12 @@ async function sign(sub: string): Promise<string> {
 }
 
 async function setup(
-  opts: { admins?: string[]; flags?: Record<string, boolean>; minAppVersion?: string } = {},
+  opts: {
+    admins?: string[];
+    stylists?: string[];
+    flags?: Record<string, boolean>;
+    minAppVersion?: string;
+  } = {},
 ) {
   const logger = { error: vi.fn() };
   const captureError = vi.fn();
@@ -23,6 +28,7 @@ async function setup(
       return isUuid(sub) ? { id: sub } : null;
     },
     isAdmin: async (id) => (opts.admins ?? []).includes(id),
+    isStylist: async (id) => [...(opts.admins ?? []), ...(opts.stylists ?? [])].includes(id),
     isFlagEnabled: async (key) => opts.flags?.[key] ?? false,
     ...(opts.minAppVersion ? { minAppVersion: opts.minAppVersion } : {}),
     rateLimiter: createMemoryRateLimiter(),
@@ -127,6 +133,41 @@ describe('route()', async () => {
       GET(new Request('http://x', { headers: { authorization: `Bearer ${await sign(sub)}` } }));
     expect((await req(other)).status).toBe(403);
     expect((await req(USER)).status).toBe(200);
+  });
+
+  it('403s stylist routes for members and allows stylists and admins', async () => {
+    const stylist = '33333333-3333-4333-8333-333333333333';
+    const member = '22222222-2222-4222-8222-222222222222';
+    const { route, sign } = await setup({ admins: [USER], stylists: [stylist] });
+    const GET = route({
+      auth: 'stylist',
+      input: z.object({}),
+      output: z.object({}),
+      handler: async () => ({}),
+    });
+    const req = async (sub: string) =>
+      GET(new Request('http://x', { headers: { authorization: `Bearer ${await sign(sub)}` } }));
+    expect((await req(member)).status).toBe(403);
+    expect((await req(stylist)).status).toBe(200);
+    expect((await req(USER)).status).toBe(200);
+    expect((await GET(new Request('http://x'))).status).toBe(401);
+  });
+
+  it('refuses stylist routes to everyone when no stylist check is wired', async () => {
+    const route = createRouteFactory({
+      resolveUser: async () => ({ id: USER }),
+      isAdmin: async () => true,
+      rateLimiter: createMemoryRateLimiter(),
+      clientIp: () => '203.0.113.9',
+      logger: { error: vi.fn() },
+    });
+    const GET = route({
+      auth: 'stylist',
+      input: z.object({}),
+      output: z.object({}),
+      handler: async () => ({}),
+    });
+    expect((await GET(new Request('http://x'))).status).toBe(403);
   });
 
   it('returns 400 (never 500) for any JSON body that fails validation', async () => {

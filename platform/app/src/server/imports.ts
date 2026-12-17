@@ -11,7 +11,7 @@ const sqs = env.FETCH_QUEUE_URL ? sqsClient() : null;
 
 // Deployed, the job's first stop is the isolated fetcher (SEC-40): its message carries the URL
 // because the fetcher has no DB. In dev the job runs inline and fetches with the same guard.
-function fetcherTransport(url: string): JobTransport {
+export function fetcherTransport(url: string): JobTransport {
   if (env.FETCH_QUEUE_URL && sqs) {
     const queueUrl = env.FETCH_QUEUE_URL;
     return {

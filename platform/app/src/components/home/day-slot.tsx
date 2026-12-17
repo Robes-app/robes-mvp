@@ -2,14 +2,17 @@
 
 import type { DiaryDay, Model, PlanEntry } from '@robes/contracts';
 import { diary as copy, lookbook } from '@robes/copy';
-import { dayOotd } from '@robes/core/calendar';
+import { dayLooks } from '@robes/core/calendar';
+import { pictureLanding } from '@robes/core/looks';
 import { Icon } from '@robes/icons/web';
 import { ActionDisc, ActionDiscs, Skeleton } from '@robes/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LookTile } from '@/components/looks/look-tile';
 import { ImageStack } from '@/components/looks/saved-look';
+import { ScanLine } from '@/components/looks/scan-line';
+import { timeWord } from '@/lib/diary';
 import { DraftTile } from './draft-tile';
 import { ModelStack } from './model-stack';
 
@@ -24,13 +27,15 @@ export interface DayActions {
   // Onto a look: Swap from the lookbook, Edit on its page (a link), × off the day.
   onSwap: (entry: PlanEntry) => void;
   onRemove: (entry: PlanEntry) => void;
+  // The time under a look opens the When? drawer.
+  onTime: (entry: PlanEntry) => void;
   // The model under the day's looks (Felix ModelStack → ModelPicker, D10).
   onModel: () => void;
 }
 
-// The day on home (Felix 3a · 3k, D7): one page per look — the OOTD first, then the others — each
-// the content width on the tile radius, Swap · Edit standing half over its foot and its name
-// beneath; then the draft Robes is making for the day; and last her model with Capture · Create
+// The day on home (Felix 3a · 3k, D7): one page per look, Morning · Day · Evening (dayLooks), each
+// the content width on the tile radius, Swap · Edit standing half over its foot and its time of
+// day beneath (PRD "Time of day on Home", 15 Dec 2026); then the draft Robes is making for the day; and last her model with Capture · Create
 // · Pick, the way into another look (on an empty day the only page). Pager dots when there is
 // more than one. The native twin is features/home/DaySlot.tsx.
 export function DaySlot({
@@ -40,6 +45,7 @@ export function DaySlot({
   justSaved = null,
   model,
   actions,
+  follow = null,
 }: {
   day: DiaryDay;
   today: string;
@@ -49,12 +55,24 @@ export function DaySlot({
   justSaved?: string | null;
   model: Model | undefined;
   actions: DayActions;
+  // A look whose time just changed: the card scrolls to its new place.
+  follow?: string | null;
 }) {
   const router = useRouter();
   const scroller = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(0);
-  const ootd = dayOotd(day.entries);
-  const looks = ootd ? [ootd, ...day.entries.filter((e) => e !== ootd)] : [];
+  const looks = dayLooks(day.entries);
+  const followAt = follow ? looks.findIndex((e) => e.id === follow) : -1;
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || followAt < 0) return;
+    const page = el.children[followAt];
+    if (!page) return;
+    // The page's left edge to the scroller's 20px inset, where each snap lands.
+    const left =
+      el.scrollLeft + page.getBoundingClientRect().left - el.getBoundingClientRect().left - 20;
+    el.scrollTo({ left, behavior: 'smooth' });
+  }, [followAt]);
   const draft = day.date >= today ? day.draft : null;
   const pages = looks.length + (draft ? 1 : 0) + 1;
   return (
@@ -92,6 +110,9 @@ export function DaySlot({
                       ✓ {lookbook.draft.badgeSaved}
                     </span>
                   ) : null}
+                  {/* Its picture being drawn again (Update look), the card sweeps until the new one
+                      lands, as the look's page does (Abby, TestFlight 12 Dec). Twin: DaySlot.tsx. */}
+                  {pictureLanding(entry.look) ? <ScanLine /> : null}
                   {/* The image stack opens the Edit look drawer on its Add a photo card (design
                       "Add a photo to a look", Annie 11 Nov): × always closes it. */}
                   <ImageStack
@@ -128,8 +149,19 @@ export function DaySlot({
                 {...(i === 0 ? { testId: 'ootd-edit' } : {})}
               />
             </ActionDiscs>
-            {/* Felix's caption: her look's name, sentence case, under the discs. */}
-            <p className="type-meta mt-3 truncate text-center text-ink-muted">{entry.look.name}</p>
+            {/* The caption is when she wears it, in the name's place and style; a tap opens When?
+                (PRD "Time of day on Home"). Its hit area reaches 44. */}
+            <div className="mt-3 flex justify-center">
+              <button
+                type="button"
+                aria-label={copy.time.change(timeWord(entry.slot), entry.look.name)}
+                onClick={() => actions.onTime(entry)}
+                className={`type-meta relative text-ink-muted after:absolute after:-inset-x-4 after:-inset-y-3 after:content-[''] ${focus}`}
+                data-testid={`time-${entry.id}`}
+              >
+                {timeWord(entry.slot)}
+              </button>
+            </div>
           </div>
         ))}
         {draft ? <DraftTile draft={draft} day={day} today={today} /> : null}

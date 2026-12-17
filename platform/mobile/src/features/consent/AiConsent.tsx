@@ -1,7 +1,7 @@
 import { consent as copy } from '@robes/copy';
 import { Button, ErrorText, Sheet } from '@robes/ui-native';
 import * as WebBrowser from 'expo-web-browser';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { AgreeBox } from '@/features/you/TwinConsent';
 import { LEGAL_URLS } from '@/lib/config';
@@ -12,14 +12,18 @@ import { useConsents } from '@/lib/consents';
 // Web twin: app/src/components/consent/ai-consent.tsx.
 export function useAiConsent(): {
   known: boolean;
+  settled: boolean;
   agreed: boolean;
   agree: () => Promise<boolean>;
+  answer: (yes: boolean) => Promise<boolean>;
 } {
-  const { consents, confirm } = useConsents();
+  const { consents, readFailed, confirm } = useConsents();
   return {
     known: consents !== undefined,
+    settled: consents !== undefined || readFailed,
     agreed: consents?.ai_processing === true,
     agree: () => confirm({ ai_processing: true }),
+    answer: (yes) => confirm({ ai_processing: yes }),
   };
 }
 
@@ -37,32 +41,55 @@ export function AiConsentBox({ ticked, onToggle }: { ticked: boolean; onToggle: 
 
 // An onboarding photo step (design "Gemini consent — onboarding uploads", 4 Dec): the box sits
 // above the step's one action until her yes is on her account, and the action waits for the tick.
-// The first photo step she reaches asks; once she has said yes, the next shows no box at all.
+// Her tick is her answer and is saved the moment she gives it, whether she goes on or skips
+// (Annie, 15 Dec 2026: a tick then Skip was lost); the box stays, ticked, on the step she ticked it
+// on, and untick there takes it back. Once she has said yes, the next step shows no box at all.
+// `asking` is true until her yes is on her account.
 export function useAiConsentStep(): {
   box: ReactNode;
+  asking: boolean;
   blocked: boolean;
   saving: boolean;
   start: (open: () => void) => void;
 } {
-  const { known, agreed, agree } = useAiConsent();
+  const { known, agreed, answer } = useAiConsent();
+  const [here, setHere] = useState(false);
   const [ticked, setTicked] = useState(false);
   const [status, setStatus] = useState<'idle' | 'saving' | 'failed'>('idle');
-  const asking = known && !agreed;
+  const pending = useRef<Promise<boolean> | null>(null);
+  const shown = (known && !agreed) || here;
+
+  function toggle() {
+    const yes = !ticked;
+    setHere(true);
+    setTicked(yes);
+    setStatus('saving');
+    const save = answer(yes);
+    pending.current = save;
+    void save.then((ok) => {
+      if (pending.current !== save) return;
+      pending.current = null;
+      setStatus(ok ? 'idle' : 'failed');
+      if (!ok) setTicked(!yes);
+    });
+  }
+
   return {
-    box: asking ? (
+    box: shown ? (
       <View className="gap-1" testID="ai-consent-step">
-        <AiConsentBox ticked={ticked} onToggle={() => setTicked((t) => !t)} />
+        <AiConsentBox ticked={ticked} onToggle={toggle} />
         {status === 'failed' ? <ErrorText>{copy.failed}</ErrorText> : null}
       </View>
     ) : null,
-    blocked: !known || (asking && !ticked),
+    asking: known && !agreed,
+    blocked: !known || (shown && !ticked),
     saving: status === 'saving',
     start(open) {
-      if (!asking) return open();
+      if (!shown) return open();
       if (!ticked) return;
-      setStatus('saving');
-      void agree().then((ok) => {
-        setStatus(ok ? 'idle' : 'failed');
+      const save = pending.current;
+      if (!save) return open();
+      void save.then((ok) => {
         if (ok) open();
       });
     },
@@ -70,27 +97,14 @@ export function useAiConsentStep(): {
 }
 
 // Where her receipts forwarding address stands (Receipts, You › Receipts): a receipt forwarded
-// before her yes is dropped unread, so until it is on her account the box and Agree stand in the
-// address's place. Web twin: app/src/components/consent/ai-consent.tsx.
+// before her yes is dropped unread, so until it is on her account the box stands in the address's
+// place, and her tick saves it. Web twin: app/src/components/consent/ai-consent.tsx.
 export function AiConsentInline({ children }: { children: ReactNode }) {
   const { known, agreed } = useAiConsent();
   const step = useAiConsentStep();
   if (!known) return null;
   if (agreed) return <>{children}</>;
-  return (
-    <View className="gap-3" testID="ai-consent-inline">
-      {step.box}
-      <Button
-        variant="outline"
-        disabled={step.blocked}
-        loading={step.saving}
-        onPress={() => step.start(() => undefined)}
-        testID="ai-consent-inline-agree"
-      >
-        {copy.aiAskGo}
-      </Button>
-    </View>
-  );
+  return <View testID="ai-consent-inline">{step.box}</View>;
 }
 
 // A photo door outside onboarding: `gate(open)` opens the door at once once her yes is on her
@@ -98,7 +112,8 @@ export function AiConsentInline({ children }: { children: ReactNode }) {
 // door opens once the yes is saved and the sheet has gone (iOS presents nothing over a sheet still
 // on screen). Render `ask` beside the door, never inside another sheet. A screen with a sheet of
 // its own up (the look's dock, useDockYield) counts `asking` among what it wants to present and
-// renders `askWhen(dockYield.gate)`, so the Agree sheet waits until its own sheet has gone.
+// renders `askWhen(dockYield.gate)`, so the Agree sheet waits until its own sheet has gone. A tap
+// before her answer has loaded waits for it, so a yes already on her account never shows the ask.
 export function useAiConsentGate(): {
   gate: (open: () => void) => void;
   ask: ReactNode;
@@ -106,12 +121,22 @@ export function useAiConsentGate(): {
   asking: boolean;
   askWhen: (clear: (asking: boolean) => boolean) => ReactNode;
 } {
-  const { agreed, agree } = useAiConsent();
+  const { settled, agreed, agree } = useAiConsent();
   const [asking, setAsking] = useState(false);
   const [ticked, setTicked] = useState(false);
   const [status, setStatus] = useState<'idle' | 'saving' | 'failed'>('idle');
+  const [waiting, setWaiting] = useState<(() => void) | null>(null);
   const pending = useRef<(() => void) | null>(null);
   const go = useRef(false);
+
+  useEffect(() => {
+    if (!waiting || !settled) return;
+    setWaiting(null);
+    if (agreed) return waiting();
+    pending.current = waiting;
+    go.current = false;
+    setAsking(true);
+  }, [waiting, settled, agreed]);
 
   const close = () => {
     setAsking(false);
@@ -159,6 +184,7 @@ export function useAiConsentGate(): {
   return {
     gate(open) {
       if (agreed) return open();
+      if (!settled) return setWaiting(() => open);
       pending.current = open;
       go.current = false;
       setAsking(true);

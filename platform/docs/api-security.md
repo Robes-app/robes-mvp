@@ -59,6 +59,7 @@ export const POST = route({
 ## Admin routes
 
 - Use `auth: 'admin'` (role `admin` in `app.admin_users`; `support`/`analyst` are not admins).
+- The styling workbench uses `auth: 'stylist'` (role `admin` or `stylist`): a stylist reaches `/admin/styling` and nothing else, and `repos.stylist` re-checks the role and audits every read and write.
 - Every admin read of user data writes `app.audit_log`.
 - Admin pages show no user content beyond what the task needs.
 

@@ -9,8 +9,11 @@ import { Pressable, TextInput, View } from 'react-native';
 const copy = lookbook.savedLook.details;
 const seasonNames = lookbook.savedLook.seasonsView.names;
 
+// What the form reads of a look: a new draft's Details shows it empty before the look exists.
+export type LookDetailsOf = Pick<Look, 'name' | 'tags' | 'seasons' | 'timesWorn' | 'lastWornOn'>;
+
 // The summary each row shows, built from the same words on both platforms (web look-details.tsx).
-export function detailSummaries(look: Look): {
+export function detailSummaries(look: LookDetailsOf): {
   tags: string | null;
   seasons: string | null;
   worn: string | null;
@@ -33,7 +36,7 @@ export function LookDetails({
   onWorn,
   onCaption,
 }: {
-  look: Look;
+  look: LookDetailsOf;
   onTags: () => void;
   onSeasons: () => void;
   // A draft has no Worn row (D14): leave it out.
@@ -142,7 +145,8 @@ export function LookDetails({
       ) : (
         <DrillRow
           label={copy.caption}
-          value={look.name}
+          value={look.name || copy.captionPlaceholder}
+          muted={!look.name}
           accessibilityLabel={copy.editCaption}
           onPress={() => {
             setDraft(look.name);

@@ -39,6 +39,7 @@ export function piece(overrides: Partial<Piece> = {}): Piece {
     notes: null,
     status: 'ready',
     detail: null,
+    length: null,
     heroPosition: null,
     seasonBand: 'autumn_winter',
     seasons: ['autumn', 'winter'],

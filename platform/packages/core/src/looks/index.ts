@@ -186,6 +186,42 @@ export function newProposalKey(random: () => number = Math.random): string {
   return `p-${s}`;
 }
 
+// A piece to find as every look Robes makes stores it: a set from the generator, a seeded drop,
+// a stylist's set (plan 2026-12-10, S4). One shape, so the heart, Save look's wishlist filing and
+// the save toast treat them alike. A piece from her wishlist is already hers to find; a shop page
+// or a catalogue picture is carried only when there is one.
+export interface ProposalSource {
+  name: string;
+  category: string;
+  color?: string | null;
+  brand?: string | null;
+  retailerHint?: string | null;
+  pricePoint?: string | null;
+  role?: LookRole | null;
+  url?: string | null;
+  picture?: string | null;
+  wishlistItemId?: string | null;
+  note?: string | null;
+}
+
+export function proposalOf(p: ProposalSource, key: string = newProposalKey()): Proposal {
+  return {
+    key,
+    name: p.name,
+    category: p.category,
+    color: p.color ?? '',
+    brand: p.brand ?? '',
+    retailerHint: p.retailerHint ?? '',
+    pricePoint: p.pricePoint ?? '',
+    role: p.role ?? null,
+    wishlisted: Boolean(p.wishlistItemId),
+    wishlistItemId: p.wishlistItemId ?? null,
+    ...(p.url ? { url: p.url } : {}),
+    ...(p.picture ? { picture: p.picture } : {}),
+    ...(p.note?.trim() ? { note: p.note.trim() } : {}),
+  };
+}
+
 // The formula's order (Canvas → Anchor → Texture → Exclamation), stable inside a role.
 export function orderRack<T extends { role: LookRole | null }>(rows: readonly T[]): T[] {
   const rank = (r: LookRole | null) => (r ? LOOK_ROLES.indexOf(r) : LOOK_ROLES.length);

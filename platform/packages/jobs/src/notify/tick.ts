@@ -1,17 +1,26 @@
 import { NotificationPrefs } from '@robes/contracts';
 import { notify as copy } from '@robes/copy';
 import type { SystemRepositories } from '@robes/db';
-import { renderEmail, signUnsub } from '@robes/emails';
+import {
+  type EmailLink,
+  renderEmail,
+  renderNoteEmail,
+  renderWelcomeEmail,
+  signClick,
+  signUnsub,
+} from '@robes/emails';
 import type { Email, Mailer } from '@robes/mailer';
 import type { JobLogger } from '../logger';
-import { composePush, PUSH_KINDS, type PushSender } from './push';
+import { BOTH_KINDS, composePush, PUSH_KINDS, type PushSender } from './push';
 import {
   addDays,
+  type NotifyKind,
   type NotifyState,
   ONCE_KINDS,
   type Planned,
   plan as planMessages,
   type Recipient,
+  SEQUENCE_KINDS,
 } from './rules';
 
 export interface NotifyDeps {
@@ -28,9 +37,21 @@ export interface NotifyDeps {
   push?: { sender: PushSender; tokens: SystemRepositories['pushDelivery'] } | undefined;
   // The trips flag; without it trips count as hidden (the launch default, legacy 2eacfb4).
   tripsOn?: (() => Promise<boolean>) | undefined;
+  // Which of these kinds are switched on (Admin › Flags, `notify.<kind>`; Annie, 11 Dec 2026: only
+  // the welcome until she has reviewed the rest). Read once a tick; without it every kind is on.
+  kindsOn?: ((kinds: readonly NotifyKind[]) => Promise<ReadonlySet<string>>) | undefined;
 }
 
+export const NOTIFY_KINDS: readonly NotifyKind[] = [...SEQUENCE_KINDS, 'morning', 'wore_it'];
+
 type EmailKind = Exclude<Planned, { channel: 'push' }>;
+
+// Nudges are off by default, so only a stored false says she turned them off (the switch in You ›
+// Notifications, or Stop these emails).
+export const stoppedNudges = (stored: unknown): boolean =>
+  typeof stored === 'object' &&
+  stored !== null &&
+  (stored as { nudges?: unknown }).nudges === false;
 
 function weekOneContent(mail: Extract<Planned, { kind: 'week_one' }>, link: (p: string) => string) {
   const c = copy.weekOne;
@@ -58,15 +79,104 @@ function weekOneContent(mail: Extract<Planned, { kind: 'week_one' }>, link: (p: 
   };
 }
 
+// The trial guide on www (the legacy site): the six steps' stills. Its pages and videos are reached
+// through the click redirect (EMAIL_LINKS in @robes/emails), so Admin › Emails can count them.
+const SITE = 'https://www.byrobes.com';
+const VIDEOS: readonly EmailLink[] = [
+  'video-1',
+  'video-2',
+  'video-3',
+  'video-4',
+  'video-5',
+  'video-6',
+];
+
 export function composeEmail(
   deps: Pick<NotifyDeps, 'appUrl' | 'unsubSecret' | 'replyTo'>,
   user: Pick<Recipient, 'id' | 'email'>,
   mail: EmailKind,
 ): Email {
-  const link = (path: string) => new URL(`${path}?from=email`, deps.appUrl).toString();
+  // `from=email` joins any query the path already has (`/looks?tab=suggested`).
+  const link = (path: string) => {
+    const url = new URL(path, deps.appUrl);
+    url.searchParams.set('from', 'email');
+    return url.toString();
+  };
   const token = signUnsub(deps.unsubSecret, user.id, mail.pref);
   const unsubPage = new URL(`/unsubscribe?t=${encodeURIComponent(token)}`, deps.appUrl).toString();
   const oneClick = new URL(`/api/v1/public/unsub/${encodeURIComponent(token)}`, deps.appUrl);
+  const headers = {
+    // RFC 8058 one-click: mail clients POST here without opening a page.
+    'List-Unsubscribe': `<${oneClick.toString()}>`,
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  };
+  const privacyUrl = new URL('/legal/privacy', deps.appUrl).toString();
+  // A link through the app's click redirect: counts her click, then lands on the page.
+  const tracked = (link: EmailLink) =>
+    new URL(`/l/${signClick(deps.unsubSecret, user.id, mail.kind, link)}`, deps.appUrl).toString();
+  if (mail.kind === 'welcome') {
+    // Her own letter, layout C: the closing already asks her to reply, so no reply line.
+    const w = copy.welcome;
+    const step = (title: string, i: number) => ({
+      title,
+      url: tracked(VIDEOS[i] ?? 'trial'),
+      image: `${SITE}/videos/trial/try-${i + 1}.jpg`,
+    });
+    const [lead = '', ...others] = w.steps;
+    const { html, text } = renderWelcomeEmail({
+      preheader: w.preheader,
+      heading: w.heading,
+      intro: w.intro,
+      first: { ...step(lead, 0), eyebrow: w.startHere, line: w.firstLine },
+      next: w.next,
+      watch: w.watch,
+      rest: others.map((title, i) => step(title, i + 1)),
+      cta: { label: w.cta, url: tracked('trial') },
+      closing: w.closing,
+      signoff: w.signoff,
+      notice: w.notice,
+      unsubUrl: unsubPage,
+      unsubLabel: copy.unsubLabel,
+      privacyUrl,
+      privacyLabel: copy.privacyLabel,
+    });
+    return {
+      to: user.email,
+      subject: w.subject,
+      html,
+      text,
+      ...(deps.replyTo ? { replyTo: deps.replyTo } : {}),
+      headers,
+    };
+  }
+  if (mail.kind === 'liberty_ready') {
+    // A note from Liberty, signed by her, as designed: no reply line under her signature (her
+    // note already asks what she thinks); replies still reach Annie through replyTo.
+    const l = copy.libertyReady;
+    const { html, text } = renderNoteEmail({
+      preheader: l.preheader,
+      eyebrow: l.eyebrow,
+      heading: l.heading,
+      greeting: mail.firstName ? l.greeting(mail.firstName) : undefined,
+      paragraphs: l.body,
+      signoff: { name: l.signoff, role: l.role },
+      cta: { label: l.cta, url: link('/looks?tab=suggested') },
+      notice: copy.notice,
+      unsubUrl: unsubPage,
+      unsubLabel: copy.unsubLabel,
+      privacyUrl,
+      privacyLabel: copy.privacyLabel,
+    });
+    return {
+      to: user.email,
+      subject: l.subject,
+      fromName: l.fromName,
+      html,
+      text,
+      ...(deps.replyTo ? { replyTo: deps.replyTo } : {}),
+      headers,
+    };
+  }
   const content = (() => {
     switch (mail.kind) {
       case 'looks_ready':
@@ -85,18 +195,11 @@ export function composeEmail(
           body: copy.lookWaiting.body(mail.look),
           cta: { label: copy.lookWaiting.cta, url: link('/you/model') },
         };
-      case 'five':
-        return {
-          subject: copy.five.subject,
-          body: copy.five.body,
-          cta: { label: copy.five.cta, url: link('/looks/new') },
-        };
       case 'week_empty':
         return {
           subject: copy.weekEmpty.subject,
           body: copy.weekEmpty.body,
           cta: { label: copy.weekEmpty.cta, url: link('/plan') },
-          footer: copy.weekEmpty.footer,
         };
       case 'first_piece':
         return {
@@ -140,7 +243,7 @@ export function composeEmail(
     notice: copy.notice,
     unsubUrl: unsubPage,
     unsubLabel: copy.unsubLabel,
-    privacyUrl: new URL('/legal/privacy', deps.appUrl).toString(),
+    privacyUrl,
     privacyLabel: copy.privacyLabel,
   });
   return {
@@ -149,11 +252,7 @@ export function composeEmail(
     html,
     text,
     ...(deps.replyTo ? { replyTo: deps.replyTo } : {}),
-    // RFC 8058 one-click: mail clients POST here without opening a page.
-    headers: {
-      'List-Unsubscribe': `<${oneClick.toString()}>`,
-      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-    },
+    headers,
   };
 }
 
@@ -198,6 +297,8 @@ export async function notifyTick(deps: NotifyDeps, now = new Date()) {
   const utcToday = now.toISOString().slice(0, 10);
   const window = { from: addDays(utcToday, -1), to: addDays(utcToday, 9) };
   const hideTravel = !((await deps.tripsOn?.()) ?? false);
+  const kindsOn = deps.kindsOn ? await deps.kindsOn(NOTIFY_KINDS) : null;
+  const switchedOn = (mail: Planned) => kindsOn === null || kindsOn.has(mail.kind);
   let afterId: string | undefined;
   for (;;) {
     const page = await deps.notifier.recipients({ afterId, limit: pageSize });
@@ -210,6 +311,9 @@ export async function notifyTick(deps: NotifyDeps, now = new Date()) {
     );
     const ledger = groupBy(raw.ledger);
     const ideas = new Map(raw.ideas.map((i) => [i.userId, i]));
+    const liberty = new Map(
+      raw.liberty.map((s) => [s.userId, { id: s.id, sentAt: s.sentAt, waiting: s.waiting }]),
+    );
     const pieces = new Map(raw.pieces.map((p) => [p.userId, p]));
     const looks = new Map(raw.looks.map((l) => [l.userId, l.n]));
     const newest = new Map(
@@ -231,8 +335,10 @@ export async function notifyTick(deps: NotifyDeps, now = new Date()) {
       const user: Recipient = {
         id: row.id,
         email: row.email,
+        firstName: row.firstName,
         timezone: row.timezone,
         prefs: NotificationPrefs.parse(row.notificationPrefs ?? {}),
+        stoppedNudges: stoppedNudges(row.notificationPrefs),
         createdAt: row.createdAt,
       };
       const idea = ideas.get(row.id);
@@ -248,7 +354,11 @@ export async function notifyTick(deps: NotifyDeps, now = new Date()) {
             }
           : null,
         readyPieces: pieces.get(row.id)?.ready ?? 0,
-        fifthPieceAt: pieces.get(row.id)?.fifthAt ?? null,
+        box: {
+          pieces: pieces.get(row.id)?.owned ?? 0,
+          reachedAt: pieces.get(row.id)?.reachedAt ?? {},
+        },
+        liberty: liberty.get(row.id) ?? null,
         looks: looks.get(row.id) ?? 0,
         hasModel: withModel.has(row.id),
         newestLook: newest.get(row.id) ?? null,
@@ -259,19 +369,7 @@ export async function notifyTick(deps: NotifyDeps, now = new Date()) {
         hasPush: (devicesByUser.get(row.id) ?? []).length > 0,
       };
       const devices = devicesByUser.get(user.id) ?? [];
-      const deliver = async (mail: Planned): Promise<Outcome> => {
-        if ('channel' in mail) {
-          if (!deps.push || devices.length === 0) return 'skipped';
-          const r = await sendPush(deps, deps.push, user.id, mail, devices);
-          if (r === 'sent') out.pushed++;
-          return r;
-        }
-        // A kind that moved to push stops sending as email once she has push on.
-        if (deps.push !== undefined && PUSH_KINDS.has(mail.kind) && devices.length > 0) {
-          const r = await sendPush(deps, deps.push, user.id, mail, devices);
-          if (r === 'sent') out.pushed++;
-          return r;
-        }
+      const email = async (mail: EmailKind): Promise<Outcome> => {
         if (!(await deps.notifier.claim(user.id, mail.kind, mail.ref))) return 'skipped';
         try {
           await deps.mailer.send(composeEmail(deps, user, mail));
@@ -287,7 +385,30 @@ export async function notifyTick(deps: NotifyDeps, now = new Date()) {
           return 'failed';
         }
       };
-      const { sequence, moments } = planMessages(user, state, now);
+      const pushed = async (mail: Planned): Promise<Outcome> => {
+        if (!deps.push || devices.length === 0) return 'skipped';
+        const r = await sendPush(deps, deps.push, user.id, mail, devices);
+        if (r === 'sent') out.pushed++;
+        return r;
+      };
+      const deliver = async (mail: Planned): Promise<Outcome> => {
+        if (BOTH_KINDS.has(mail.kind) && !('channel' in mail)) {
+          // Both channels, each claimed on its own: one that collides or fails leaves the other.
+          const results = [await email(mail), await pushed(mail)];
+          if (results.includes('sent')) return 'sent';
+          return results.includes('failed') ? 'failed' : 'skipped';
+        }
+        if ('channel' in mail) return pushed(mail);
+        // A kind that moved to push stops sending as email once she has push on.
+        if (deps.push !== undefined && PUSH_KINDS.has(mail.kind) && devices.length > 0) {
+          return pushed(mail);
+        }
+        return email(mail);
+      };
+      const planned = planMessages(user, state, now);
+      // A kind switched off is never planned, so it never takes the day from one that is on.
+      const sequence = planned.sequence.filter(switchedOn);
+      const moments = planned.moments.filter(switchedOn);
       // The day's one message: the first the ledger lets through; a claim that collides (sent
       // before) never burns the day.
       for (const mail of sequence) {

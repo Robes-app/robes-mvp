@@ -18,7 +18,7 @@ import { useShopWishes } from '@/features/shop/shop-wishes';
 import { addPiecesHref } from '@/features/wardrobe/add/flow';
 import {
   CardTile,
-  PieceStar,
+  FavouriteMark,
   pieceDetail,
   TileToggle,
   wishDetail,
@@ -201,6 +201,8 @@ export function PiecePicker({
     setCategory(next);
   };
   const off: Tab[] = shopOpen ? [] : [TABS[2]];
+  // Disabled, the button says what it needs (sheet taps brief, 9 Dec).
+  const cta = swapping ? (count === 0 ? copy.swapNone : copy.swapCta) : copy.cta(count);
   return (
     <DetentSheet
       open={open}
@@ -218,11 +220,11 @@ export function PiecePicker({
           <Button
             disabled={count === 0}
             loading={confirming}
-            loadingLabel={swapping ? copy.swapCta : copy.cta(count)}
+            loadingLabel={cta}
             onPress={() => void confirm()}
             testID="picker-confirm"
           >
-            {swapping ? copy.swapCta : copy.cta(count)}
+            {cta}
           </Button>
         </PrimaryScope>
       }
@@ -338,7 +340,7 @@ export function PiecePicker({
             picked={picked}
             onToggle={toggle}
             detail={pieceDetail}
-            toggle={(p) => <PieceStar piece={p} />}
+            toggle={(p) => <FavouriteMark piece={p} />}
             query={query}
             onQuery={setQuery}
             category={category}

@@ -11,6 +11,7 @@ import { mockRouter } from './support/router';
 jest.mock('expo-router', () => jest.requireActual('./support/router').mockRouterModule);
 jest.mock('../src/lib/auth-client', () => ({ authClient: { getCookie: () => null } }));
 jest.mock('expo-image-picker', () => ({
+  getCameraPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
   requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true })),
   launchCameraAsync: jest.fn(async () => ({ canceled: true, assets: [] })),
   launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: [] })),
@@ -186,6 +187,8 @@ test('the rear camera with its hint; a shot goes to review, Retake and back come
   expect(mockFacing).toBe('back');
   await fireEvent.press(screen.getByRole('button', { name: cam.shutter }));
   expect(await screen.findByTestId('capture-review')).toBeTruthy();
+  // A shot fills the screen, as the viewfinder did.
+  expect(screen.getByTestId('capture-still').props.contentFit).toBe('cover');
   expect(screen.getByText(cam.reviewNote)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: cam.retake }));
   expect(await screen.findByText(cam.hint)).toBeTruthy();
@@ -237,6 +240,8 @@ test('a refused camera says how to allow it; her photos still work', async () =>
   expect(screen.getByRole('button', { name: cam.shutter })).toBeDisabled();
   await fireEvent.press(screen.getByRole('button', { name: cam.photos }));
   expect(await screen.findByTestId('capture-review')).toBeTruthy();
+  // A photo from her library is shown whole, never cropped to the screen (a tester, 12 Dec).
+  expect(screen.getByTestId('capture-still').props.contentFit).toBe('contain');
 });
 
 // 01 (Edit look redesign, 1 Dec): one dashed card under the tabs, optional; she can leave at any

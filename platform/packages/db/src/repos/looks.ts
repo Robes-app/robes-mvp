@@ -7,6 +7,7 @@ import type { Db } from '../client';
 import type { DB } from '../database.types';
 import type { UserId } from '../ids';
 import { afterCursor, createdMs, toPage } from './paging';
+import { slotOnDay } from './plan';
 import { mintTags } from './tags';
 import { PIECE_COLUMNS } from './wardrobe';
 import { insertWish } from './wishlist';
@@ -131,13 +132,14 @@ async function fileProposal(
     imageAssetId: str('stillAssetId'),
     // A piece from the Shop keeps the catalogue's picture as her wish's.
     pictureUrl: str('picture'),
+    note: str('note'),
     price: price?.price ?? null,
     currency: price?.currency ?? null,
   });
   return { ...p, wishlisted: true, wishlistItemId: wish.id };
 }
 
-async function fileProposals(
+export async function fileProposals(
   trx: Transaction<DB>,
   userId: UserId,
   raw: unknown,
@@ -184,6 +186,8 @@ export function keepServerFields(
       ...(was?.stillAssetId ? { stillAssetId: was.stillAssetId } : {}),
       ...(rest.url === undefined && was?.url ? { url: was.url } : {}),
       ...(rest.picture === undefined && was?.picture ? { picture: was.picture } : {}),
+      // A phone build from before stylist notes drops the field from every row it sends back.
+      ...(rest.note === undefined && was?.note ? { note: was.note } : {}),
       ...(filed ? { wishlisted: true, wishlistItemId: was.wishlistItemId } : {}),
       ...(was?.anchor === true ? { anchor: true } : {}),
     };
@@ -306,6 +310,8 @@ export async function fileWear(
       .where('userId', '=', userId)
       .where('dayDate', '=', sql<Date>`${wornOn}::date`)
       .executeTakeFirst();
+    // It joins the day at the time Robes gives a new look there (nextDaySlot).
+    const picked = await slotOnDay(trx, userId, lookId, wornOn);
     await trx
       .insertInto('plannedDays')
       .values({
@@ -313,7 +319,7 @@ export async function fileWear(
         dayDate: wornOn,
         sourceKind: 'look',
         lookId,
-        slot: 'day',
+        slot: 'existing' in picked ? 'day' : picked.slot,
         pinned: true,
         status: 'worn',
         activity: named?.name ?? null,
@@ -467,6 +473,25 @@ export function looksRepo(db: Db) {
         .where('status', '=', status)
         .executeTakeFirst();
       return Number(row?.n ?? 0);
+    },
+
+    // The looks a stylist sent her (plan 2026-12-10, `source = 'stylist'`) for Home's wardrobe box:
+    // every one ever sent, deleted ones too (she has seen them), and those still waiting as
+    // suggestions.
+    async stylistLooks(userId: UserId): Promise<{ sent: number; waiting: number }> {
+      const row = await db
+        .selectFrom('looks')
+        .select((eb) => [
+          eb.fn.countAll<string>().as('sent'),
+          eb.fn
+            .count<string>('id')
+            .filterWhere((w) => w.and([w('status', '=', 'suggested'), w('deletedAt', 'is', null)]))
+            .as('waiting'),
+        ])
+        .where('userId', '=', userId)
+        .where('source', '=', 'stylist')
+        .executeTakeFirst();
+      return { sent: Number(row?.sent ?? 0), waiting: Number(row?.waiting ?? 0) };
     },
 
     // A saved look from HERS (the home's first-look step): a Robes build, or her pieces and

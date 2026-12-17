@@ -7,7 +7,9 @@ import { ErrorText, Skeleton } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { SettingsToggleRow, settingsRowClass } from '@/components/settings/settings-chrome';
 
-const KEYS = ['looksReady', 'morningCue', 'nudges', 'receipts'] as const satisfies ReadonlyArray<
+// The morning cue is left out until it is built (Annie, 16 Dec 2026): it is off by default and its
+// preference stays stored. Native twin: features/you/Notifications.tsx.
+const KEYS = ['looksReady', 'nudges', 'receipts'] as const satisfies ReadonlyArray<
   keyof NotificationPrefs
 >;
 

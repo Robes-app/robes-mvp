@@ -15,9 +15,11 @@ import {
 } from 'react';
 import { cn, focusRing } from './cn';
 
-// An Undo stays up for at least 6 s (UX-15).
-export const ACTION_MIN_DURATION = 6000;
+// An Undo stays up for at least 5 s (UX-15, OD-9); an edit to a look she can see and change again
+// flashes, Undo and all (Annie, 14 Dec: 6 s "feels much too long"). Native twin: ui-native scale.ts.
+export const ACTION_MIN_DURATION = 5000;
 export const DEFAULT_DURATION = 4000;
+export const FLASH_DURATION = 2500;
 
 export interface ToastAction {
   label: string;
@@ -32,12 +34,16 @@ export interface ToastOptions {
   body?: string;
   action?: ToastAction;
   duration?: number;
+  // An edit to a look, on screen and changeable again: it flashes, Undo and all.
+  flash?: boolean;
 }
 
 export function toastDuration({
   action,
   duration,
-}: Pick<ToastOptions, 'action' | 'duration'>): number {
+  flash,
+}: Pick<ToastOptions, 'action' | 'duration' | 'flash'>): number {
+  if (flash) return FLASH_DURATION;
   if (action) return Math.max(ACTION_MIN_DURATION, duration ?? ACTION_MIN_DURATION);
   return duration ?? DEFAULT_DURATION;
 }

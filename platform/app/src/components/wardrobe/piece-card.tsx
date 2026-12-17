@@ -368,8 +368,9 @@ export interface TileDetail {
 // under it the brand in the deep rose (left out when there is none), the serif name on one line
 // and one detail line; right of the text, off the photograph, the state's toggle — the star on
 // her own piece, the heart on a wish or a Shop piece. Photo and text open the piece through one
-// stretched link; in the picker the photograph is the pick instead (`photo` is then its button)
-// and `selected` turns the card's edge warm. Native twin: CardTile in
+// stretched link; in the picker the photograph is the pick instead (`photo` is then its button),
+// a click on the words picks too (`onPick`; sheet taps brief, 9 Dec) and `selected` turns the
+// card's edge warm. Native twin: CardTile in
 // mobile/src/features/wardrobe/PieceCard.tsx.
 export function CardTile({
   piece,
@@ -379,6 +380,7 @@ export function CardTile({
   openLabel,
   toggle,
   selected = false,
+  onPick,
 }: {
   piece: CardPiece;
   photo: ReactNode;
@@ -387,6 +389,8 @@ export function CardTile({
   openLabel?: string;
   toggle?: ReactNode;
   selected?: boolean;
+  // In a picker: the words pick as the photograph's button does.
+  onPick?: () => void;
 }) {
   const name = nameWithoutBrand(piece.label, piece.brand);
   const brand = pieceEyebrow(piece).brand;
@@ -398,7 +402,12 @@ export function CardTile({
     >
       <div className="mx-1.5 mt-1.5 overflow-hidden rounded-crisp bg-surface-raised">{photo}</div>
       <div className={`flex items-start pt-2 pb-2.5 pl-2.5 ${toggle ? '' : 'pr-2.5'}`}>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: a pointer shortcut; the photograph's button is the pick for keyboards and readers. */}
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: as above. */}
+        <div
+          className={`flex min-w-0 flex-1 flex-col gap-0.5 ${onPick ? 'cursor-pointer' : ''}`}
+          onClick={onPick}
+        >
           {brand ? (
             <p className="truncate font-medium font-sans text-[9px] text-accent-warm uppercase tracking-[0.18em]">
               {brand}
@@ -473,6 +482,23 @@ export function PickPhoto({
         {on ? <Icon name="check" size={11} /> : null}
       </span>
     </button>
+  );
+}
+
+// The star in a picker (sheet taps brief, 9 Dec): a favourite can't be changed there, so only a
+// favourite shows it, filled and still; any other piece shows nothing. Native twin: FavouriteMark
+// in mobile/src/features/wardrobe/PieceCard.tsx.
+export function FavouriteMark({ label, on }: { label: string; on: boolean }) {
+  if (!on) return null;
+  return (
+    <span
+      role="img"
+      aria-label={copy.favourite(label)}
+      title={copy.favourite(label)}
+      className="-mt-2 inline-flex h-11 w-[34px] shrink-0 items-center justify-center text-ink"
+    >
+      <Icon name="star" size={15} filled />
+    </span>
   );
 }
 

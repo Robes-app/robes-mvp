@@ -1,11 +1,11 @@
 import { useApi } from '@robes/api-client/react';
 import { SHOP_QUERY_MAX, SHOP_QUERY_MIN, type ShopItem } from '@robes/contracts';
 import { wardrobe } from '@robes/copy';
-import { shopSend } from '@robes/core/shop';
+import { shopLink, shopSend } from '@robes/core/shop';
 import { formatPrice } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/native';
 import { shadowNative } from '@robes/tokens';
-import { Eyebrow, FINE_EDGE, fonts, Text, useColor } from '@robes/ui-native';
+import { Eyebrow, FINE_EDGE, fonts, maxFontSizeMultiplier, Text, useColor } from '@robes/ui-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -17,6 +17,8 @@ import { nativeAnalytics } from '@/lib/analytics';
 import { errorMessage } from '@/lib/errors';
 
 const copy = wardrobe.shop;
+// The longest link the Shop's box takes when a link goes to link import (ImportLinkInput's).
+const LINK_MAX = 2048;
 
 // A Shop piece as the one tile draws it (CardTile): its brand, name and price.
 export const shopPiece = (item: ShopItem): CardPiece => ({
@@ -122,15 +124,19 @@ export type ShopSearch = ReturnType<typeof useShopSearch>;
 // serif over the placeholder grey, the round ink send the sparkle, faded, while the box is empty
 // and the arrow once she has typed. Return or the send searches; the send follows shopSend and
 // the × empties the box and the results (PRD, prompt box). `raised`: the Wardrobe tab's soft shadow (none in the
-// picker); `variant` swap: the picker's words on a swap. Web twin: ShopField in shop-parts.tsx.
+// picker); `variant` swap: the picker's words on a swap. `onLink`: a pasted product link goes to
+// link import instead of the search (link import handoff, 16 Dec 2026), so the box takes a whole
+// link. Web twin: ShopField in shop-parts.tsx.
 export function ShopField({
   shop,
   variant = 'shop',
   raised = false,
+  onLink,
 }: {
   shop: ShopSearch;
   variant?: 'shop' | 'swap';
   raised?: boolean;
+  onLink?: (url: string) => void;
 }) {
   const faint = useColor('ink-faint');
   const typed = shop.words.trim().length > 0;
@@ -141,7 +147,13 @@ export function ShopField({
     searching: shop.asked !== null && shop.results.isFetching,
     min: SHOP_QUERY_MIN,
   });
-  const send = () => (state.ready ? shop.search(shop.words) : undefined);
+  const send = () => {
+    const link = onLink ? shopLink(shop.words) : null;
+    if (link && onLink) {
+      shop.clear();
+      onLink(link);
+    } else if (state.ready) shop.search(shop.words);
+  };
   return (
     <View
       className="flex-row items-center gap-2 border-rule-mid bg-surface-raised"
@@ -158,7 +170,7 @@ export function ShopField({
         onSend={send}
         disabled={false}
         autoFocus={false}
-        maxLength={SHOP_QUERY_MAX}
+        maxLength={onLink ? LINK_MAX : SHOP_QUERY_MAX}
         faintHint
         minHeight={50}
         testID="shop-field"
@@ -204,9 +216,14 @@ export function ShopStarters({ shop }: { shop: ShopSearch }) {
             }}
             hitSlop={{ top: 6, bottom: 6 }}
             className="justify-center rounded-pill border border-selected-line bg-surface-raised"
-            style={{ height: 32, paddingHorizontal: 13 }}
+            // At least 32pt, growing with large text so the words are never clipped.
+            style={{ minHeight: 32, paddingVertical: 6, paddingHorizontal: 13 }}
           >
-            <Text className="text-ink" style={{ fontFamily: fonts.sans, fontSize: 12 }}>
+            <Text
+              maxFontSizeMultiplier={maxFontSizeMultiplier.control}
+              className="text-ink"
+              style={{ fontFamily: fonts.sans, fontSize: 12 }}
+            >
               {starter}
             </Text>
           </Pressable>

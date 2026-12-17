@@ -63,7 +63,7 @@ export async function saveLook(
     if (profile) datedName = lookDateName(todayIn(profile.timezone, now));
   }
   const saved = await repos.looks.save(userId, id, { name, datedName });
-  if (date) await repos.plan.pin(userId, id, [date], { slot: 'day' });
+  if (date) await repos.plan.pin(userId, id, [date], {});
   return toLook(userId, saved);
 }
 
@@ -114,7 +114,10 @@ export async function restyleLook(
 ): Promise<StartJobOutput> {
   const look = await repos.looks.get(userId, id);
   if (!look) throw new ApiError('not_found');
-  if (!['suggested', 'draft'].includes(look.status) || !look.setId) throw new ApiError('conflict');
+  // A stylist's look has no brief for Robes to style again from (plan 2026-12-10).
+  if (!['suggested', 'draft'].includes(look.status) || !look.setId || look.source === 'stylist') {
+    throw new ApiError('conflict');
+  }
   if (await repos.capacity.isExhausted([...TEXT_FAMILIES, ...IMAGE_FAMILIES])) {
     throw new ApiError('capacity');
   }
@@ -161,7 +164,11 @@ export async function requestFrame(
       .parse(look.styling ?? {}),
     pictureNote,
   );
-  if (!(await repos.looks.claimFrame(userId, id, key, { force: input.note !== undefined }))) {
+  if (
+    !(await repos.looks.claimFrame(userId, id, key, {
+      force: input.note !== undefined || input.fresh === true,
+    }))
+  ) {
     const again = await repos.looks.renderState(userId, id);
     const job = again?.renderJobId
       ? await repos.jobs.getForUser(userId, again.renderJobId)

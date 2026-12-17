@@ -22,5 +22,7 @@ describe('route map', () => {
   it('keeps the creating POSTs idempotent', () => {
     expect(routes['jobs.fake'].idempotent).toBe(true);
     expect(routes['uploads.create'].idempotent).toBe(true);
+    // Filed once on the server, so the client may retry a heart whose answer was lost.
+    expect(routes['shop.wish'].idempotent).toBe(true);
   });
 });

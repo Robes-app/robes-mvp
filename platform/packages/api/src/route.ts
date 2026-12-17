@@ -4,7 +4,8 @@ import type { AuthUser, ResolveUser } from './auth';
 import { ApiError, MESSAGES, STATUS } from './errors';
 import type { RateLimiter } from './rate-limit';
 
-export type AuthMode = 'public' | 'user' | 'admin';
+// 'stylist': the styling workbench, open to admins and stylists (plan 2026-12-10).
+export type AuthMode = 'public' | 'user' | 'admin' | 'stylist';
 
 export const MAX_BODY_BYTES = 32 * 1024;
 export const AUTH_FAILURE_LIMIT = { limit: 30, windowSeconds: 60 } as const;
@@ -14,6 +15,8 @@ export const APP_VERSION_HEADER = 'x-robes-app-version';
 export interface RouteDeps {
   resolveUser: ResolveUser;
   isAdmin(userId: string): Promise<boolean>;
+  // An admin or a stylist. Without it, 'stylist' routes refuse everyone.
+  isStylist?(userId: string): Promise<boolean>;
   // Kill switches; unknown flags must resolve to false.
   isFlagEnabled?(key: string): Promise<boolean>;
   // Native builds older than this get 426 upgrade_required.
@@ -182,6 +185,9 @@ export function createGuards(deps: RouteDeps) {
       throw new ApiError('unauthenticated');
     }
     if (mode === 'admin' && !(await deps.isAdmin(user.id))) throw new ApiError('forbidden');
+    if (mode === 'stylist' && !(await (deps.isStylist?.(user.id) ?? Promise.resolve(false)))) {
+      throw new ApiError('forbidden');
+    }
     return user;
   }
 

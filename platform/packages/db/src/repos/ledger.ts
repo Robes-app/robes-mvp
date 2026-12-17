@@ -20,6 +20,9 @@ export interface CallRecord {
   // Counts and enums that make an answer auditable (e.g. where a look's pieces came from).
   // Never her words, a prompt or anything else personal: `detail` outlives the 30-day purge.
   detail?: Record<string, unknown> | undefined;
+  // Gemini's enum for an empty answer ("IMAGE_SAFETY"), carried on a blocked call's usage; kept
+  // in `detail` as `refusal`.
+  refusal?: string | undefined;
 }
 
 // The budget day is the UTC calendar day, computed by the database for both write and read.
@@ -45,7 +48,14 @@ export function ledgerRepo(db: Db) {
             costMicros: call.costMicros,
             prompt: call.prompt ?? null,
             response: call.response === undefined ? null : JSON.stringify(call.response),
-            ...(call.detail ? { detail: JSON.stringify(call.detail) } : {}),
+            ...(call.detail || call.refusal
+              ? {
+                  detail: JSON.stringify({
+                    ...call.detail,
+                    ...(call.refusal ? { refusal: call.refusal } : {}),
+                  }),
+                }
+              : {}),
           })
           .execute();
         if (call.costMicros > 0) {

@@ -172,7 +172,7 @@ function HomeMark({ greeting }: { greeting: string | null }) {
 // bar): 64pt tall, 24 in at each side, a 0.5pt hairline beneath it always; the bell (while
 // anything waits) and the avatar disc on the right, 6 apart, each keeping a 44pt hit area. Home
 // passes its `greeting` and the bar carries HomeMark centred; every other tab a serif `title`
-// centred (PRD rev 3 §2.2: "Lookbook", "Your wardrobe"). A tab's switcher (Saved | Suggested,
+// centred (PRD rev 3 §2.2: "Lookbook", "Wardrobe"). A tab's switcher (Saved | Suggested,
 // Pieces | Wishlist, List | Month) goes in `toolbar`, pinned under the bar. The web twin is the
 // header in app/src/components/shell/app-shell.tsx.
 export function TabScreen({

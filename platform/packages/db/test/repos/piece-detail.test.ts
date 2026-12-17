@@ -288,3 +288,43 @@ describe('the one-off re-read of what an older piece lacks', () => {
     expect(await dna(ann, piece.id)).toEqual({});
   });
 });
+
+describe("a piece's length, as she set it (plan 2026-12-08-piece-length)", () => {
+  it('sits beside the read, and clearing takes it out', async () => {
+    const piece = await filed(ann, { structural_dna: { silhouette_fit: ['Midi length'] } });
+    expect(await wardrobe.setLength(ann, piece.id, 'ankle')).toBe(true);
+    expect(await dna(ann, piece.id)).toEqual({
+      structural_dna: { silhouette_fit: ['Midi length'] },
+      length_hers: 'ankle',
+    });
+    await wardrobe.setLength(ann, piece.id, null);
+    expect(await dna(ann, piece.id)).toEqual({
+      structural_dna: { silhouette_fit: ['Midi length'] },
+    });
+  });
+
+  it('is hers alone to change, from the page or the look prompt', async () => {
+    const piece = await filed(ann, {});
+    expect(await wardrobe.setLength(bea, piece.id, 'midi')).toBe(false);
+    expect(await pieces.setLength(bea, piece.id, 'midi')).toBe(false);
+    expect(await pieces.setLength(ann, piece.id, 'knee')).toBe(true);
+    expect(await dna(ann, piece.id)).toEqual({ length_hers: 'knee' });
+  });
+
+  it('renames her piece to agree with a length she said, hers alone', async () => {
+    const piece = await filed(ann, {});
+    expect(await pieces.rename(bea, piece.id, 'Not yours')).toBe(false);
+    expect(await pieces.rename(ann, piece.id, 'Cropped jeans')).toBe(true);
+    expect((await wardrobe.get(ann, piece.id))?.label).toBe('Cropped jeans');
+  });
+
+  it('a later read of the photo never writes over it', async () => {
+    const piece = await filed(ann, {});
+    await wardrobe.setLength(ann, piece.id, 'ankle');
+    await pieces.apply(ann, piece.id, {
+      ...read,
+      itemDna: { structural_dna: { silhouette_fit: ['Midi length'] }, detail_read: true },
+    });
+    expect(await dna(ann, piece.id)).toMatchObject({ length_hers: 'ankle' });
+  });
+});

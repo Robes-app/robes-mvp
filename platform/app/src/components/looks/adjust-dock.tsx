@@ -163,7 +163,10 @@ export function Feedback({
   canRestyle,
   pieces,
 }: {
-  adjust: Pick<Adjust, 'state' | 'thumb' | 'reason' | 'restyleAll' | 'piece'>;
+  adjust: Pick<
+    Adjust,
+    'state' | 'thumb' | 'reason' | 'restyleAll' | 'piece' | 'canRedrawPicture' | 'redrawPicture'
+  >;
   // The look carries a weather (a draft for a day, its chip standing): F14.
   weather: boolean;
   canRestyle: boolean;
@@ -206,7 +209,10 @@ export function Answers({
   canRestyle,
   pieces,
 }: {
-  adjust: Pick<Adjust, 'state' | 'reason' | 'restyleAll' | 'piece'>;
+  adjust: Pick<
+    Adjust,
+    'state' | 'reason' | 'restyleAll' | 'piece' | 'canRedrawPicture' | 'redrawPicture'
+  >;
   weather: boolean;
   canRestyle: boolean;
   pieces: readonly WhichPiece[];
@@ -214,9 +220,11 @@ export function Answers({
   const { verdict, restyle, choosingPiece } = adjust.state;
   if (verdict !== 'down') return null;
   const open = openReasons(adjust.state, { weather });
+  // Not styled right: the picture, not the outfit (Annie, 9 Dec 2026). One tap draws it again.
+  const redraw = adjust.canRedrawPicture && adjust.state.reasons.length === 0 && !restyle;
   return (
     <>
-      {open.length > 0 || (canRestyle && !restyle) ? (
+      {open.length > 0 || (canRestyle && !restyle) || redraw ? (
         // biome-ignore lint/a11y/useSemanticElements: a group of toggles, not a form fieldset
         <div
           role="group"
@@ -236,6 +244,16 @@ export function Answers({
               {fb.reasons[r].label}
             </button>
           ))}
+          {redraw ? (
+            <button
+              type="button"
+              onClick={adjust.redrawPicture}
+              data-testid="reason-redraw"
+              className={`${chipOff} ${focus}`}
+            >
+              {fb.redraw.label}
+            </button>
+          ) : null}
           {canRestyle && !restyle ? (
             <button
               type="button"

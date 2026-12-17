@@ -4,9 +4,11 @@ import {
   defaultLayout,
   matchesSearch,
   nameWithoutBrand,
+  pastedShop,
   pieceEyebrow,
   rankCategories,
   seasonBandOn,
+  shopAddress,
   shopName,
 } from './index';
 
@@ -58,6 +60,12 @@ describe('formatPrice', () => {
     expect(formatPrice(27.95, 'EUR')).toBe('€27.95');
     expect(formatPrice(40, 'GBP')).toBe('£40');
     expect(formatPrice(null, 'EUR')).toBeNull();
+    // Each dollar as its own country writes it (home country, 14 Dec).
+    expect(formatPrice(89, 'USD')).toBe('$89');
+    expect(formatPrice(89, 'AUD')).toBe('$89');
+    expect(formatPrice(89, 'CAD')).toBe('$89');
+    expect(formatPrice(89, 'NZD')).toBe('$89');
+    expect(formatPrice(89, 'GBP')).toBe('£89');
     expect(formatPrice(0, 'EUR')).toBeNull();
   });
 });
@@ -69,6 +77,9 @@ describe('the Price drawer', () => {
     expect(currencyForLocale('en_GB')).toBe('GBP');
     expect(currencyForLocale('en-US')).toBe('USD');
     expect(currencyForLocale('zh-Hant-US')).toBe('USD');
+    expect(currencyForLocale('en-AU')).toBe('AUD');
+    expect(currencyForLocale('en-NZ')).toBe('NZD');
+    expect(currencyForLocale('en-CA')).toBe('CAD');
     expect(currencyForLocale('en-IE')).toBe('EUR');
     expect(currencyForLocale('fr')).toBe('EUR');
     expect(currencyForLocale(undefined)).toBe('EUR');
@@ -140,5 +151,36 @@ describe('shopName', () => {
     expect(shopName(null)).toBeNull();
     expect(shopName('not a link')).toBeNull();
     expect(shopName('javascript:alert(1)')).toBeNull();
+  });
+});
+
+describe('shopAddress', () => {
+  it('names the shop by its main web address', () => {
+    expect(shopAddress('https://www.dior.com/en_ie/fashion/products/x')).toBe('www.dior.com');
+    expect(shopAddress('https://dior.com/x')).toBe('www.dior.com');
+    expect(shopAddress('https://www.sizeofficial.ie/product/x')).toBe('www.sizeofficial.ie');
+    expect(shopAddress('https://www.marksandspencer.co.uk/x')).toBe('www.marksandspencer.co.uk');
+    expect(shopAddress('https://marksandspencer.co.uk/x')).toBe('www.marksandspencer.co.uk');
+  });
+  it('keeps a subdomain the shop uses', () => {
+    expect(shopAddress('https://www2.hm.com/en_gb/x')).toBe('www2.hm.com');
+  });
+  it('is nothing without a web link', () => {
+    expect(shopAddress('not a link')).toBeNull();
+    expect(shopAddress(null)).toBeNull();
+  });
+});
+
+describe('pastedShop', () => {
+  it('reads the shop from a link as she pasted it', () => {
+    expect(pastedShop(' dior.com/en_ie/x ')).toEqual({
+      domain: 'dior.com',
+      address: 'www.dior.com',
+    });
+    expect(pastedShop('https://www.cos.com/en-ie/x')).toEqual({
+      domain: 'cos.com',
+      address: 'www.cos.com',
+    });
+    expect(pastedShop('')).toBeNull();
   });
 });

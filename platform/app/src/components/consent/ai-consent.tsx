@@ -5,7 +5,7 @@ import { consent as copy, ui } from '@robes/copy';
 import { Button, Drawer, ErrorText } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useAnalytics } from '@/components/analytics-provider';
 import { AgreeBox } from './agree-box';
 
@@ -15,20 +15,26 @@ import { AgreeBox } from './agree-box';
 // Native twin: mobile/src/features/consent/AiConsent.tsx.
 export function useAiConsent(): {
   known: boolean;
+  settled: boolean;
   agreed: boolean;
   agree: () => Promise<boolean>;
+  answer: (yes: boolean) => Promise<boolean>;
 } {
   const queryClient = useQueryClient();
   const { updateConsents } = useAnalytics();
-  const { data } = useApi('me.consents.get');
+  const { data, isError } = useApi('me.consents.get');
+  async function answer(yes: boolean) {
+    const ok = await updateConsents({ ai_processing: yes });
+    if (ok) await queryClient.invalidateQueries({ queryKey: queryKeys.call('me.consents.get') });
+    return ok;
+  }
   return {
     known: data !== undefined,
+    // Her answer is known, or reading it failed (then the ask is shown, the safe default).
+    settled: data !== undefined || isError,
     agreed: data?.ai_processing === true,
-    async agree() {
-      const ok = await updateConsents({ ai_processing: true });
-      if (ok) await queryClient.invalidateQueries({ queryKey: queryKeys.call('me.consents.get') });
-      return ok;
-    },
+    agree: () => answer(true),
+    answer,
   };
 }
 
@@ -60,10 +66,13 @@ export function AiConsentBox({
 
 // A photo door outside onboarding: `gate(open)` opens the door at once once her yes is on her
 // account; before it, the one Agree step comes first (the box, then Agree), and the door opens
-// once the yes is saved. Render `ask` beside the door.
+// once the yes is saved. A tap before her answer has loaded waits for it, so a yes already on her
+// account never shows the ask (e2e, 16 Dec 2026: a tap right after a reload asked again). Render
+// `ask` beside the door.
 export function useAiConsentGate(): { gate: (open: () => void) => void; ask: ReactNode } {
-  const { agreed, agree } = useAiConsent();
+  const { settled, agreed, agree } = useAiConsent();
   const [asking, setAsking] = useState(false);
+  const [waiting, setWaiting] = useState<(() => void) | null>(null);
   const [ticked, setTicked] = useState(false);
   const [status, setStatus] = useState<'idle' | 'saving' | 'failed'>('idle');
   const pending = useRef<(() => void) | null>(null);
@@ -83,9 +92,18 @@ export function useAiConsentGate(): { gate: (open: () => void) => void; ask: Rea
     open?.();
   }
 
+  useEffect(() => {
+    if (!waiting || !settled) return;
+    setWaiting(null);
+    if (agreed) return waiting();
+    pending.current = waiting;
+    setAsking(true);
+  }, [waiting, settled, agreed]);
+
   return {
     gate(open) {
       if (agreed) return open();
+      if (!settled) return setWaiting(() => open);
       pending.current = open;
       setAsking(true);
     },
@@ -120,56 +138,64 @@ export function useAiConsentGate(): { gate: (open: () => void) => void; ask: Rea
 
 // An onboarding photo step (design "Gemini consent — onboarding uploads", 4 Dec): the box sits
 // above the step's one action until her yes is on her account, and the action waits for the tick.
-// The first photo step she reaches asks; once she has said yes, the next shows no box at all.
+// Her tick is her answer and is saved the moment she gives it, whether she goes on or skips
+// (Annie, 15 Dec 2026: a tick then Skip was lost); the box stays, ticked, on the step she ticked it
+// on, and untick there takes it back. Once she has said yes, the next step shows no box at all.
+// `asking` is true until her yes is on her account. Native twin: useAiConsentStep in AiConsent.tsx.
 export function useAiConsentStep(): {
   box: ReactNode;
+  asking: boolean;
   blocked: boolean;
   saving: boolean;
   start: (open: () => void) => void;
 } {
-  const { known, agreed, agree } = useAiConsent();
+  const { known, agreed, answer } = useAiConsent();
+  const [here, setHere] = useState(false);
   const [ticked, setTicked] = useState(false);
   const [status, setStatus] = useState<'idle' | 'saving' | 'failed'>('idle');
-  const asking = known && !agreed;
+  const pending = useRef<Promise<boolean> | null>(null);
+  const shown = (known && !agreed) || here;
+
+  function toggle(yes: boolean) {
+    setHere(true);
+    setTicked(yes);
+    setStatus('saving');
+    const save = answer(yes);
+    pending.current = save;
+    void save.then((ok) => {
+      if (pending.current !== save) return;
+      pending.current = null;
+      setStatus(ok ? 'idle' : 'failed');
+      if (!ok) setTicked(!yes);
+    });
+  }
+
   return {
-    box: asking ? (
+    box: shown ? (
       <div className="flex flex-col gap-1">
-        <AiConsentBox ticked={ticked} onToggle={setTicked} />
+        <AiConsentBox ticked={ticked} onToggle={toggle} />
         {status === 'failed' ? <ErrorText>{copy.failed}</ErrorText> : null}
       </div>
     ) : null,
-    blocked: !known || (asking && !ticked),
+    asking: known && !agreed,
+    blocked: !known || (shown && !ticked),
     saving: status === 'saving',
     start(open) {
-      if (!asking) return open();
+      if (!shown) return open();
       if (!ticked) return;
-      setStatus('saving');
-      void agree().then((ok) => {
-        setStatus(ok ? 'idle' : 'failed');
+      const save = pending.current;
+      if (!save) return open();
+      void save.then((ok) => {
         if (ok) open();
       });
     },
   };
 }
 
-// Where a page would show what she can send Robes to read (her receipt address): the box and
-// Agree stand in its place until her yes is on her account. Native twin: AiConsentInline.
+// Where a page would show what she can send Robes to read (her receipt address): the box stands
+// in its place until her yes is on her account, and her tick saves it. Native twin: AiConsentInline.
 export function AiConsentInline() {
   const step = useAiConsentStep();
-  if (!step.box) return null;
-  return (
-    <div className="flex flex-col gap-3" data-testid="ai-consent-inline">
-      {step.box}
-      <Button
-        variant="outline"
-        className="self-start"
-        disabled={step.blocked}
-        loading={step.saving}
-        onClick={() => step.start(() => undefined)}
-        data-testid="ai-consent-inline-agree"
-      >
-        {copy.aiAskGo}
-      </Button>
-    </div>
-  );
+  if (!step.asking) return null;
+  return <div data-testid="ai-consent-inline">{step.box}</div>;
 }

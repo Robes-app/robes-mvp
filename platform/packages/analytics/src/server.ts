@@ -105,6 +105,8 @@ export interface GenerationTrace {
   latencyMs: number;
   costMicros: number;
   status: 'ok' | 'partial' | 'timeout' | 'error' | 'cancelled';
+  // Gemini's enum when it gave nothing back ("IMAGE_SAFETY"); sent as $ai_error.
+  refusal?: string;
   // What code checked of the answer (`detail.checks` on the ledger): each becomes a trace metric.
   checks?: Record<string, number | boolean>;
   // What Robes asked and its answer: sent only at share level 'text'.
@@ -147,6 +149,7 @@ export function createGenerationTracer(deps: {
             $ai_is_error: call.status === 'error' || call.status === 'timeout',
             status: call.status,
             images: call.images,
+            ...(call.refusal ? { $ai_error: call.refusal } : {}),
             ...(text?.input ? { $ai_input: [{ role: 'user', content: text.input }] } : {}),
             ...(text?.output !== undefined
               ? {

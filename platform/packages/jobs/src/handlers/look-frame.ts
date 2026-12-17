@@ -49,6 +49,10 @@ export interface FrameRackPiece {
   shape?: readonly string[];
   // Its one defining detail (wardrobe-analyse v6, or her words for it); none for a proposal.
   detail?: string | null;
+  // Where its hem falls as she set it, in the drawing's words (style-piece v16); none for a proposal.
+  length?: string | null;
+  // How it is worn in this look, as its styling holds it (style-piece v17).
+  styled?: string | null;
 }
 
 type Ctx = { jobId: string; userId: UserId; signal: AbortSignal };
@@ -189,6 +193,8 @@ export async function drawSuggestedFrame(
     pictureNote?: string | null;
     // Her draft stands in the studio on her model (design 1b); a suggestion in its scene.
     setting?: FrameSetting;
+    // The ledger's name for the call, when it isn't Robes' own styling (a stylist's drawing).
+    feature?: string;
   },
 ): Promise<string> {
   const references: InlineImage[] = [];
@@ -233,11 +239,15 @@ export async function drawSuggestedFrame(
       color: p.color,
       brand: p.brand,
       hasImage: Boolean(photo),
+      // Her own photo of her piece, not a catalogue picture (style-piece v15: its length is the photo's).
+      ownPhoto: Boolean(photo && p.imageAssetId && !p.picture),
       shape: p.shape ?? [],
       detail: p.detail ?? null,
+      length: p.length ?? null,
+      styled: p.styled ?? null,
     });
   }
-  const feature = `${FEATURE}.image`;
+  const feature = opts.feature ?? `${FEATURE}.image`;
   // What the picture was asked for is kept with the call, as a text call's is (SEC-82).
   const prompt = withPictureNote(
     buildImagePrompt({

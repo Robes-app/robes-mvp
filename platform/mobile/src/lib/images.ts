@@ -13,6 +13,12 @@ export function cutoutUri(image: PieceImage | null | undefined): string | null {
   return image?.cutout ?? null;
 }
 
+// The piece page's photograph: its cutout where one was made, else the photograph at 400pt.
+// Rotate preloads the same one, so the turned photograph shows at once.
+export function pieceDetailUri(image: PieceImage | null | undefined): string | null {
+  return cutoutUri(image) ?? renditionUri(image, 400);
+}
+
 // A piece's picture for a thumbnail drawn by hand (the shared `Photo` in PieceCard does this
 // itself): its cutout, contained, where one was made; else the photograph at `width`, as before.
 // The blurhash is the photograph's, so a cutout loads without one.

@@ -15,14 +15,24 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useEffect, useState } from 'react';
-import { Keyboard, Platform, ScrollView, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Keyboard,
+  type LayoutChangeEvent,
+  Platform,
+  ScrollView,
+  type ScrollViewInstance,
+  type TextInputInstance,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Unrecorded } from '@/components/Unrecorded';
 import { authClient } from '@/lib/auth-client';
 import { LEGAL_URLS } from '@/lib/config';
 import { afterSignIn } from '@/lib/links';
 
+// What stays clear above the first field when the keyboard lifts the form.
+const FIELD_GAP = 12;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Sign in and sign up are one email code (design "Sign in and sign up", 18 Nov); sign up also
@@ -50,6 +60,27 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     const timer = setTimeout(() => setResent(false), CODE_RESENT_MS);
     return () => clearTimeout(timer);
   }, [resent]);
+  const nameField = useRef<TextInputInstance>(null);
+  // iOS lifts the form only until the field she is in clears the keyboard, which left the first
+  // name, the button and the legal line under it (launch review, 16 Dec). Once the keyboard is up
+  // the form rises to its foot, and never past its first field.
+  const scroll = useRef<ScrollViewInstance>(null);
+  const at = useRef({ view: 0, content: 0, form: 0, fields: 0 });
+  const formAt = (e: LayoutChangeEvent) => {
+    at.current.form = e.nativeEvent.layout.y;
+  };
+  const fieldsAt = (e: LayoutChangeEvent) => {
+    at.current.fields = e.nativeEvent.layout.y;
+  };
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidShow', (e) => {
+      const { view, content, form, fields } = at.current;
+      const foot = content - (view - e.endCoordinates.height);
+      const y = Math.min(foot, form + fields - FIELD_GAP);
+      if (y > 0) scroll.current?.scrollTo({ y, animated: true });
+    });
+    return () => sub.remove();
+  }, []);
   // The server says which providers it runs; until it answers (or if it can't), email only.
   const { data: providers } = useApi(
     'public.authProviders',
@@ -171,6 +202,13 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
             inset sits outside a `grow` container, so the screen opened taller than itself and the
             legal line and its links stood under the fold (Annie, 18 Nov). */}
         <ScrollView
+          ref={scroll}
+          onLayout={(e) => {
+            at.current.view = e.nativeEvent.layout.height;
+          }}
+          onContentSizeChange={(_, height) => {
+            at.current.content = height;
+          }}
           automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"
           contentInsetAdjustmentBehavior="never"
@@ -179,7 +217,7 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         >
           <Wordmark />
           {step === 'email' ? (
-            <View className="gap-7">
+            <View className="gap-7" onLayout={formAt}>
               <View className="gap-3">
                 <Heading size="xl" accessibilityRole="header">
                   {mode === 'sign-in' ? copy.title : copy.signUpTitle}
@@ -188,7 +226,7 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
                   {copy.subtitle}
                 </Text>
               </View>
-              <View className="gap-4">
+              <View className="gap-4" onLayout={fieldsAt}>
                 <Unrecorded>
                   <Field
                     label={copy.emailLabel}
@@ -199,18 +237,25 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
                     textContentType="emailAddress"
                     value={email}
                     onChangeText={setEmail}
-                    onSubmitEditing={mode === 'sign-in' ? sendCode : undefined}
+                    // Sign up's Return goes on to her first name; the keyboard stays up for it.
+                    returnKeyType={mode === 'sign-in' ? 'send' : 'next'}
+                    submitBehavior={mode === 'sign-in' ? 'blurAndSubmit' : 'submit'}
+                    onSubmitEditing={
+                      mode === 'sign-in' ? sendCode : () => nameField.current?.focus()
+                    }
                     error={error}
                   />
                 </Unrecorded>
                 {mode === 'sign-up' ? (
                   <Field
+                    ref={nameField}
                     label={copy.firstNameLabel}
                     autoComplete="given-name"
                     textContentType="givenName"
                     autoCapitalize="words"
                     value={name}
                     onChangeText={setName}
+                    returnKeyType="send"
                     onSubmitEditing={sendCode}
                   />
                 ) : null}
@@ -261,7 +306,7 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
               </Text>
             </View>
           ) : (
-            <View className="gap-7">
+            <View className="gap-7" onLayout={formAt}>
               <View className="gap-3">
                 <Heading size="xl" accessibilityRole="header">
                   {copy.codeTitle}
@@ -272,7 +317,7 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
                   </Text>
                 </Unrecorded>
               </View>
-              <View className="gap-4">
+              <View className="gap-4" onLayout={fieldsAt}>
                 <Unrecorded>
                   <Field
                     label={copy.codeLabel}

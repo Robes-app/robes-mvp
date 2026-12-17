@@ -1,6 +1,7 @@
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs';
 import { parseEnv, type WorkerEnv, workerEnv } from '@robes/config';
+import { notifyFlag } from '@robes/core/flags';
 import {
   createDb,
   createRepositories,
@@ -18,6 +19,7 @@ import {
   createInlineTransport,
   createJobAi,
   createJobBatch,
+  createPlaceSearch,
   createShopFinder,
   createSqsTransport,
   createTripWeather,
@@ -230,6 +232,7 @@ async function createWorkerContext(): Promise<WorkerContext> {
             cells: system.modelRender,
             forecast: createDayForecast(),
             destination: createDestinationWeather(),
+            places: createPlaceSearch(),
             ledger,
             ...(shop ? { shop } : {}),
           },
@@ -240,6 +243,7 @@ async function createWorkerContext(): Promise<WorkerContext> {
             frames: system.frames,
             model: system.modelRender,
             suggested: system.suggested,
+            stylist: system.stylistFrames,
             ledger,
             ...(onGenerated ? { onGenerated } : {}),
           },
@@ -248,6 +252,7 @@ async function createWorkerContext(): Promise<WorkerContext> {
             styling: system.styling,
             suggested: system.suggested,
             lookPrompt: system.lookPrompt,
+            pieces: system.pieces,
             ledger,
             ...(shop ? { shop } : {}),
           },
@@ -328,6 +333,10 @@ async function createWorkerContext(): Promise<WorkerContext> {
         replyTo: env.NOTIFY_REPLY_TO,
         logger,
         tripsOn: () => createRepositories(db).flags.isEnabled('trips'),
+        kindsOn: async (kinds) => {
+          const on = await createRepositories(db).flags.enabledAmong(kinds.map(notifyFlag));
+          return new Set(kinds.filter((k) => on.has(notifyFlag(k))));
+        },
         push: {
           sender: createExpoPushSender({ accessToken: await resolveExpoToken(env) }),
           tokens: system.pushDelivery,
@@ -372,6 +381,7 @@ async function createWorkerContext(): Promise<WorkerContext> {
               mailer: workerMailer(env),
               appUrl: env.APP_URL,
               unsubSecret,
+              on: () => createRepositories(db).flags.isEnabled(notifyFlag('receipt')),
             }
           : null;
       return {

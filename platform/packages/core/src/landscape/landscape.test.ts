@@ -10,6 +10,7 @@ import {
   placeBlock,
   placeWeatherLine,
   readPlace,
+  wideHit,
 } from './index';
 
 describe('readPlace — Liberty’s client language', () => {
@@ -109,6 +110,15 @@ describe('pickDestination', () => {
     expect(acceptableHit(hit({ featureCode: 'PPL', population: 300 }))).toBe(false);
     expect(acceptableHit(hit({ featureCode: 'MTS', population: null }))).toBe(true);
     expect(pickDestination([hit({ name: 'Townsville' })], 'Town', null)).toBeNull();
+  });
+
+  it('calls a country, a state or a region too wide for one forecast; a city or island is not', () => {
+    for (const featureCode of ['PCLI', 'PCLD', 'ADM1', 'ADM2', 'RGN', 'CONT', 'DSRT', 'pcli']) {
+      expect(wideHit({ featureCode })).toBe(true);
+    }
+    for (const featureCode of ['PPLC', 'PPLA', 'PPL', 'ADM3', 'ISL', 'BCH', 'MT', '']) {
+      expect(wideHit({ featureCode })).toBe(false);
+    }
   });
 });
 

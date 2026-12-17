@@ -1,16 +1,21 @@
+import { STAGE_AT, WARDROBE_STAGES, type WardrobeStage } from '@robes/core/wardrobe-box';
 import type { UnsubPref } from '@robes/emails';
 
 // The email sequence from legacy notify.js plus the first seven days (legacy
 // docs/beta-onboarding-7day-brief.md), as pure rules over one person's state. At most one
 // sequence message a day across email and push. Not ported yet: `borrowing`.
 export const SEQUENCE_KINDS = [
+  'welcome',
+  'liberty_ready',
   'looks_ready',
   'first_piece',
   'pick_one',
   'look_waiting',
   'model_nudge',
-  'five',
-  'batch_nudge',
+  'box_look',
+  'box_capsule',
+  'box_occasions',
+  'box_liberty',
   'week_one',
   'week_empty',
 ] as const;
@@ -18,11 +23,15 @@ export type NotifyKind = (typeof SEQUENCE_KINDS)[number] | 'morning' | 'wore_it'
 // Sent at most once per person, ever: read against her whole ledger, not the 30-day window
 // (the ledger's unique key is permanent, so a re-pick would only collide and burn the day).
 export const ONCE_KINDS = [
+  'welcome',
   'first_piece',
   'look_waiting',
   'model_nudge',
-  'five',
-  'batch_nudge',
+  'box_look',
+  'box_capsule',
+  'box_occasions',
+  'box_liberty',
+  'liberty_ready',
   'week_one',
 ] as const;
 
@@ -35,12 +44,22 @@ export const WORE_IT_HOUR = 19;
 // Sequence mails land 08:00–20:00 her time; outside it they wait for the next tick inside it.
 export const SEND_WINDOW = { from: 8, until: 20 } as const;
 export const PIECES_TO_BUILD = 5;
+// The wardrobe box's stage push (Annie, 15 Dec 2026): about a day after she reaches a stage, and
+// only while she still holds it. Past a week it is stale and never sends, which also keeps
+// everyone already past a stage when it shipped from being sent it.
+export const BOX_PUSH_AFTER = DAY;
+export const BOX_PUSH_UNTIL = 7 * DAY;
+// Liberty's looks are announced while they are fresh and still waiting in Suggested.
+export const LIBERTY_READY_WINDOW_MS = 7 * DAY;
+export type BoxKind = `box_${WardrobeStage}`;
 // The first seven days (7-day brief): each message has a window of account age, so an older or
 // migrated account is never swept in on the first tick.
 export const FIRST_WEEK = {
+  // Annie's welcome (7 Dec 2026): the first tick inside her 08:00–20:00 after she finishes signing up.
+  // Past this window it still goes once to everyone on the trial (below).
+  welcome: { from: 0, until: 2 * DAY },
   first_piece: { from: 4 * HOUR, until: 2 * DAY },
   model_nudge: { from: 2 * DAY, until: 5 * DAY },
-  batch_nudge: { from: 4 * DAY, until: 7 * DAY },
   week_one: { from: 6 * DAY, until: 9 * DAY },
 } as const;
 const DEFAULT_TZ = 'Europe/Dublin';
@@ -48,8 +67,12 @@ const DEFAULT_TZ = 'Europe/Dublin';
 export interface Recipient {
   id: string;
   email: string;
+  // Her own first name, as she gave it (null: none on file).
+  firstName?: string | null;
   timezone: string;
   prefs: { looksReady: boolean; morningCue: boolean; nudges: boolean; receipts: boolean };
+  // She turned the nudges off herself (her stored preferences say so, not the default).
+  stoppedNudges?: boolean;
   createdAt: Date;
 }
 
@@ -67,7 +90,12 @@ export interface NotifyState {
     set?: boolean;
   } | null;
   readyPieces: number;
-  fifthPieceAt: Date | null;
+  // The wardrobe box: every piece she owns, live, and when she reached each stage (the time her
+  // Nth piece, in the order she added them, was added; absent below it).
+  box?: { pieces: number; reachedAt: Partial<Record<WardrobeStage, Date>> };
+  // Liberty's newest set (the stylist workbench): when it was sent and how many of its looks
+  // still wait in Suggested.
+  liberty?: { id: string; sentAt: Date; waiting: number } | null;
   looks: number;
   // Whether she has filed a model (undefined: unknown, so the model nudge never fires).
   hasModel?: boolean;
@@ -92,8 +120,10 @@ export type Planned =
       set?: boolean;
     }
   | { kind: 'look_waiting'; ref: string; pref: UnsubPref; look: string }
-  | { kind: 'five'; ref: string; pref: UnsubPref }
+  | { kind: BoxKind; ref: string; pref: UnsubPref; channel: 'push'; stage: WardrobeStage }
+  | { kind: 'liberty_ready'; ref: string; pref: UnsubPref; firstName: string | null }
   | { kind: 'week_empty'; ref: string; pref: UnsubPref }
+  | { kind: 'welcome'; ref: string; pref: UnsubPref }
   | { kind: 'first_piece'; ref: string; pref: UnsubPref }
   | { kind: 'pick_one'; ref: string; pref: UnsubPref; piece: string; set?: boolean }
   | {
@@ -105,7 +135,6 @@ export type Planned =
       date: string;
     }
   | { kind: 'model_nudge'; ref: string; pref: UnsubPref; channel: 'push'; look: string }
-  | { kind: 'batch_nudge'; ref: string; pref: UnsubPref; channel: 'push'; remaining: number }
   | {
       kind: 'wore_it';
       ref: string;
@@ -183,6 +212,20 @@ export function weekOneNext(state: NotifyState, today: string): WeekOneNext {
   return 'done';
 }
 
+// The one stage push due now, if any: only the highest stage she holds, a day to a week after she
+// reached it. A lower stage she passed without its push is never sent (it would read stale), and
+// once Liberty has sent her looks the 50 push ("on their way") is moot.
+export function boxStageDue(state: NotifyState, now: Date): WardrobeStage | null {
+  const box = state.box;
+  if (!box) return null;
+  const held = [...WARDROBE_STAGES].reverse().find((s) => box.pieces >= STAGE_AT[s]);
+  const at = held && box.reachedAt[held];
+  if (!held || !at) return null;
+  if (held === 'liberty' && state.liberty) return null;
+  const since = now.getTime() - at.getTime();
+  return since >= BOX_PUSH_AFTER && since < BOX_PUSH_UNTIL ? held : null;
+}
+
 // At most one sequence message per local day (email or push), inside her 08:00–20:00: the
 // eligible ones in priority order (the tick sends the first it can claim); the morning cue and
 // Wore it? are separate moments.
@@ -209,6 +252,31 @@ export function plan(
   const idea = state.latestIdea;
 
   const candidates: Planned[] = [];
+  // Day 0: Annie's welcome, with the six first steps and their videos (Annie, 7 Dec 2026). It goes
+  // to everyone she has just let in, ahead of anything else that day; not a nudge, so it waits for
+  // no preference, and its unsubscribe link stops the nudges that follow it. Everyone already on
+  // the trial gets it once too (Annie, 8 Dec 2026), unless she has turned the nudges off herself.
+  if (!has('welcome') && (within('welcome') || !user.stoppedNudges)) {
+    candidates.push({ kind: 'welcome', ref: 'welcome', pref: 'nudges' });
+  }
+  // Liberty's three looks are in Suggested (Annie, 15 Dec 2026): by email and push, under her
+  // looks-ready preference, while at least one still waits. Once ever: its words are for her first
+  // three, and the workbench can send her more later (keep sending, 15 Dec), which stay quiet.
+  const liberty = state.liberty;
+  if (
+    liberty &&
+    liberty.waiting > 0 &&
+    t - liberty.sentAt.getTime() <= LIBERTY_READY_WINDOW_MS &&
+    user.prefs.looksReady &&
+    !has('liberty_ready', liberty.id)
+  ) {
+    candidates.push({
+      kind: 'liberty_ready',
+      ref: liberty.id,
+      pref: 'looksReady',
+      firstName: user.firstName?.trim() || null,
+    });
+  }
   if (
     idea &&
     // The hero frame renders up front; the other two only when she asks (UX-09).
@@ -285,30 +353,10 @@ export function plan(
       look: state.newestLook.name,
     });
   }
-  if (
-    user.prefs.nudges &&
-    state.readyPieces >= PIECES_TO_BUILD &&
-    state.fifthPieceAt &&
-    t - state.fifthPieceAt.getTime() >= DAY &&
-    !has('five')
-  ) {
-    candidates.push({ kind: 'five', ref: 'five', pref: 'nudges' });
-  }
-  // Day 4 (push): the batch nudge while fewer than five are filed.
-  if (
-    user.prefs.nudges &&
-    state.hasPush &&
-    within('batch_nudge') &&
-    state.readyPieces < PIECES_TO_BUILD &&
-    !has('batch_nudge')
-  ) {
-    candidates.push({
-      kind: 'batch_nudge',
-      ref: 'batch',
-      pref: 'nudges',
-      channel: 'push',
-      remaining: PIECES_TO_BUILD - state.readyPieces,
-    });
+  // The wardrobe box's stages (push only, once ever each; nothing when push can't reach her).
+  const stage = user.prefs.nudges && state.hasPush ? boxStageDue(state, now) : null;
+  if (stage && !has(`box_${stage}`)) {
+    candidates.push({ kind: `box_${stage}`, ref: stage, pref: 'nudges', channel: 'push', stage });
   }
   // Day 6: her week on paper, once.
   if (user.prefs.nudges && within('week_one') && !has('week_one')) {

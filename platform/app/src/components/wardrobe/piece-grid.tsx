@@ -9,6 +9,7 @@ import { Icon } from '@robes/icons/web';
 import { Button, CardSkeleton, EmptyState, ErrorText, Text } from '@robes/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAnalytics } from '@/components/analytics-provider';
 import { BrandSelect } from '@/components/filters/brand-select';
 import { FilterRow } from '@/components/filters/filter-row';
 import { FilterSheet } from '@/components/filters/filter-sheet';
@@ -34,6 +35,7 @@ import { PieceImage } from './piece-image';
 import { useWardrobeLayout } from './use-layout';
 import { useRemovePiece } from './use-remove-piece';
 import { useStarPiece } from './use-star-piece';
+import { WardrobeBox } from './wardrobe-box';
 import { AddCircle, CountRow, WardrobeHeader } from './wardrobe-header';
 
 const PAGE_SIZE = 30;
@@ -150,7 +152,12 @@ export function PieceGrid() {
   const [sheet, setSheet] = useState(false);
   // Every way in starts on the Add pieces sheet (Front Door PRD rev 3 §7.4): the three tiles
   // over the Wardrobe.
-  const [adding, setAdding] = useAddPiecesOpen();
+  const [adding, setAddingOpen] = useAddPiecesOpen();
+  const { track } = useAnalytics().analytics;
+  const setAdding = (open: boolean) => {
+    if (open) track('add_pieces_drawer_opened', { source: 'wardrobe' });
+    setAddingOpen(open);
+  };
   // The chips count under the sheet's filters (the category itself set aside); the last answer
   // stands while the next loads, so the sheet's brand list never blinks away between picks.
   const summary = useApi(
@@ -208,11 +215,15 @@ export function PieceGrid() {
     <WardrobeHeader
       current="/wardrobe"
       add={
-        <AddCircle
-          onClick={() => setAdding(true)}
-          expanded={adding}
-          label={wardrobe.header.addPiece}
-        />
+        // The empty state's own button adds at none (Annie, 16 Dec).
+        owned === 0 ? undefined : (
+          <AddCircle
+            filled
+            onClick={() => setAdding(true)}
+            expanded={adding}
+            label={wardrobe.header.addPiece}
+          />
+        )
       }
     >
       {owned === 0 ? null : (
@@ -245,6 +256,8 @@ export function PieceGrid() {
     return (
       <div className="flex flex-col gap-5">
         {header}
+        {/* The box leads even at none, above the empty state (Annie, 16 Dec). */}
+        <WardrobeBox pieces={0} />
         <EmptyState
           icon={
             <span className="flex size-16 items-center justify-center rounded-pill bg-surface-raised text-ink">
@@ -268,6 +281,8 @@ export function PieceGrid() {
   return (
     <div className="flex flex-col gap-5">
       {header}
+      {/* Under the filters on her whole wardrobe; a filter puts it away (Annie, 16 Dec: variant B). */}
+      {owned === null || filters.active ? null : <WardrobeBox pieces={owned} />}
       <CountRow
         count={total === null ? null : wardrobe.header.count(total)}
         layout={layout}

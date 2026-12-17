@@ -86,10 +86,27 @@ export const InboxDecision = z.object({
 });
 export type InboxDecision = z.infer<typeof InboxDecision>;
 
+// What she pastes is often not a bare link: a shop app's Share button copies "Check out this
+// dress https://…", and an address bar can give "www.zara.com/…". Take the first web address in
+// it, and give a bare domain its https://; anything else is left for the URL check to refuse.
+const WEB_ADDRESS = /https?:\/\/[^\s<>"']+/i;
+const BARE_DOMAIN = /(?:^|\s)((?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:\/[^\s<>"']*)?)/i;
+const TRAILING = /[.,;:!?)\]}'"’”»]+$/;
+export function linkFromPasted(text: string): string {
+  const web = text.match(WEB_ADDRESS)?.[0];
+  if (web) return web.replace(TRAILING, '');
+  const bare = text.match(BARE_DOMAIN)?.[1];
+  return bare ? `https://${bare.replace(TRAILING, '')}` : text.trim();
+}
+
 // Paste a link (M3 task 9). The fetcher's guard (SEC-40) enforces https and public addresses;
 // the contract only rejects non-web schemes early.
 export const ImportLinkInput = z.object({
-  url: z.url({ protocol: /^https?$/ }).max(2048),
+  url: z
+    .string()
+    .max(10_000)
+    .transform(linkFromPasted)
+    .pipe(z.url({ protocol: /^https?$/ }).max(2048)),
   as: z.enum(['wardrobe', 'wishlist']).default('wardrobe'),
 });
 export type ImportLinkInput = z.infer<typeof ImportLinkInput>;

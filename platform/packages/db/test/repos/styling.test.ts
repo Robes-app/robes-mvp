@@ -71,6 +71,14 @@ describe('styling + ideas', () => {
     ).toBeUndefined();
   });
 
+  it('shops in her country’s currency: her timezone’s until she picks one', async () => {
+    await repos.profiles.update(bea, { timezone: 'America/Chicago' });
+    expect((await styling.context(bea)).shop.currency).toBe('USD');
+    await repos.profiles.update(bea, { country: 'AU', currency: 'AUD' });
+    expect((await styling.context(bea)).shop.currency).toBe('AUD');
+    expect((await styling.context(ann)).shop.currency).toBe('EUR');
+  });
+
   it('loads a wish she styles only while it is hers and still wanted', async () => {
     const wish = await repos.wishlist.create(ann, { label: 'Silk cami', brand: 'Vince' });
     expect(await styling.anchorWish(ann, wish.id)).toMatchObject({

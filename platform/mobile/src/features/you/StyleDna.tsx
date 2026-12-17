@@ -23,6 +23,7 @@ import {
   IconButton,
   Image,
   MIN_TOUCH,
+  maxFontSizeMultiplier,
   Pill,
   Sheet,
   Tabs,
@@ -38,6 +39,7 @@ import { errorMessage } from '@/lib/errors';
 import { pieceSource } from '@/lib/images';
 import { BrandsStep, StylesStep } from '../onboarding/Steps';
 import { useDnaMutations } from './dna';
+import { Option } from './Option';
 import { ColoursBody, PrintsBody, paletteSummary, usePalette } from './Palette';
 import { SettingsGroup, SettingsRow } from './Settings';
 import { useModel, useModelPick } from './twin';
@@ -58,55 +60,6 @@ type SheetKind =
 const palette = you.style.palette;
 // A search shows this many houses at most.
 const MATCHES_N = 24;
-
-// A sheet's one-answer row (Gender, Age, Investment level): the answer in the serif with lining
-// figures, its line beneath, an 18pt radio at the right; selected is the warm fill. Web twin:
-// app/(app)/you/style/dna-view.tsx Option.
-function Option({
-  name,
-  desc,
-  on,
-  onPress,
-}: {
-  name: string;
-  desc: string;
-  on: boolean;
-  onPress: () => void;
-}) {
-  const ink = useColor('ink');
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityLabel={name}
-      accessibilityState={{ checked: on }}
-      onPress={onPress}
-      style={{ minHeight: MIN_TOUCH }}
-      className={`flex-row items-center justify-between gap-4 rounded-crisp border px-4 py-3 ${on ? 'border-selected-line bg-selected' : 'border-hairline'}`}
-    >
-      <View className="flex-1 gap-0.5">
-        <Text
-          style={{
-            fontFamily: fonts.displayRegular,
-            fontSize: 17,
-            fontVariant: ['lining-nums'],
-          }}
-        >
-          {name}
-        </Text>
-        {desc ? (
-          <Text size="caption" tone="muted">
-            {desc}
-          </Text>
-        ) : null}
-      </View>
-      <View
-        className={`h-[18px] w-[18px] items-center justify-center rounded-full border ${on ? 'border-selected-line bg-surface-raised' : 'border-border-control'}`}
-      >
-        {on ? <Icon name="check" color={ink} size={12} /> : null}
-      </View>
-    </Pressable>
-  );
-}
 
 // You › Style DNA (Style DNA redesign, 12 Nov): You, her taste, and the lines she dresses by. Icons
 // are not asked for (MVP); her rules and hard nos are one row. Web twin:
@@ -300,6 +253,7 @@ function BrandsBody({ dna }: { dna: Dna }) {
         <Icon name="search" color={faint} size={16} />
         <TextInput
           accessibilityLabel={twin.wall.searchBrands}
+          maxFontSizeMultiplier={maxFontSizeMultiplier.control}
           placeholder={twin.wall.searchBrands}
           placeholderTextColor={faint}
           value={q}

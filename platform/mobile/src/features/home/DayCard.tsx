@@ -11,6 +11,7 @@ import { DaySlot } from './DaySlot';
 import { type DayOrigin, setDayOrigin } from './day-origin';
 import { dayWordOf, type PickerMode } from './diary';
 import { ModelPicker } from './ModelPicker';
+import { WhenSheet } from './WhenSheet';
 
 // A day and every way into and onto its looks (Felix 3a · 3k; design "Diary & Day", 14 Nov): the
 // day's slot with the camera, the model picker and the look drawer behind its discs. Home's
@@ -44,6 +45,9 @@ export function DayCard({
   const model = useApi('me.model.get');
   const [choosing, setChoosing] = useState(false);
   const [drawer, setDrawer] = useState<PickerMode | null>(null);
+  // The look whose time she is choosing, and the one the card follows to its new place.
+  const [timing, setTiming] = useState<PlanEntry | null>(null);
+  const [follow, setFollow] = useState<{ date: string; id: string } | null>(null);
   // Capture waits for her yes to Google Gemini.
   const consent = useAiConsentGate();
   // Home's tab stays mounted under the Diary's day, so the origin follows the screen in focus.
@@ -81,9 +85,21 @@ export function DayCard({
       .finally(refresh);
   };
 
+  // When? answered: only this look's time changes; the card follows it to its place in the day.
+  const retime = (entry: PlanEntry, slot: PlanEntry['slot']) => {
+    setTiming(null);
+    void api
+      .call('plan.update', { params: { id: entry.id }, input: { slot } })
+      .then(() => setFollow({ date, id: entry.id }))
+      .catch((err) => toast.show({ message: errorMessage(err) }))
+      .finally(refresh);
+  };
+
   return (
     <>
       <DaySlot
+        // Another day starts on its first page.
+        follow={follow?.date === date ? follow.id : null}
         room={room}
         day={day}
         today={today}
@@ -100,10 +116,12 @@ export function DayCard({
           onSwap: () => setDrawer('change'),
           onEdit: (entry) => router.push(`/looks/draft/${entry.look.id}?day=${date}`),
           onRemove: remove,
+          onTime: setTiming,
           onModel: () => setChoosing(true),
         }}
       />
       <ModelPicker open={choosing} model={model.data} onClose={() => setChoosing(false)} />
+      <WhenSheet entry={timing} today={today} onPick={retime} onClose={() => setTiming(null)} />
       <LookPicker
         date={drawer ? date : null}
         today={today}

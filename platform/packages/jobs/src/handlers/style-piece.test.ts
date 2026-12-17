@@ -1,9 +1,10 @@
 import { AiError, createFakeProvider } from '@robes/ai';
 import { fakeOutput } from '@robes/ai/prompts/style-piece';
+import { Proposal } from '@robes/contracts';
 import { SHOP_IMAGE_ORIGIN } from '@robes/core/shop';
 import { verifiedUserId } from '@robes/db';
 import { describe, expect, it, vi } from 'vitest';
-import { createStylePieceHandler, holdWish, type specFromWay } from './style-piece';
+import { createStylePieceHandler, holdWish, oneOfEachPiece, specFromWay } from './style-piece';
 
 const USER = verifiedUserId('11111111-1111-4111-8111-111111111111');
 const PIECE = '22222222-2222-4222-8222-222222222222';
@@ -136,6 +137,11 @@ function setup(
       ? { place: 'Lisbon, Portugal', tempRange: '15–21°C', condition: 'clear', seasonal: false }
       : null,
   );
+  const places = vi.fn(async (q: string) =>
+    q === 'Costa Rica'
+      ? [{ city: 'Costa Rica', country: 'Costa Rica', lat: 10, lon: -84, wide: true }]
+      : [],
+  );
   const generateJson = vi.spyOn(ai, 'generateJson');
   const generateImage = vi.spyOn(ai, 'generateImage');
   const handler = createStylePieceHandler({
@@ -147,6 +153,7 @@ function setup(
     onGenerated,
     forecast,
     destination,
+    places,
     now: () => new Date('2026-10-15T09:00:00Z'),
     ...(shop ? { shop: shop as never } : {}),
   });
@@ -182,7 +189,7 @@ describe('key_piece handler (suggested looks)', () => {
       USER,
       expect.objectContaining({
         title: 'Camel coat',
-        data: expect.objectContaining({ set: true, mode: 'piece', promptVersion: 14 }),
+        data: expect.objectContaining({ set: true, mode: 'piece', promptVersion: 17 }),
       }),
     );
     const specs = suggested.mintSet.mock.calls[0]?.[2] as ReturnType<typeof specFromWay>[];
@@ -348,6 +355,23 @@ describe('key_piece handler (suggested looks)', () => {
     await run({ mode: 'prompt', prompt: 'the office', date: '2026-10-17', weather: false });
     expect(forecast).not.toHaveBeenCalled();
     expect(generateJson.mock.calls[2]?.[0]?.user).not.toContain('9–14°C');
+  });
+
+  it('dresses a country on the chip for its climate, never its centre point’s forecast', async () => {
+    // A tester, 9 Dec 2026: Costa Rica's centre read 14–23°C and drizzle, so a sunset dinner by
+    // the water came back in a wool sweater.
+    const { run, generateJson, forecast } = setup();
+    await run({
+      mode: 'prompt',
+      prompt: 'Sunset dinner overlooking the water',
+      place: { city: 'Costa Rica', country: 'Costa Rica', lat: 10, lon: -84 },
+    });
+    expect(forecast).not.toHaveBeenCalledWith(expect.objectContaining({ city: 'Costa Rica' }));
+    const user = generateJson.mock.calls[0]?.[0]?.user ?? '';
+    expect(user).toContain(
+      'She is dressing for Costa Rica, Costa Rica in October. Dress her for its climate then, not for where she is now.',
+    );
+    expect(user).not.toContain('Forecast there');
   });
 
   it('renders THE PLACE for a landscape, keeping her weather only as a guide', async () => {
@@ -1075,5 +1099,96 @@ describe('shopPieces (real pieces for the ones Robes proposes)', () => {
     const find = vi.fn();
     await shopPieces([[piece({})]], her, 'owned', find as never);
     expect(find).not.toHaveBeenCalled();
+  });
+});
+
+describe('specFromWay (plan 2026-12-10, S4: one builder for pieces to find)', () => {
+  it('stores each piece to find exactly as before the shared builder, read through the contract', () => {
+    const piece = (o: Record<string, unknown>) =>
+      ({
+        name: 'Tan loafers',
+        category: 'Shoes',
+        color: 'Tan',
+        colorHex: null,
+        role: 'The Texture',
+        brand: 'Gucci',
+        retailerHint: 'Net-a-Porter',
+        pricePoint: '€650',
+        pieceId: null,
+        ...o,
+      }) as Parameters<typeof specFromWay>[0]['pieces'][number];
+    const spec = specFromWay(
+      {
+        title: 'Quiet confidence',
+        scene: 'A gallery morning.',
+        pieces: [
+          piece({ pieceId: PIECE, name: 'Camel coat', role: 'The Anchor' }),
+          piece({
+            url: 'https://shop.example/loafers',
+            picture: `${SHOP_IMAGE_ORIGIN}/loafers.png`,
+          }),
+          piece({ name: 'Silk scarf', category: 'Accessories', role: null, wishlistItemId: WISH }),
+        ],
+      },
+      0,
+      { anchorPieceId: null, dateHint: null },
+    );
+    expect(spec.pieces).toEqual([{ pieceId: PIECE, role: 'anchor' }]);
+    const [loafers, scarf] = spec.proposals;
+    // What specFromWay wrote by hand until the builder.
+    const before = [
+      {
+        key: loafers?.key,
+        name: 'Tan loafers',
+        category: 'Shoes',
+        color: 'Tan',
+        brand: 'Gucci',
+        retailerHint: 'Net-a-Porter',
+        pricePoint: '€650',
+        url: 'https://shop.example/loafers',
+        picture: `${SHOP_IMAGE_ORIGIN}/loafers.png`,
+        role: 'texture',
+        wishlisted: false,
+        wishlistItemId: null,
+      },
+      {
+        key: scarf?.key,
+        name: 'Silk scarf',
+        category: 'Accessories',
+        color: 'Tan',
+        brand: 'Gucci',
+        retailerHint: 'Net-a-Porter',
+        pricePoint: '€650',
+        role: 'canvas',
+        wishlisted: true,
+        wishlistItemId: WISH,
+      },
+    ];
+    expect(spec.proposals.map((p) => Proposal.parse(p))).toEqual(
+      before.map((p) => Proposal.parse(p)),
+    );
+    // Nothing of the model's own piece rides into the stored row.
+    expect(Object.keys(loafers ?? {})).not.toContain('colorHex');
+    expect(Object.keys(loafers ?? {})).not.toContain('pieceId');
+  });
+});
+
+// Abby, 12 Dec 2026: her "camisole top" filed as a dress was styled with her skirt.
+describe("oneOfEachPiece: a dress or a bottom, by her wardrobe's own categories", () => {
+  const closet = [
+    { id: 'd', category: 'Dresses' },
+    { id: 's', category: 'Bottoms' },
+  ];
+  // The stylist called her dress a top; her wardrobe files it as a dress.
+  const rows = [
+    { pieceId: 'd', name: 'Black camisole top with fish embroidery', category: 'Tops' },
+    { pieceId: 's', name: 'Beige wrap mini skirt', category: 'Bottoms' },
+  ] as never[];
+
+  it('keeps the dress, unless the look is built around the skirt', () => {
+    expect(oneOfEachPiece(rows, closet).map((p: { pieceId: string }) => p.pieceId)).toEqual(['d']);
+    expect(oneOfEachPiece(rows, closet, 's').map((p: { pieceId: string }) => p.pieceId)).toEqual([
+      's',
+    ]);
   });
 });

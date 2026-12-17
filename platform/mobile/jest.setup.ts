@@ -74,7 +74,8 @@ jest.mock('@expo/ui/swift-ui', () => {
     Group: ({ children, modifiers }: { children?: unknown; modifiers?: unknown }) =>
       createElement(View, { testID: 'sheet-presentation', modifiers }, children),
     RNHostView: pass,
-    // Dismissed, it says so once it has gone, as iOS's sheet does (onDismiss).
+    // Dismissed, it says so once it has gone, as iOS's sheet does (onDismiss); unless a test sets
+    // `iosSheetSilent`, as iOS is for a sheet closed before it rose (Abby, TestFlight 12 Dec).
     BottomSheet: ({
       isPresented,
       onDismiss,
@@ -86,7 +87,8 @@ jest.mock('@expo/ui/swift-ui', () => {
     }) => {
       const was = useRef(isPresented);
       useEffect(() => {
-        if (was.current && !isPresented) onDismiss?.();
+        const silent = (globalThis as { iosSheetSilent?: boolean }).iosSheetSilent === true;
+        if (was.current && !isPresented && !silent) onDismiss?.();
         was.current = isPresented;
       }, [isPresented, onDismiss]);
       return isPresented ? createElement(Fragment, null, children) : null;

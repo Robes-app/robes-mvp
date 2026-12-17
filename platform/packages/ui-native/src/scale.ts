@@ -7,6 +7,8 @@ export const maxFontSizeMultiplier = {
   label: 1.6,
   control: 1.5,
   heading: 1.4,
+  // A piece's name on one line in a row or tile: kept lowest so more of the name stays readable.
+  name: 1.3,
 } as const;
 
 // Families loaded by the app with expo-font (@expo-google-fonts/*).
@@ -28,9 +30,12 @@ export const HEADING_MIN_SIZE = 17;
 export const FINE_EDGE = 0.5;
 export const MIN_TOUCH = 44;
 // A toast with an action (Undo) stays at least this long; a plain one leaves after the default.
-// Twin of web toast.tsx ACTION_MIN_DURATION / DEFAULT_DURATION.
-export const TOAST_MIN_DURATION = 6000;
+// An edit to a look she can see and change again flashes, Undo and all (Annie, 14 Dec: 6 s
+// "feels much too long"; a delete keeps 5 s, its Undo being her only way back, OD-9).
+// Twin of web toast.tsx ACTION_MIN_DURATION / DEFAULT_DURATION / FLASH_DURATION.
+export const TOAST_MIN_DURATION = 5000;
 export const TOAST_DEFAULT_DURATION = 4000;
+export const TOAST_FLASH_DURATION = 2500;
 
 // A Felix type style (@robes/tokens typeScale) as style props: the loaded face for its weight, the
 // line height in points and the tracking in points. Web twin: the `type-<name>` utilities.

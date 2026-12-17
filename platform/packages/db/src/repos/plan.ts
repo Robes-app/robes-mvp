@@ -1,5 +1,7 @@
-import { sql } from 'kysely';
+import { nextDaySlot } from '@robes/core/calendar';
+import { type Kysely, sql } from 'kysely';
 import type { Db } from '../client';
+import type { DB } from '../database.types';
 import type { UserId } from '../ids';
 
 // Calendar days are read as text so no timezone can move them (CLAUDE.md rule 23).
@@ -26,7 +28,30 @@ export interface DayPlace {
   lon: number;
 }
 
-export type PlanSlot = 'day' | 'evening';
+export type PlanSlot = 'morning' | 'day' | 'evening';
+
+// The slot Robes gives `lookId` joining `day` (nextDaySlot), or the entry it already has there:
+// a look already on the day keeps its entry, whatever its time.
+export async function slotOnDay(
+  db: Kysely<DB>,
+  userId: UserId,
+  lookId: string,
+  day: string,
+): Promise<{ existing: string } | { slot: PlanSlot }> {
+  const rows = await db
+    .selectFrom('plannedDays')
+    .select(['id', 'lookId', 'slot'])
+    .where('userId', '=', userId)
+    .where('dayDate', '=', sql<Date>`${day}::date`)
+    .where('sourceKind', '=', 'look')
+    .where('deletedAt', 'is', null)
+    .orderBy('position')
+    .orderBy('createdAt')
+    .execute();
+  const mine = rows.find((r) => r.lookId === lookId);
+  if (mine) return { existing: mine.id };
+  return { slot: nextDaySlot(rows.map((r) => r.slot)) };
+}
 
 // Plan: looks pinned to days (M5 task 4). All derivation is server-side; clients never sweep.
 export function planRepo(db: Db) {
@@ -80,7 +105,7 @@ export function planRepo(db: Db) {
       userId: UserId,
       lookId: string,
       days: readonly string[],
-      opts: { slot: PlanSlot; activity?: string | null | undefined },
+      opts: { slot?: PlanSlot | undefined; activity?: string | null | undefined },
     ) {
       return db.transaction().execute(async (trx) => {
         // Only a saved look reaches a day (legacy 2026-10-10): a suggestion or a draft is saved first.
@@ -112,7 +137,18 @@ export function planRepo(db: Db) {
         const nameOf = new Map(named.map((n) => [n.dayDate, n.name]));
         const ids: string[] = [];
         for (const day of days) {
-          // A new look joins the end of the day, so the OOTD she starred keeps leading.
+          // With no slot asked for, Robes picks one (nextDaySlot), and a look already on the day
+          // keeps its entry.
+          let slot = opts.slot;
+          if (!slot) {
+            const picked = await slotOnDay(trx, userId, lookId, day);
+            if ('existing' in picked) {
+              ids.push(picked.existing);
+              continue;
+            }
+            slot = picked.slot;
+          }
+          // A new look joins the end of the day, so her order holds within a time.
           const next = sql<number>`coalesce((select max(q.position) + 1 from app.planned_days q where q.user_id = ${userId} and q.day_date = ${day}::date and q.deleted_at is null), 0)`;
           const row = await trx
             .insertInto('plannedDays')
@@ -121,7 +157,7 @@ export function planRepo(db: Db) {
               dayDate: day,
               sourceKind: 'look',
               lookId,
-              slot: opts.slot,
+              slot,
               pinned: true,
               activity: opts.activity ?? nameOf.get(day) ?? null,
               itemIds: pieces.map((p) => p.wardrobeItemId),

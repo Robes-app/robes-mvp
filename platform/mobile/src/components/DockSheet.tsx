@@ -8,7 +8,7 @@ import {
   presentationDragIndicator,
 } from '@expo/ui/swift-ui/modifiers';
 import { useColor, useToastLift } from '@robes/ui-native';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 // The docked prompt's bar and thread as iOS's own sheet (docked prompt PRD phase 3, N1–N3), on
@@ -24,11 +24,20 @@ const THREAD: PresentationDetent = { fraction: 0.5 };
 const RADIUS = 22;
 // Room for the system grabber above the bar's content.
 const GRABBER = 18;
+// The bar is never asked for shorter than this. iOS 26 takes up to 34pt off a sheet of about 80 to
+// 100pt (measured on the 17e, 17 and 17 Pro Max, 26.5): the bar holding the field alone measures
+// 94, opened at 68, and its field and send were dead below the cut (16 Dec 2026).
+const BAR_MIN = 108;
 // Toasts stand this far clear of the bar.
 const TOAST_GAP = 8;
 // Pulled this far past the bar, the sheet shows the thread while she is still dragging, and below
 // it the bar again: the content follows her finger instead of waiting for the drag to settle.
 const PULL = 48;
+// iOS says a sheet has gone (onDismiss) only for one it presented. Closed before it rose, or
+// refused while something else was presenting, it never says so, and the screen waited on it for
+// good: back, × and Schedule look did nothing (Abby, TestFlight 12 Dec). Closed by the screen and
+// still unheard of after this long, well past iOS's own dismissal, it counts as gone.
+export const DOCK_GONE_MS = 900;
 
 function same(a: PresentationDetent, b: PresentationDetent): boolean {
   if (typeof a === 'string' || typeof b === 'string') return a === b;
@@ -66,10 +75,12 @@ export function DockSheet({
 }) {
   const fill = useColor('surface-raised');
   // The bar's height follows its content (Robes' line, the answer rows, the field).
-  const [barHeight, setBarHeight] = useState(160);
+  const [content, setContent] = useState(160);
+  const barHeight = Math.max(content, BAR_MIN);
   // iOS keeps the home indicator's inset (34pt) under a sheet's content, and our content cannot
   // run into it (ignoring the safe area does not reach the hosted view: taking the inset off the
-  // height cut the field off, 18 Nov). The bar is its content's height; the inset is iOS's.
+  // height cut the field off, 18 Nov). The bar is its content's height, BAR_MIN at
+  // least; the inset is iOS's.
   const BAR: PresentationDetent = { height: barHeight };
   // The sheet's own height as iOS lays it out, which follows her drag.
   const [shown, setShown] = useState(0);
@@ -89,9 +100,22 @@ export function DockSheet({
   meant.current = open;
   const up = useRef(onUp);
   up.current = onUp;
+  // Whether `onUp(false)` has been said since the sheet was last asked to open.
+  const told = useRef(true);
+  const gone = useCallback(() => {
+    if (told.current) return;
+    told.current = true;
+    up.current?.(false);
+  }, []);
   useEffect(() => {
-    if (open) up.current?.(true);
-  }, [open]);
+    if (open) {
+      told.current = false;
+      up.current?.(true);
+      return;
+    }
+    const t = setTimeout(gone, DOCK_GONE_MS);
+    return () => clearTimeout(t);
+  }, [open, gone]);
   return (
     <Host style={{ position: 'absolute', width: 0, height: 0 }}>
       <BottomSheet
@@ -99,7 +123,7 @@ export function DockSheet({
         onIsPresentedChange={(presented) => {
           if (!presented && meant.current) onDismiss();
         }}
-        onDismiss={() => up.current?.(false)}
+        onDismiss={gone}
       >
         <Group
           modifiers={[
@@ -128,7 +152,7 @@ export function DockSheet({
                     style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: GRABBER }}
                     onLayout={(e) => {
                       const h = Math.ceil(e.nativeEvent.layout.height);
-                      if (h > 0 && Math.abs(h - barHeight) > 1) setBarHeight(h);
+                      if (h > 0 && Math.abs(h - content) > 1) setContent(h);
                     }}
                   >
                     {bar}

@@ -5,6 +5,7 @@ import {
   FINE_EDGE,
   fonts,
   IconButton,
+  maxFontSizeMultiplier,
   SegmentedControl,
   Tabs,
   Text as UiText,
@@ -26,7 +27,8 @@ const segmentOf = (label: TabLabel): Segment =>
   label === copy.segments.shop ? 'shop' : label === copy.segments.wishlist ? 'wishlist' : 'pieces';
 
 // The tab's pinned toolbar (Front Door PRD rev 3 §7.1): underline tabs with their glyphs and the
-// framed + at the right. Web twin: WardrobeHeader in app/src/components/wardrobe/wardrobe-header.tsx.
+// ink + at the right (Annie, 16 Dec: testers missed the white one), gone while the segment's empty
+// state carries the add. Web twin: WardrobeHeader in app/src/components/wardrobe/wardrobe-header.tsx.
 export function HeaderRow({
   segment,
   onSegment,
@@ -37,7 +39,7 @@ export function HeaderRow({
   segment: Segment;
   onSegment: (s: Segment) => void;
   addLabel: string;
-  onAdd: () => void;
+  onAdd: (() => void) | null;
   // The Shop is open (its flag, GET /me/features).
   shop?: boolean;
 }) {
@@ -53,7 +55,9 @@ export function HeaderRow({
       }}
       disabled={shop ? [] : [copy.segments.shop]}
       trailing={
-        <IconButton icon="plus" label={addLabel} onPress={onAdd} framed testID="wardrobe-add" />
+        onAdd ? (
+          <IconButton icon="plus" label={addLabel} onPress={onAdd} filled testID="wardrobe-add" />
+        ) : undefined
       }
       testID="wardrobe-tabs"
     />
@@ -109,7 +113,7 @@ export function SearchRow({
   return (
     <View className="mt-4 mb-3 flex-row items-center gap-2.5">
       <View
-        className="h-10 min-w-0 flex-1 flex-row items-center gap-2.5 rounded-pill border-rule-mid bg-surface-raised px-4"
+        className="min-h-10 min-w-0 flex-1 flex-row items-center gap-2.5 rounded-pill border-rule-mid bg-surface-raised px-4"
         style={{ borderWidth: FINE_EDGE }}
       >
         <Icon name="search" size={13} color={muted} />
@@ -122,10 +126,11 @@ export function SearchRow({
           returnKeyType="search"
           autoCorrect={false}
           clearButtonMode="while-editing"
-          // The field takes the pill's whole height, so a descender (the y of "your") is never
-          // clipped (Annie, 15 Nov).
-          className="h-full min-w-0 flex-1 py-0"
-          style={{ fontFamily: fonts.sans, fontSize: 14, color: ink, height: '100%' }}
+          // The field fills the pill, so a descender (the y of "your") is never clipped (Annie,
+          // 15 Nov); with large text the pill grows with it and the words stay centred.
+          maxFontSizeMultiplier={maxFontSizeMultiplier.control}
+          className="min-h-10 min-w-0 flex-1 self-stretch py-1"
+          style={{ fontFamily: fonts.sans, fontSize: 14, color: ink }}
           testID={testID}
         />
       </View>

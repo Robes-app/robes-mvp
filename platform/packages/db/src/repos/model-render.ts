@@ -11,7 +11,18 @@ export function modelRenderRepo(db: Db) {
     async look(userId: UserId, lookId: string) {
       const look = await db
         .selectFrom('looks')
-        .select(['id', 'name', 'renderKey', 'renderStatus', 'styling', 'pictureNote', 'proposals'])
+        .select([
+          'id',
+          'name',
+          'renderKey',
+          'renderStatus',
+          'styling',
+          'pictureNote',
+          'proposals',
+          // The last fresh picture and what it was drawn on (avatar v20's anchored redraw).
+          'renderAnchorAssetId',
+          'renderAnchor',
+        ])
         .where('userId', '=', userId)
         .where('id', '=', lookId)
         .where('deletedAt', 'is', null)
@@ -39,6 +50,12 @@ export function modelRenderRepo(db: Db) {
           sql<unknown>`w.item_dna -> 'structural_dna' -> 'silhouette_fit'`.as('shape'),
           // Its one defining detail (wardrobe-analyse v6, or her own words for it).
           sql<unknown>`w.item_dna -> 'structural_dna' -> 'defining_detail'`.as('detail'),
+          // Where its hem falls, as she set it (plan 2026-12-08-piece-length).
+          'w.categoryL2',
+          'w.categoryL3',
+          sql<unknown>`w.item_dna -> 'length_hers'`.as('length'),
+          // When it was added: a name's length is trusted only from the 9 Dec read (pieceLength).
+          'w.createdAt',
         ])
         .where('lp.userId', '=', userId)
         .where('lp.lookId', '=', lookId)
@@ -71,16 +88,19 @@ export function modelRenderRepo(db: Db) {
     // Lands only if the look still wants this render (she may have changed model or rack since).
     // The key names the model it stood on; the row remembers (plan 2026-11-05 §2.4). A fresh
     // picture is shown again; it leads only when she had hidden Robes' picture, else the cover
-    // she chose stays in front (D19; Annie, 6 Nov).
+    // she chose stays in front (D19; Annie, 6 Nov). A picture drawn fresh (`anchor`) becomes the
+    // one later redraws anchor on; an anchored one leaves the anchor as it was (avatar v20).
     async setRender(
       userId: UserId,
       lookId: string,
       renderKey: string,
       assetId: string,
+      anchor?: Record<string, unknown>,
     ): Promise<boolean> {
       const res = await db
         .updateTable('looks')
         .set({
+          ...(anchor ? { renderAnchorAssetId: assetId, renderAnchor: JSON.stringify(anchor) } : {}),
           renderStatus: 'ready',
           renderAssetId: assetId,
           renderClaimedAt: null,

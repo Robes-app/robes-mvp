@@ -6,6 +6,8 @@ describe('guards', () => {
     expect(isProtectedPath('/wardrobe')).toBe(true);
     expect(isProtectedPath('/wardrobe/inbox')).toBe(true);
     expect(isProtectedPath('/wardrobes-for-sale')).toBe(false);
+    // An email's click redirect works signed out: the signed token names who, not the session.
+    expect(isProtectedPath('/l/abc.def')).toBe(false);
     expect(isProtectedPath('/')).toBe(false);
     expect(isAuthPage('/auth/sign-in')).toBe(true);
   });

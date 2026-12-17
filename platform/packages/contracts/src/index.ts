@@ -16,6 +16,7 @@ export * from './routes';
 export * from './seeds';
 export * from './shares';
 export * from './shop';
+export * from './stylist';
 export * from './tags';
 export * from './today';
 export * from './travel';

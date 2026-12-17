@@ -8,6 +8,7 @@ import { fonts, IconButton, maxFontSizeMultiplier, Text, useColor } from '@robes
 import { useEffect, useState } from 'react';
 import { Pressable, Text as RNText, TextInput, View } from 'react-native';
 import { DetentSheet } from '@/components/DetentSheet';
+import { useTemperatureUnit } from '@/lib/temperature';
 
 const copy = diary.place;
 
@@ -70,6 +71,7 @@ export function PlaceSheet({
   const faint = useColor('ink-faint');
   const [q, setQ] = useState('');
   const [asked, setAsked] = useState('');
+  const unit = useTemperatureUnit();
   // Each opening starts clean.
   useEffect(() => {
     if (open) {
@@ -109,10 +111,11 @@ export function PlaceSheet({
   return (
     <DetentSheet open={open} onClose={onClose} scroll testID="place-sheet">
       <View className="gap-2 pb-2">
-        <View className="h-[44px] flex-row items-center gap-2 rounded-pill border border-rule-mid bg-surface-raised pr-1 pl-3.5">
+        <View className="min-h-11 flex-row items-center gap-2 rounded-pill border border-rule-mid bg-surface-raised pr-1 pl-3.5">
           <Icon name="pin" size={13} color={muted} />
           <TextInput
             accessibilityLabel={copy.search}
+            maxFontSizeMultiplier={maxFontSizeMultiplier.control}
             placeholder={copy.search}
             placeholderTextColor={faint}
             value={q}
@@ -153,7 +156,7 @@ export function PlaceSheet({
               accessibilityLabel={[
                 row.country ? `${row.city} · ${row.country}` : row.city,
                 row.home ? copy.home : null,
-                wx ? shortRange(wx.tempRange) : null,
+                wx ? shortRange(wx.tempRange, unit) : null,
               ]
                 .filter(Boolean)
                 .join(', ')}
@@ -171,7 +174,7 @@ export function PlaceSheet({
                 <View className="flex-row items-center gap-1">
                   {icon ? <Icon name={icon} size={12} color={muted} /> : null}
                   <Text size="caption" tone="muted">
-                    {shortRange(wx.tempRange)}
+                    {shortRange(wx.tempRange, unit)}
                   </Text>
                 </View>
               ) : null}

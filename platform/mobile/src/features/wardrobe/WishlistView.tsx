@@ -4,7 +4,7 @@ import { shade } from '@robes/core/colour';
 import { countByCategory, formatPrice, matchesSearch, rankCategories } from '@robes/core/wardrobe';
 import { Button, EmptyState, Text } from '@robes/ui-native';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { TabSticky, useTabScroll, useTabTop } from '@/components/TabScreen';
 import { FilterRow } from '@/features/filters/FilterRow';
@@ -50,7 +50,7 @@ function wishMatches(
 // Wardrobe › Wishlist (Front Door PRD rev 3 §7.2; Piece card design, 2 Dec): the same tabs, filter
 // row and tiles as Owned, two across; a wish shows its price, and the full rose heart beside it
 // lets it go, behind Undo. The list view keeps the swipe to remove. Web twin: app/src/components/wardrobe/wishlist.tsx.
-export function WishlistView() {
+export function WishlistView({ onEmpty }: { onEmpty?: (empty: boolean) => void } = {}) {
   const router = useRouter();
   const tabScroll = useTabScroll();
   const top = useTabTop();
@@ -58,6 +58,9 @@ export function WishlistView() {
   const [adding, setAdding] = useState(false);
   const { wishes, isPending, isError, error, refetch, fetchNextPage, hasNextPage } = useWishes();
   const pull = usePullRefresh(refetch);
+  const empty = !isPending && !isError && wishes.length === 0;
+  // The Wardrobe's + steps aside while the empty state's own button adds.
+  useEffect(() => onEmpty?.(empty), [empty, onEmpty]);
   const remove = useRemoveWish();
   const [layout, setLayout] = useWardrobeLayout();
   const filters = useWardrobeFilters();
@@ -185,7 +188,11 @@ export function WishlistView() {
               icon="heart"
               title={copy.wishlistEmpty.title}
               body={copy.wishlistEmpty.body}
-              action={{ label: copy.header.savePiece, onPress: () => setAdding(true) }}
+              action={{
+                label: `+ ${copy.empty.action}`,
+                variant: 'primary',
+                onPress: () => setAdding(true),
+              }}
             />
           ) : (
             <View className="items-start gap-3 py-6">

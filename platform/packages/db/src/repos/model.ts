@@ -184,9 +184,19 @@ export function modelRepo(db: Db) {
           .where(onTwin)
           .forUpdate()
           .execute();
+        // The last fresh picture a redraw anchors on (avatar v20), when it was drawn on her twin.
+        const anchoredOnTwin = sql<boolean>`render_anchor ->> 'on' like 'twin:%'`;
+        const anchors = await trx
+          .selectFrom('looks')
+          .select(['id', 'renderAnchorAssetId'])
+          .where('userId', '=', userId)
+          .where(anchoredOnTwin)
+          .forUpdate()
+          .execute();
         const twins = [
           ...drawn.rows.map((r) => r.id),
           ...pictured.flatMap((l) => [l.renderAssetId, l.frameAssetId]).filter((id) => id !== null),
+          ...anchors.map((l) => l.renderAnchorAssetId).filter((id) => id !== null),
         ].map((id) => id.toLowerCase());
         const goes = (eb: ExpressionBuilder<DB, 'assets'>) =>
           eb.or([
@@ -220,6 +230,13 @@ export function modelRepo(db: Db) {
           })
           .where('userId', '=', userId)
           .where(onTwin)
+          .execute();
+        // No redraw anchors on a picture of her twin again: the next one is drawn fresh.
+        await trx
+          .updateTable('looks')
+          .set({ renderAnchorAssetId: null, renderAnchor: null })
+          .where('userId', '=', userId)
+          .where(anchoredOnTwin)
           .execute();
         // A draw on her twin still running lands nowhere (setRender wants its key).
         await trx

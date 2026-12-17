@@ -215,6 +215,74 @@ test('her tick on a photo step saves her yes before the camera opens', async () 
   );
 });
 
+test('her tick is saved at once, even when she skips the step', async () => {
+  let agreed: boolean | null = null;
+  const calls = mockFetch({
+    ...STEPS,
+    'GET /me': { ...NEW, firstRun: { version: null, step: 'looks', skipped: [] } },
+    'GET /me/dna': styleDna({ gender: 'woman', types: ['Minimal'], brands: ['COS'] }),
+    'GET /me/consents': () => ({ ...CONSENTS, ai_processing: agreed }),
+    'POST /me/consents': (init: RequestInit) => {
+      agreed = JSON.parse(String(init.body)).consents.ai_processing;
+      return { ...CONSENTS, ai_processing: agreed };
+    },
+  });
+  await renderWithApi(<Onboarding />);
+  await waitFor(() => expect(screen.getByTestId('ai-consent-step')).toBeTruthy());
+  await act(async () => {
+    await fireEvent.press(screen.getByRole('checkbox', { name: consent.aiAgree }));
+  });
+  const posts = () => calls.filter((c) => c.method === 'POST' && c.path.endsWith('/me/consents'));
+  await waitFor(() =>
+    expect(posts().map((c) => c.body)).toEqual([
+      { source: 'ios', consents: { ai_processing: true } },
+    ]),
+  );
+  // The box stays on this step, ticked, and the action is ready.
+  expect(
+    screen.getByRole('checkbox', { name: consent.aiAgree }).props.accessibilityState?.checked,
+  ).toBe(true);
+  expect(screen.getByTestId('onboarding-capture').props.accessibilityState?.disabled).toBe(false);
+  await fireEvent.press(skip());
+  await waitFor(() => expect(title(copy.pieces.title, copy.pieces.titleEm)).toBeTruthy());
+  // Her yes is on her account: the next photo step asks nothing.
+  expect(screen.queryByTestId('ai-consent-step')).toBeNull();
+  expect(posts()).toHaveLength(1);
+});
+
+test('untick on the step she ticked it on takes her yes back', async () => {
+  let agreed: boolean | null = null;
+  const calls = mockFetch({
+    ...STEPS,
+    'GET /me': { ...NEW, firstRun: { version: null, step: 'looks', skipped: [] } },
+    'GET /me/dna': styleDna({ gender: 'woman', types: ['Minimal'], brands: ['COS'] }),
+    'GET /me/consents': () => ({ ...CONSENTS, ai_processing: agreed }),
+    'POST /me/consents': (init: RequestInit) => {
+      agreed = JSON.parse(String(init.body)).consents.ai_processing;
+      return { ...CONSENTS, ai_processing: agreed };
+    },
+  });
+  await renderWithApi(<Onboarding />);
+  await waitFor(() => expect(screen.getByTestId('ai-consent-step')).toBeTruthy());
+  const box = () => screen.getByRole('checkbox', { name: consent.aiAgree });
+  await act(async () => {
+    await fireEvent.press(box());
+  });
+  await waitFor(() => expect(agreed).toBe(true));
+  await act(async () => {
+    await fireEvent.press(box());
+  });
+  await waitFor(() => expect(agreed).toBe(false));
+  expect(box().props.accessibilityState?.checked).toBe(false);
+  expect(screen.getByTestId('onboarding-capture').props.accessibilityState?.disabled).toBe(true);
+  expect(
+    calls.filter((c) => c.method === 'POST' && c.path.endsWith('/me/consents')).map((c) => c.body),
+  ).toEqual([
+    { source: 'ios', consents: { ai_processing: true } },
+    { source: 'ios', consents: { ai_processing: false } },
+  ]);
+});
+
 test('a photo step asks nothing once her yes is on her account', async () => {
   mockFetch({
     ...STEPS,

@@ -11,6 +11,7 @@ import { anchorItem, anchorPending, itemsLanding, weatherLine } from '@/lib/dail
 import { errorCopy } from '@/lib/error-copy';
 import { useFrameRender } from '@/lib/frame-render';
 import { imageSources, pieceSources } from '@/lib/image';
+import { useTemperatureUnit } from '@/lib/temperature';
 
 const copy = today.daily;
 
@@ -115,6 +116,7 @@ export function DailyLookSkeleton() {
 export function DailyLookView({ id }: { id: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const unit = useTemperatureUnit();
   const frames = useFrameRender('today.looks.render', id, () => {
     void queryClient.invalidateQueries({
       queryKey: queryKeys.call('today.looks.get', { params: { id } }),
@@ -143,7 +145,7 @@ export function DailyLookView({ id }: { id: string }) {
 
   const anchor = anchorItem(look);
   const frame = anchor?.image ? imageSources(anchor.image.renditions) : null;
-  const weather = weatherLine(look.weather);
+  const weather = weatherLine(look.weather, unit);
   const value = name ?? look.headline;
 
   function submit(event: FormEvent) {

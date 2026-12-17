@@ -14,6 +14,7 @@ import { FilterSheet } from '@/features/filters/FilterSheet';
 import { SwatchGrid } from '@/features/filters/SwatchGrid';
 import { useWardrobeFilters, type WardrobeFilters } from '@/features/filters/use-wardrobe-filters';
 import { ShopView } from '@/features/shop/ShopView';
+import { nativeAnalytics } from '@/lib/analytics';
 import { errorMessage } from '@/lib/errors';
 import { useFeatures } from '@/lib/features';
 import { usePullRefresh } from '@/lib/pull-refresh';
@@ -31,6 +32,7 @@ import {
 } from './PieceCard';
 import { useDeletePiece, usePieces } from './pieces';
 import { useReread } from './reread';
+import { WardrobeBox } from './WardrobeBox';
 import { HeaderRow, SearchRow, type Segment } from './WardrobeHeader';
 import { WishlistView } from './WishlistView';
 
@@ -128,7 +130,7 @@ export function WardrobeFilterSheet({
   );
 }
 
-function Pieces({ onAdd }: { onAdd: () => void }) {
+function Pieces({ onAdd, onEmpty }: { onAdd: () => void; onEmpty: (empty: boolean) => void }) {
   const tabScroll = useTabScroll();
   const top = useTabTop();
   const router = useRouter();
@@ -158,6 +160,12 @@ function Pieces({ onAdd }: { onAdd: () => void }) {
   // Every way in starts on the Add pieces sheet (Front Door PRD rev 3 §7.4), the Wardrobe's.
   const addPieces = onAdd;
   const owned = summary.data?.total ?? null;
+  const empty =
+    !isPending &&
+    !isError &&
+    (owned === 0 || (pieces.length === 0 && !filters.active && owned === null));
+  // The header's + steps aside while the empty state's own button adds.
+  useEffect(() => onEmpty(empty), [empty, onEmpty]);
   // "Other" isn't a place to browse to; its pieces stay under All (beta's sheet).
   const categories = useMemo(
     () =>
@@ -195,10 +203,12 @@ function Pieces({ onAdd }: { onAdd: () => void }) {
       </View>
     );
   }
-  if (owned === 0 || (pieces.length === 0 && !filters.active && owned === null)) {
+  if (empty) {
     return (
       <PrimaryScope>
-        <View className="px-5 pt-8" style={{ marginTop: top }}>
+        <View className="gap-8 px-5 pt-3" style={{ marginTop: top }}>
+          {/* The box leads even at none, above the empty state (Annie, 16 Dec). */}
+          {owned === 0 ? <WardrobeBox pieces={0} /> : null}
           <EmptyState
             icon="wardrobe"
             title={copy.empty.title}
@@ -238,14 +248,23 @@ function Pieces({ onAdd }: { onAdd: () => void }) {
         numColumns={grid ? 2 : 1}
         contentContainerClassName={grid ? 'px-4 pb-8' : 'gap-[3px] px-5 pb-8'}
         ListHeaderComponent={
-          <SearchRow
-            placeholder={copy.search.pieces}
-            value={filters.state.query}
-            onChange={filters.setQuery}
-            layout={layout}
-            onLayout={setLayout}
-            testID="wardrobe-search"
-          />
+          <>
+            {/* Under the filters on her whole wardrobe; a filter or a search puts it away (Annie,
+                16 Dec: variant B). */}
+            {owned !== null && !filters.active ? (
+              <View className="pt-3">
+                <WardrobeBox pieces={owned} />
+              </View>
+            ) : null}
+            <SearchRow
+              placeholder={copy.search.pieces}
+              value={filters.state.query}
+              onChange={filters.setQuery}
+              layout={layout}
+              onLayout={setLayout}
+              testID="wardrobe-search"
+            />
+          </>
         }
         renderItem={({ item }) => {
           const open = () => router.push(`/piece/${item.id}`);
@@ -345,18 +364,26 @@ export function WardrobeView() {
   }, [params.segment, router]);
   // The + and the empty states open the Add pieces sheet (PRD rev 3 §7.4): the three tiles over
   // the Wardrobe, filing to the segment she is on.
-  const [adding, setAdding] = useState(false);
+  const [adding, setAddingOpen] = useState(false);
+  const setAdding = (open: boolean) => {
+    if (open) nativeAnalytics.track('add_pieces_drawer_opened', { source: 'wardrobe' });
+    setAddingOpen(open);
+  };
   const { features } = useFeatures();
   // `?add=wardrobe|wishlist` (addPiecesHref: "add another", the old /wardrobe/add address): the
   // sheet up over the segment the pieces go to.
   useEffect(() => {
     if (params.add !== 'wardrobe' && params.add !== 'wishlist') return;
     setSegment(params.add === 'wishlist' ? 'wishlist' : 'pieces');
-    setAdding(true);
+    setAddingOpen(true);
     router.setParams({ add: undefined });
   }, [params.add, router]);
   // A link to the Shop while it is shut lands on her pieces.
   const shown: Segment = segment === 'shop' && !features.shop ? 'pieces' : segment;
+  // Which segments show their empty state, whose primary button is the add there.
+  const [emptyOwned, setEmptyOwned] = useState(false);
+  const [emptyWishlist, setEmptyWishlist] = useState(false);
+  const bare = (shown === 'pieces' && emptyOwned) || (shown === 'wishlist' && emptyWishlist);
   return (
     <TabScreen
       glass
@@ -367,12 +394,12 @@ export function WardrobeView() {
           onSegment={setSegment}
           shop={features.shop}
           addLabel={shown === 'wishlist' ? copy.header.savePiece : copy.header.addPiece}
-          onAdd={() => setAdding(true)}
+          onAdd={bare ? null : () => setAdding(true)}
         />
       }
     >
-      {shown === 'pieces' ? <Pieces onAdd={() => setAdding(true)} /> : null}
-      {shown === 'wishlist' ? <WishlistView /> : null}
+      {shown === 'pieces' ? <Pieces onAdd={() => setAdding(true)} onEmpty={setEmptyOwned} /> : null}
+      {shown === 'wishlist' ? <WishlistView onEmpty={setEmptyWishlist} /> : null}
       {shown === 'shop' ? <ShopView /> : null}
       <AddPiecesSheet
         open={adding}

@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { Pressable, Text as RNText, View } from 'react-native';
 import { PlaceSheet } from '@/features/home/PlaceSheet';
 import { errorMessage } from '@/lib/errors';
+import { useTemperatureUnit } from '@/lib/temperature';
 
 const copy = diary.door;
 // The chips stand 28pt (design 3k); a tap reaches them from 8pt either side (44pt).
@@ -32,6 +33,7 @@ function ChipText({ children }: { children: string }) {
 export function DayMeta({ date }: { date: string }) {
   const faint = useColor('ink-faint');
   const today = useApi('today.get');
+  const unit = useTemperatureUnit();
   const day = today.data?.diary?.days.find((x) => x.date === date);
   const city = day?.place?.city ?? day?.weather?.city ?? null;
   if (!day || !city) return null;
@@ -46,7 +48,7 @@ export function DayMeta({ date }: { date: string }) {
         <>
           <RNText style={text}>·</RNText>
           {icon ? <Icon name={icon} size={10} color={faint} /> : null}
-          <RNText style={text}>{shortRange(wx.tempRange)}</RNText>
+          <RNText style={text}>{shortRange(wx.tempRange, unit)}</RNText>
         </>
       ) : null}
     </View>
@@ -77,6 +79,7 @@ export function DayContext({
     refetchOnWindowFocus: false,
   });
   const [open, setOpen] = useState(false);
+  const unit = useTemperatureUnit();
   const day = today.data?.diary?.days.find((x) => x.date === date);
   if (!today.data || !day) return null;
   // Her home with the day's weather when she is home; else today's reading names the city.
@@ -129,7 +132,7 @@ export function DayContext({
               <>
                 <RNText className="text-[11px] text-ink-muted">·</RNText>
                 {icon ? <Icon name={icon} size={11} color={ink} /> : null}
-                <ChipText>{shortRange(wx.tempRange)}</ChipText>
+                <ChipText>{shortRange(wx.tempRange, unit)}</ChipText>
               </>
             ) : null}
           </Pressable>

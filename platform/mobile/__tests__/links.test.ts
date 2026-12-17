@@ -103,6 +103,8 @@ const WEB_ONLY = [
   /^\/share\//,
   /^\/legal\//,
   /^\/unsubscribe$/,
+  // An email link's click redirect: it lands on a web page, never in the app (not an app link).
+  /^\/l\//,
   /^\/waitlist\/confirm$/,
 ];
 

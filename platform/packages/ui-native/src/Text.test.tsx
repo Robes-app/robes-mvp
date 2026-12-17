@@ -101,3 +101,8 @@ test('a Felix variant sets its face, size, line height and tracking', async () =
     textTransform: 'uppercase',
   });
 });
+
+test("a piece's name has the lowest Dynamic Type cap, so a one-line name keeps more of its words", () => {
+  const { name, ...rest } = maxFontSizeMultiplier;
+  for (const cap of Object.values(rest)) expect(name).toBeLessThan(cap);
+});

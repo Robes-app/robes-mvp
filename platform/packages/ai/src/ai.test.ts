@@ -150,6 +150,52 @@ describe('gemini adapter', () => {
     });
   });
 
+  // 9 Dec 2026: eight empty draws recorded only "blocked", so nobody could say why.
+  it('keeps Gemini’s reason for an empty picture as its enum, never its text', async () => {
+    const draw = (res: unknown) =>
+      createGeminiProvider({ models: { generateContent: async () => res } as never })
+        .generateImage({
+          feature: 'avatar.render',
+          capability: 'image.hero',
+          prompt: 'p',
+          aspectRatio: '4:5',
+          signal: signal(),
+        })
+        .catch((err: unknown) => err as AiError);
+    const safety = await draw({ candidates: [{ finishReason: 'IMAGE_SAFETY', content: {} }] });
+    expect(safety).toMatchObject({ code: 'blocked', usage: { refusal: 'IMAGE_SAFETY' } });
+    const prompt = await draw({ promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } });
+    expect(prompt).toMatchObject({ usage: { refusal: 'PROHIBITED_CONTENT' } });
+    for (const res of [
+      { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'no' }] } }] },
+      { candidates: [{ finishReason: 'she asked for a bare chest' }] },
+      {},
+    ]) {
+      const err = await draw(res);
+      expect(err).toMatchObject({ code: 'blocked' });
+      expect(err.usage).not.toHaveProperty('refusal');
+    }
+  });
+
+  it('keeps the reason for an empty JSON answer too', async () => {
+    const ai = createGeminiProvider({
+      models: {
+        generateContent: async () => ({ candidates: [{ finishReason: 'SAFETY' }] }),
+      } as never,
+    });
+    await expect(
+      ai.generateJson({
+        feature: 't',
+        capability: 'text.fast',
+        system: '',
+        user: '',
+        schema: Look,
+        maxOutputTokens: 10,
+        signal: signal(),
+      }),
+    ).rejects.toMatchObject({ code: 'blocked', usage: { refusal: 'SAFETY' } });
+  });
+
   it('still enforces array caps on the answer', async () => {
     const ai = createGeminiProvider({
       models: {

@@ -11,6 +11,7 @@ import { Icon } from '@robes/icons/web';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { useTemperatureUnit } from '@/lib/temperature';
 import { DayCard } from './day-card';
 import { DiaryStrip } from './diary-strip';
 
@@ -64,6 +65,7 @@ export function DiaryHome({
     refetchOnMount: 'always',
     refetchInterval: (q) => (isRunning(q.state.data) ? 2_000 : false),
   });
+  const unit = useTemperatureUnit();
   const weather = useApi('today.weather', undefined, {
     staleTime: WEATHER_STALE_MS,
     refetchOnWindowFocus: false,
@@ -98,7 +100,11 @@ export function DiaryHome({
   const wx = weather.data;
   const wxIcon = weatherIcon(wx?.code);
   const name = greetingName(data.firstName);
-  const metaLine = homeCopy.meta(weekdayLong(today), wx?.city ?? null, wx ? weatherTemp(wx) : null);
+  const metaLine = homeCopy.meta(
+    weekdayLong(today),
+    wx?.city ?? null,
+    wx ? weatherTemp(wx, unit) : null,
+  );
 
   return (
     <div

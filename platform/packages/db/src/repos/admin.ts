@@ -13,6 +13,16 @@ export function adminRepo(db: Db) {
       return row?.role === 'admin';
     },
 
+    // The styling workbench's door: admins and stylists (plan 2026-12-10-stylist-first-looks).
+    async isStylist(userId: UserId): Promise<boolean> {
+      const row = await db
+        .selectFrom('adminUsers')
+        .select('role')
+        .where('userId', '=', userId)
+        .executeTakeFirst();
+      return row?.role === 'admin' || row?.role === 'stylist';
+    },
+
     async audit(entry: {
       actorId: UserId;
       action: string;

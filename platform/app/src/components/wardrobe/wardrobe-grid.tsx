@@ -183,6 +183,7 @@ export function WardrobeGrid<T extends GridItem>({
                     }}
                     detail={detail(piece)}
                     selected={ticked}
+                    onPick={() => onToggle(piece)}
                     photo={
                       <PickPhoto
                         on={ticked}

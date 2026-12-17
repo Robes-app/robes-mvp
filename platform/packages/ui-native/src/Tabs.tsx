@@ -65,12 +65,16 @@ export function Tabs<T extends string>({
               if (!off && !selected) onChange(item);
             }}
             style={{ minHeight: MIN_TOUCH, opacity: off ? 0.45 : 1 }}
-            className="flex-row items-center justify-center gap-1.5 px-4"
+            // With large text the tabs give way, so what trails them stays on the screen.
+            className="shrink flex-row items-center justify-center gap-1.5 px-4"
           >
             {icon ? <Icon name={icon} size={12} color={selected ? ink : muted} /> : null}
             <Text
               maxFontSizeMultiplier={maxFontSizeMultiplier.label}
-              className={selected ? 'text-ink' : 'text-ink-muted'}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+              className={cx('shrink', selected ? 'text-ink' : 'text-ink-muted')}
               style={label}
             >
               {item}
@@ -90,7 +94,9 @@ export function Tabs<T extends string>({
           </Pressable>
         );
       })}
-      {trailing ? <View className="ml-auto flex-row items-center pr-1">{trailing}</View> : null}
+      {trailing ? (
+        <View className="ml-auto shrink-0 flex-row items-center pr-1">{trailing}</View>
+      ) : null}
     </View>
   );
 }

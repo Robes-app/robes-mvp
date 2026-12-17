@@ -28,6 +28,25 @@ export function geminiSchema(schema: z.ZodType): unknown {
   return strip(z.toJSONSchema(schema));
 }
 
+// Gemini's reason for an empty answer, as its enum alone: the prompt's block reason, else the
+// candidate's finish reason ("IMAGE_SAFETY", "PROHIBITED_CONTENT", "NO_IMAGE"). Anything not
+// shaped like an enum is dropped, so provider text never rides along (SEC-31).
+const REASON = /^[A-Z][A-Z_]{1,39}$/;
+
+export function refusalOf(res: {
+  promptFeedback?: { blockReason?: unknown };
+  candidates?: { finishReason?: unknown }[];
+}): string | undefined {
+  const finish = res.candidates?.[0]?.finishReason;
+  const reason = res.promptFeedback?.blockReason ?? (finish === 'STOP' ? undefined : finish);
+  return typeof reason === 'string' && REASON.test(reason) ? reason : undefined;
+}
+
+function blocked(res: Parameters<typeof refusalOf>[0], usage: Usage): AiError {
+  const refusal = refusalOf(res);
+  return new AiError('blocked', refusal ? { ...usage, refusal } : usage);
+}
+
 function mapError(err: unknown, signal: AbortSignal): AiError {
   if (err instanceof AiError) return err;
   if (signal.aborted) {
@@ -95,7 +114,7 @@ export function createGeminiProvider(opts: { apiKey: string } | { models: Models
           costMicros: textCostMicros(spec, tokensIn, tokensOut),
           latencyMs: Date.now() - started,
         };
-        if (!res.text) throw new AiError('blocked', usage);
+        if (!res.text) throw blocked(res, usage);
         let parsed: unknown;
         try {
           parsed = JSON.parse(res.text);
@@ -146,7 +165,7 @@ export function createGeminiProvider(opts: { apiKey: string } | { models: Models
           !data ||
           (mimeType !== 'image/png' && mimeType !== 'image/jpeg' && mimeType !== 'image/webp')
         ) {
-          throw new AiError('blocked', usage);
+          throw blocked(res, usage);
         }
         return { image: { mimeType, data: new Uint8Array(Buffer.from(data, 'base64')) }, usage };
       } catch (err) {

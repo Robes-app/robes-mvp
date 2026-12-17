@@ -61,7 +61,7 @@ export const AdminUserDetail = z.object({
   locale: z.string(),
   createdAt: at,
   onboardedAt: at.nullable(),
-  role: z.enum(['admin', 'support', 'analyst']).nullable(),
+  role: z.enum(['admin', 'support', 'analyst', 'stylist']).nullable(),
   lastActiveAt: at.nullable(),
   homeCity: z.string().nullable(),
   instagram: z.string().nullable(),

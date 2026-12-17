@@ -39,3 +39,14 @@ export function isTerminalJobStatus(status: JobStatus): status is TerminalJobSta
 
 export const JOB_STAGES = ['queued', 'text', 'images', 'done'] as const;
 export type JobStage = (typeof JOB_STAGES)[number];
+
+// A link import the shop itself refused (401, 403, 429): the link is fine, so "Fix it" would
+// mislead her. Not a timeout, which can be our end as much as theirs.
+const SHOP_REFUSALS = new Set(['fetch_status_401', 'fetch_status_403', 'fetch_status_429']);
+export function isShopRefusal(error: string | null | undefined): boolean {
+  return !!error && SHOP_REFUSALS.has(error);
+}
+
+// How long a link import may spin with no answer before the page stops it and offers a
+// screenshot (link import handoff, 16 Dec 2026). A job that lands later still files as usual.
+export const LINK_IMPORT_LIMIT_MS = 20_000;

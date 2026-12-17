@@ -1,3 +1,4 @@
+import { isGone } from '@robes/api-client';
 import { useApi, useApiClient } from '@robes/api-client/react';
 import {
   type CreateLookInput,
@@ -10,7 +11,7 @@ import {
   type Wish,
   wishRow,
 } from '@robes/contracts';
-import { lookbook, looks as looksCopy, ui } from '@robes/copy';
+import { lookbook, looks as looksCopy, ui, wardrobe } from '@robes/copy';
 import { readsAsThey } from '@robes/core/avatar';
 import {
   type Balance,
@@ -65,6 +66,7 @@ import {
   Animated,
   Easing,
   type HostInstance,
+  Linking,
   Pressable,
   ScrollView,
   type ScrollViewInstance,
@@ -84,7 +86,7 @@ import { LayoutToggle } from '@/features/wardrobe/WardrobeHeader';
 import { useWishOf } from '@/features/wardrobe/wishlist';
 import { nativeAnalytics } from '@/lib/analytics';
 import { useArrived, useLeaveSheetFor } from '@/lib/arrival';
-import { errorMessage } from '@/lib/errors';
+import { errorMessage, useShownFailure } from '@/lib/errors';
 import { useFeatures } from '@/lib/features';
 import { renditionUri } from '@/lib/images';
 import { useKeyboardOverlap } from '@/lib/keyboard';
@@ -110,6 +112,7 @@ import {
   useInvalidateLooks,
   useJobResult,
   useLetGo,
+  useRefreshDayReads,
   useSaveLook,
 } from './look-states';
 import { PieceList } from './PieceList';
@@ -133,8 +136,15 @@ const DRESS_SETTLE_MS = 800;
 const PICKS_FALLBACK_MS = 1200;
 // How long "Look updated" stands (Capture PRD 3.5).
 const UPDATED_MS = 2600;
+// Which pictures the look holds, so a redraw that has landed reads as a change.
+const pictureKey = (look: Look) =>
+  [look.image, look.model, look.photo].map((p) => p?.assetId ?? '').join('|');
 const TABS = [lookbook.savedLook.tabs.pieces, lookbook.savedLook.tabs.details] as const;
 type Tab = (typeof TABS)[number];
+// Details on a look not yet made (sheet taps brief, 9 Dec): the form, empty and ready to fill.
+const NO_DETAILS = { name: '', tags: [], seasons: [], timesWorn: 0, lastWornOn: null };
+// Where a draft made from that empty form opens: on Details, with the row she tapped.
+type DetailsOpening = { subview: 'tags' | 'seasons' | null };
 
 // `sheet` over the screen that opened it; `page` on a deep link; `saved` is a saved look's own
 // page (Felix 3e: the back disc on the photo, Schedule look at the foot — Update look in its place
@@ -158,6 +168,7 @@ export function useDressingLine(lines: readonly string[], on: boolean): string {
 // A photograph from the picker's "Photograph one": the camera, then the piece it is filed as.
 function useSnap(onFiled: (piece: Piece) => void) {
   const photo = usePhotoFiling();
+  const [refused, setRefused] = useState(false);
   const filed = photo.filing.phase === 'filed' ? photo.filing.piece : null;
   const done = useRef(onFiled);
   done.current = onFiled;
@@ -170,9 +181,37 @@ function useSnap(onFiled: (piece: Piece) => void) {
     reading: photo.filing.phase === 'uploading' || photo.filing.phase === 'reading',
     snap: async () => {
       const picked = await pickOne('camera');
-      if (picked && picked !== 'denied') void photo.file(picked);
+      if (picked === 'denied') setRefused(true);
+      else if (picked) void photo.file(picked);
     },
+    refused,
+    dismiss: () => setRefused(false),
   };
+}
+
+// A camera she refused before: what is wrong, and the way to put it right.
+function CameraOffAlert({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const c = wardrobe.camera;
+  return (
+    <AlertDialog
+      open={open}
+      title={c.unreachable}
+      message={wardrobe.capture.camera.denied}
+      actions={[
+        {
+          label: c.settings,
+          variant: 'primary',
+          onPress: () => {
+            onClose();
+            void Linking.openSettings();
+          },
+        },
+        { label: c.notNow, variant: 'outline', onPress: onClose },
+      ]}
+      onDismiss={onClose}
+      testID="camera-off"
+    />
+  );
 }
 
 // The prompt's two sources (look prompt PRD S1–S6): her wardrobe alone once she has one, Shop
@@ -284,7 +323,7 @@ function GridHint({ onList }: { onList: () => void }) {
 }
 
 // The Rack (PRD §4.6): the rows or the tiles, and the add slot under them; its controls sit on the
-// Pieces · Details line. Before the first piece the Rack card stands alone.
+// Pieces · Details line. Before the first piece the Rack card stands alone; after it, under them.
 function Rack({
   rows,
   imageOf,
@@ -309,17 +348,17 @@ function Rack({
   if (rows.length === 0) return <RackCard hasWardrobe={hasWardrobe} onPress={onAdd} />;
   return (
     <View className="gap-2.5" testID="the-rack">
-      {/* Once a piece hangs, the add slot is the small + hanger chip under the rows, on a draft as
-          on a saved look; the big card is only for an empty rack (Annie, 15 Nov). */}
+      {/* Once a piece hangs the Rack card stands under the rows as the add slot, the same card an
+          empty rack shows (sheet taps brief, 9 Dec; supersedes the + hanger chip of 15 Nov). */}
       {layout === 'grid' ? (
         <>
           <GridHint onList={onList} />
           <RackGrid rows={rows} imageOf={imageOf} {...(onOpen ? { onOpen } : {})} />
-          <PieceList onAdd={onAdd}>{null}</PieceList>
         </>
       ) : (
-        <PieceList onAdd={onAdd}>{children}</PieceList>
+        <PieceList>{children}</PieceList>
       )}
+      <RackCard hasWardrobe={hasWardrobe} onPress={onAdd} testID="rack-add" />
     </View>
   );
 }
@@ -374,6 +413,7 @@ export function DraftLook({
   const [lookId, setLookId] = useState<string | null>(id === 'new' ? null : id);
   // Her words, when Robes made this draft from them just now: they head its thread.
   const [brief, setBrief] = useState<DraftBrief | null>(null);
+  const [details, setDetails] = useState<DetailsOpening | null>(null);
   const query = useApi(
     'looks.get',
     { params: { id: lookId ?? '' } },
@@ -381,10 +421,14 @@ export function DraftLook({
       enabled: lookId !== null,
       // Until the picture has landed, renditions and all (pictureLanding), and every found
       // row's crop with it (cropsLanding: they render after the read, tester trial 25 Nov).
+      // Never for a look the server says is gone.
       refetchInterval: (q) =>
-        pictureLanding(q.state.data) || cropsLanding(q.state.data) ? 3_000 : false,
+        !isGone(q.state.error) && (pictureLanding(q.state.data) || cropsLanding(q.state.data))
+          ? 3_000
+          : false,
     },
   );
+  const failed = useShownFailure(query);
   if (lookId === null) {
     return (
       <NewDraft
@@ -396,8 +440,9 @@ export function DraftLook({
         pick={pick}
         presentation={presentation}
         onClose={onClose}
-        onCreated={(made, said) => {
+        onCreated={(made, said, opening) => {
           if (said) setBrief(said);
+          if (opening) setDetails(opening);
           setLookId(made.id);
           // The draft carries on under its own address, in the same sheet.
           router.setParams({ id: made.id });
@@ -405,11 +450,10 @@ export function DraftLook({
       />
     );
   }
-  // A refetch that fails keeps the look she has (Annie, 6 Dec: a look just saved opened on
-  // "Robes couldn't find that" with no way out, and she had to quit the app). With nothing to
-  // show, the failure offers Retry; on a saved look's page it stands outside SavedShell, which
-  // hides the page's back control, so the page's own back stays.
-  if (query.isError && !query.data) {
+  // The failure offers Retry (useShownFailure decides when it takes the screen). On a saved
+  // look's page it stands outside SavedShell, which hides the page's back control, so the page's
+  // own back stays (Annie, 6 Dec: the line alone, no way out, and she had to quit the app).
+  if (failed) {
     const failed = (
       <EmptyState
         title={errorMessage(query.error)}
@@ -441,6 +485,7 @@ export function DraftLook({
       arrived={arrived}
       {...(images ? { images } : {})}
       {...(brief ? { brief } : {})}
+      {...(details ? { details } : {})}
       {...(from ? { from } : {})}
       presentation={presentation}
       onClose={onClose}
@@ -687,7 +732,8 @@ function NewDraft({
   presentation: DraftPresentation;
   onClose: () => void;
   // `from`: her brief, and the occasion Robes read in it, when Robes made the draft from it.
-  onCreated: (look: Look, from?: DraftBrief) => void;
+  // `opening`: made from the empty Details form, it opens on Details.
+  onCreated: (look: Look, from?: DraftBrief, opening?: DetailsOpening) => void;
 }) {
   const api = useApiClient();
   const toast = useToast();
@@ -712,13 +758,16 @@ function NewDraft({
   const [folded, setFolded] = useState(job !== undefined);
   const [busy, setBusy] = useState(job !== undefined);
   const [full, setFull] = useState<{ input: CreateLookInput; oldest: string } | null>(null);
+  const [tab, setTab] = useState<Tab>(TABS[0]);
+  // The Details row she tapped before the draft existed; the draft it makes opens on it.
+  const detailsOpening = useRef<DetailsOpening | null>(null);
 
   const create = async (input: CreateLookInput) => {
     setBusy(true);
     try {
       const made = await api.call('looks.create', { input });
       refresh(made);
-      onCreated(made);
+      onCreated(made, undefined, detailsOpening.current ?? undefined);
     } catch (err) {
       setBusy(false);
       if (!isDraftsFull(err)) {
@@ -730,6 +779,12 @@ function NewDraft({
         .catch(() => null);
       setFull({ input, oldest: drafts?.items.at(-1)?.name ?? lookbook.draftTile.untitled });
     }
+  };
+  // Her first detail makes the draft, with no pieces yet; it opens on Details where she was.
+  const startFromDetails = (subview: DetailsOpening['subview'], name?: string) => {
+    if (busy) return;
+    detailsOpening.current = { subview };
+    void create({ status: 'draft', pieces: [], ...(name ? { name } : {}) });
   };
   // The first pieces make the draft; a wish from the picker rides as a proposal already hers.
   const start = (pieces: Piece[], wishes: Wish[] = []) =>
@@ -917,7 +972,8 @@ function NewDraft({
       busy ||
       adding ||
       full !== null ||
-      consent.asking,
+      consent.asking ||
+      snap.refused,
     () => {
       setTyping(false);
       setFolded(true);
@@ -1016,9 +1072,18 @@ function NewDraft({
         ) : null}
       </View>
       <View className="gap-3 px-5 pt-3">
-        <Tabs items={TABS} value={TABS[0]} onChange={() => undefined} testID="draft-tabs" />
+        {/* Details opens before the look has pieces (sheet taps brief, 9 Dec: the tab stayed on
+            Pieces and nothing said why). */}
+        <Tabs items={TABS} value={tab} onChange={setTab} testID="draft-tabs" />
         {waiting ? (
           <FindingRows pieces={found} />
+        ) : tab === TABS[1] ? (
+          <LookDetails
+            look={NO_DETAILS}
+            onTags={() => startFromDetails('tags')}
+            onSeasons={() => startFromDetails('seasons')}
+            onCaption={(name) => startFromDetails(null, name)}
+          />
         ) : (
           <RackCard
             hasWardrobe={hasWardrobe}
@@ -1055,6 +1120,7 @@ function NewDraft({
         draft
       />
       {consent.askWhen(dockYield.gate)}
+      <CameraOffAlert open={dockYield.gate(snap.refused)} onClose={snap.dismiss} />
       <AlertDialog
         open={dockYield.gate(full !== null)}
         title={lookbook.drafts.fullTitle}
@@ -1082,6 +1148,7 @@ function DraftBody({
   forDay,
   images,
   brief,
+  details,
   from,
   schedule,
   arrived,
@@ -1094,6 +1161,8 @@ function DraftBody({
   // Her words, when Robes made this draft from them just now (the draft's first send), and the
   // occasion Robes read in them.
   brief?: DraftBrief;
+  // Made from the empty Details form: it opens on Details, with the row she tapped.
+  details?: DetailsOpening;
   // Style a piece: the piece she goes back to once the draft is saved or let go (the sheet
   // closes onto it).
   from?: string;
@@ -1112,6 +1181,7 @@ function DraftBody({
   const mode: 'draft' | 'edit' = look.status === 'draft' ? 'draft' : 'edit';
   const letGo = useLetGo(lookbook.discarded);
   const remove = useRemoveLook();
+  const refreshDays = useRefreshDayReads();
   const update = useLookDetails(look);
   const model = useApi('me.model.get');
   const summary = useApi('wardrobe.summary');
@@ -1263,6 +1333,7 @@ function DraftBody({
     capture.remove(key);
     toast.show({
       message: copy.capture.sheet.removed,
+      flash: true,
       action: { label: ui.undo, onPress: capture.undo },
     });
   };
@@ -1292,10 +1363,17 @@ function DraftBody({
     'suggested',
     () => adjust.changeCount(),
   );
-  const [tab, setTab] = useState<Tab>(TABS[0]);
+  const [tab, setTab] = useState<Tab>(details ? TABS[1] : TABS[0]);
   const [picker, setPicker] = useState<PickerMode | null>(null);
   const { features } = useFeatures();
   const [subview, setSubview] = useState<'tags' | 'seasons' | 'worn' | null>(null);
+  // The row she tapped on the empty Details form rises once the screen is in.
+  const detailsRow = useRef(details?.subview ?? null);
+  useEffect(() => {
+    if (!arrived || !detailsRow.current) return;
+    setSubview(detailsRow.current);
+    detailsRow.current = null;
+  }, [arrived]);
   const diaryAfterWorn = useRef(false);
   // Asked for (`schedule`, Schedule look, Worn's Add a date), it rises once the screen is in.
   const [diaryAsked, setDiary] = useState(schedule);
@@ -1378,14 +1456,35 @@ function DraftBody({
   // Update look keeps what she changed by hand: her photographs and the cover first, then the
   // rack and a redraw for changed pieces. The cover she chose stays in front; a hidden Robes'
   // picture comes back as the cover (D19).
+  // "Look updated" stands once the picture it asked for has landed, never while Robes still
+  // draws it (Abby, TestFlight 12 Dec); a change that draws nothing says so at once. Home and the
+  // Diary read the look again, so a day's card shows it drawing and then the new picture (Abby:
+  // Home kept the old one after Update this look?'s Update look).
+  const updatedOn = useRef<{ was: string; seen: boolean } | null>(null);
   const commit = async () => {
     if (!(await stack.commit())) return;
-    if (editor.dirty) {
-      if (!(await editor.update())) return;
-    } else toast.show({ message: lookbook.updated, duration: UPDATED_MS });
+    const was = pictureKey(look);
+    if (editor.dirty && !(await editor.update(true))) return;
     src.settle();
-    adjust.drawForSave();
+    // Not awaited: Update this look?'s Update look leaves at once, as it did.
+    void adjust.drawForSave().then((drawing) => {
+      refreshDays();
+      if (drawing) updatedOn.current = { was, seen: false };
+      else toast.show({ message: lookbook.updated, duration: UPDATED_MS });
+    });
   };
+  const landing = pictureLanding(look);
+  useEffect(() => {
+    const at = updatedOn.current;
+    if (!at) return;
+    if (landing) {
+      at.seen = true;
+      return;
+    }
+    if (!at.seen && pictureKey(look) === at.was) return;
+    updatedOn.current = null;
+    toast.show({ message: lookbook.updated, duration: UPDATED_MS });
+  });
   const apply = () => {
     if (mode !== 'edit' || busy || !pending) return;
     void commit();
@@ -1651,7 +1750,8 @@ function DraftBody({
       subview !== null ||
       diary ||
       dialog !== null ||
-      consent.asking,
+      consent.asking ||
+      snap.refused,
     () => setDockState('spark'),
   );
   const dockWas = useRef(dockState);
@@ -1680,6 +1780,13 @@ function DraftBody({
   useEffect(() => {
     if (question !== null) setDockState((from) => dockNext(from, 'answered', dockContext));
   }, [question, dockContext]);
+  // A piece she removes, swaps or adds by hand folds the prompt, so Update look shows at the foot
+  // (Abby, TestFlight 12 Dec: with the bar up it was never drawn, and she looked for a way to
+  // redraw). A change Robes is keeping from the prompt is not hers by hand.
+  const handEdit = mode === 'edit' && editor.dirty && applying === null;
+  useEffect(() => {
+    if (handEdit) setDockState((from) => dockNext(from, 'minimise'));
+  }, [handEdit]);
   const [unread, setUnread] = useState(false);
   const dockNow = useRef(dockState);
   dockNow.current = dockState;
@@ -2079,6 +2186,7 @@ function DraftBody({
         draft
       />
       {consent.askWhen(dockYield.gate)}
+      <CameraOffAlert open={dockYield.gate(snap.refused)} onClose={snap.dismiss} />
       <TagsView
         look={look}
         open={dockYield.gate(subview === 'tags')}

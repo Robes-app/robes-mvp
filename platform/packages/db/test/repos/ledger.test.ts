@@ -57,6 +57,33 @@ describe('ledger', () => {
     expect(calls.map((c) => c.detail)).toEqual([{ balance: 'new' }, {}]);
   });
 
+  it('keeps Gemini’s refusal in detail beside what was there', async () => {
+    const base = {
+      userId: ann,
+      feature: `refusal-${crypto.randomUUID()}`,
+      model: 'm',
+      family,
+      tokensIn: 1,
+      tokensOut: 0,
+      images: 0,
+      latencyMs: 5,
+      status: 'error' as const,
+      costMicros: 0,
+    };
+    await system.ledger.record({ ...base, refusal: 'IMAGE_SAFETY' });
+    await system.ledger.record({ ...base, refusal: 'SAFETY', detail: { balance: 'new' } });
+    const rows = await db
+      .selectFrom('generationCalls')
+      .select('detail')
+      .where('feature', '=', base.feature)
+      .orderBy('createdAt')
+      .execute();
+    expect(rows.map((r) => r.detail)).toEqual([
+      { refusal: 'IMAGE_SAFETY' },
+      { balance: 'new', refusal: 'SAFETY' },
+    ]);
+  });
+
   it('prices a feature from its own successful calls', async () => {
     const feature = `test.cost-${crypto.randomUUID()}`;
     const call = {

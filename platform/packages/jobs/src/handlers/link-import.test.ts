@@ -87,6 +87,22 @@ describe('link_import handler', () => {
     expect(intake.fromLink).not.toHaveBeenCalled();
   });
 
+  it('keeps a shop’s refusal, and the longest reason, within a storable code', async () => {
+    const blocked = run({
+      url: 'https://www.cos.com/',
+      as: 'wardrobe',
+      fetched: { ok: false, reason: 'status_403' },
+    });
+    await expect(blocked.promise).rejects.toEqual(new JobError('fetch_status_403'));
+    const long = run({
+      url: 'https://shop.example/',
+      as: 'wardrobe',
+      fetched: { ok: false, reason: 'x'.repeat(40) },
+    });
+    const err = (await long.promise.catch((e: unknown) => e)) as JobError;
+    expect(err.code).toMatch(/^[a-z][a-z0-9_]{0,39}$/);
+  });
+
   it('fetches in-process only when given a fetcher (dev), else waits for the isolated one', async () => {
     const dev = run(
       { url: 'https://shop.example/', as: 'wardrobe' },

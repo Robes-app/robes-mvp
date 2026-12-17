@@ -416,9 +416,10 @@ export async function renderOnModel(
   // The key names the model it stands on, so the worker draws on exactly that one.
   const renderKey = `${model}:${rack}`;
 
-  if (
-    !(await repos.looks.claimRender(userId, lookId, renderKey, { force: input.note !== undefined }))
-  ) {
+  // Sent with a note or asked fresh, it is drawn anew; else a redraw keeps the picture she has
+  // and changes only what changed (avatar v20).
+  const fresh = input.note !== undefined || input.fresh === true;
+  if (!(await repos.looks.claimRender(userId, lookId, renderKey, { force: fresh }))) {
     const again = await repos.looks.renderState(userId, lookId);
     const job = again?.renderJobId
       ? await repos.jobs.getForUser(userId, again.renderJobId)
@@ -431,7 +432,7 @@ export async function renderOnModel(
     if (await repos.capacity.isExhausted(['gemini-image'])) throw new ApiError('capacity');
     const started = await startJob(userId, req, {
       kind: 'look_render',
-      input: { target: 'look', lookId, renderKey },
+      input: { target: 'look', lookId, renderKey, ...(fresh ? { fresh: true } : {}) },
       quota: { metric: 'generation.image', cost: 1 },
     });
     await repos.looks.setRenderJob(userId, lookId, started.jobId);

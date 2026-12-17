@@ -89,7 +89,7 @@ test('the diary on the picture opens the one diary drawer and pins the chosen lo
   const pin = (globalThis.fetch as jest.Mock).mock.calls.find(([url]) =>
     String(url).includes('/plan/looks/'),
   );
-  expect(JSON.parse(String(pin?.[1]?.body))).toEqual({ dates: [tomorrow], slot: 'day' });
+  expect(JSON.parse(String(pin?.[1]?.body))).toEqual({ dates: [tomorrow] });
   await waitFor(() => expect(track).toHaveBeenCalledWith('look_pinned', { offset_from_today: 1 }));
 });
 
@@ -277,12 +277,14 @@ test('3e edits in place: no pencil, each row its one action and a swipe, and no 
   await renderWithApi(<LookScreen id={LOOK_ID} />);
   // Edit look redesign (Annie, 1 Dec): no pencil. At rest a row opens its piece, her piece carries
   // the swap hanger and the sage tick, and a swipe takes it off the look (its Remove is the row's
-  // own action). The grid | list toggle sits on the Pieces · Details line; the small + hanger chip
-  // under the list; no wears on a look's row.
+  // own action). The grid | list toggle sits on the Pieces · Details line; the Rack card under the
+  // list, as on an empty rack (sheet taps brief, 9 Dec); no wears on a look's row.
   await screen.findByTestId('draft-tabs');
   expect(screen.queryByTestId('rack-pencil')).toBeNull();
   expect(screen.queryAllByLabelText(/^\d+ wears?$/)).toHaveLength(0);
-  expect(screen.getByTestId('rack-add')).toBeTruthy();
+  expect([lookbook.draftLook.rackCard.pick, lookbook.draftLook.rackCard.add]).toContain(
+    screen.getByTestId('rack-add').props.accessibilityLabel,
+  );
   expect(screen.getAllByTestId('card-owned', { includeHiddenElements: true })).toHaveLength(2);
   expect(screen.getByRole('button', { name: lookbook.rack.swap('Camel wool coat') })).toBeTruthy();
   expect(screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') })).toBeTruthy();
@@ -335,7 +337,25 @@ test('3e edits in place: no pencil, each row its one action and a swipe, and no 
 });
 
 test('a change turns the foot to Update look: back asks Update this look?, Update applies it in place', async () => {
-  const calls = mockFetch(editRoutes(twoPieces()));
+  // The look as the server has it: once its picture is asked for, drawing, then drawn anew.
+  const mine = twoPieces();
+  let current: Look = mine;
+  let reads = 0;
+  const routes = editRoutes(mine);
+  const calls = mockFetch({
+    ...routes,
+    [`GET /looks/${LOOK_ID}`]: () => {
+      if (current === mine) return mine;
+      reads += 1;
+      return reads < 2
+        ? { ...current, onModel: 'pending' }
+        : { ...current, onModel: 'ready', model: piece().image };
+    },
+    [`PATCH /looks/${LOOK_ID}`]: (init: RequestInit) => {
+      current = (routes[`PATCH /looks/${LOOK_ID}`] as (i: RequestInit) => Look)(init);
+      return current;
+    },
+  });
   await renderWithApi(<LookScreen id={LOOK_ID} />);
   await screen.findByTestId('draft-tabs');
   await fireEvent.press(
@@ -361,13 +381,34 @@ test('a change turns the foot to Update look: back asks Update this look?, Updat
   expect(calls.findIndex((c) => c.method === 'PATCH')).toBeLessThan(
     calls.findIndex((c) => c.method === 'POST' && c.path.endsWith('/render')),
   );
-  expect(await screen.findByText(lookbook.updated)).toBeTruthy();
+  // "Look updated" waits for the new picture: never said while Robes still draws it (Abby,
+  // TestFlight 12 Dec).
+  expect(screen.queryByText(lookbook.updated)).toBeNull();
+  expect(await screen.findByText(lookbook.updated, {}, { timeout: 15000 })).toBeTruthy();
+  expect(reads).toBeGreaterThanOrEqual(2);
   await waitFor(() => expect(screen.queryByTestId('update-look')).toBeNull());
   expect(screen.getByTestId('schedule-look')).toBeTruthy();
   expect(mockRouter.back).not.toHaveBeenCalled();
   // Nothing waits now: back leaves without a question.
   await fireEvent.press(screen.getByTestId('saved-look-back'));
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
+});
+
+// A piece taken off by hand with the prompt's bar up folds it, so Update look shows at once
+// (Abby, TestFlight 12 Dec: the bar hid it and she looked for a way to redraw).
+test('a change by hand with the bar up folds it to the sparkle and shows Update look', async () => {
+  mockFetch(editRoutes(twoPieces()));
+  await renderWithApi(<LookScreen id={LOOK_ID} />);
+  await screen.findByTestId('draft-tabs');
+  await fireEvent.press(screen.getByTestId('prompt-spark'));
+  expect(screen.getByTestId('prompt-bar')).toBeTruthy();
+  expect(screen.queryByTestId('update-look')).toBeNull();
+  await fireEvent.press(
+    screen.getByRole('button', { name: lookbook.rack.remove('Straight jeans') }),
+  );
+  expect(await screen.findByTestId('update-look')).toBeTruthy();
+  expect(screen.queryByTestId('prompt-bar')).toBeNull();
+  expect(screen.getByTestId('prompt-spark')).toBeTruthy();
 });
 
 test('Discard drops the unapplied change and leaves; nothing is written', async () => {
@@ -959,18 +1000,42 @@ test('deleting an unused tag goes at once; one in use asks first, naming what ca
 
 // Annie, 6 Dec (iOS 0.10.0): a look just saved opened on "Robes couldn't find that" with no way
 // out, and she had to quit the app. A failed refetch keeps the look on screen.
-test('a saved look stays on screen when a refetch of it fails', async () => {
-  let reads = 0;
+test('a saved look stays on screen when a refetch of it fails, and the failure is reported', async () => {
+  const reportError = jest.spyOn(nativeAnalytics, 'reportError');
+  let failing = false;
   mockFetch({
-    [`GET /looks/${LOOK_ID}`]: () => (++reads === 1 ? look() : errorReply(404, 'not_found')),
+    [`GET /looks/${LOOK_ID}`]: () => (failing ? errorReply(500, 'internal') : look()),
     'GET /looks': { items: [], nextCursor: null },
   });
   const { queryClient } = await renderWithApi(<LookScreen id={LOOK_ID} />);
   expect(await screen.findByTestId('saved-look')).toBeTruthy();
+  failing = true;
   await act(() => queryClient.refetchQueries());
-  expect(reads).toBeGreaterThan(1);
   expect(screen.getByTestId('saved-look')).toBeTruthy();
-  expect(screen.queryByText('Robes couldn’t find that.')).toBeNull();
+  // The report follows the failed refetch's render, a tick after the refetch settles.
+  await waitFor(() =>
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'internal', route: 'looks.get' }),
+    ),
+  );
+  expect(screen.getByTestId('saved-look')).toBeTruthy();
+});
+
+// A look the server says is gone (deleted elsewhere) leaves the screen for the failure, with
+// Retry, rather than standing there to be edited.
+test('a look that is gone on a refetch gives way to the failure, with Retry', async () => {
+  let gone = false;
+  mockFetch({
+    [`GET /looks/${LOOK_ID}`]: () => (gone ? errorReply(404, 'not_found') : look()),
+    'GET /looks': { items: [], nextCursor: null },
+  });
+  const { queryClient } = await renderWithApi(<LookScreen id={LOOK_ID} />);
+  expect(await screen.findByTestId('saved-look')).toBeTruthy();
+  gone = true;
+  await act(() => queryClient.refetchQueries());
+  expect(await screen.findByText('Robes couldn’t find that.')).toBeTruthy();
+  expect(screen.queryByTestId('saved-look')).toBeNull();
+  expect(screen.getByRole('button', { name: ui.retry })).toBeTruthy();
 });
 
 // A look that can't be read at all offers Retry, never a bare line.

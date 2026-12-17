@@ -81,3 +81,65 @@ test('a record with no detail to show (Review, a wish) has no Detail row', async
   );
   expect(screen.queryByText(wardrobe.piece.rows.detail)).toBeNull();
 });
+
+// Plan 2026-12-08-piece-length: Length follows Detail on an owned piece whose kind has lengths.
+// Web twin: app/src/components/wardrobe/piece-rows.test.tsx.
+const skirt = { ...base, label: 'Navy satin midi skirt', categoryL2: 'Skirts', detail: null };
+
+test('a skirt shows its Length row: its label once set, Add while it is not', async () => {
+  const { rerender } = await render(
+    <RecordRows values={{ ...skirt, length: 'ankle' }} onField={() => {}} only="piece" />,
+  );
+  expect(
+    screen.getByRole('button', {
+      name: `${wardrobe.piece.rows.length}: ${wardrobe.length.choices.ankle}`,
+    }),
+  ).toBeTruthy();
+  await rerender(
+    <RecordRows
+      values={{ ...skirt, length: null, createdAt: '2026-12-10T09:00:00.000Z' }}
+      onField={() => {}}
+      only="piece"
+    />,
+  );
+  expect(
+    screen.getByRole('button', { name: `${wardrobe.piece.rows.length}: ${wardrobe.piece.add}` }),
+  ).toBeTruthy();
+});
+
+test('shoes, a wish and a record with no length to show (Review) have no Length row', async () => {
+  const { rerender } = await render(
+    <RecordRows
+      values={{ ...skirt, label: 'Black ballet flats', categoryL2: 'Flats', length: null }}
+      onField={() => {}}
+      only="piece"
+    />,
+  );
+  expect(screen.queryByText(wardrobe.piece.rows.length)).toBeNull();
+  await rerender(
+    <RecordRows values={{ ...skirt, length: 'midi' }} onField={() => {}} only="piece" wish />,
+  );
+  expect(screen.queryByText(wardrobe.piece.rows.length)).toBeNull();
+  await rerender(<RecordRows values={skirt} onField={() => {}} only="piece" />);
+  expect(screen.queryByText(wardrobe.piece.rows.length)).toBeNull();
+});
+
+// Annie, 10 Dec 2026: a length an older read guessed from a hanger photo is asked about.
+test('an older name’s length asks "Is this midi?" with Check, until she sets one', async () => {
+  const old = { ...skirt, length: null, createdAt: '2026-12-07T16:11:40.000Z' };
+  const { rerender } = await render(<RecordRows values={old} onField={() => {}} only="piece" />);
+  expect(
+    screen.getByRole('button', {
+      name: `${wardrobe.piece.rows.length}: ${wardrobe.length.ask('midi')}. ${wardrobe.length.check}`,
+    }),
+  ).toBeTruthy();
+  expect(screen.getByText(wardrobe.piece.check)).toBeTruthy();
+  await rerender(
+    <RecordRows values={{ ...old, length: 'ankle' }} onField={() => {}} only="piece" />,
+  );
+  expect(
+    screen.getByRole('button', {
+      name: `${wardrobe.piece.rows.length}: ${wardrobe.length.choices.ankle}`,
+    }),
+  ).toBeTruthy();
+});

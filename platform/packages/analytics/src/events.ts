@@ -3,6 +3,7 @@ import { ADD_DESTINATIONS } from '@robes/core/add-flow';
 import { HOME_STEPS } from '@robes/core/home';
 import { ASK_REASONS, DOCK_STATES, LOOK_STATUSES } from '@robes/core/looks';
 import { STYLE_TYPE_NAMES } from '@robes/core/style-dna';
+import { WARDROBE_STAGES } from '@robes/core/wardrobe-box';
 import { z } from 'zod';
 
 // One catalogue for web, native and server (infrastructure.md §9). Props are ids, counts, booleans
@@ -107,6 +108,17 @@ export const EVENTS = {
   // look. Where and how many; never her words, the piece or the shop.
   // `swap` and `add` name the picker's two uses (Shop, Wardrobe & Wishlist PRD, 2 Dec: prompts
   // sent from Shop, Swap and Add pieces are counted apart); `picker` is what older builds send.
+  // Link import (handoff, 16 Dec 2026): `domain` is the shop's host ("dior.com"), never the link,
+  // and only ever a hostname (z.hostname rejects words); `entry` is where the link was pasted.
+  link_import_started: z
+    .object({ domain: z.hostname().max(253), entry: z.enum(['add_pieces', 'shop']) })
+    .strict(),
+  link_import_blocked: z
+    .object({ domain: z.hostname().max(253), entry: z.enum(['add_pieces', 'shop']) })
+    .strict(),
+  link_import_timeout: z
+    .object({ domain: z.hostname().max(253), entry: z.enum(['add_pieces', 'shop']) })
+    .strict(),
   shop_searched: z
     .object({ surface: z.enum(['wardrobe', 'picker', 'swap', 'add']), results: count })
     .strict(),
@@ -183,7 +195,7 @@ export const EVENTS = {
       surface: askSurface,
       reason: z.enum([...ASK_REASONS, 'several', 'none']),
       has_text: z.boolean(),
-      action: z.enum(['adjust', 'restyle']),
+      action: z.enum(['adjust', 'restyle', 'redraw']),
     })
     .strict(),
 
@@ -222,6 +234,19 @@ export const EVENTS = {
   first_look_saved: none,
   // Home: the wardrobe and first-look steps are both done (seen on home).
   home_activated: none,
+  // The wardrobe box (PRD 14 Dec 2026; on the Wardrobe since 16 Dec). A piece saved is
+  // `wardrobe_added`, as from anywhere.
+  // `next_unlock` is the stage the box counts towards; `piece_count` her Owned count.
+  wardrobe_box_viewed: z
+    .object({ piece_count: count, next_unlock: z.enum(WARDROBE_STAGES) })
+    .strict(),
+  // The Add pieces drawer opens from the Wardrobe's +.
+  add_pieces_drawer_opened: z.object({ source: z.enum(['wardrobe']) }).strict(),
+  // The box sees her count cross 5, 15, 30 or 50 between two reads.
+  unlock_reached: z.object({ stage: z.enum(WARDROBE_STAGES) }).strict(),
+  stylist_preview_tapped: z.object({ piece_count: count }).strict(),
+  // The arrow on "Your three looks are ready." opens Suggested.
+  liberty_looks_opened: none,
 } as const;
 
 export type EventName = keyof typeof EVENTS;

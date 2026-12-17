@@ -11,9 +11,8 @@ import { useAnalytics } from '@/components/analytics-provider';
 import { useFeatures } from '@/components/features';
 import { ShopField, ShopResults, ShopTile, useShopSearch } from '@/components/shop/shop-parts';
 import { useShopWishes } from '@/components/shop/use-shop-wishes';
-import { PieceToggle, StarButton } from '@/components/wardrobe/piece-card';
+import { FavouriteMark, PieceToggle } from '@/components/wardrobe/piece-card';
 import { useRemoveWish } from '@/components/wardrobe/use-remove-wish';
-import { useStarPiece } from '@/components/wardrobe/use-star-piece';
 import { WardrobeGrid } from '@/components/wardrobe/wardrobe-grid';
 import { addPiecesHref } from '@/lib/add-flow';
 import {
@@ -45,9 +44,9 @@ export type PickerMode =
 // The Add Pieces picker (Front Door PRD rev 3 §4.6; Shop tab design, 2 Dec): a full-height subview
 // with OWNED · WISHLIST · SHOP as underline tabs (Shop opens for an add and a swap alike, where the
 // look takes Shop pieces and its flag is on) and the framed + for a new piece at the rail's end.
-// Every tab is the shared tile two across: the photograph is the pick, with its tick circle, and
-// the toggle beside the text keeps its own act — the star on her piece, the heart on a wish or a
-// Shop piece. On SHOP she describes a piece and nothing shows until she sends; a tick files the
+// Every tab is the shared tile two across: the photograph and the words are the pick, the photo
+// with its tick circle; beside the text a favourite shows its star (never changed here) and a
+// wish or a Shop piece its heart, which keeps its own act. On SHOP she describes a piece and nothing shows until she sends; a tick files the
 // piece to her wishlist there and then (it stays if she unticks or closes; only the heart removes
 // it) and it joins the look as that wish, a piece to find already filed. A swap takes one pick
 // across the three tabs and confirms with "Swap it in"; an add takes any number. Its + opens Add
@@ -88,7 +87,6 @@ export function PiecePicker({
   const surface = single ? 'swap' : 'add';
   const shop = useShopSearch(surface);
   const saved = useShopWishes(surface);
-  const star = useStarPiece();
   const unwish = useRemoveWish();
   const features = useFeatures();
   const { track } = useAnalytics().analytics;
@@ -149,7 +147,7 @@ export function PiecePicker({
           onClick={confirm}
           data-testid="picker-confirm"
         >
-          {swapping ? copy.swapCta : copy.cta(count)}
+          {swapping ? (count === 0 ? copy.swapNone : copy.swapCta) : copy.cta(count)}
         </Button>
       }
     >
@@ -220,12 +218,7 @@ export function PiecePicker({
             onToggle={(piece) => setPicks((p) => pickPiece(p, piece, single))}
             detail={pieceDetail}
             toggle={(piece) => (
-              <StarButton
-                tile
-                label={piece.label}
-                on={piece.heroPosition !== null}
-                onToggle={() => star.toggle(piece)}
-              />
+              <FavouriteMark label={piece.label} on={piece.heroPosition !== null} />
             )}
             query={query}
             onQuery={setQuery}

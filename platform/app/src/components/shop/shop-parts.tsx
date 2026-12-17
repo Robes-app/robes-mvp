@@ -3,7 +3,7 @@
 import { useApi } from '@robes/api-client/react';
 import { SHOP_QUERY_MAX, SHOP_QUERY_MIN, type ShopItem } from '@robes/contracts';
 import { wardrobe } from '@robes/copy';
-import { shopSend } from '@robes/core/shop';
+import { shopLink, shopSend } from '@robes/core/shop';
 import { formatPrice } from '@robes/core/wardrobe';
 import { Icon } from '@robes/icons/web';
 import { ErrorText, Skeleton, Text } from '@robes/ui';
@@ -17,6 +17,8 @@ import { useSessionValue } from '@/lib/session-value';
 import type { ShopWishStore } from './use-shop-wishes';
 
 const copy = wardrobe.shop;
+// The longest link the Shop's box takes when a link goes to link import (ImportLinkInput's).
+const LINK_MAX = 2048;
 
 // Where the Shop is asked from: the Wardrobe's tab, or the picker open for a swap or an add.
 export type ShopSurface = 'wardrobe' | 'swap' | 'add';
@@ -88,13 +90,16 @@ export type ShopSearch = ReturnType<typeof useShopSearch>;
 // is out (shopSend); the × beside it empties the box and the results. It lifts on the prompt's
 // shadow on the Wardrobe only.
 // `swap`: the picker open for a swap asks what to swap the piece for. Native twin: ShopField in
-// mobile/src/features/shop/ShopParts.tsx.
+// mobile/src/features/shop/ShopParts.tsx. `onLink`: a pasted product link goes to link import
+// instead of the search (link import handoff, 16 Dec 2026), so the box takes a whole link.
 export function ShopField({
   shop,
   variant = 'shop',
+  onLink,
 }: {
   shop: ShopSearch;
   variant?: 'shop' | 'swap';
+  onLink?: (url: string) => void;
 }) {
   const words = shop.words.trim();
   const send = shopSend({
@@ -103,7 +108,13 @@ export function ShopField({
     searching: shop.asked !== null && shop.results.isFetching,
     min: SHOP_QUERY_MIN,
   });
-  const go = () => (send.ready ? shop.search() : undefined);
+  const go = () => {
+    const link = onLink ? shopLink(shop.words) : null;
+    if (link && onLink) {
+      shop.clear();
+      onLink(link);
+    } else if (send.ready) shop.search();
+  };
   return (
     <div
       className={`flex min-h-[52px] items-center gap-2 rounded-card border-[0.5px] border-rule-mid bg-surface-raised pr-1.5 pl-4 ${
@@ -118,7 +129,7 @@ export function ShopField({
         onSend={go}
         disabled={false}
         autoFocus={false}
-        maxLength={SHOP_QUERY_MAX}
+        maxLength={onLink ? LINK_MAX : SHOP_QUERY_MAX}
         faintHint
         className="py-3.5"
         testId="shop-field"
@@ -231,6 +242,7 @@ export function ShopTile({
       selected={pick?.on === true}
       {...(pick
         ? {
+            onPick: pick.onToggle,
             photo: (
               <PickPhoto
                 on={pick.on}

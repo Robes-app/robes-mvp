@@ -95,4 +95,14 @@ describe('traced ledger', () => {
     expect(traceShare({ look_sharing: true }, false)).toBe('text');
     expect(traceShare({ analytics: true, look_sharing: false }, false)).toBe('numbers');
   });
+  it('passes Gemini’s refusal on with the call', async () => {
+    vi.stubEnv('APP_ENV', 'staging');
+    vi.stubEnv('POSTHOG_KEY', 'phc_w');
+    const { tracedLedger } = await import('./tracing');
+    const failed = { ...call, status: 'error' as const, refusal: 'IMAGE_SAFETY' };
+    await tracedLedger(ledger(), async () => 'numbers').record(failed);
+    expect(captureImmediate.mock.calls[0]?.[0].properties).toMatchObject({
+      $ai_error: 'IMAGE_SAFETY',
+    });
+  });
 });

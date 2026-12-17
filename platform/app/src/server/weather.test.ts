@@ -28,10 +28,22 @@ vi.mock('./plan', () => ({
   addDays: (d: string, n: number) =>
     new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10),
 }));
-const createRangeWeather = () => async () => new Map();
-vi.mock('@robes/jobs', () => ({ createWeather, createLiveWeather, createRangeWeather }));
+const rangeFor = vi.fn(
+  async (_p: { city: string | null }) =>
+    new Map([['2026-12-09', { tempRange: '14–23°C', condition: 'drizzle', code: 51 }]]),
+);
+const createRangeWeather = () => rangeFor;
+const createPlaceSearch = () => async () => [];
+const placeIsWide = vi.fn(async (_f: unknown, p: { city: string }) => p.city === 'Costa Rica');
+vi.mock('@robes/jobs', () => ({
+  createWeather,
+  createLiveWeather,
+  createRangeWeather,
+  createPlaceSearch,
+  placeIsWide,
+}));
 
-const { loadTodayWeather } = await import('./weather');
+const { loadDiaryWeather, loadTodayWeather } = await import('./weather');
 const ann = verifiedUserId('11111111-1111-4111-8111-111111111111');
 const now = new Date('2026-10-16T17:00:00Z');
 
@@ -96,5 +108,22 @@ describe('today weather', () => {
   it('no forecast reads as no line', async () => {
     weatherFor.mockResolvedValueOnce(null as never);
     expect(await loadTodayWeather(ann)).toBeNull();
+  });
+});
+
+describe('the diary’s weather', () => {
+  it('reads no range for a day set in a country: its centre point is not where she is', async () => {
+    rangeFor.mockClear();
+    const home = { city: 'Dublin', lat: 53.35, lon: -6.26 };
+    const out = await loadDiaryWeather(
+      [
+        { date: '2026-12-09', place: { city: 'Costa Rica', lat: 10, lon: -84 } },
+        { date: '2026-12-10', place: { city: 'Lisbon', lat: 38.72, lon: -9.14 } },
+      ],
+      home,
+      { from: '2026-12-09', to: '2026-12-10' },
+    );
+    expect(out.get('2026-12-09')).toBeNull();
+    expect(rangeFor.mock.calls.map((c) => c[0].city).sort()).toEqual(['Dublin', 'Lisbon']);
   });
 });

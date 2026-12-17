@@ -30,10 +30,12 @@ const focus =
   'focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
 
 // You › Your digital twin (legacy 2026-10-20 redline 3a; plan 2026-11-05 §1.4–1.5; redlines
-// R1–R11, R15–R18 of 2026-11-05). On a Robes model (3c): its portrait as the hero, Create your
-// digital twin as the one commitment, then one card holding the lineup and the two doors (closed: Colouring
-// and Body shape are the twin's). On her own twin (3d): the twin with its redraw control, the
-// doors, and the lineup with her first; under it, Delete my digital twin (DeleteTwin).
+// R1–R11, R15–R18 of 2026-11-05; designs "C · Fold into the twin" and "C · After the twin is
+// made", "C · Twin made, Robes model picked", 13 Dec). With no twin: a Robes model's portrait as
+// the hero, Create your digital twin as the one commitment, then the lineup in its own card;
+// Colouring and Body shape are the twin's and stay hidden until she has one. Once she has one:
+// the lineup with her first, then the doors, open while she stands on her twin and greyed shut
+// while a Robes model is picked; under them, Delete my digital twin (DeleteTwin).
 // Native twin: mobile/src/features/you/Model.tsx.
 // Her picture while she waits for her twin: dimmed and drained of colour under the scan.
 const DIMMED = 'opacity-45 grayscale';
@@ -53,29 +55,11 @@ export function ModelView() {
     return <Skeleton className="-mx-6 h-[520px] md:mx-0 md:rounded-soft" />;
   }
   const onRobes = model.stand?.on === 'robes';
+  const hasTwin = !onRobes || hasTwinOnFile(model);
   const colour = style.data.colour;
   const line = lineSummary(dna.data);
   const drewHer = twinRead(model, dna.data.facts);
   const error = read.error;
-  const doors = (
-    <>
-      <SettingsRow
-        {...(onRobes ? {} : { href: '/you/model/colouring' })}
-        label={tw.colouring}
-        sub={
-          colour && !onRobes
-            ? [colour.undertone, colour.contrast].filter(Boolean).join(' · ')
-            : tw.colouringSub
-        }
-        value={onRobes ? '' : (colour?.season ?? '')}
-      />
-      <SettingsRow
-        {...(onRobes ? {} : { href: '/you/model/body' })}
-        label={tw.bodyShape}
-        sub={(onRobes ? '' : line) || tw.bodyShapeSub}
-      />
-    </>
-  );
   return (
     // ≥1024 the stage holds the left column (430) beside the doors; below it leads, full-bleed.
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-[430px_minmax(0,1fr)] lg:items-start lg:gap-12">
@@ -88,38 +72,55 @@ export function ModelView() {
       />
       <div className="flex min-w-0 flex-col gap-5">
         {error ? <ErrorText>{error}</ErrorText> : null}
-        {onRobes ? (
+        {!hasTwin ? (
           <>
-            {/* R9: the one commitment, a dashed warm row 12px under the picture. */}
-            <button
-              type="button"
-              onClick={selfie.start}
-              className={`flex min-h-[62px] w-full items-center gap-3.5 rounded-soft border border-warm-line border-dashed px-4 py-3 text-left ${focus}`}
-              data-testid="twin-add-selfie"
-            >
-              <Icon name="camera" size={20} className="shrink-0 text-ink-muted" />
-              <span className="min-w-0 flex-1 font-display text-ink text-lg leading-tight">
-                {tw.createTwin}
-              </span>
-              <Icon name="forward" size={16} className="shrink-0 text-ink-muted" />
-            </button>
-            {/* R10: one card — the lineup over a hairline, then the doors, which stand closed on a
-                Robes model (Colouring and Body shape are the twin's). */}
-            <SettingsGroup id="twin-read">
-              <div className="border-hairline border-b p-4">
+            {/* The one commitment: a card with a dashed camera tile, saying what the twin brings. */}
+            <SettingsGroup>
+              <button
+                type="button"
+                onClick={selfie.start}
+                className={`flex w-full items-center gap-4 p-4 text-left ${focus}`}
+                data-testid="twin-add-selfie"
+              >
+                <span className="flex h-[68px] w-14 shrink-0 items-center justify-center rounded-soft border border-warm-line border-dashed bg-surface-sunk text-ink-muted">
+                  <Icon name="camera" size={18} />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="font-display text-ink text-xl leading-tight">
+                    {tw.createTwin}
+                  </span>
+                  <span className="font-light font-sans text-ink-muted text-xs leading-snug">
+                    {tw.createTwinSub}
+                  </span>
+                </span>
+                <Icon name="forward" size={16} className="shrink-0 text-ink-muted" />
+              </button>
+            </SettingsGroup>
+            <SettingsGroup>
+              <div className="flex flex-col gap-3 p-4">
+                <p className="app-caps text-ink-muted">{tw.orRobesModel}</p>
                 <Lineup model={model} pick={pick} pending={pending} />
-              </div>
-              <div aria-disabled className="opacity-50">
-                {doors}
               </div>
             </SettingsGroup>
           </>
         ) : (
           <>
-            <SettingsGroup id="twin-read" title={tw.readFrom}>
-              {doors}
-            </SettingsGroup>
             <Lineup model={model} pick={pick} pending={pending} />
+            {/* On a Robes model her doors stand greyed and shut: they are her twin's. */}
+            <div aria-disabled={onRobes || undefined} className={onRobes ? 'opacity-50' : ''}>
+              <SettingsGroup>
+                <SettingsRow
+                  {...(onRobes ? {} : { href: '/you/model/colouring' })}
+                  label={tw.colouring}
+                  sub={colour?.season || tw.colouringSub}
+                />
+                <SettingsRow
+                  {...(onRobes ? {} : { href: '/you/model/body' })}
+                  label={tw.bodyShape}
+                  sub={line || tw.bodyShapeSub}
+                />
+              </SettingsGroup>
+            </div>
           </>
         )}
         {hasTwinOnFile(model) ? (

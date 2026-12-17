@@ -165,6 +165,9 @@ export const Proposal = z.object({
   // The wish the draft was started from (Style a piece on a wish): the look's anchor, held through
   // every change the prompt makes. Set by the server only; a rack saved from the app keeps it.
   anchor: z.boolean().optional(),
+  // A word about the piece from Robes' stylist (plan 2026-12-10, Annie 11 Dec): filed with it as
+  // the wish's note when she saves the look.
+  note: z.string().trim().max(500).optional(),
 });
 export type Proposal = z.infer<typeof Proposal>;
 
@@ -382,9 +385,12 @@ export type LookRobesInput = z.infer<typeof LookRobesInput>;
 
 // Redraw Robes' picture (renderOnModel, frame). `note` is the AdjustSheet's Send (D21): her words
 // on how the picture is drawn, kept on the look for every later redraw; an empty one clears it.
-// Absent, the look's own note stands. The pieces never change here.
+// Absent, the look's own note stands. The pieces never change here. `fresh` draws again even when
+// the picture already wears this rack: she said it is not styled right (a thumbs down's Not
+// styled right, or a styling note the piece already carries asked again; Liberty, 9 Dec 2026).
 export const RedrawLookInput = z.object({
   note: z.string().trim().max(PICTURE_NOTE_MAX).optional(),
+  fresh: z.boolean().optional(),
 });
 export type RedrawLookInput = z.infer<typeof RedrawLookInput>;
 
@@ -612,16 +618,25 @@ export const LookRenderInput = z.discriminatedUnion('target', [
     dailyLookId: z.uuid(),
     itemIdx: z.number().int().min(0).max(20),
   }),
-  // A saved look on her model; renderKey pins which model and rack the render is for.
+  // A saved look on her model; renderKey pins which model and rack the render is for. `fresh`
+  // draws it anew, never on the picture she has (avatar v20: Not styled right, a new note).
   z.object({
     target: z.literal('look'),
     lookId: z.uuid(),
     renderKey: z.string().min(1).max(400),
+    fresh: z.boolean().optional(),
   }),
   // Robes' frame of a look: drawn for a suggestion that has none yet, or re-dressed after an edit.
   z.object({
     target: z.literal('frame'),
     lookId: z.uuid(),
+    frameKey: z.string().min(1).max(400),
+  }),
+  // A look Robes' stylist is building for her, drawn on her before it is sent (plan 2026-12-10).
+  // Started by the styling workbench only; job input never reaches an app.
+  z.object({
+    target: z.literal('stylist'),
+    stylistLookId: z.uuid(),
     frameKey: z.string().min(1).max(400),
   }),
 ]);

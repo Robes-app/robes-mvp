@@ -55,16 +55,9 @@ export const lookbook = {
   // Front Door PRD rev 3 §5.4.
   savedEmpty: {
     title: 'No saved looks yet',
-    body: 'Describe a look, start from a photo or build one from your pieces. Looks you save from Suggested land here too.',
+    body: 'A selfie, a screenshot or your pieces',
   },
   noMatch: 'No looks match',
-  // A seeded drop's header over Suggested while its looks wait (plan "Seeded Christmas looks"),
-  // keyed by the drop's id in app/src/server/seeds.
-  seedDrops: {
-    'xmas-2026': { title: 'Christmas private trial', line: 'Ten looks for the party season.' },
-  } as Record<string, { title: string; line: string } | undefined>,
-  // The header's second, quieter sentence under every drop's line.
-  seedKeep: 'Keep what feels like you.',
   suggestedEmpty: {
     title: 'You’ve no suggested looks.',
     action: 'Go to Saved',
@@ -331,6 +324,11 @@ export const lookbook = {
         work: (brief: string): string =>
           brief ? `Starting fresh from “${brief}”…` : 'Starting fresh…',
       },
+      // After a thumbs down: the picture does not show how a piece is worn. One tap draws it
+      // again, same pieces, same notes (Annie, 9 Dec 2026).
+      redraw: {
+        label: 'Not styled right',
+      },
       remove: (label: string): string => `Remove ${label}`,
     },
     // The prompt's dock at the foot of a look (look prompt PRD F23): open, it heads the thread;
@@ -431,9 +429,11 @@ export const lookbook = {
     picker: {
       title: 'Add pieces',
       swapTitle: (name: string): string => `Swap the ${name}`,
+      // With nothing picked the button says what it needs (sheet taps brief, 9 Dec).
       cta: (n: number): string =>
-        n === 0 ? 'Add pieces' : n === 1 ? 'Add 1 piece' : `Add ${n} pieces`,
+        n === 0 ? 'Select pieces to add' : n === 1 ? 'Add 1 piece' : `Add ${n} pieces`,
       swapCta: 'Swap it in',
+      swapNone: 'Pick one to swap in',
       empty: 'Nothing here yet.',
       // The WISHLIST tab (PRD §4.6): her wishes join the rack as pieces to find.
       wishEmpty: 'Nothing on your wishlist yet.',
@@ -593,7 +593,6 @@ export const lookbook = {
   // The one wardrobe sheet behind every + and every swap (legacy 2026-10-15, design 2 / 4a).
   rack: {
     title: (n: number): string => `The rack · ${pieces(n)}`,
-    addPiece: '+ Add a piece',
     notYours: 'Not yours yet',
     wishlist: 'Wishlist',
     // A Shop piece's row, in every context (W6).

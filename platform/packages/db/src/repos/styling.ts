@@ -1,4 +1,5 @@
 import { presenceOf } from '@robes/core/avatar';
+import { currencyOf } from '@robes/core/country';
 import {
   ageBandLabel,
   factsFor,
@@ -7,6 +8,7 @@ import {
   measurePresenceOf,
 } from '@robes/core/style-dna';
 import { detailOf, shapeOf } from '@robes/core/taxonomy';
+import { drawnLength, pieceLength } from '@robes/core/wardrobe';
 import { sql } from 'kysely';
 import type { Db } from '../client';
 import type { UserId } from '../ids';
@@ -45,6 +47,7 @@ export function stylingRepo(db: Db) {
           'styleBrands',
           'investmentLevel',
           'currency',
+          'country',
           'timezone',
           'heightCm',
           'sizeUk',
@@ -80,6 +83,11 @@ export function stylingRepo(db: Db) {
           sql<unknown>`w.item_dna -> 'structural_dna' -> 'silhouette_fit'`.as('shape'),
           // Its one defining detail (wardrobe-analyse v6, or her own words for it).
           sql<unknown>`w.item_dna -> 'structural_dna' -> 'defining_detail'`.as('detail'),
+          // Where its hem falls, as she set it (plan 2026-12-08-piece-length).
+          'w.categoryL3',
+          sql<unknown>`w.item_dna -> 'length_hers'`.as('length'),
+          // When it was added: a name's length is trusted only from the 9 Dec read (pieceLength).
+          'w.createdAt',
         ])
         .where('w.userId', '=', userId)
         .where('w.deletedAt', 'is', null)
@@ -195,7 +203,8 @@ export function stylingRepo(db: Db) {
         gender: presenceOf(profile?.genderIdentity),
         // Where and how dear she shops, for the pieces Robes finds in the Shop's catalogue.
         shop: {
-          currency: profile?.currency ?? null,
+          // Her country's currency until she picks one (home country, 14 Dec).
+          currency: profile ? currencyOf(profile) : null,
           timezone: profile?.timezone ?? null,
           investmentLevel: profile?.investmentLevel ?? null,
         },
@@ -205,6 +214,7 @@ export function stylingRepo(db: Db) {
           label: c.label,
           category: c.category,
           categoryL2: c.categoryL2,
+          categoryL3: c.categoryL3,
           color: c.color,
           brand: c.brand,
           imageAssetId: c.imageAssetId,
@@ -215,6 +225,8 @@ export function stylingRepo(db: Db) {
           seasonBand: c.seasonBand,
           shape: shapeOf(c.shape),
           detail: detailOf(c.detail),
+          // Where its hem falls, hers or as its name says, in the drawing’s words (avatar v17, style-piece v16).
+          length: drawnLength(c, pieceLength(c, c.length)),
         })),
         wishes: wishes.map((w) => ({
           id: w.id,

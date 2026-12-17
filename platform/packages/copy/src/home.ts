@@ -285,6 +285,16 @@ export const diary = {
     day: (label: string, looks: number, worn: boolean): string =>
       `${label}, ${worn ? 'worn' : looks === 0 ? 'free' : `${looks} ${look(looks)} planned`}`,
   },
+  // When in the day she wears a look (PRD "Time of day on Home", 15 Dec 2026): the caption under
+  // each look on Home and the Diary's day, and the When? drawer it opens.
+  time: {
+    morning: 'Morning',
+    day: 'Day',
+    evening: 'Evening',
+    change: (time: string, name: string): string => `${time}. Change when you wear ${name}`,
+    past: 'When did you wear it?',
+    ahead: 'When are you wearing it?',
+  },
   slot: {
     open: (name: string): string => `Open ${name}`,
     remove: (name: string, day: string): string => `Take ${name} off ${day}`,
@@ -316,9 +326,10 @@ export const diary = {
     clearDay: (day: string): string => `Clear ${day}`,
     schedule: (n: number): string =>
       n === 0 ? 'Schedule Looks' : `Schedule ${n} ${n === 1 ? 'Look' : 'Looks'}`,
-    empty: 'Nothing saved yet.',
-    emptyLine: 'Save a look you like and it can go on a day.',
-    toLooks: 'Go to Lookbook',
+    // Nothing saved yet: First look opens the Lookbook with New look up (Annie, 15 Dec 2026).
+    empty: 'No saved looks yet',
+    emptyLine: 'A selfie, a screenshot or your pieces',
+    firstLook: 'First look',
     added: (n: number, day: string): string =>
       n === 1 ? `Added to ${day}.` : `${n} looks added to ${day}.`,
     changed: (day: string): string => `${day}’s look changed.`,
@@ -411,3 +422,80 @@ export const diary = {
     modelPick: (n: number): string => `Model ${n}`,
   },
 } as const;
+
+// Home's wardrobe box and the Wardrobe's progress card (PRD "Your wardrobe box", 14 Dec 2026). A
+// line is a roman part and an italic part; Liberty's lines are italic alone. The counter is "6 / 15"
+// by design (Annie, 14 Dec: the box's one exception to "never a fraction").
+const more = (n: number): string => (n === 1 ? 'One more piece.' : `${Word(n)} more pieces.`);
+export const wardrobeBox = {
+  eyebrow: 'Your wardrobe',
+  counter: (count: number, goal: number): string => `${count} / ${goal}`,
+  counterSpoken: (count: number, goal: number): string => `${count} of ${goal} pieces`,
+  // The Stylist preview's counter.
+  previewCounter: 'at 50',
+  stages: { look: 'Look', capsule: 'Capsule', occasions: 'Occasions', liberty: 'Stylist' },
+  // The stage the line leads to, in italic.
+  goal: {
+    look: 'Build your first look.',
+    capsule: 'Create a capsule wardrobe.',
+    occasions: 'Style looks for every occasion.',
+  },
+  // The roman part: the start, the countdown, or the stage's own words.
+  lead: {
+    start: 'Start with the basics.',
+    more,
+    capsule: 'Add your staples.',
+    occasions: 'At thirty pieces.',
+  },
+  // From 16 to 49 pieces, one per Wardrobe visit.
+  prompts: [
+    ['Your going-out shoes.', 'Add them.'],
+    ['The bag you save for best.', 'Add it.'],
+    ['Worn it once?', 'Add it.'],
+    ['Tags still on?', 'Add it.'],
+    ['The wedding outfit.', 'Add it.'],
+    ['From the back of the wardrobe.', 'Add it.'],
+    ['Never worn?', 'It counts.'],
+  ] as const,
+  styling: 'Liberty is styling your three looks.',
+  ready: 'Your three looks are ready.',
+  preview: 'Unlock three looks styled by Liberty.',
+  previewLabel: 'Stylist, at 50 pieces',
+  closePreview: 'Back to your progress',
+  openLooks: 'See your three looks',
+  stylingLabel: 'Liberty is styling',
+};
+
+// A box line (`BoxLine` in @robes/core/wardrobe-box) as its two parts: roman, then italic.
+type BoxLineShape =
+  | {
+      kind: 'stage';
+      stage: 'look' | 'capsule' | 'occasions';
+      remaining: number | null;
+      start: boolean;
+    }
+  | { kind: 'prompt'; index: number }
+  | { kind: 'styling' }
+  | { kind: 'ready' };
+export function wardrobeBoxLine(line: BoxLineShape): { roman: string | null; italic: string } {
+  switch (line.kind) {
+    case 'styling':
+      return { roman: null, italic: wardrobeBox.styling };
+    case 'ready':
+      return { roman: null, italic: wardrobeBox.ready };
+    case 'prompt': {
+      const [roman, italic] = wardrobeBox.prompts[line.index] ?? wardrobeBox.prompts[0];
+      return { roman, italic };
+    }
+    case 'stage': {
+      const roman = line.start
+        ? wardrobeBox.lead.start
+        : line.remaining !== null
+          ? more(line.remaining)
+          : line.stage === 'look'
+            ? wardrobeBox.lead.start
+            : wardrobeBox.lead[line.stage];
+      return { roman, italic: wardrobeBox.goal[line.stage] };
+    }
+  }
+}

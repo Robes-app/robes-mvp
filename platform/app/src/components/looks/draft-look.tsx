@@ -1,5 +1,6 @@
 'use client';
 
+import { failureShown, isGone } from '@robes/api-client';
 import {
   queryKeys,
   useApi,
@@ -18,7 +19,7 @@ import {
   type Wish,
   wishRow,
 } from '@robes/contracts';
-import { lookbook, looks as looksCopy, wardrobe } from '@robes/copy';
+import { lookbook, looks as looksCopy, ui, wardrobe } from '@robes/copy';
 import { readsAsThey } from '@robes/core/avatar';
 import { isTerminalJobStatus } from '@robes/core/jobs';
 import {
@@ -57,7 +58,7 @@ import {
   Drawer,
   type DrawerDone,
   DrawerHeader,
-  ErrorText,
+  EmptyState,
   Image,
   Skeleton,
   Tabs,
@@ -81,7 +82,13 @@ import { usePhotoFiling } from '@/lib/file-photo';
 import { takeFoundWish } from '@/lib/found-wish';
 import { onRackIds, useLookEditor } from '@/lib/look-editor';
 import { useImageStage } from '@/lib/look-images';
-import { isDraftsFull, useLetGo, useRefreshLooks, useSaveLook } from '@/lib/look-states';
+import {
+  isDraftsFull,
+  useLetGo,
+  useRefreshDayReads,
+  useRefreshLooks,
+  useSaveLook,
+} from '@/lib/look-states';
 import { pieceStart } from '@/lib/piece-start';
 import { useJob } from '@/lib/use-job';
 import { useWishOf } from '@/lib/wish-of';
@@ -115,7 +122,14 @@ const focus =
 const TABS = [lookbook.savedLook.tabs.pieces, lookbook.savedLook.tabs.details] as const;
 // How long "Look updated" stands (Capture PRD 3.5).
 const UPDATED_MS = 2600;
+// Which pictures the look holds, so a redraw that has landed reads as a change.
+const pictureKey = (look: Look) =>
+  [look.image, look.model, look.photo].map((p) => p?.assetId ?? '').join('|');
 type Tab = (typeof TABS)[number];
+// Details on a look not yet made (sheet taps brief, 9 Dec): the form, empty and ready to fill.
+const NO_DETAILS = { name: '', tags: [], seasons: [], timesWorn: 0, lastWornOn: null };
+// Where a draft made from that empty form opens: on Details, with the row she clicked.
+type DetailsOpening = { subview: 'tags' | 'seasons' | null };
 
 // `drawer` over the screen that opened it; `page` on a deep link; `saved` is a saved look's own
 // page (Felix 3e: the back disc on the photo, Schedule look at the foot — Update look in its place
@@ -231,7 +245,7 @@ function GridHint({ onList }: { onList: () => void }) {
 }
 
 // The Rack (PRD §4.6): the rows or the tiles, and the add slot under them; its controls sit on the
-// Pieces · Details line. Before the first piece the Rack card stands alone.
+// Pieces · Details line. Before the first piece the Rack card stands alone; after it, under them.
 function Rack({
   rows,
   imageOf,
@@ -257,19 +271,17 @@ function Rack({
   if (rows.length === 0) return <RackCard hasWardrobe={hasWardrobe} onClick={onAdd} />;
   return (
     <div className="flex flex-col gap-2.5" data-testid="the-rack">
-      {/* Once a piece hangs, the add slot is the small + hanger chip under the rows, on a draft as
-          on a saved look; the big card is only for an empty rack (Annie, 15 Nov). */}
+      {/* Once a piece hangs the Rack card stands under the rows as the add slot, the same card an
+          empty rack shows (sheet taps brief, 9 Dec; supersedes the + hanger chip of 15 Nov). */}
       {layout === 'grid' ? (
         <>
           <GridHint onList={onList} />
           <RackGrid rows={rows} imageOf={imageOf} {...(hrefOf ? { hrefOf } : {})} />
-          <PieceList onAdd={onAdd}>{null}</PieceList>
         </>
       ) : (
-        <PieceList label={lookbook.rack.title(rows.length)} onAdd={onAdd}>
-          {children}
-        </PieceList>
+        <PieceList label={lookbook.rack.title(rows.length)}>{children}</PieceList>
       )}
+      <RackCard hasWardrobe={hasWardrobe} onClick={onAdd} testId="rack-add" />
     </div>
   );
 }
@@ -319,6 +331,7 @@ export function DraftLook({
   const [lookId, setLookId] = useState<string | null>(id === 'new' ? null : id);
   // Her words, when Robes made this draft from them just now: they head its thread.
   const [brief, setBrief] = useState<DraftBrief | null>(null);
+  const [details, setDetails] = useState<DetailsOpening | null>(null);
   const query = useApi(
     'looks.get',
     { params: { id: lookId ?? '' } },
@@ -326,8 +339,11 @@ export function DraftLook({
       enabled: lookId !== null,
       // Until the picture has landed, renditions and all (pictureLanding), and every found
       // row's crop with it (cropsLanding: they render after the read, tester trial 25 Nov).
+      // Never for a look the server says is gone.
       refetchInterval: (q) =>
-        pictureLanding(q.state.data) || cropsLanding(q.state.data) ? 3_000 : false,
+        !isGone(q.state.error) && (pictureLanding(q.state.data) || cropsLanding(q.state.data))
+          ? 3_000
+          : false,
     },
   );
   if (lookId === null) {
@@ -341,8 +357,9 @@ export function DraftLook({
         pick={pick}
         presentation={presentation}
         onClose={onClose}
-        onCreated={(made, said) => {
+        onCreated={(made, said, opening) => {
           if (said) setBrief(said);
+          if (opening) setDetails(opening);
           setLookId(made.id);
           // The draft carries on under its own address, without leaving the drawer.
           if (typeof window !== 'undefined') {
@@ -361,11 +378,20 @@ export function DraftLook({
       />
     );
   }
-  if (query.isError) {
+  // A refetch that fails keeps the look; a failure that takes the screen offers Retry
+  // (failureShown; native twin: DraftLook.tsx).
+  if (failureShown(query)) {
     return (
       <Shell presentation={presentation} title={copy.title} onClose={onClose} done={null}>
         <div className="px-5 pt-5">
-          <ErrorText>{errorCopy(query.error)}</ErrorText>
+          <EmptyState
+            title={errorCopy(query.error)}
+            action={
+              <Button variant="outline" onClick={() => void query.refetch()}>
+                {ui.retry}
+              </Button>
+            }
+          />
         </div>
       </Shell>
     );
@@ -384,6 +410,7 @@ export function DraftLook({
       schedule={schedule === true}
       {...(images ? { images } : {})}
       {...(brief ? { brief } : {})}
+      {...(details ? { details } : {})}
       {...(from ? { from } : {})}
       fromWish={fromWish}
       presentation={presentation}
@@ -678,7 +705,8 @@ function NewDraft({
   presentation: DraftPresentation;
   onClose: () => void;
   // `from`: her brief, and the occasion Robes read in it, when Robes made the draft from it.
-  onCreated: (look: Look, from?: DraftBrief) => void;
+  // `opening`: made from the empty Details form, it opens on Details.
+  onCreated: (look: Look, from?: DraftBrief, opening?: DetailsOpening) => void;
 }) {
   const api = useApiClient();
   const toast = useToast();
@@ -698,13 +726,16 @@ function NewDraft({
   const [busy, setBusy] = useState(job !== undefined);
   const [full, setFull] = useState<{ input: CreateLookInput; oldest: string } | null>(null);
   const photo = usePhotoFiling();
+  const [tab, setTab] = useState<Tab>(TABS[0]);
+  // The Details row she clicked before the draft existed; the draft it makes opens on it.
+  const detailsOpening = useRef<DetailsOpening | null>(null);
 
   const create = async (input: CreateLookInput) => {
     setBusy(true);
     try {
       const made = await api.call('looks.create', { input });
       refresh(made);
-      onCreated(made);
+      onCreated(made, undefined, detailsOpening.current ?? undefined);
     } catch (err) {
       setBusy(false);
       if (!isDraftsFull(err)) {
@@ -716,6 +747,12 @@ function NewDraft({
         .catch(() => null);
       setFull({ input, oldest: drafts?.items.at(-1)?.name ?? lookbook.draftTile.untitled });
     }
+  };
+  // Her first detail makes the draft, with no pieces yet; it opens on Details where she was.
+  const startFromDetails = (subview: DetailsOpening['subview'], name?: string) => {
+    if (busy) return;
+    detailsOpening.current = { subview };
+    void create({ status: 'draft', pieces: [], ...(name ? { name } : {}) });
   };
   // The first pieces make the draft; a wish from the picker rides as a proposal already hers.
   const start = (pieces: Piece[], wishes: Wish[] = []) =>
@@ -923,14 +960,18 @@ function NewDraft({
         ) : null}
       </div>
       <div className="flex flex-col gap-3 px-5 pt-3">
-        <Tabs
-          items={TABS}
-          value={TABS[0]}
-          onChange={() => undefined}
-          label={lookbook.savedLook.tabs.pieces}
-        />
+        {/* Details opens before the look has pieces (sheet taps brief, 9 Dec: the tab stayed on
+            Pieces and nothing said why). */}
+        <Tabs items={TABS} value={tab} onChange={setTab} label={lookbook.savedLook.tabs.pieces} />
         {waiting ? (
           <FindingRows pieces={found} />
+        ) : tab === TABS[1] ? (
+          <LookDetails
+            look={NO_DETAILS}
+            onTags={() => startFromDetails('tags')}
+            onSeasons={() => startFromDetails('seasons')}
+            onCaption={(name) => startFromDetails(null, name)}
+          />
         ) : (
           <RackCard
             hasWardrobe={hasWardrobe}
@@ -983,6 +1024,7 @@ function DraftBody({
   forDay,
   images,
   brief,
+  details,
   from,
   fromWish = false,
   schedule,
@@ -995,6 +1037,8 @@ function DraftBody({
   // Her words, when Robes made this draft from them just now (the draft's first send), and the
   // occasion Robes read in them.
   brief?: DraftBrief;
+  // Made from the empty Details form: it opens on Details, with the row she clicked.
+  details?: DetailsOpening;
   // Style a piece: the piece (or, `fromWish`, the wish) she goes back to once the draft is saved
   // or let go.
   from?: string;
@@ -1018,6 +1062,7 @@ function DraftBody({
   const mode: 'draft' | 'edit' = look.status === 'draft' ? 'draft' : 'edit';
   const letGo = useLetGo(lookbook.discarded);
   const remove = useLetGo(looksCopy.page.removed);
+  const refreshDays = useRefreshDayReads();
   const model = useApi('me.model.get');
   const summary = useApi('wardrobe.summary');
   const owned = summary.data?.total ?? null;
@@ -1165,6 +1210,7 @@ function DraftBody({
     capture.remove(key);
     toast({
       message: copy.capture.sheet.removed,
+      flash: true,
       action: { label: wardrobe.undo, onAction: capture.undo },
     });
   };
@@ -1197,10 +1243,12 @@ function DraftBody({
     },
     onError: (err) => toast({ message: errorCopy(err) }),
   });
-  const [tab, setTab] = useState<Tab>(TABS[0]);
+  const [tab, setTab] = useState<Tab>(details ? TABS[1] : TABS[0]);
   const [picker, setPicker] = useState<PickerMode | null>(null);
   const features = useFeatures();
-  const [subview, setSubview] = useState<'tags' | 'seasons' | 'worn' | null>(null);
+  const [subview, setSubview] = useState<'tags' | 'seasons' | 'worn' | null>(
+    details?.subview ?? null,
+  );
   const [diary, setDiary] = useState(schedule);
   // `?schedule=1` opened the diary once; the address drops it so Back never re-opens it.
   useEffect(() => {
@@ -1284,14 +1332,35 @@ function DraftBody({
   // Update look keeps what she changed by hand: her photographs and the cover first, then the
   // rack and a redraw for changed pieces. The cover she chose stays in front; a hidden Robes'
   // picture comes back as the cover (D19).
+  // "Look updated" stands once the picture it asked for has landed, never while Robes still
+  // draws it (Abby, TestFlight 12 Dec); a change that draws nothing says so at once. Home and the
+  // Diary read the look again, so a day's card shows it drawing and then the new picture (Abby:
+  // Home kept the old one after Update this look?'s Update look).
+  const updatedOn = useRef<{ was: string; seen: boolean } | null>(null);
   const commit = async () => {
     if (!(await stack.commit())) return;
-    if (editor.dirty) {
-      if (!(await editor.update())) return;
-    } else toast({ message: lookbook.updated, duration: UPDATED_MS });
+    const was = pictureKey(look);
+    if (editor.dirty && !(await editor.update(true))) return;
     src.settle();
-    adjust.drawForSave();
+    // Not awaited: Update this look?'s Update look leaves at once, as it did.
+    void adjust.drawForSave().then((drawing) => {
+      refreshDays();
+      if (drawing) updatedOn.current = { was, seen: false };
+      else toast({ message: lookbook.updated, duration: UPDATED_MS });
+    });
   };
+  const landing = pictureLanding(look);
+  useEffect(() => {
+    const at = updatedOn.current;
+    if (!at) return;
+    if (landing) {
+      at.seen = true;
+      return;
+    }
+    if (!at.seen && pictureKey(look) === at.was) return;
+    updatedOn.current = null;
+    toast({ message: lookbook.updated, duration: UPDATED_MS });
+  });
   const apply = () => {
     if (mode !== 'edit' || busy || !pending) return;
     void commit();
@@ -1588,6 +1657,13 @@ function DraftBody({
   useEffect(() => {
     if (question !== null) setDock((from) => dockNext(from, 'answered', dockContext));
   }, [question, dockContext]);
+  // A piece she removes, swaps or adds by hand folds the prompt, so Update look shows at the foot
+  // (Abby, TestFlight 12 Dec: with the bar up it was never drawn, and she looked for a way to
+  // redraw). A change Robes is keeping from the prompt is not hers by hand.
+  const handEdit = mode === 'edit' && editor.dirty && applying === null;
+  useEffect(() => {
+    if (handEdit) setDock((from) => dockNext(from, 'minimise'));
+  }, [handEdit]);
   const [unread, setUnread] = useState(false);
   const dockNow = useRef(dock);
   dockNow.current = dock;

@@ -168,9 +168,13 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     // `note`: her note about the picture (D21; from the prompt, look-ask v5), kept on the look for every later redraw; the
     // pieces never change for it.
     // True when a picture is now being drawn; false when the one shown already wears this rack.
-    redraw: async (note?: string): Promise<boolean> => {
+    // `fresh`: drawn again even if the picture already wears this rack (Not styled right).
+    redraw: async (note?: string, opts: { fresh?: boolean } = {}): Promise<boolean> => {
       await inFlight.current;
-      const input = note === undefined ? {} : { note };
+      const input = {
+        ...(note === undefined ? {} : { note }),
+        ...(opts.fresh ? { fresh: true } : {}),
+      };
       // A look Robes framed redraws its frame, until she dresses it on her model (`shot`): from
       // then on the picture in front is hers, and only it is redrawn (Annie, 1 Dec). A draft is
       // always drawn on her model, as Dress your model draws it: one picture, right the first
@@ -195,7 +199,7 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     answer: (result: LookAskResult) => {
       if (askChanges(result)) change(applyAsk(rack, result));
     },
-    // A swap lands at once behind a 6 s Undo that puts the rack back (beta's swap pill). A draft
+    // A swap lands at once behind a flashed Undo that puts the rack back (beta's swap pill). A draft
     // writes the rack back (its rack is re-read from the server after each write); a saved look
     // being edited goes back to how it stood, unsaved changes and all, unless she has changed it
     // again since (L5, L10).
@@ -210,6 +214,7 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       change(next);
       toast({
         message: lookbook.swap.swapped(piece.label),
+        flash: true,
         action: {
           label: wardrobe.undo,
           onAction: () => {
@@ -288,6 +293,7 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
       change(next);
       toast({
         message: lookbook.rack.removed,
+        flash: true,
         action: {
           label: wardrobe.undo,
           onAction: () => {

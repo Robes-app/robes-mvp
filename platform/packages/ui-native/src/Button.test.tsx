@@ -159,6 +159,22 @@ test('IconButton exposes its required label and a 44pt hit area', async () => {
   expect(onPress).toHaveBeenCalledTimes(1);
 });
 
+// The tab root's + (Annie, 16 Dec 2026): an ink disc that stands beside the screen's primary.
+test('a filled IconButton is the ink disc, not counted as the screen’s filled button', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await render(
+    <PrimaryScope>
+      <IconButton icon="plus" label="Add a piece" onPress={() => {}} filled />
+      <Button onPress={() => {}}>Save this look</Button>
+    </PrimaryScope>,
+  );
+  const plus = screen.getByRole('button', { name: 'Add a piece' });
+  expect(plus.props.className).toContain('bg-ink');
+  expect(plus).toHaveStyle({ minWidth: 44, minHeight: 44 });
+  expect(warn).not.toHaveBeenCalled();
+  warn.mockRestore();
+});
+
 test('a chip under 44pt keeps a 44pt hit area', async () => {
   await render(
     <Button variant="chip" onPress={jest.fn()}>

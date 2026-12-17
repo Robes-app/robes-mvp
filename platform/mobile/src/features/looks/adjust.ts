@@ -13,6 +13,7 @@ import {
   nameNoBrand,
   noteShort,
   pictureLanding,
+  restatesStyling,
   theName,
   threadHistory,
 } from '@robes/core/looks';
@@ -107,6 +108,13 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
           dispatch({ type: 'question', text: fb.closer });
           toast.show({ message: errorMessage(err) });
         });
+        return;
+      }
+      // She asked again for how a piece is already worn (Liberty, 9 Dec 2026: "button the coat"
+      // three times over a coat noted "buttoned up"): nothing on the look changes, so the picture
+      // is what is wrong. It is drawn again rather than a change claimed that never shows.
+      if (shown && look.model && restatesStyling(result, editor.rack.styling)) {
+        drawFresh(result.followUp || lastAsk.current.question);
         return;
       }
       const changed = askChanges(result);
@@ -209,6 +217,31 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
     return () => clearTimeout(t);
   }, [drawing]);
 
+  // Not styled right (Annie, 9 Dec 2026): the same pieces and notes drawn again from scratch,
+  // Robes' question held until the new picture lands.
+  const drawFresh = (question: string) => {
+    dispatch({ type: 'work', text: d.dressing });
+    hushed.current = true;
+    sawPending.current = false;
+    setDrawing(true);
+    setHeldQuestion(question);
+    editor.redraw(undefined, { fresh: true }).then(
+      (started) => {
+        if (started) return;
+        sawPending.current = false;
+        setDrawing(false);
+        dispatch({ type: 'settle' });
+        askHeld.current();
+      },
+      (err) => {
+        setDrawing(false);
+        dispatch({ type: 'settle' });
+        askHeld.current();
+        toast.show({ message: errorMessage(err) });
+      },
+    );
+  };
+
   const restyle = (note: string | null) => {
     nativeAnalytics.track('draft_redressed', { surface, asked: note !== null });
     void api
@@ -227,7 +260,8 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
   const busy = ask.reading || redressJob !== null || drawing;
 
   // `hush`: drawn on Robes' own account after a change, so no line asks for it or reports it.
-  const updateModel = (quiet = false, hush = false) => {
+  // Resolves whether a new picture is being drawn.
+  const updateModel = (quiet = false, hush = false): Promise<boolean> => {
     nativeAnalytics.track('draft_model_updated', { surface, pending: badge });
     if (!quiet) {
       if (!hush) dispatch({ type: 'her', text: d.modelAsked });
@@ -237,16 +271,17 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
       setDrawing(true);
     }
     dispatch({ type: 'drawn' });
-    editor.redraw().then(
+    return editor.redraw().then(
       (started) => {
         // Nothing new to draw (the picture already wears this rack): Robes asks now, never after
         // waiting out DRAW_TIMEOUT_MS for a picture that is not coming (19 Nov: two minutes,
         // then "How does the coat sit with the hoodie?" over the old picture).
-        if (started || quiet) return;
+        if (started || quiet) return started;
         sawPending.current = false;
         setDrawing(false);
         dispatch({ type: 'settle' });
         askHeld.current();
+        return false;
       },
       (err) => {
         setDrawing(false);
@@ -254,6 +289,7 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
         // No picture is coming: Robes asks about the change as it stands.
         askHeld.current();
         if (!quiet) toast.show({ message: errorMessage(err) });
+        return false;
       },
     );
   };
@@ -404,6 +440,19 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
     },
     reason: (reason: AskReason) => dispatch({ type: 'reason', reason }),
     restyleAll: () => dispatch({ type: 'restyle' }),
+    // Not styled right, after a thumbs down: only once Robes has drawn the look.
+    canRedrawPicture: look.model !== null,
+    redrawPicture: () => {
+      if (busy || state.verdict !== 'down' || look.model === null) return;
+      nativeAnalytics.track('look_feedback_sent', {
+        surface,
+        reason: 'none',
+        has_text: false,
+        action: 'redraw',
+      });
+      dispatch({ type: 'her', text: fb.redraw.label });
+      drawFresh(fb.closer);
+    },
     // The piece she taps after Which piece? (Q6), by its rack key.
     piece: (key: string) => dispatch({ type: 'piece', key }),
     // Robes made this look from her brief just now (the draft's first send): her words head the
@@ -442,9 +491,8 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
     updateModel: () => {
       if (!busy) updateModel();
     },
-    drawForSave: () => {
-      if (stale) updateModel(true);
-    },
+    // Resolves whether a new picture is being drawn (Update look's toast waits for it to land).
+    drawForSave: (): Promise<boolean> => (stale ? updateModel(true) : Promise.resolve(false)),
     // A saved look's prompt change, once kept: the model wears it at once, with nothing said.
     drawNow: () => {
       if (stale) updateModel(false, true);

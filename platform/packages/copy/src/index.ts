@@ -142,6 +142,8 @@ export const today = {
     promptLabel: 'What’s on (optional)',
     promptPlaceholder: 'Client lunch, then drinks',
     start: 'Style it',
+    // Before a piece is picked or described.
+    startNone: 'Pick or describe a piece',
     starting: 'Starting…',
     steps: {
       'The Anchor': 'The anchor',
@@ -300,13 +302,14 @@ export const consent = {
   // her sizes included, so the yes is an informed one.
   askTitle: 'Share how you use Robes?',
   askBody:
-    'Usage counts, screen recordings and the looks you ask for, with your sizes, so Robes keeps improving. Never your photos or email. Change any of it in You › Your data.',
+    'Usage counts, screen recordings and the looks you ask for, with your sizes, so Robes keeps improving. Recordings show your photos, never your email. Change any of it in You › Your data.',
   askYes: 'Allow',
   askNo: 'Not now',
   replayLabel: 'Screen recordings',
-  // Her words show, her photos and email never do (owner, 16 Nov 2026).
+  // Her words and her photos show, her email never does (Annie, 26 Nov and 16 Dec 2026). They run
+  // only with usage counts and Share my looks both on.
   replayHint:
-    'Recordings of how you move through Robes, including what you type. Never your photos or email. Needs usage counts.',
+    'Recordings of how you move through Robes, including what you type and your photos. Never your email. Needs usage counts and Share my looks.',
   // Her words and the looks made from them, shared with PostHog (owner, 15 Nov). Its own yes:
   // it needs no usage counts, and turning it off stops anything new being shared.
   sharingLabel: 'Share my looks with Robes',
@@ -450,6 +453,8 @@ export const looks = {
     occasionLabel: 'Where to? (optional)',
     occasionPlaceholder: 'Dinner, the office, a wedding',
     start: 'Style it',
+    // Before a piece is picked or described.
+    startNone: 'Pick or describe a piece',
     starting: 'Starting…',
   },
   result: {
@@ -604,6 +609,17 @@ export const you = {
     // Her phone's location fills it when she allows it; she can type one (Annie, 19 Nov).
     homeCity: 'Default location',
     homeCityHint: 'Robes checks its weather when it styles your day.',
+    // Her home country (14 Dec 2026): it sets the units her sizes, prices and weather open in.
+    country: 'Country',
+    countryHint: 'Sets your sizes, prices and temperature.',
+    countries: {
+      GB: 'United Kingdom',
+      IE: 'Ireland',
+      US: 'United States',
+      CA: 'Canada',
+      AU: 'Australia',
+      NZ: 'New Zealand',
+    } as Record<string, string>,
   },
   notifications: {
     title: 'Notifications',
@@ -903,18 +919,39 @@ export const notify = {
       `${piece}, worn three ways. Pick one and Robes builds it around what’s yours.`,
     cta: 'See the looks',
   },
-  five: {
-    subject: 'Robes can build from yours now.',
-    body: 'Five pieces filed. Open the composer and build a look from what you own.',
-    cta: 'Build a look',
-  },
   // plan_a_day (7-day brief, day 5): week_empty retuned.
   weekEmpty: {
     subject: 'Nothing planned this week.',
     body: 'Name a day and Robes dresses it — tomorrow, Thursday, the dinner you’ve been thinking about. The plan keeps the week.',
     cta: 'Open the plan',
-    footer:
-      'Want a line each morning on the days you’ve planned? Turn it on in You › Notifications.',
+  },
+  // Annie's welcome (7 Dec 2026; layout C "Start here" and her copy from the canvas, 8 Dec):
+  // step 1 as the hero, the other five as rows, each linking its video on byrobes.com.
+  welcome: {
+    subject: 'Welcome to the Robes trial',
+    preheader: 'Watch the first two and Robes will style your first look.',
+    heading: 'Welcome to the trial.',
+    intro:
+      'I’m so glad you’re here, and thank you for testing Robes with me. Below are six short videos to help you get started.',
+    startHere: 'Start here · Step 1',
+    firstLine: 'Then add a few pieces you love. That’s all Robes needs to style your first look.',
+    next: 'Then, when you’re ready',
+    watch: 'Watch',
+    steps: [
+      'Choose who Robes styles',
+      'Add a few pieces you love',
+      'Tell Robes your style',
+      'Recreate a look you love',
+      'Dress for an occasion',
+      'Plan what’s coming up',
+    ],
+    cta: 'Go to the trial page',
+    closing: [
+      'Your feedback shapes Robes, so please share what works, what doesn’t, and what you wish it did. Even the small things help. Just reply to this email. I read every one.',
+      'Thanks for being here early.',
+    ],
+    signoff: 'Annie',
+    notice: 'You’re getting this because you joined the Robes trial.',
   },
   // The first seven days (legacy docs/beta-onboarding-7day-brief.md).
   firstPiece: {
@@ -960,9 +997,29 @@ export const notify = {
       title: 'She’d wear it.',
       body: (look: string): string => `Build your model and she wears ${look}.`,
     },
-    batchNudge: {
-      title: (n: number): string => `${countWord(n)} more ${n === 1 ? 'piece' : 'pieces'}.`,
-      body: 'Then Robes builds a look from yours alone.',
+    // The wardrobe box's stages, a day after she reaches each (Annie, 15 Dec 2026; canvas
+    // "Notifications"). Each opens the Lookbook composer.
+    box: {
+      look: {
+        title: 'Build your looks',
+        body: 'Five pieces in. Build a look from your wardrobe.',
+      },
+      capsule: {
+        title: 'Your capsule wardrobe',
+        body: 'Fifteen pieces in. Mix a week of looks from your wardrobe.',
+      },
+      occasions: {
+        title: 'Looks for every occasion',
+        body: 'Thirty pieces in. Style a look for any occasion from your wardrobe.',
+      },
+      liberty: {
+        title: 'Liberty is styling for you',
+        body: 'Fifty pieces in. Three looks from your wardrobe, on their way.',
+      },
+    },
+    libertyReady: {
+      title: 'Your three looks are ready',
+      body: 'Styled by Liberty, from your wardrobe. Keep the ones you’d wear.',
     },
     woreIt: {
       title: 'Wore it?',
@@ -1007,6 +1064,23 @@ export const notify = {
     heading: 'Your receipt is unread.',
     body: 'Robes reads receipts with Google Gemini, and only once you agree. Agree in Robes, then forward it again.',
     cta: 'Agree in Robes',
+  },
+  // Liberty's three looks, sent from the styling workbench (Annie, 15 Dec 2026): a note from
+  // her stylist, signed by Liberty. Replies still reach Annie.
+  libertyReady: {
+    fromName: 'Liberty at Robes',
+    subject: 'Your three looks are ready',
+    preheader: 'Styled from your Style DNA and your wardrobe. They’re in Suggested.',
+    eyebrow: 'From your stylist',
+    heading: 'Styled for you.',
+    greeting: (firstName: string): string => `${firstName},`,
+    body: [
+      'I’ve browsed your style preferences, and the 50 pieces in your wardrobe, and styled three looks for you.',
+      'They’re waiting in your Lookbook. I’d love to know what you think.',
+    ],
+    signoff: 'Liberty',
+    role: 'Your stylist at Robes',
+    cta: 'See your three looks',
   },
   lookWaiting: {
     subject: 'She’d wear it.',
@@ -1055,8 +1129,8 @@ export const trips = {
   },
 } as const;
 
-export { bell, diary, firstRun, home } from './home';
-export { legal } from './legal';
+export { bell, diary, firstRun, home, wardrobeBox, wardrobeBoxLine } from './home';
+export { type LegalBlock, type LegalDoc, type LegalRows, legal } from './legal';
 export { lookbook } from './lookbook';
 
 // The key-piece result, "Worn three ways" (legacy 7dfc96c, the native design).

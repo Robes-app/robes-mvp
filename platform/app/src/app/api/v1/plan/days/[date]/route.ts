@@ -1,5 +1,6 @@
 import { DayCard, EmptyInput, PlanDayParams } from '@robes/contracts';
 import { verifiedUserId } from '@robes/db';
+import { forSlotClient } from '@/server/plan-slots';
 import { route } from '@/server/route';
 import { loadDayCard } from '@/server/today';
 
@@ -10,5 +11,6 @@ export const GET = route({
   params: PlanDayParams,
   output: DayCard,
   rateLimit: { key: 'plan.day', limit: 240, windowSeconds: 60 },
-  handler: ({ user, params }) => loadDayCard(verifiedUserId(user.id), params.date),
+  handler: async ({ user, params, req }) =>
+    forSlotClient(await loadDayCard(verifiedUserId(user.id), params.date), req),
 });

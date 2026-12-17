@@ -28,7 +28,7 @@ const saving = new WeakMap<QueryClient, Map<string, Promise<Wish>>>();
 // piece's page and the picker's SHOP tab read and write it, so a heart filled on one is filled on
 // all. The heart fills at the tap and empties again if the save fails.
 // shortcut: remembered for the visit only. A later visit does not know a piece she saved before,
-// so its heart reads empty and a tap files it again.
+// so its heart reads empty; a tap answers with the wish she has (the server files a piece once).
 // Native twin: useShopWishes in mobile/src/features/shop/shop-wishes.ts.
 export function useShopWishes(surface: 'wardrobe' | 'swap' | 'add') {
   const api = useApiClient();
@@ -65,7 +65,15 @@ export function useShopWishes(surface: 'wardrobe' | 'swap' | 'add') {
         },
         (err) => {
           move({ type: 'unsaved', productId });
-          toast({ message: err.code === 'not_found' ? copy.gone : errorCopy(err) });
+          // The Shop's own words for a piece it no longer holds, or a catalogue that didn't answer.
+          toast({
+            message:
+              err.code === 'not_found'
+                ? copy.gone
+                : err.code === 'capacity'
+                  ? copy.unreachable
+                  : errorCopy(err),
+          });
           throw err;
         },
       )

@@ -52,6 +52,8 @@ export interface CatalogueItem {
   price: number;
   currency: string;
   retailer: string;
+  // The offer's shop (its domain, as the catalogue gives it): which shop the link lands on.
+  domain: string;
   url: string;
   image: string | null;
 }
@@ -160,6 +162,7 @@ export function toItem(raw: unknown, currency: string): CatalogueItem | null {
     price: offer.price.price,
     currency,
     retailer: retailerOf(offer.domain).slice(0, 120) || offer.domain.slice(0, 120),
+    domain: offer.domain.slice(0, 120),
     url: offer.url,
     image: pictureFor(p),
   };

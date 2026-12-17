@@ -20,7 +20,6 @@ export const twin = {
   },
   twinPage: {
     title: 'Your digital twin',
-    readFrom: 'Read from your photograph and facts',
     colouring: 'Colouring',
     colouringSub: 'Skin, hair and season.',
     bodyShape: 'Body shape',
@@ -29,6 +28,10 @@ export const twin = {
     // (the camera), and the lineup she chooses from — her own twin first, once drawn.
     robesModel: 'Robes model',
     createTwin: 'Create your digital twin',
+    // Colouring and Body shape stay hidden until her twin is made (Abby's feedback, 13 Dec): the
+    // one commitment says where they will come from.
+    createTwinSub: 'Your colour season, read from a photo. Your body shape, set by you.',
+    orRobesModel: 'Or style on a Robes model',
     // The colouring page's way to a season with no read yet.
     addSelfie: 'Add a close-up',
     // Under the lineup once anything of her twin is on file (design "Your model · Delete twin",

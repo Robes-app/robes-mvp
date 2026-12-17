@@ -118,6 +118,16 @@ describe('runJob', () => {
       deps(known.jobs, { budgetMs: 1000, run: () => Promise.reject(new JobError('no_pieces')) }),
     );
     expect(known.row.finished?.error).toBe('no_pieces');
+    // A shop's refusal keeps its status, so a 403 doesn't read as a crash.
+    const blocked = memoryJobs();
+    await runJob(
+      JOB_ID,
+      deps(blocked.jobs, {
+        budgetMs: 1000,
+        run: () => Promise.reject(new JobError('fetch_status_403')),
+      }),
+    );
+    expect(blocked.row.finished?.error).toBe('fetch_status_403');
     const bad = memoryJobs();
     await runJob(
       JOB_ID,

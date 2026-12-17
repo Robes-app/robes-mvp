@@ -34,6 +34,7 @@ import {
   newProposalKey,
   noteShort,
   oneOfEach,
+  proposalOf,
   robesLookName,
 } from '@robes/core/looks';
 import type { SuggestedSpec, SystemRepositories, UserId } from '@robes/db';
@@ -42,7 +43,12 @@ import { z } from 'zod';
 import { pieceReference, proposalReference } from '../piece-photo';
 import { JobError, type JobHandler } from '../runtime';
 import type { Found, ShopFinder, ShopFor } from '../shop/find';
-import type { DayForecastFor, DestinationWeatherFor } from '../weather';
+import {
+  type DayForecastFor,
+  type DestinationWeatherFor,
+  type PlacesFor,
+  placeIsWide,
+} from '../weather';
 import { drawSuggestedFrame, type FrameRackPiece, modelReference } from './look-frame';
 
 export interface StylePieceDeps {
@@ -60,6 +66,8 @@ export interface StylePieceDeps {
   forecast?: DayForecastFor;
   // The weather at a place she names in her ask (absent: her own weather only).
   destination?: DestinationWeatherFor;
+  // The place search, to tell a country or region on the chip from a city (absent: read as a point).
+  places?: PlacesFor;
   // Generated frames are stored as uploads; AWS renders them from the S3 event, dev renders here.
   onGenerated?(key: string): Promise<void>;
   // The Shop's catalogue (absent, or its flag off: a new piece stays as Robes wrote it).
@@ -273,9 +281,11 @@ export async function shopPieces(
 export function oneOfEachPiece<P extends ShopPiece>(
   pieces: readonly P[],
   closet: readonly { id: string; category?: string | null }[],
+  anchorPieceId: string | null = null,
 ): P[] {
   return oneOfEach(pieces, (p) => ({
     pieceId: p.pieceId,
+    anchor: Boolean(anchorPieceId && p.pieceId === anchorPieceId),
     name: p.name,
     category: (p.pieceId ? closet.find((c) => c.id === p.pieceId)?.category : null) ?? p.category,
     brand: p.brand,
@@ -306,21 +316,8 @@ export function specFromWay(
       if (!pieces.some((x) => x.pieceId === p.pieceId)) pieces.push({ pieceId: p.pieceId, role });
       continue;
     }
-    proposals.push({
-      key: newProposalKey(),
-      name: p.name,
-      category: p.category,
-      color: p.color,
-      brand: p.brand,
-      retailerHint: p.retailerHint,
-      pricePoint: p.pricePoint,
-      ...(p.url ? { url: p.url } : {}),
-      ...(p.picture ? { picture: p.picture } : {}),
-      role: role ?? 'canvas',
-      // A piece from her wishlist (Shop on, v7) is already hers to find.
-      wishlisted: Boolean(p.wishlistItemId),
-      wishlistItemId: p.wishlistItemId ?? null,
-    });
+    // A piece from her wishlist (Shop on, v7) is already hers to find (`proposalOf`).
+    proposals.push({ ...proposalOf({ ...p, role: role ?? 'canvas' }) });
   }
   if (o.anchorPieceId && !pieces.some((x) => x.pieceId === o.anchorPieceId)) {
     pieces.unshift({ pieceId: o.anchorPieceId, role: 'anchor' });
@@ -502,9 +499,12 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
     prompt: string,
     day: string,
   ): Promise<DayPlace> {
-    const forecast = deps.forecast
-      ? await deps.forecast({ city: chosen.city, lat: chosen.lat, lon: chosen.lon, date: day })
-      : null;
+    // A country or region has no one forecast: it is dressed for its climate then (9 Dec 2026).
+    const wide = deps.places ? await placeIsWide(deps.places, chosen) : false;
+    const forecast =
+      deps.forecast && !wide
+        ? await deps.forecast({ city: chosen.city, lat: chosen.lat, lon: chosen.lon, date: day })
+        : null;
     const place = chosen.country ? `${chosen.city}, ${chosen.country}` : chosen.city;
     return {
       read: { ...readPlace(prompt), destination: chosen.city, named: true },
@@ -568,6 +568,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
       pictureUrl?: string | null;
       shape?: readonly string[] | null;
       detail?: string | null;
+      length?: string | null;
     }[],
     userId: UserId,
   ): Promise<FrameRackPiece[]> =>
@@ -596,6 +597,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
           ...(photo ? { photo } : {}),
           shape: hers?.shape ?? [],
           detail: hers?.detail ?? null,
+          length: hers?.length ?? null,
         };
       }),
     );
@@ -798,7 +800,7 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
         const way = {
           ...raw,
           scene: sceneOf(raw),
-          pieces: oneOfEachPiece(real ?? written, styleCtx.closet),
+          pieces: oneOfEachPiece(real ?? written, styleCtx.closet, held?.id ?? null),
         };
         const spec = specFromWay(way, found.look.setIndex ?? 0, {
           anchorPieceId: held?.id ?? null,
@@ -978,7 +980,11 @@ export function createStylePieceHandler(deps: StylePieceDeps): JobHandler {
         : written.map((w) => w.pieces);
       const ways = written.map((w, i) => ({
         ...w,
-        pieces: oneOfEachPiece(real[i] ?? w.pieces, styleCtx.closet),
+        pieces: oneOfEachPiece(
+          real[i] ?? w.pieces,
+          styleCtx.closet,
+          anchor.type === 'piece' ? anchor.pieceId : null,
+        ),
       }));
       const label = fallback ? FALLBACK_PIECE : anchor.label;
       const setId = await deps.styling.createSet(ctx.userId, {

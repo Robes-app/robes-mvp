@@ -3,11 +3,10 @@
 import { lookbook as copy, filters as filterCopy, nav } from '@robes/copy';
 import { lookFacets } from '@robes/core/filters';
 import { lookbookCounts, showLookbookSearch } from '@robes/core/looks';
-import { waitingSeed } from '@robes/core/seeds';
 import { Icon } from '@robes/icons/web';
 import { Button, CardSkeleton, EmptyState, ErrorText, Eyebrow, IconButton, Tabs } from '@robes/ui';
-import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 import { FilterRow } from '@/components/filters/filter-row';
 import { FilterSheet } from '@/components/filters/filter-sheet';
 import { useLookFilters } from '@/components/filters/use-look-filters';
@@ -36,7 +35,18 @@ export function Lookbook({ tab }: { tab: LookbookTab }) {
   const suggested = useLooksByStatus('suggested');
   const letGo = useLetGo();
   const save = useSaveLook(undefined, 'suggested');
-  const [newLook, setNewLook] = useState(false);
+  // `?new=1` (the empty LookPicker's First look): New look up on arrival, once. The address is
+  // dropped in place (no navigation to race the sheet's own push), so a later visit opens on the
+  // grid. Native twin: LooksView.
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const asked = params.get('new') === '1';
+  const [newLook, setNewLook] = useState(asked);
+  useEffect(() => {
+    if (!asked) return;
+    setNewLook(true);
+    window.history.replaceState(null, '', pathname);
+  }, [asked, pathname]);
   const [sheet, setSheet] = useState(false);
   // A suggestion's Delete look (its card's menu) asks first (design "Suggested looks" 07).
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -51,10 +61,9 @@ export function Lookbook({ tab }: { tab: LookbookTab }) {
   const filters = useLookFilters(all);
   const items = filters.filtered;
   const draftItems = drafts.data?.items ?? [];
-  // A seeded drop waiting in Suggested (the Christmas trial) heads that tab. The Lookbook itself
-  // always opens on Saved from the menu (staging, 2 Dec 2026); only a door naming the tab opens it.
-  const seed = waitingSeed(suggested.data?.items ?? []);
-  const drop = seed ? copy.seedDrops[seed] : undefined;
+  // The saved empty state's own button makes the look, so the header's + steps aside.
+  const savedEmpty =
+    tab === 'saved' && saved.data?.items.length === 0 && !draftItems.length && !filters.active;
   return (
     <div className="flex flex-col gap-5">
       {/* The dock names the place; the page title is read to assistive tech (as Diary, Wardrobe). */}
@@ -71,11 +80,12 @@ export function Lookbook({ tab }: { tab: LookbookTab }) {
           label={copy.title}
           icons={{ [copy.tabs.saved]: 'bookmark', [copy.tabs.suggested]: 'looks' }}
           counts={tabCounts}
-          // New look only on Saved: Suggested is what Robes brings (Annie, P2 15 Nov).
+          // New look only on Saved: Suggested is what Robes brings (Annie, P2 15 Nov). The ink +
+          // (Annie, 16 Dec: testers missed the white one). Native twin: LooksView.
           trailing={
-            tab === 'saved' ? (
+            tab === 'saved' && !savedEmpty ? (
               <IconButton
-                framed
+                filled
                 icon="plus"
                 label={copy.newLook}
                 onClick={() => setNewLook(true)}
@@ -110,14 +120,6 @@ export function Lookbook({ tab }: { tab: LookbookTab }) {
             className="min-w-0 flex-1 bg-transparent font-sans text-ink text-xs placeholder:text-ink-faint focus:outline-none"
           />
         </label>
-      ) : null}
-      {tab === 'suggested' && drop ? (
-        <header className="flex flex-col gap-2.5 pt-2" data-testid="seed-header">
-          <Eyebrow tone="warm">{drop.title}</Eyebrow>
-          <p className="font-display font-light text-2xl text-ink leading-[1.15]">
-            {drop.line} <em className="text-ink-muted">{copy.seedKeep}</em>
-          </p>
-        </header>
       ) : null}
       {tab === 'saved' && draftItems.length ? (
         <section aria-labelledby="in-progress" className="flex flex-col gap-2.5">

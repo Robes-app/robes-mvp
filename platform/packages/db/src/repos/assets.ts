@@ -57,8 +57,12 @@ export const ASSET_ID_COLUMNS = {
   'looks.frameAssetId': 'owner',
   'looks.photoAssetId': 'owner',
   'looks.renderAssetId': 'owner',
+  // The last fresh picture a redraw anchors on (avatar v20).
+  'looks.renderAnchorAssetId': 'owner',
   'styleProfiles.fullLengthAssetId': 'owner',
   'styleProfiles.headshotAssetId': 'owner',
+  // A look Liberty is drawing for her, before it is sent (stylist_looks).
+  'stylistLooks.frameAssetId': 'owner',
   'wardrobeItems.cutoutAssetId': 'owner',
   'wardrobeItems.imageAssetId': 'owner',
   'wardrobeItems.sourceAssetId': 'owner',
@@ -273,6 +277,21 @@ export function assetProcessingRepo(db: Db) {
         .updateTable('assets')
         .set({ hasCutout: true })
         .where('id', '=', assetId)
+        .where('deletedAt', 'is', null)
+        .executeTakeFirst();
+      return Number(res.numUpdatedRows) > 0;
+    },
+
+    // A photograph she turned (rotate on the piece page) is ready: her piece takes it, but only
+    // while it still shows the one it was turned from, so a photo she replaced meanwhile stays.
+    // False when the piece has moved on, gone, or is not hers.
+    async adoptTurned(userId: string, pieceId: string, from: string, to: string): Promise<boolean> {
+      const res = await db
+        .updateTable('wardrobeItems')
+        .set({ imageAssetId: to })
+        .where('id', '=', pieceId)
+        .where('userId', '=', userId)
+        .where('imageAssetId', '=', from)
         .where('deletedAt', 'is', null)
         .executeTakeFirst();
       return Number(res.numUpdatedRows) > 0;

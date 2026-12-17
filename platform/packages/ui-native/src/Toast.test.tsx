@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Pressable, Text } from 'react-native';
-import { TOAST_DEFAULT_DURATION, TOAST_MIN_DURATION } from './scale';
+import { TOAST_DEFAULT_DURATION, TOAST_FLASH_DURATION, TOAST_MIN_DURATION } from './scale';
 import { type ToastOptions, ToastProvider, useToast, useToastLift } from './Toast';
 
 function Trigger({ options }: { options: ToastOptions }) {
@@ -71,7 +71,7 @@ test('a plain toast leaves after the default, as on web', async () => {
   expect(screen.queryByText('Saved.')).toBeNull();
 });
 
-test('an Undo toast stays up for at least 6 s even when asked for less', async () => {
+test('an Undo toast stays up for at least 5 s even when asked for less', async () => {
   await render(
     <ToastProvider>
       <Trigger
@@ -92,6 +92,30 @@ test('an Undo toast stays up for at least 6 s even when asked for less', async (
     jest.advanceTimersByTime(1);
   });
   expect(screen.queryByText('Piece removed.')).toBeNull();
+});
+
+// An edit to a look flashes, Undo and all (Annie, 14 Dec: 6 s "feels much too long").
+test('a look edit’s Undo toast flashes', async () => {
+  await render(
+    <ToastProvider>
+      <Trigger
+        options={{
+          message: 'Removed from this look',
+          flash: true,
+          action: { label: 'Undo', onPress: () => {} },
+        }}
+      />
+    </ToastProvider>,
+  );
+  await fireEvent.press(screen.getByRole('button', { name: 'Remove' }));
+  await act(async () => {
+    jest.advanceTimersByTime(TOAST_FLASH_DURATION - 1);
+  });
+  expect(screen.getByText('Removed from this look')).toBeTruthy();
+  await act(async () => {
+    jest.advanceTimersByTime(1);
+  });
+  expect(screen.queryByText('Removed from this look')).toBeNull();
 });
 
 test('a newer toast replaces the old one and gets its own full duration', async () => {

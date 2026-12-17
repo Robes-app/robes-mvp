@@ -35,4 +35,11 @@ describe('keepServerFields', () => {
     expect(out?.[0]?.picture).toBe(picture);
     expect(out?.[1]?.picture).toBeNull();
   });
+  it('keeps a stylist’s note on a piece when an older phone sends the row back without it', () => {
+    const out = keepServerFields(
+      [{ key: 'p-aaaa1111', name: 'Flare jeans' }],
+      [{ key: 'p-aaaa1111', name: 'Flare jeans', note: 'Hem them to the ankle.' }],
+    );
+    expect(out?.[0]?.note).toBe('Hem them to the ankle.');
+  });
 });

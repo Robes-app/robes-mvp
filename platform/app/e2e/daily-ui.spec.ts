@@ -58,12 +58,13 @@ test('the daily look page opens by id', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 2, name: 'The anchor' })).toBeVisible();
 });
 
-test('home city saves in You › Account', async ({ page }) => {
+test('home city saves from its drawer in You › Account', async ({ page }) => {
   await signIn(page);
   await declineConsent(page);
-  await page.goto('/you/account');
-  await page.getByLabel('Default location').fill('Dublin');
-  await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('status')).toHaveText('Saved.');
+  await page.goto('/you?tab=account');
+  await page.getByRole('button', { name: /^Default location/ }).click();
+  await page.getByRole('dialog').getByLabel('Default location').fill('Dublin');
+  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
   expect((await (await page.request.get('/api/v1/me')).json()).homeCity).toBe('Dublin');
 });

@@ -28,6 +28,7 @@
     "./add-flow": "./src/add-flow/index.ts",
     "./inbox": "./src/inbox/index.ts",
     "./home": "./src/home/index.ts",
+    "./wardrobe-box": "./src/wardrobe-box/index.ts",
     "./location": "./src/location/index.ts",
     "./timezone": "./src/timezone/index.ts",
     "./landscape": "./src/landscape/index.ts",
@@ -35,7 +36,8 @@
     "./fence": "./src/fence/index.ts",
     "./app-links": "./src/app-links/index.ts",
     "./auth": "./src/auth/index.ts",
-    "./shop": "./src/shop/index.ts"
+    "./shop": "./src/shop/index.ts",
+    "./country": "./src/country/index.ts"
   },
   "scripts": {
     "test": "vitest run",

@@ -32,8 +32,8 @@ test('compose a look, wear it today with undo, plan it, then unpin and undo', as
   await picker.getByRole('button', { name: 'Add 1 piece' }).click();
   await expect(page).toHaveURL(/\/looks\/draft\/[0-9a-f-]{36}$/);
   await expect(page.getByText('Draft look')).toBeVisible();
-  // With a piece hanging, the small + hanger chip adds the next (Annie, 15 Nov).
-  await page.getByRole('button', { name: '+ Add a piece' }).click();
+  // With a piece hanging, the Rack card under the list adds the next (sheet taps brief, 9 Dec).
+  await page.getByRole('button', { name: 'Pick from your wardrobe' }).click();
   await picker.getByRole('button', { name: 'Include Straight jeans' }).click();
   await picker.getByRole('button', { name: 'Add 1 piece' }).click();
   await expect(page.getByRole('list', { name: 'The rack · 2 pieces' })).toBeVisible();
@@ -404,8 +404,9 @@ test('a saved look edits in place (3e): a swap behind Undo, back asks to update,
   // Update look holds the foot in Schedule look's place while the change waits (PRD §6.1); it
   // applies the change, she stays on the look, and Schedule look comes back.
   await expect(look3e.getByRole('button', { name: 'Schedule look' })).toHaveCount(0);
+  // "Look updated" waits for the new picture to land (Abby, TestFlight 12 Dec), so it is not
+  // asked for here.
   await look3e.getByTestId('update-look').click();
-  await expect(page.getByText('Look updated', { exact: true })).toBeVisible();
   await expect(look3e.getByRole('button', { name: 'Schedule look' })).toBeVisible();
   await expect
     .poll(async () =>

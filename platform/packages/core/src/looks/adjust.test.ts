@@ -10,6 +10,7 @@ import {
   followUp,
   isWorking,
   openReasons,
+  restatesStyling,
   threadHistory,
 } from './adjust';
 import { ASK_THREAD_MAX } from './index';
@@ -274,5 +275,32 @@ describe('the dock (K2, K3, K6, K8)', () => {
     expect(dockDot('bar', asked)).toBe(false);
     expect(dockDot('spark', adjustReduce(asked, { type: 'up' }))).toBe(false);
     expect(dockDot('spark', EMPTY_ADJUST)).toBe(false);
+  });
+});
+
+describe('restatesStyling', () => {
+  const none = { swaps: [], adds: [], back: [], backAll: false };
+  const styling = { coat: 'buttoned up', shirt: null };
+
+  it('is true when every note is the one the piece already carries', () => {
+    expect(
+      restatesStyling({ ...none, styled: [{ key: 'coat', note: ' Buttoned up ' }] }, styling),
+    ).toBe(true);
+  });
+
+  it('is false for a new note, a note on a bare piece, or any other change', () => {
+    expect(restatesStyling({ ...none, styled: [{ key: 'coat', note: 'open' }] }, styling)).toBe(
+      false,
+    );
+    expect(restatesStyling({ ...none, styled: [{ key: 'shirt', note: 'tucked' }] }, styling)).toBe(
+      false,
+    );
+    expect(
+      restatesStyling(
+        { ...none, swaps: [{}], styled: [{ key: 'coat', note: 'buttoned up' }] },
+        styling,
+      ),
+    ).toBe(false);
+    expect(restatesStyling({ ...none, styled: [] }, styling)).toBe(false);
   });
 });

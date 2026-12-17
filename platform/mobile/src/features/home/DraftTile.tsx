@@ -11,6 +11,7 @@ import { useDressingLine } from '@/features/looks/DraftLook';
 import { lookHero, PERSON_CROP } from '@/features/looks/LookTile';
 import { ScanLine } from '@/features/looks/ScanLine';
 import { pieceSource, renditionUri } from '@/lib/images';
+import { useTemperatureUnit } from '@/lib/temperature';
 
 const d = lookbook.draft;
 
@@ -32,6 +33,7 @@ export function DraftTile({
   const router = useRouter();
   const look = draft.look;
   const model = useApi('me.model.get', undefined, { enabled: !look?.image });
+  const unit = useTemperatureUnit();
   const rose = useColor('accent-inspire');
   const generating = !look || look.framePending || (!look.image && draft.jobId !== null);
   const line = useDressingLine(d.linesFirst, generating);
@@ -40,7 +42,7 @@ export function DraftTile({
   const read = [
     day.date === today ? diary.today : weekdayDay(day.date),
     day.weather?.city ?? null,
-    day.weather ? shortRange(day.weather.tempRange) : null,
+    day.weather ? shortRange(day.weather.tempRange, unit) : null,
   ]
     .filter(Boolean)
     .join(' · ');
