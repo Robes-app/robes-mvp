@@ -129,10 +129,17 @@ export function useAiConsentGate(): {
   gate: (open: () => void, door?: AiDoor) => void;
   ask: ReactNode;
   agreed: boolean;
+  // Her answer has loaded and it is not a yes: nothing of hers is drawn unasked.
+  refused: boolean;
+  // The same, read at the moment of asking (a yes just given counts before the next render).
+  mayDraw: () => boolean;
   asking: boolean;
   askWhen: (clear: (asking: boolean) => boolean) => ReactNode;
 } {
   const { settled, agreed, agree } = useAiConsent();
+  const refused = settled && !agreed;
+  const no = useRef(refused);
+  no.current = refused;
   const [asking, setAsking] = useState(false);
   const [door, setDoor] = useState<AiDoor>('photo');
   const [ticked, setTicked] = useState(false);
@@ -159,6 +166,7 @@ export function useAiConsentGate(): {
   async function confirm() {
     setStatus('saving');
     if (!(await agree())) return setStatus('failed');
+    no.current = false;
     go.current = true;
     close();
   }
@@ -208,6 +216,8 @@ export function useAiConsentGate(): {
     },
     ask: sheet(asking),
     agreed,
+    refused,
+    mayDraw: () => !no.current,
     asking,
     askWhen: (clear) => sheet(clear(asking)),
   };

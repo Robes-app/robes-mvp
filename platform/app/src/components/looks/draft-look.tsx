@@ -1085,7 +1085,12 @@ function DraftBody({
   // belong to the day, never to the look.
   const askContext = useAskContext(mode === 'edit' ? null : forDay, weatherOff);
   const adjustRef = useRef<Adjust | null>(null);
-  const editor = useLookEditor(look, { onChange: () => adjustRef.current?.changed() });
+  // A photo, her words and a picture of her pieces wait for her yes to Google Gemini.
+  const consent = useAiConsentGate();
+  const editor = useLookEditor(look, {
+    onChange: () => adjustRef.current?.changed(),
+    mayDraw: consent.mayDraw,
+  });
   const adjust = useAdjust(
     look,
     editor,
@@ -1107,7 +1112,8 @@ function DraftBody({
     look.model === null &&
     (look.onModel ?? null) === null &&
     look.pieces.length + look.proposals.length > 0;
-  const dressing = look.framePending || look.onModel === 'pending' || robesUndressed;
+  const dressing =
+    look.framePending || look.onModel === 'pending' || (robesUndressed && !consent.refused);
   const toAsk = useRef<{ occasion?: string } | null>(null);
   useEffect(() => {
     if (toAsk.current && !dressing) {
@@ -1220,7 +1226,7 @@ function DraftBody({
       action: { label: wardrobe.undo, onAction: capture.undo },
     });
   };
-  useDressOnOpen(look);
+  useDressOnOpen(look, consent.agreed);
   const save = useSaveLook(
     (saved) => {
       // Saved for a day: it is on that day and in the Lookbook, and she goes back to the screen
@@ -1488,7 +1494,6 @@ function DraftBody({
     if (adjust.send(words, sendOpts)) setApplying('asked');
     setPrompt('');
   };
-  const consent = useAiConsentGate();
   const send = () => {
     if (!busy && (words || picked)) consent.gate(mode === 'edit' ? ask : generate, 'look');
   };
@@ -1508,6 +1513,17 @@ function DraftBody({
   // Native twin.
   const robesShot =
     !captureDraft && look.status !== 'draft' && look.frame && !look.shot && rows.length > 0;
+  // Her pieces are on the look and it is not drawn, because she has not said yes to Google Gemini:
+  // the pill stands so the picture is one tap and her yes away (Annie, 17 Dec 2026).
+  const unasked =
+    consent.refused &&
+    !captureDraft &&
+    !look.frame &&
+    rows.length > 0 &&
+    !(mode === 'edit' && editor.dirty) &&
+    !adjust.busy &&
+    look.onModel !== 'pending' &&
+    (undressed || adjust.stale);
   const pill = captureDraft
     ? capturePill({
         rows: rows.length,
@@ -1517,16 +1533,48 @@ function DraftBody({
       })
     : robesShot && !adjust.busy && look.onModel !== 'pending' && !look.framePending
       ? ('dress' as const)
-      : null;
+      : unasked
+        ? undressed
+          ? ('dress' as const)
+          : ('update' as const)
+        : null;
   const toDress =
     handBuilt && !adjust.busy && look.onModel !== 'pending' && (adjust.stale || undressed);
+  // Not styled right draws the picture again, so it waits for her yes too.
+  const feedback = {
+    ...adjust,
+    redrawPicture: () => consent.gate(adjust.redrawPicture, 'look'),
+  };
+  const askedToDraw = useRef(false);
+  // Another sheet is up: the ask for her yes waits until it has gone.
+  const covered =
+    emptyWardrobe ||
+    picker !== null ||
+    newPiece !== null ||
+    adding ||
+    subview !== null ||
+    diary ||
+    managing ||
+    confirm !== null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: another pick restarts the wait
   useEffect(() => {
-    if (!toDress) return;
+    if (!toDress || (consent.refused && (askedToDraw.current || covered))) return;
     // A draft Robes made is dressed at once: nothing she picks is settling.
-    const t = setTimeout(() => adjustRef.current?.dress(), robesUndressed ? 0 : DRESS_SETTLE_MS);
+    const t = setTimeout(
+      () => {
+        if (consent.mayDraw()) {
+          adjustRef.current?.dress();
+          return;
+        }
+        // Asked once while the look is open; her yes brings this effect back to dress it. Closed,
+        // the look stands undrawn and the pill asks.
+        askedToDraw.current = true;
+        consent.gate(() => undefined, 'look');
+      },
+      robesUndressed ? 0 : DRESS_SETTLE_MS,
+    );
     return () => clearTimeout(t);
-  }, [toDress, adjust.badge]);
+  }, [toDress, adjust.badge, consent.refused, covered]);
   const dialog =
     confirm === 'delete'
       ? {
@@ -1735,7 +1783,7 @@ function DraftBody({
       answers={
         verdict !== 'down' ? null : (
           <Answers
-            adjust={adjust}
+            adjust={feedback}
             weather={askContext !== undefined}
             canRestyle={mode === 'draft' && adjust.canRedress}
             pieces={whichPieces}
@@ -1753,7 +1801,7 @@ function DraftBody({
               {...(dayContext && !weatherOff ? { meta: <DayMeta date={dayContext} /> } : {})}
             />
             <Feedback
-              adjust={adjust}
+              adjust={feedback}
               weather={askContext !== undefined}
               canRestyle={mode === 'draft' && adjust.canRedress}
               pieces={whichPieces}
@@ -1890,7 +1938,9 @@ function DraftBody({
           modelPending={model.isPending}
           stale={adjust.stale}
           // Under the veil from the moment a draft Robes made opens, before its draw is asked for.
-          redressing={(adjust.busy && !adjust.state.asking) || (toDress && robesUndressed)}
+          redressing={
+            (adjust.busy && !adjust.state.asking) || (toDress && robesUndressed && !consent.refused)
+          }
           {...(captureDraft || look.frame || (look.status === 'draft' && look.setId !== null)
             ? { dressingTitle: d.dressingModel, dressingLine: dressingLine(rows) }
             : {})}
@@ -1899,20 +1949,21 @@ function DraftBody({
             ? {
                 pill: {
                   kind: pill,
-                  onPress: () => {
-                    if (!captureDraft) {
-                      // Robes' shot: drawn on her; her model leads once it lands (Q16).
-                      void editor.dressOnHer().catch((err) => toast({ message: errorCopy(err) }));
-                      return;
-                    }
-                    // Her model goes into the frame as it lands (Annie, 1 Dec): it becomes the
-                    // record, and her photo stays a card in the stack. Until it lands the server
-                    // shows her photo.
-                    if (look.record === 'photo') {
-                      update.mutate({ params: { id: look.id }, input: { record: 'model' } });
-                    }
-                    adjustRef.current?.dress();
-                  },
+                  onPress: () =>
+                    consent.gate(() => {
+                      if (robesShot) {
+                        // Robes' shot: drawn on her; her model leads once it lands (Q16).
+                        void editor.dressOnHer().catch((err) => toast({ message: errorCopy(err) }));
+                        return;
+                      }
+                      // Her model goes into the frame as it lands (Annie, 1 Dec): it becomes the
+                      // record, and her photo stays a card in the stack. Until it lands the server
+                      // shows her photo.
+                      if (captureDraft && look.record === 'photo') {
+                        update.mutate({ params: { id: look.id }, input: { record: 'model' } });
+                      }
+                      adjustRef.current?.dress();
+                    }, 'look'),
                   // Above "Suggested by Robes" on a suggestion's photograph.
                   raised: !!suggested,
                 },
@@ -1925,7 +1976,7 @@ function DraftBody({
           // front and Robes' shot beside it (Annie, 2 Dec).
           {...(suggested ? { signed: lookbook.suggestedTile.by } : {})}
           {...(!suggested || look.shot ? { onImages: () => setManaging(true) } : {})}
-          onRetry={adjust.updateModel}
+          onRetry={() => consent.gate(adjust.updateModel, 'look')}
           stage={stack.stage}
           {...(presentation === 'saved' ? { onBack: close } : {})}
         />

@@ -153,6 +153,7 @@ export async function requestFrame(
   if (!look) throw new ApiError('not_found');
   // Only a look Robes framed has a frame to draw; her own looks render on her model instead.
   if (!look.frameAssetId && !look.setId) throw new ApiError('conflict');
+  await requireLookConsent(repos, userId, req);
   const pieces = await repos.looks.piecesFor(userId, [id]);
   const propsCount = StoredProposals.parse(look.proposals ?? []).length;
   if (pieces.length === 0 && propsCount === 0) throw new ApiError('invalid_input');

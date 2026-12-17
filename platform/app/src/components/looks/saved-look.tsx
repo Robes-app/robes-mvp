@@ -17,12 +17,13 @@ const focus =
 // `stand`, the one renderOnModel draws on (beta dressed every saved look on open), and a picture
 // on a model she no longer stands on is drawn again on hers. Called by the
 // saved look's page and the Edit look drawer (DraftLook, D17).
-export function useDressOnOpen(look: Look): void {
+// Never before her yes to Google Gemini (`agreed`): opening a look asks her nothing, so its pill does.
+export function useDressOnOpen(look: Look, agreed: boolean): void {
   const api = useApiClient();
   const queryClient = useQueryClient();
   const me = useApi('me.model.get');
   // Her model must be on file to wear it; the rest is dressOnOpen (@robes/core/looks).
-  const canDress = !!me.data?.stand?.imageUrl && dressOnOpen(look);
+  const canDress = agreed && !!me.data?.stand?.imageUrl && dressOnOpen(look);
   const opened = useRef<string | null>(null);
   useEffect(() => {
     if (!canDress || opened.current === look.id) return;

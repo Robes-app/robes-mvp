@@ -1,4 +1,4 @@
-import { consent, wardrobe } from '@robes/copy';
+import { consent, lookbook, ui, wardrobe } from '@robes/copy';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { DraftLook } from '../src/features/looks/DraftLook';
 import { PieceStyle } from '../src/features/wardrobe/PieceStyle';
@@ -73,4 +73,54 @@ test('changing a saved look waits for her yes too', async () => {
   expect(asked(calls, '/ask')).toEqual([]);
   await agree();
   await waitFor(() => expect(asked(calls, '/ask')).toHaveLength(1));
+});
+
+// Built by hand, a look is drawn by Google Gemini too (Annie, 17 Dec 2026).
+const draft = look({
+  status: 'draft',
+  setId: null,
+  frame: false,
+  model: null,
+  onModel: null,
+  image: null,
+});
+const HAND_BUILT = {
+  ...SKIPPED,
+  [`GET /looks/${LOOK_ID}`]: draft,
+  [`POST /looks/${LOOK_ID}/render`]: { jobId: JOB_ID, status: 'queued' },
+};
+
+test('a hand-built draft is not drawn before her yes, then is', async () => {
+  const calls = mockFetch(HAND_BUILT);
+  await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
+  expect(await screen.findByText(consent.aiAskLookTitle, {}, { timeout: 4000 })).toBeTruthy();
+  expect(asked(calls, '/render')).toEqual([]);
+  await agree();
+  await waitFor(() => expect(asked(calls, '/render')).toHaveLength(1), { timeout: 4000 });
+});
+
+test('closed, the draft stands undrawn and Dress your model asks again', async () => {
+  const calls = mockFetch(HAND_BUILT);
+  await renderWithApi(<DraftLook id={LOOK_ID} presentation="sheet" onClose={() => undefined} />);
+  expect(await screen.findByText(consent.aiAskLookTitle, {}, { timeout: 4000 })).toBeTruthy();
+  await fireEvent.press(screen.getAllByRole('button', { name: ui.close }).at(-1) as never);
+  await waitFor(() => expect(screen.queryByText(consent.aiAskLookTitle)).toBeNull());
+  await fireEvent.press(
+    await screen.findByRole('button', { name: new RegExp(lookbook.draft.pillDress) }),
+  );
+  expect(await screen.findByText(consent.aiAskLookTitle)).toBeTruthy();
+  expect(asked(calls, '/render')).toEqual([]);
+});
+
+test('opening a saved look with no picture asks nothing and draws nothing', async () => {
+  const calls = mockFetch({
+    ...HAND_BUILT,
+    [`GET /looks/${LOOK_ID}`]: { ...draft, status: 'saved' },
+  });
+  await renderWithApi(<DraftLook id={LOOK_ID} presentation="saved" onClose={() => undefined} />);
+  expect(
+    await screen.findByRole('button', { name: new RegExp(lookbook.draft.pillDress) }),
+  ).toBeTruthy();
+  expect(screen.queryByText(consent.aiAskLookTitle)).toBeNull();
+  expect(asked(calls, '/render')).toEqual([]);
 });

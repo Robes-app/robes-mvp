@@ -236,9 +236,40 @@ test('an ask that fails puts her words back in the box', async ({ page }) => {
   await expect(field).toHaveValue('make it warmer');
 });
 
+// Onboarding skipped without the tick, then a look built by hand: Google Gemini draws it, so the
+// ask comes first; closed, the look still saves, undrawn (Annie, 17 Dec 2026).
+test('a hand-built look is drawn only on her yes, and saves without it', async ({ page }) => {
+  await signIn(page);
+  await declineConsent(page);
+  const api = page.request;
+  const piece = await (
+    await api.post('/api/v1/wardrobe/items', { data: { label: 'Navy blazer' } })
+  ).json();
+  const draft = await (
+    await api.post('/api/v1/looks', { data: { status: 'draft', pieces: [{ pieceId: piece.id }] } })
+  ).json();
+  const drawn: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/render')) drawn.push(r.url());
+  });
+  await page.goto(`/looks/draft/${draft.id}`);
+  const ask = page.getByRole('heading', { name: 'Before your first look.' });
+  await expect(ask).toBeVisible();
+  await page.getByTestId('ai-consent').getByRole('button', { name: 'Close' }).click();
+  await expect(ask).toBeHidden();
+  await page.getByTestId('draft-done').click();
+  await expect(page).not.toHaveURL(/\/looks\/draft\//);
+  expect((await (await api.get(`/api/v1/looks/${draft.id}`)).json()).status).toBe('saved');
+  expect(drawn).toEqual([]);
+  // The wall behind the page.
+  const refused = await api.post(`/api/v1/looks/${draft.id}/render`, { data: {} });
+  expect(refused.status()).toBe(403);
+});
+
 test('the draft look at 390: her model, the piece picker, and the done disc', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   for (const [label, categoryL2] of [
     ['White wide-leg trouser', 'Trousers'],

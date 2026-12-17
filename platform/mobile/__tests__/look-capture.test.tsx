@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { LookCapture } from '../src/features/capture/LookCapture';
 import { DraftLook } from '../src/features/looks/DraftLook';
 import { handFoundWish } from '../src/features/looks/found-wish';
-import { errorReply, mockFetch, renderWithApi } from './support/api';
+import { errorReply, mockAgreed as mockFetch, renderWithApi } from './support/api';
 import { ASSET_ID, JOB_ID, LOOK_ID, look, piece } from './support/fixtures';
 import { mockRouter } from './support/router';
 

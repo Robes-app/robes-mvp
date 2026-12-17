@@ -7,6 +7,7 @@ import { Button, ErrorText, Eyebrow, Heading, Sheet, Skeleton, Text, useToast } 
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { useAiConsentGate } from '@/components/consent/ai-consent';
 import { PieceImage } from '@/components/wardrobe/piece-image';
 import { errorCopy } from '@/lib/error-copy';
 import { useFrameRender } from '@/lib/frame-render';
@@ -25,6 +26,7 @@ export function IdeaView({ ideaId }: { ideaId: string }) {
       queryKey: queryKeys.call('looks.ideas.get', { params: { id: ideaId } }),
     });
   const frames = useFrameRender('looks.ideas.render', ideaId, () => void refreshIdea());
+  const consent = useAiConsentGate();
   const query = useApi(
     'looks.ideas.get',
     { params: { id: ideaId } },
@@ -70,17 +72,20 @@ export function IdeaView({ ideaId }: { ideaId: string }) {
   const idea = query.data;
   if (!idea) return <IdeaSkeleton />;
   return (
-    <IdeaBody
-      idea={idea}
-      onSave={() => save.mutate({ params: { id: idea.id } })}
-      onRemove={() => remove.mutate({ params: { id: idea.id } })}
-      onSaveWay={(wayIdx) => saveWay.mutate({ params: { id: idea.id }, input: { wayIdx } })}
-      savingWay={saveWay.isPending ? (saveWay.variables?.input.wayIdx ?? null) : null}
-      onShowFrame={frames.start}
-      showingFrame={frames.renderingIdx}
-      saving={save.isPending}
-      removing={remove.isPending}
-    />
+    <>
+      <IdeaBody
+        idea={idea}
+        onSave={() => save.mutate({ params: { id: idea.id } })}
+        onRemove={() => remove.mutate({ params: { id: idea.id } })}
+        onSaveWay={(wayIdx) => saveWay.mutate({ params: { id: idea.id }, input: { wayIdx } })}
+        savingWay={saveWay.isPending ? (saveWay.variables?.input.wayIdx ?? null) : null}
+        onShowFrame={(idx) => consent.gate(() => frames.start(idx), 'look')}
+        showingFrame={frames.renderingIdx}
+        saving={save.isPending}
+        removing={remove.isPending}
+      />
+      {consent.ask}
+    </>
   );
 }
 

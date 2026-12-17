@@ -1,6 +1,13 @@
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
-import { answerAiAsk, declineConsent, isolateClientIp, seriousViolations, signIn } from './helpers';
+import {
+  agreeToAi,
+  answerAiAsk,
+  declineConsent,
+  isolateClientIp,
+  seriousViolations,
+  signIn,
+} from './helpers';
 
 const PHOTO = fileURLToPath(new URL('./fixtures/photo.jpg', import.meta.url));
 
@@ -15,6 +22,7 @@ async function makePieces(page: Page, labels: string[]): Promise<void> {
 
 test('compose a look, wear it today with undo, plan it, then unpin and undo', async ({ page }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   await makePieces(page, ['Camel coat', 'Straight jeans']);
   // The pieces were filed behind the page's back, after sign-in had already counted an empty
@@ -175,6 +183,7 @@ test('compose a look, wear it today with undo, plan it, then unpin and undo', as
 
 test('removing a look can be undone', async ({ page }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   const look = await (
     await page.request.post('/api/v1/looks', { data: { name: 'Weekend', pieces: [] } })
@@ -204,6 +213,7 @@ test('the image stack (D19, D20): a photograph lands in focus and the strip’s 
   page,
 }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   const api = page.request;
   const coat = await (
@@ -284,6 +294,7 @@ test('Details: the caption keeps on blur, Seasons picks the four seasons, Tags p
   page,
 }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   const api = page.request;
   const look = await (
@@ -361,6 +372,7 @@ test('a saved look edits in place (3e): a swap behind Undo, back asks to update,
   page,
 }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   await makePieces(page, ['Camel coat', 'Navy coat']);
   const items = (await (await page.request.get('/api/v1/wardrobe/items')).json()).items as {
@@ -421,6 +433,7 @@ test('a saved look is renamed in Details › Caption: the name is the caption (D
   page,
 }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   const res = await page.request.post('/api/v1/looks', { data: { name: 'Office', pieces: [] } });
   const look = await res.json();
