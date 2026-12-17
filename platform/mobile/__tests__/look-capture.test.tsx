@@ -529,8 +529,65 @@ test('the pieces found on a saved look are kept at once and drawn only when she 
   );
   await act(() => new Promise((r) => setTimeout(r, 1500)));
   expect(renders(calls)).toHaveLength(0);
-  // A saved look carries no pill on its image.
-  expect(screen.queryByTestId('model-pill-dress')).toBeNull();
+  // A saved look from her photo carries Dress your model too (Liberty, 17 Dec: the onboarding's
+  // saved looks had none): tapped, her model is drawn once and takes the frame.
+  await fireEvent.press(await screen.findByTestId('model-pill-dress'));
+  await waitFor(() => expect(renders(calls)).toHaveLength(1));
+  await waitFor(() =>
+    expect(
+      calls.some((c) => c.method === 'PATCH' && (c.body as { record?: string }).record === 'model'),
+    ).toBe(true),
+  );
+});
+
+// Liberty, 17 Dec: filing her found pieces on a saved look raised Update look, which redrew.
+test('a found piece filed on a saved look is written at once and raises no Update look', async () => {
+  const leggings = piece({ id: SHOES, label: 'Leggings', category: 'Bottoms' });
+  const saved = captured({ status: 'saved', photo: PHOTO, image: PHOTO });
+  const routes = draftRoutes(saved);
+  const calls = mockFetch({
+    ...routes,
+    ...RENDER,
+    [`PATCH /looks/${LOOK_ID}`]: (init: RequestInit) => ({
+      ...(routes[`PATCH /looks/${LOOK_ID}`] as (i: RequestInit) => object)(init),
+      status: 'saved',
+    }),
+    [`POST /wardrobe/photo-reads/${JOB_ID}/pieces`]: leggings,
+    [`DELETE /wardrobe/items/${SHOES}`]: { id: SHOES, deleted: true },
+  });
+  await renderWithApi(<DraftLook id={LOOK_ID} presentation="saved" onClose={jest.fn()} />);
+  await fireEvent.press(await screen.findByTestId('capture-find'));
+  expect(await screen.findByText('Cropped sweatshirt')).toBeTruthy();
+  const found = await waitFor(() => {
+    const body = calls.find((c) => c.method === 'PATCH')?.body as
+      | { proposals?: Array<{ key: string; name: string }> }
+      | undefined;
+    expect(body?.proposals).toHaveLength(3);
+    return body?.proposals ?? [];
+  });
+  const key = found.find((p) => p.name === 'Leggings')?.key;
+  await openSheet('Leggings');
+  await fireEvent.press(screen.getByTestId('found-wardrobe'));
+  expect(await screen.findByText(copy.sheet.added)).toBeTruthy();
+  await waitFor(() =>
+    expect(calls.filter((c) => c.method === 'PATCH').at(-1)?.body).toMatchObject({
+      pieces: [{ pieceId: SHOES, role: null }],
+      filed: [{ from: key, to: SHOES }],
+    }),
+  );
+  expect(screen.queryByTestId('update-look')).toBeNull();
+  expect(screen.getByTestId('model-pill-dress')).toBeTruthy();
+  // Undo lets the piece go and puts the found row back, written at once too.
+  await fireEvent.press(screen.getByRole('button', { name: ui.undo }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
+  await waitFor(() =>
+    expect(
+      (calls.filter((c) => c.method === 'PATCH').at(-1)?.body as { pieces?: unknown[] } | undefined)
+        ?.pieces,
+    ).toEqual([]),
+  );
+  expect(screen.queryByTestId('update-look')).toBeNull();
+  expect(renders(calls)).toHaveLength(0);
 });
 
 // 03a, the found-piece sheet (Edit look redesign, 1 Dec): the hanger + opens it on the piece.

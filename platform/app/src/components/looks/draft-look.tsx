@@ -1524,20 +1524,22 @@ function DraftBody({
     !adjust.busy &&
     look.onModel !== 'pending' &&
     (undressed || adjust.stale);
-  const pill = captureDraft
+  // A look from her photograph, a draft or saved (the onboarding's saved looks, Liberty 17 Dec),
+  // carries Dress your model until her model is drawn; only a draft carries Update model.
+  const photoLook = capture.on && !robesShot;
+  const asked = photoLook
     ? capturePill({
         rows: rows.length,
         drawn: !undressed,
         drawing: adjust.busy || look.onModel === 'pending',
         stale: adjust.stale,
+        saved: !captureDraft,
+        waiting: editor.dirty,
       })
     : robesShot && !adjust.busy && look.onModel !== 'pending' && !look.framePending
       ? ('dress' as const)
-      : unasked
-        ? undressed
-          ? ('dress' as const)
-          : ('update' as const)
-        : null;
+      : null;
+  const pill = asked ?? (unasked ? (undressed ? ('dress' as const) : ('update' as const)) : null);
   const toDress =
     handBuilt && !adjust.busy && look.onModel !== 'pending' && (adjust.stale || undressed);
   // Not styled right draws the picture again, so it waits for her yes too.
@@ -1941,7 +1943,7 @@ function DraftBody({
           redressing={
             (adjust.busy && !adjust.state.asking) || (toDress && robesUndressed && !consent.refused)
           }
-          {...(captureDraft || look.frame || (look.status === 'draft' && look.setId !== null)
+          {...(capture.on || look.frame || (look.status === 'draft' && look.setId !== null)
             ? { dressingTitle: d.dressingModel, dressingLine: dressingLine(rows) }
             : {})}
           finding={capture.on && capture.stage === 'finding'}
@@ -1959,7 +1961,7 @@ function DraftBody({
                       // Her model goes into the frame as it lands (Annie, 1 Dec): it becomes the
                       // record, and her photo stays a card in the stack. Until it lands the server
                       // shows her photo.
-                      if (captureDraft && look.record === 'photo') {
+                      if (photoLook && look.record === 'photo') {
                         update.mutate({ params: { id: look.id }, input: { record: 'model' } });
                       }
                       adjustRef.current?.dress();
