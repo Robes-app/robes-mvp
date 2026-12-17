@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { AddPiecesSheet } from '../src/features/wardrobe/add/AddPiecesSheet';
 import { PieceDetail } from '../src/features/wardrobe/PieceDetail';
 import { WardrobeView } from '../src/features/wardrobe/WardrobeView';
+import { rememberPreview } from '../src/lib/local-previews';
 import { errorReply, ME, mockFetch, renderWithApi } from './support/api';
 import { AGREED, PIECE_ID, piece } from './support/fixtures';
 import { mockParams, mockRouter } from './support/router';
@@ -1178,4 +1179,44 @@ test('Add pieces: a link is read once the sheet has gone', async () => {
       params: { to: 'wardrobe', url: 'https://shop.test/coat' },
     }),
   );
+});
+
+// Annie, 17 Dec 2026 (0.11.0): a replaced photo showed, then the page came back to the hanger and
+// stayed there: the picked photo and the refresh both lived in the page she had left.
+test('a replaced photo still rendering holds its place when the page is opened again', async () => {
+  const image = (assetId: string, status: 'pending' | 'ready') => ({
+    assetId,
+    status,
+    width: null,
+    height: null,
+    blurhash: null,
+    renditions:
+      status === 'ready'
+        ? [{ width: 1080, avif: 'https://m.test/new.avif', webp: 'https://m.test/new.webp' }]
+        : [],
+  });
+  const picked = '88888888-8888-4888-8888-888888888881';
+  const unseen = '88888888-8888-4888-8888-888888888882';
+  let current = image(picked, 'pending');
+  mockFetch({
+    'GET /me': ME,
+    [`GET /wardrobe/items/${PIECE_ID}`]: () => piece({ image: current }),
+    'GET /looks': { items: [], nextCursor: null },
+  });
+  const shows = (uri: string) => JSON.stringify(screen.toJSON()).includes(uri);
+  rememberPreview(picked, 'file:///picked.jpg');
+
+  const first = await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  await waitFor(() => expect(shows('file:///picked.jpg')).toBe(true));
+  expect(screen.queryByTestId('no-photo')).toBeNull();
+  // It refreshes by itself until the renditions land.
+  current = image(picked, 'ready');
+  await waitFor(() => expect(shows('https://m.test/new.webp')).toBe(true), { timeout: 5000 });
+  await first.unmount();
+
+  // After a restart there is no local copy: a photo on its way is a skeleton, never the hanger.
+  current = image(unseen, 'pending');
+  await renderWithApi(<PieceDetail id={PIECE_ID} />);
+  expect(await screen.findByTestId('piece-photo')).toBeTruthy();
+  expect(screen.queryByTestId('no-photo')).toBeNull();
 });

@@ -7,6 +7,7 @@ import { defaultBalance } from '@robes/core/looks';
 import { Button, ErrorText, Field, Heading, Pill, Skeleton } from '@robes/ui';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
+import { useAiConsentGate } from '@/components/consent/ai-consent';
 import { errorCopy } from '@/lib/error-copy';
 
 const copy = looks.stylePiece;
@@ -18,6 +19,7 @@ export function StyleForm() {
   const [pieceId, setPieceId] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [occasion, setOccasion] = useState('');
+  const consent = useAiConsentGate();
   const start = useApiMutation('looks.generate', {
     onSuccess: ({ jobId }) => router.push(`/looks/style/${jobId}`),
   });
@@ -33,13 +35,12 @@ export function StyleForm() {
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!anchor) return;
-    start.mutate({
-      input: {
-        anchor,
-        ...(occasion.trim() ? { occasion: occasion.trim() } : {}),
-        balance: defaultBalance(ready.length),
-      },
-    });
+    const input = {
+      anchor,
+      ...(occasion.trim() ? { occasion: occasion.trim() } : {}),
+      balance: defaultBalance(ready.length),
+    };
+    consent.gate(() => start.mutate({ input }), 'look');
   }
 
   return (
@@ -100,6 +101,7 @@ export function StyleForm() {
       >
         {copy.start}
       </Button>
+      {consent.ask}
     </form>
   );
 }

@@ -10,6 +10,7 @@ import {
 import type { UserId } from '@robes/db';
 import { z } from 'zod';
 import { toImage } from './asset-urls';
+import { requireLookConsent } from './consents';
 import { repos } from './db';
 import { startJob } from './jobs';
 import { toLook } from './looks-entity';
@@ -86,6 +87,7 @@ export async function generateToday(
   for (const id of new Set(input.lockedPieceIds ?? [])) {
     if (!(await repos.wardrobe.get(userId, id))) throw new ApiError('not_found');
   }
+  await requireLookConsent(repos, userId, req);
   return startJob(userId, req, { kind: 'daily', input, quota: [...TODAY_QUOTA] });
 }
 

@@ -16,6 +16,7 @@ import { Image, useToast } from '@robes/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useAnalytics } from '@/components/analytics-provider';
+import { useAiConsentGate } from '@/components/consent/ai-consent';
 import { PromptDock, PromptSheetFixed, StylingCard } from '@/components/looks/styling-card';
 import { errorCopy } from '@/lib/error-copy';
 import { pieceSources } from '@/lib/image';
@@ -59,6 +60,7 @@ export function PieceStyle({
   const [chosen, setChosen] = useState<Sources | null>(null);
   const sources = chosen ?? styleSources(wish, owned ?? 1);
   const [busy, setBusy] = useState(false);
+  const consent = useAiConsentGate();
   const close = () => {
     if (busy) return;
     onClose();
@@ -112,11 +114,12 @@ export function PieceStyle({
           placeholder={copy.style.placeholder}
           value={prompt}
           onChange={setPrompt}
-          onSend={() => void send()}
+          onSend={() => consent.gate(() => void send(), 'look')}
           emptySend="send"
           busy={busy}
         />
       </PromptDock>
+      {consent.ask}
     </PromptSheetFixed>
   );
 }

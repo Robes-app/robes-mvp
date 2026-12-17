@@ -22,6 +22,7 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { useAiConsentGate } from '@/features/consent/AiConsent';
 import { useAllPieces } from '@/features/wardrobe/pieces';
 import { errorMessage } from '@/lib/errors';
 import { pieceSource } from '@/lib/images';
@@ -65,6 +66,7 @@ export function StylePiece({ initialPieceId }: { initialPieceId?: string }) {
   const [pieceId, setPieceId] = useState<string | null>(initialPieceId ?? null);
   const [text, setText] = useState('');
   const [occasion, setOccasion] = useState('');
+  const consent = useAiConsentGate();
   const start = useApiMutation('looks.generate', {
     onSuccess: ({ jobId }) => router.replace(`/looks/job/${jobId}`),
   });
@@ -78,13 +80,12 @@ export function StylePiece({ initialPieceId }: { initialPieceId?: string }) {
   // Where the pieces come from follows the Shop toggle's rest (plan 2026-11-09 R1).
   const go = () => {
     if (!anchor) return;
-    start.mutate({
-      input: {
-        anchor,
-        ...(occasion.trim() ? { occasion: occasion.trim() } : {}),
-        balance: defaultBalance(ready.length),
-      },
-    });
+    const input = {
+      anchor,
+      ...(occasion.trim() ? { occasion: occasion.trim() } : {}),
+      balance: defaultBalance(ready.length),
+    };
+    consent.gate(() => start.mutate({ input }), 'look');
   };
 
   return (
@@ -144,6 +145,7 @@ export function StylePiece({ initialPieceId }: { initialPieceId?: string }) {
             {anchor ? copy.stylePiece.start : copy.stylePiece.startNone}
           </Button>
         </PrimaryScope>
+        {consent.ask}
       </ScrollView>
     </KeyboardAvoidingView>
   );

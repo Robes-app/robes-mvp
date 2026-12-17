@@ -2,6 +2,7 @@ import type { Me } from '@robes/contracts';
 import { QueryClient } from '@tanstack/react-query';
 import { render } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
+import { AGREED } from './fixtures';
 import { Providers } from './providers';
 
 export const ME: Me = {
@@ -42,6 +43,11 @@ function respond(status: number, body: unknown): Response {
     blob: async () => ({ size: 2048 }),
   } as unknown as Response;
 }
+
+// Someone whose yes to Google Gemini is on her account: what a screen that asks Robes for a look
+// needs before anything is sent (ai-consent-look.test.tsx walks the ask itself).
+export const mockAgreed = (routes: Routes): Call[] =>
+  mockFetch({ 'GET /me/consents': AGREED, ...routes });
 
 export function mockFetch(routes: Routes): Call[] {
   const calls: Call[] = [];

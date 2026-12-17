@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { declineConsent, isolateClientIp, seriousViolations, signIn } from './helpers';
+import { agreeToAi, declineConsent, isolateClientIp, seriousViolations, signIn } from './helpers';
 
 test.beforeEach(async ({ context }) => isolateClientIp(context));
 
 test('Style it for today: from Today to four steps, then named into a Look', async ({ page }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   for (const label of ['Camel coat', 'Cream knit']) {
     await page.request.post('/api/v1/wardrobe/items', { data: { label } });
@@ -42,6 +43,7 @@ test('Style it for today: from Today to four steps, then named into a Look', asy
 
 test('the daily look page opens by id', async ({ page }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   const { jobId } = await (await page.request.post('/api/v1/today/generate', { data: {} })).json();
   await expect

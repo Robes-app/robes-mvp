@@ -2,17 +2,19 @@ import 'server-only';
 import { ApiError } from '@robes/api';
 import { JobStatus, type LookRenderInput, type StartJobOutput } from '@robes/contracts';
 import type { FramedType, UserId } from '@robes/db';
+import { requireLookConsent } from './consents';
 import { repos } from './db';
 import { startJob } from './jobs';
 
 // Frames render on demand (UX-09): one image call each, charged only when a frame actually
-// starts rendering. Asking for a frame that's ready or already rendering returns its job.
+// starts rendering, and drawn by Google Gemini only on her yes to it. Asking for a frame that's ready or already rendering returns its job.
 export async function requestRender(
   userId: UserId,
   req: Request,
   target: { type: FramedType; id: string; idx: number; input: LookRenderInput },
 ): Promise<StartJobOutput> {
   const { type, id, idx } = target;
+  await requireLookConsent(repos, userId, req);
   if (!(await repos.frames.claim(userId, id, type, idx))) {
     const frame = await repos.frames.frame(userId, id, type, idx);
     const row = frame ? undefined : await repos.frames.get(userId, id, type);

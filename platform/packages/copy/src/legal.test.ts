@@ -98,7 +98,9 @@ describe('legal docs', () => {
       'Your photos, your email and your sign-in code are always hidden',
     );
     expect(privacy).toContain('Your email and your sign-in code are always hidden');
-    expect(privacy).toContain('Google Gemini reading your photos, receipts and sizes');
+    expect(privacy).toContain(
+      'Google Gemini reading your photos, receipts, sizes, style and prompts',
+    );
     expect(privacy).toContain('Share my looks with Robes; screen recordings');
     expect(privacy).toContain('no advertising cookies');
     expect(privacy).toContain('limit how we use it');

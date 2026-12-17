@@ -21,6 +21,7 @@ import { type InfiniteData, useInfiniteQuery, useQueryClient } from '@tanstack/r
 import { Image as ExpoImage } from 'expo-image';
 import { useRef, useState } from 'react';
 import { pieceDetailUri } from '@/lib/images';
+import { rememberPreview } from '@/lib/local-previews';
 import { type PickedPhoto, uploadPhoto } from './add-pieces';
 
 const PAGE = 40;
@@ -130,7 +131,7 @@ export function useStarPiece() {
 }
 
 // Replace photo (legacy __rbPiecePhotoPick): the same upload door as the look's photograph, then
-// `wardrobe.photo` puts it on the piece. What she picked shows until the renditions land. Rotate
+// `wardrobe.photo` puts it on the piece. What she picked shows until the renditions land (`localPreview`). Rotate
 // spins her photograph at the tap and turns it on the server behind (`turnNext`): RenditionFn
 // renders the turned photograph and the piece takes it (`turnLanded`), which is loaded before it
 // stands in for the spun one, so it never shows sideways again on
@@ -140,7 +141,6 @@ export function usePiecePhoto(id: string) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(false);
-  const [preview, setPreview] = useState<string | null>(null);
   const [turn, setTurn] = useState<TurnState>(TURN_IDLE);
   const turnRef = useRef<TurnState>(TURN_IDLE);
   const spunAt = useRef(0);
@@ -155,10 +155,7 @@ export function usePiecePhoto(id: string) {
   };
   const attach = useApiMutation('wardrobe.photo', {
     onSuccess: show,
-    onError: () => {
-      setPreview(null);
-      toast.show({ message: errors.internal });
-    },
+    onError: () => toast.show({ message: errors.internal }),
   });
   // The turned photograph on its way: RenditionFn turns it, and the piece takes it when ready.
   const [awaiting, setAwaiting] = useState<string | null>(null);
@@ -217,7 +214,7 @@ export function usePiecePhoto(id: string) {
     setUploading(true);
     try {
       const assetId = await uploadPhoto(api, picked);
-      setPreview(picked.uri);
+      rememberPreview(assetId, picked.uri);
       attach.mutate({ params: { id }, input: { assetId } });
       return true;
     } catch {
@@ -228,7 +225,6 @@ export function usePiecePhoto(id: string) {
   };
   return {
     use,
-    preview,
     rotate: () => {
       spunAt.current = Date.now();
       step('tap');

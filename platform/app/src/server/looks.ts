@@ -5,6 +5,7 @@ import { robesLookName } from '@robes/core/looks';
 import type { UserId } from '@robes/db';
 import { z } from 'zod';
 import { toImage } from './asset-urls';
+import { requireLookConsent } from './consents';
 import { repos } from './db';
 import { startJob } from './jobs';
 import { mediaDelivery } from './media';
@@ -48,6 +49,7 @@ export async function generateLook(
   if (input.anchor.type === 'piece' && !(await repos.wardrobe.get(userId, input.anchor.pieceId))) {
     throw new ApiError('not_found');
   }
+  await requireLookConsent(repos, userId, req);
   await ensureRobesModels(userId);
   return startJob(userId, req, { kind: 'key_piece', input, quota: [...STYLE_QUOTA] });
 }

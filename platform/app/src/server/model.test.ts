@@ -33,6 +33,7 @@ const base = {
 };
 let row = { ...base };
 const repos = {
+  consents: { current: vi.fn(async () => ({ ai_processing: true })) },
   model: {
     get: vi.fn(async (): Promise<unknown> => row),
     savePicks: vi.fn(async () => {}),
@@ -609,6 +610,19 @@ describe('a look on her model', () => {
     repos.looks.piecesFor.mockResolvedValueOnce([]);
     look = { status: 'draft', frameAssetId: null, styling: {}, proposals: [] };
     await expect(renderOnModel(USER, req, LOOK)).rejects.toMatchObject({ code: 'invalid_input' });
+    expect(startJob).not.toHaveBeenCalled();
+  });
+
+  // Annie, 17 Dec 2026: a look built by hand was drawn by Google Gemini unasked.
+  it('draws nothing and keeps no note before her yes to Google Gemini', async () => {
+    repos.avatarCells.get.mockImplementation(readyCell);
+    look = { status: 'draft', frameAssetId: null, styling: {} };
+    repos.consents.current.mockResolvedValueOnce({ ai_processing: false });
+    await expect(renderOnModel(USER, req, LOOK, { note: 'cuffed' })).rejects.toMatchObject({
+      code: 'forbidden',
+      extra: { details: { reason: 'consent_required', consent: 'ai_processing' } },
+    });
+    expect(repos.looks.setPictureNote).not.toHaveBeenCalled();
     expect(startJob).not.toHaveBeenCalled();
   });
 

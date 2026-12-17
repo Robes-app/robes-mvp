@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { declineConsent, isolateClientIp, signIn } from './helpers';
+import { agreeToAi, declineConsent, isolateClientIp, signIn } from './helpers';
 
 test.beforeEach(async ({ context }) => isolateClientIp(context));
 
@@ -65,6 +65,7 @@ test('Today reads her day in her timezone: today’s looks, the week, the wear',
 
 test('the tray shows a styling job while it runs and just after', async ({ page }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   const { jobId } = await (
     await page.request.post('/api/v1/looks/generate', {
       data: { anchor: { type: 'text', text: 'a navy blazer' } },

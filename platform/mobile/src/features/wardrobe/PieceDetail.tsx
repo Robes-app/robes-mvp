@@ -30,6 +30,7 @@ import { SavedTile } from '@/features/looks/LookTiles';
 import { SuggestedRail } from '@/features/looks/SuggestedRail';
 import { errorMessage } from '@/lib/errors';
 import { cutoutUri, pieceDetailUri } from '@/lib/images';
+import { localPreview } from '@/lib/local-previews';
 import { DeletePieceDialog } from './DeletePieceDialog';
 import { lengthRenameToast } from './length-rename';
 import { NoPhoto } from './PieceCard';
@@ -77,10 +78,9 @@ export function PieceDetail({ id }: { id: string }) {
     'wardrobe.get',
     { params: { id } },
     {
-      // Reading, or the photo she just changed still rendering: refresh until it fills in.
+      // Reading, or a photo still rendering, whichever visit changed it: refresh until it fills in.
       refetchInterval: (q) =>
-        q.state.data?.status === 'reading' ||
-        (photo.preview !== null && q.state.data?.image?.status === 'pending')
+        q.state.data?.status === 'reading' || q.state.data?.image?.status === 'pending'
           ? READING_REFRESH_MS
           : false,
     },
@@ -132,7 +132,7 @@ export function PieceDetail({ id }: { id: string }) {
   const cutout = cutoutUri(piece.image);
   const uri = pieceDetailUri(piece.image);
   // The photo she just picked stands in until its renditions land.
-  const shown = uri ?? photo.preview;
+  const shown = uri ?? localPreview(piece.image?.assetId);
   const reading = piece.status === 'reading';
   const ready = piece.status === 'ready';
   const save = (input: UpdatePieceInput) => update.mutate({ params: { id: piece.id }, input });
@@ -172,6 +172,8 @@ export function PieceDetail({ id }: { id: string }) {
                 onLoadSize={setShownSize}
               />
             </Turned>
+          ) : piece.image?.status === 'pending' ? (
+            <Skeleton width="100%" aspectRatio={4 / 5} />
           ) : (
             <NoPhoto size={56} />
           )}

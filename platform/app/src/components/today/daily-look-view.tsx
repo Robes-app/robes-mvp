@@ -7,6 +7,7 @@ import { Button, ErrorText, Eyebrow, Field, Heading, Image, Skeleton, Text } fro
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
+import { useAiConsentGate } from '@/components/consent/ai-consent';
 import { anchorItem, anchorPending, itemsLanding, weatherLine } from '@/lib/daily';
 import { errorCopy } from '@/lib/error-copy';
 import { useFrameRender } from '@/lib/frame-render';
@@ -117,6 +118,7 @@ export function DailyLookView({ id }: { id: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const unit = useTemperatureUnit();
+  const consent = useAiConsentGate();
   const frames = useFrameRender('today.looks.render', id, () => {
     void queryClient.invalidateQueries({
       queryKey: queryKeys.call('today.looks.get', { params: { id } }),
@@ -189,7 +191,7 @@ export function DailyLookView({ id }: { id: string }) {
                 item={item}
                 isAnchor={item.imageIndex === anchor?.imageIndex}
                 busy={frames.renderingIdx === item.imageIndex}
-                onShow={() => frames.start(item.imageIndex)}
+                onShow={() => consent.gate(() => frames.start(item.imageIndex), 'look')}
               />
             ))}
           </ul>
@@ -223,6 +225,7 @@ export function DailyLookView({ id }: { id: string }) {
           {copy.save}
         </Button>
       </form>
+      {consent.ask}
     </article>
   );
 }

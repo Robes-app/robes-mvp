@@ -2,6 +2,7 @@ import { today } from '@robes/copy';
 import { Button, ErrorText, Eyebrow, Field, Heading, PrimaryScope } from '@robes/ui-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { useAiConsentGate } from '@/features/consent/AiConsent';
 import { errorMessage } from '@/lib/errors';
 import { useStartDaily } from './daily';
 
@@ -11,6 +12,7 @@ const copy = today.daily;
 export function DailyStart() {
   const [prompt, setPrompt] = useState('');
   const start = useStartDaily();
+  const consent = useAiConsentGate();
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -30,13 +32,19 @@ export function DailyStart() {
         {start.isError ? <ErrorText>{errorMessage(start.error)}</ErrorText> : null}
         <PrimaryScope>
           <Button
-            onPress={() => start.mutate({ input: prompt.trim() ? { prompt: prompt.trim() } : {} })}
+            onPress={() =>
+              consent.gate(
+                () => start.mutate({ input: prompt.trim() ? { prompt: prompt.trim() } : {} }),
+                'look',
+              )
+            }
             loading={start.isPending || start.isSuccess}
             loadingLabel={copy.starting}
           >
             {copy.start}
           </Button>
         </PrimaryScope>
+        {consent.ask}
       </ScrollView>
     </KeyboardAvoidingView>
   );

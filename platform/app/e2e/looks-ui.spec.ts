@@ -62,6 +62,7 @@ test('a suggestion is its saved look’s page: Save look keeps it; another is sa
   page,
 }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   const piece = await (
     await page.request.post('/api/v1/wardrobe/items', { data: { label: 'Navy blazer' } })
@@ -115,6 +116,7 @@ test('a new look is a draft; the look prompt swaps a piece and names what it rep
     void explainError(page, err).then((text) => errors.push(`pageerror: ${text}`));
   });
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   for (const label of ['White wide-leg trouser', 'Dark straight jean']) {
     await page.request.post('/api/v1/wardrobe/items', { data: { label, categoryL2: 'Trousers' } });
@@ -205,6 +207,7 @@ test('a new look is a draft; the look prompt swaps a piece and names what it rep
 // back in the box so she need not type them again. Native twin: draft-look.test.tsx.
 test('an ask that fails puts her words back in the box', async ({ page }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   const api = page.request;
   const piece = await (
@@ -233,9 +236,40 @@ test('an ask that fails puts her words back in the box', async ({ page }) => {
   await expect(field).toHaveValue('make it warmer');
 });
 
+// Onboarding skipped without the tick, then a look built by hand: Google Gemini draws it, so the
+// ask comes first; closed, the look still saves, undrawn (Annie, 17 Dec 2026).
+test('a hand-built look is drawn only on her yes, and saves without it', async ({ page }) => {
+  await signIn(page);
+  await declineConsent(page);
+  const api = page.request;
+  const piece = await (
+    await api.post('/api/v1/wardrobe/items', { data: { label: 'Navy blazer' } })
+  ).json();
+  const draft = await (
+    await api.post('/api/v1/looks', { data: { status: 'draft', pieces: [{ pieceId: piece.id }] } })
+  ).json();
+  const drawn: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/render')) drawn.push(r.url());
+  });
+  await page.goto(`/looks/draft/${draft.id}`);
+  const ask = page.getByRole('heading', { name: 'Before your first look.' });
+  await expect(ask).toBeVisible();
+  await page.getByTestId('ai-consent').getByRole('button', { name: 'Close' }).click();
+  await expect(ask).toBeHidden();
+  await page.getByTestId('draft-done').click();
+  await expect(page).not.toHaveURL(/\/looks\/draft\//);
+  expect((await (await api.get(`/api/v1/looks/${draft.id}`)).json()).status).toBe('saved');
+  expect(drawn).toEqual([]);
+  // The wall behind the page.
+  const refused = await api.post(`/api/v1/looks/${draft.id}/render`, { data: {} });
+  expect(refused.status()).toBe(403);
+});
+
 test('the draft look at 390: her model, the piece picker, and the done disc', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   for (const [label, categoryL2] of [
     ['White wide-leg trouser', 'Trousers'],
@@ -287,6 +321,7 @@ test('the draft look at 390: her model, the piece picker, and the done disc', as
 
 test('passing every card ends the deck: none kept, a way back', async ({ page }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   await page.goto('/looks/style');
   await page.getByLabel('Or describe it').fill('silk scarf');

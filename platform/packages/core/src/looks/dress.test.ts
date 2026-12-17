@@ -28,6 +28,11 @@ describe('dressOnOpen', () => {
     expect(dressOnOpen(look({ model: null, frame: true }))).toBe(false);
   });
 
+  it('leaves a look from her photograph for Dress your model, then keeps it on her model', () => {
+    expect(dressOnOpen(look({ model: null, onModel: null, source: 'capture' }))).toBe(false);
+    expect(dressOnOpen(look({ source: 'capture', modelStale: true }))).toBe(true);
+  });
+
   it('dresses only a saved look with pieces', () => {
     expect(dressOnOpen(look({ model: null, status: 'draft' }))).toBe(false);
     expect(dressOnOpen(look({ model: null, pieces: [] }))).toBe(false);
