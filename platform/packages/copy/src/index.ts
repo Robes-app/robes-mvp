@@ -329,7 +329,7 @@ export const consent = {
   aiAskGo: 'Agree',
   aiLabel: 'Read by Google Gemini',
   aiHint:
-    'Your photos, receipts, sizes and what you ask for, so Robes can file and style them. Off, nothing new is read.',
+    'Your photos, receipts, sizes and prompts, so Robes can file and style them. Off, nothing new is read.',
   saving: 'Saving…',
   saved: 'Saved.',
   back: 'Back to Today',
