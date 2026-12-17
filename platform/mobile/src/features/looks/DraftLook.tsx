@@ -1620,12 +1620,17 @@ function DraftBody({
   // model, in the pieces it chose: it shows that one picture, never a second (Annie, 2 Dec).
   const robesShot =
     !captureDraft && look.status !== 'draft' && look.frame && !look.shot && rows.length > 0;
-  const pill = captureDraft
+  // A look from her photograph, a draft or saved (the onboarding's saved looks, Liberty 17 Dec),
+  // carries Dress your model until her model is drawn; only a draft carries Update model.
+  const photoLook = capture.on && !robesShot;
+  const pill = photoLook
     ? capturePill({
         rows: rows.length,
         drawn: !undressed,
         drawing: adjust.busy || look.onModel === 'pending',
         stale: adjust.stale,
+        saved: !captureDraft,
+        waiting: editor.dirty,
       })
     : robesShot && !adjust.busy && look.onModel !== 'pending' && !look.framePending
       ? ('dress' as const)
@@ -2002,7 +2007,7 @@ function DraftBody({
           stale={adjust.stale}
           // Under the veil from the moment a draft Robes made opens, before its draw is asked for.
           redressing={(adjust.busy && !adjust.state.asking) || (toDress && robesUndressed)}
-          {...(captureDraft || look.frame || (look.status === 'draft' && look.setId !== null)
+          {...(capture.on || look.frame || (look.status === 'draft' && look.setId !== null)
             ? { dressingTitle: d.dressingModel, dressingLine: dressingLine(rows) }
             : {})}
           finding={capture.on && capture.stage === 'finding'}
@@ -2011,7 +2016,7 @@ function DraftBody({
                 pill: {
                   kind: pill,
                   onPress: () => {
-                    if (!captureDraft) {
+                    if (!photoLook) {
                       // Robes' shot: drawn on her; her model leads once it lands (Q16).
                       void editor
                         .dressOnHer()
