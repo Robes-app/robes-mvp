@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Robes · Support</title>
-<meta name="description" content="Help with Robes: common questions, and how to reach a person.">
+<meta name="description" content="Help with Robes: short videos, common questions, and how to reach the team.">
 <link rel="canonical" href="https://www.byrobes.com/support">
 
 <!-- How a shared link looks (WhatsApp, iMessage, LinkedIn, Slack, Facebook, X) -->
@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://www.byrobes.com/support">
 <meta property="og:title" content="Robes · Support">
-<meta property="og:description" content="Help with Robes: common questions, and how to reach a person.">
+<meta property="og:description" content="Help with Robes: short videos, common questions, and how to reach the team.">
 <meta property="og:image" content="https://www.byrobes.com/images/site/share.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
@@ -21,7 +21,7 @@
 <meta property="og:image:alt" content="Robes. One prompt. Dressed for anything. Looks on a Robes model beside the same looks worn in real life.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Robes · Support">
-<meta name="twitter:description" content="Help with Robes: common questions, and how to reach a person.">
+<meta name="twitter:description" content="Help with Robes: short videos, common questions, and how to reach the team.">
 <meta name="twitter:image" content="https://www.byrobes.com/images/site/share.jpg">
 <meta name="twitter:image:alt" content="Robes. One prompt. Dressed for anything. Looks on a Robes model beside the same looks worn in real life.">
 
@@ -34,6 +34,8 @@
 <link rel="preload" href="/fonts/Cormorant-Roman-Latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-Latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/site.css">
+<!-- ?from=app: the iOS app opens this page from Settings › Account › Help. Set before paint. -->
+<script>if(/[?&]from=app(&|$)/.test(location.search))document.documentElement.classList.add('in-app');</script>
 </head>
 <body>
 
@@ -48,55 +50,124 @@
   </div>
 </header>
 
-<main class="page support">
-  <div class="page-head">
-    <h1 class="page-h">Support. <i>From your IRL stylist.</i></h1>
-    <label class="field search">
-      <span>Search help</span>
-      <input type="search" id="faq-search" placeholder="Digital twin, worn looks, deleting my account…" autocomplete="off">
-    </label>
-  </div>
-
-  <section class="faq" aria-labelledby="faq-title">
-    <h2 id="faq-title">Common questions.</h2>
-    <div class="faq-list" id="faq-list">
-      <details name="faq" open>
-        <summary>What is a digital twin?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-        <p>A likeness of you, built from an optional close-up and the size facts you set, so you can see each look on you before you get dressed. It’s built to be accurate, never slimmed or smoothed. Your face is used only to show you your own looks. Remove the close-up and your model is redrawn without your face.</p>
-      </details>
-      <details name="faq">
-        <summary>Do I have to make a twin?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-        <p>No. Start with your pieces instead and see them on a Robes model matched to your size and shape. Every photo step can be skipped.</p>
-      </details>
-      <details name="faq">
-        <summary>Do I need to add my whole wardrobe first?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-        <p>No. Your first looks come from your style notes, as a stylist’s suggestions. As you add pieces, Robes builds looks from what you own.</p>
-      </details>
-      <details name="faq">
-        <summary>Why does Robes say I wore something I didn’t?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-        <p>A planned look counts as worn automatically. If you wore something else, tap Wore something else on that day — or add the look you did wear, even from last week.</p>
-      </details>
-      <details name="faq">
-        <summary>Does Robes ask me to buy things?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-        <p>Rarely. Every look starts with what you own. When a look needs something you don’t have, Robes names the piece and the looks it completes. There’s no shopping in the app.</p>
-      </details>
-      <details name="faq">
-        <summary>Will I lose what I’ve added?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-        <p>No. Everything you add stays exactly as you left it, on iPhone and the web. Sign in with the same email on both.</p>
-      </details>
-      <details name="faq">
-        <summary>How do I delete my twin, my photos or my account?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-        <p>Under You › Account, download your data or delete your account and everything in it. Pieces you remove are deleted after 30 days.</p>
-      </details>
-    </div>
-    <p class="faq-none" id="faq-none" hidden>Nothing matches. Email us below.</p>
+<main class="support">
+  <section class="shell sp-hero" aria-labelledby="hero-t">
+    <p class="eyebrow">Support</p>
+    <h1 class="sp-h" id="hero-t">Support.<br> <i>From your IRL stylist.</i></h1>
+    <p class="sp-lede">Watch a short video, find a quick answer, or write to us. The team reads every message.</p>
+    <form class="sp-search" role="search" id="help-search-form">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <label class="sr-only" for="help-search">Search help</label>
+      <input type="search" id="help-search" placeholder="Search help, e.g. digital twin" autocomplete="off" enterkeyhint="search">
+      <button type="submit" class="sp-pill">Search</button>
+    </form>
   </section>
 
-  <section class="write" aria-labelledby="write-title">
-    <h2 id="write-title">Still have a question?</h2>
-    <p class="write-lede">Email us at <a href="mailto:hello@byrobes.com">hello@byrobes.com</a>. A person reads every message.</p>
+  <section class="sp-videos" id="videos" aria-labelledby="videos-t">
+    <div class="shell sp-videos-in">
+      <div class="sec-head">
+        <p class="eyebrow">Help videos · <span id="video-count">6</span></p>
+        <h2 class="sp-h2" id="videos-t">Watch how it works. <i class="web-only">One task in each video.</i></h2>
+      </div>
+      <div class="sp-chips" role="group" aria-label="Video topics" id="video-topics"></div>
+      <div class="sp-stage">
+        <figure class="sp-player" id="player">
+          <video id="player-video" controls playsinline preload="metadata"></video>
+          <figcaption>
+            <p class="sp-player-t" id="player-title"></p>
+            <button type="button" class="sp-copy" id="copy-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Copy link</span></button>
+          </figcaption>
+        </figure>
+        <ol class="sp-list" id="video-list" aria-label="Videos"></ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="shell sp-q" id="questions" aria-labelledby="q-t">
+    <div class="sp-q-head">
+      <p class="eyebrow">Questions</p>
+      <h2 class="sp-h2" id="q-t">Common questions. <i>Quick answers.</i></h2>
+    </div>
+    <div class="sp-q-body" id="faq-list">
+      <div class="sp-group" id="q-twin">
+        <p class="sp-group-l">Your digital twin</p>
+        <div class="sp-faqs">
+        <details name="faq" data-video="choose-who-robes-styles">
+          <summary>What is a digital twin?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <div class="sp-a"><p>A likeness of you, built from an optional close-up and the size facts you set, so you can see each look on you before you get dressed. It’s built to be accurate, never slimmed or smoothed. Your face is used only to show you your own looks. Remove the close-up and your model is redrawn without your face.</p></div>
+        </details>
+        <details name="faq" data-video="choose-who-robes-styles">
+          <summary>Do I have to make a twin?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <div class="sp-a"><p>No. Start with your pieces instead and see them on a Robes model matched to your size and shape. Every photo step can be skipped.</p></div>
+        </details>
+        </div>
+      </div>
+      <div class="sp-group" id="q-wardrobe">
+        <p class="sp-group-l">Looks and wardrobe</p>
+        <div class="sp-faqs">
+        <details name="faq" data-video="add-your-favourite-pieces">
+          <summary>Do I need to add my whole wardrobe first?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <div class="sp-a"><p>No. Your first looks come from your style notes, as a stylist’s suggestions. As you add pieces, Robes builds looks from what you own.</p></div>
+        </details>
+        <details name="faq" data-video="plan-the-weeks-ahead">
+          <summary>Why does Robes say I wore something I didn’t?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <div class="sp-a"><p>A planned look counts as worn automatically. If you wore something else, tap Wore something else on that day — or add the look you did wear, even from last week.</p></div>
+        </details>
+        <details name="faq">
+          <summary>Does Robes ask me to buy things?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <div class="sp-a"><p>Rarely. Every look starts with what you own. When a look needs something you don’t have, Robes names the piece and the looks it completes. There’s no shopping in the app.</p></div>
+        </details>
+        </div>
+      </div>
+      <div class="sp-group" id="q-account">
+        <p class="sp-group-l">Account and data</p>
+        <div class="sp-faqs">
+        <details name="faq">
+          <summary>Will I lose what I’ve added?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <div class="sp-a"><p>No. Everything you add stays exactly as you left it, on iPhone and the web. Sign in with the same email on both.</p></div>
+        </details>
+        <details name="faq">
+          <summary>How do I delete my twin, my photos or my account?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <div class="sp-a"><p>Under You › Account, download your data or delete your account and everything in it. Pieces you remove are deleted after 30 days.</p></div>
+        </details>
+        </div>
+      </div>
+      <p class="sp-none" id="faq-none" hidden>Nothing matches. Write to us below.</p>
+    </div>
+  </section>
+
+  <section class="sp-contact" id="contact" aria-labelledby="c-t">
+    <div class="shell sp-contact-in">
+      <div class="sp-contact-copy">
+        <p class="eyebrow">Contact</p>
+        <h2 class="sp-h2" id="c-t"><span class="web-only">Still have a question?</span><span class="app-only">Still stuck?</span> <i>Write to us.</i></h2>
+        <p class="body-soft"><span class="web-only">The team reads every message. If something isn’t working in the app, send a screenshot of the screen and a line about what happened.</span><span class="app-only">The team reads every message. If something isn’t working, a screenshot helps.</span></p>
+        <a class="sp-email" href="mailto:hello@byrobes.com?subject=Something%20not%20right%20in%20Robes"><span class="web-only">Email hello@byrobes.com</span><span class="app-only">Email the team</span></a>
+      </div>
+      <figure class="sp-fb">
+        <div class="fb-phone" aria-hidden="true">
+          <div class="fb-notch"></div>
+          <div class="fb-screen"><i class="fb-l1"></i><i class="fb-img"></i><i class="fb-l2"></i></div>
+          <div class="fb-flash"></div>
+          <div class="fb-sheet">
+            <div class="fb-grab"></div>
+            <div class="fb-mail">
+              <div class="fb-shot"></div>
+              <div class="fb-lines"><span class="fb-to">To: hello@byrobes.com</span><span class="fb-type">The swap button didn’t work</span></div>
+            </div>
+            <div class="fb-send">Send</div>
+          </div>
+        </div>
+        <figcaption>Screenshot: side button + volume up</figcaption>
+      </figure>
+    </div>
   </section>
 </main>
+
+<dialog class="sp-dialog" id="video-dialog" aria-labelledby="video-dialog-t">
+  <div class="sp-dialog-bar"><h2 id="video-dialog-t"></h2><form method="dialog"><button aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form></div>
+  <video preload="none" controls></video>
+</dialog>
 
 <footer class="foot">
   <div class="shell foot-row">

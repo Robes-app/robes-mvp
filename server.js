@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import { join, dirname } from 'path';
+import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { createHash, randomBytes } from 'crypto';
 import { GoogleGenAI } from '@google/genai';
@@ -28,6 +29,22 @@ app.get(['/privacy', '/privacy.html', '/terms', '/terms.html'], (req, res) => {
   const doc = req.path.startsWith('/privacy') ? 'privacy' : 'terms';
   const q = req.originalUrl.indexOf('?');
   res.redirect(301, LEGAL_HOME + doc + (q === -1 ? '' : req.originalUrl.slice(q)));
+});
+
+// Each help video has its own address, /support/videos/<slug>: the support page, opened with that
+// video selected (public/js/support.js reads the slug). The slugs live in public/data/help-videos.json,
+// the one list of videos; an unknown slug goes to /support. The query string (?from=app) is kept.
+app.get(['/support/videos/:slug', '/support/videos/:slug/'], (req, res) => {
+  let known = false;
+  try {
+    const videos = JSON.parse(readFileSync(join(__dirname, 'public', 'data', 'help-videos.json'), 'utf8'));
+    known = videos.some((v) => v.slug === req.params.slug);
+  } catch (e) {
+    console.error('help-videos.json:', e.message);
+  }
+  if (known) return res.sendFile(join(__dirname, 'public', 'support.html'), { headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate' } });
+  const q = req.originalUrl.indexOf('?');
+  res.redirect(302, '/support' + (q === -1 ? '' : req.originalUrl.slice(q)));
 });
 
 app.use(express.static(join(__dirname, 'public'), {
