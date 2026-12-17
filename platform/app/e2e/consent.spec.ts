@@ -1,6 +1,6 @@
 import { gunzipSync } from 'node:zlib';
 import { expect, type Page, type Request, test } from '@playwright/test';
-import { answerUsageAsk, isolateClientIp, photographedPiece, signIn } from './helpers';
+import { agreeToAi, answerUsageAsk, isolateClientIp, photographedPiece, signIn } from './helpers';
 
 // The EU ingest host and its assets host (remote config); both must stay silent before consent.
 const POSTHOG = /^https:\/\/eu(-assets)?\.i\.posthog\.com\//;
@@ -60,6 +60,7 @@ async function watchEvents(page: Page): Promise<{ hits: string[]; events: Captur
 // in today's diary. (The new-look box that used to lead the Create sheet is retired, look prompt
 // PRD D9; the piece door is Style a piece.)
 async function saveALook(page: Page, label: string): Promise<void> {
+  await agreeToAi(page.request);
   const piece = await (
     await page.request.post('/api/v1/wardrobe/items', { data: { label } })
   ).json();

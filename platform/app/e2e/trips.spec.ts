@@ -1,5 +1,6 @@
 import { type Browser, expect, test } from '@playwright/test';
 import {
+  agreeToAi,
   declineConsent,
   grantAdmin,
   isolateClientIp,
@@ -56,6 +57,7 @@ test.describe('with trips on', () => {
   test('plan a trip, see its three days, pin it and find it on the plan', async ({ page }) => {
     test.setTimeout(120_000);
     await signIn(page);
+    await agreeToAi(page.request);
     await declineConsent(page);
     const api = page.request;
     await api.post('/api/v1/wardrobe/items', { data: { label: 'Linen shirt' } });
@@ -101,6 +103,7 @@ test.describe('with trips on', () => {
 
   test('trips are private, and key pieces must be hers', async ({ page, browser }) => {
     await signIn(page);
+    await agreeToAi(page.request);
     const mine = await (
       await page.request.post('/api/v1/wardrobe/items', { data: { label: 'Silk scarf' } })
     ).json();

@@ -2,7 +2,7 @@ import { errors, wardrobe } from '@robes/copy';
 import { Button } from '@robes/ui-native';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { PieceStyle } from '../src/features/wardrobe/PieceStyle';
-import { errorReply, mockFetch, renderWithApi } from './support/api';
+import { errorReply, mockAgreed as mockFetch, renderWithApi } from './support/api';
 import { JOB_ID, PIECE_ID, piece } from './support/fixtures';
 import { mockRouter } from './support/router';
 
@@ -29,7 +29,7 @@ test('the sparkle opens the bar with the piece as its chip, both sources on', as
   await fireEvent.press(screen.getByTestId('piece-chip-close'));
   expect(screen.queryByTestId('piece-chip')).toBeNull();
   expect(screen.getByRole('button', { name: copy.stylePiece })).toBeTruthy();
-  expect(calls).toEqual([]);
+  expect(calls.filter((c) => c.method !== 'GET')).toEqual([]);
 });
 
 test('sent empty, the piece is the request: one draft anchored on it, the draft opens', async () => {

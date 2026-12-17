@@ -23,6 +23,7 @@ import { useRouter } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAiConsentGate } from '@/features/consent/AiConsent';
 import { useDockYield } from '@/features/looks/dock-yield';
 import { PromptDock, StylingCard } from '@/features/looks/StylingCard';
 import { nativeAnalytics } from '@/lib/analytics';
@@ -71,7 +72,9 @@ export function PieceStyle({
   const [chosen, setChosen] = useState<Sources | null>(null);
   const sources = chosen ?? styleSources(wish, owned ?? 1);
   const [busy, setBusy] = useState(false);
-  const dockYield = useDockYield(hidden, () => setState('spark'));
+  // Her words wait for her yes to Google Gemini (the Agree sheet, once the bar has stepped aside).
+  const consent = useAiConsentGate();
+  const dockYield = useDockYield(hidden || consent.asking, () => setState('spark'));
   const close = () => {
     if (!busy) setState('spark');
   };
@@ -124,7 +127,9 @@ export function PieceStyle({
     placeholder: copy.style.placeholder,
     value: prompt,
     onChange: setPrompt,
-    onSend: () => void send(),
+    onSend: () => {
+      if (!busy) consent.gate(() => void send(), 'look');
+    },
     emptySend: 'send' as const,
     busy,
   };
@@ -178,6 +183,7 @@ export function PieceStyle({
           </PromptDock>
         </View>
       )}
+      {consent.askWhen(dockYield.gate)}
     </>
   );
 }

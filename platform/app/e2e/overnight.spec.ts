@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { CLI_ENV } from './env';
-import { declineConsent, isolateClientIp, signIn } from './helpers';
+import { agreeToAi, declineConsent, isolateClientIp, signIn } from './helpers';
 
 test.beforeEach(async ({ context }) => isolateClientIp(context));
 
@@ -26,6 +26,7 @@ function batchTick(now: string, userId: string): void {
 test('the look Robes makes overnight is waiting on Today in the morning', async ({ page }) => {
   test.setTimeout(90_000);
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   const api = page.request;
   await api.post('/api/v1/wardrobe/items', { data: { label: 'Camel coat' } });

@@ -321,10 +321,15 @@ export const consent = {
   aiAgree: 'I agree to Robes using Google Gemini to read my photos, receipts and sizes.',
   aiPrivacy: 'Privacy',
   aiAskTitle: 'Before your first photo.',
+  // The same ask before a look she asks Robes for, when she skipped it in onboarding (Annie, 16 Dec
+  // 2026): her words and her style go to Google Gemini too, so this line names them.
+  aiAskLookTitle: 'Before your first look.',
+  aiAgreeLook:
+    'I agree to Robes using Google Gemini to read what I ask for, my style, photos, receipts and sizes.',
   aiAskGo: 'Agree',
   aiLabel: 'Read by Google Gemini',
   aiHint:
-    'Your photos, receipts and sizes, so Robes can file and style them. Off, nothing new is read.',
+    'Your photos, receipts, sizes and prompts, so Robes can file and style them. Off, nothing new is read.',
   saving: 'Saving…',
   saved: 'Saved.',
   back: 'Back to Today',

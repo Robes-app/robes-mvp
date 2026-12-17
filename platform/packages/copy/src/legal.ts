@@ -37,7 +37,7 @@ export interface LegalDoc {
   contactNote?: string;
 }
 
-const updated = '7 December 2026';
+const updated = '17 December 2026';
 
 const terms: LegalDoc = {
   metaTitle: 'Robes · Terms of use',
@@ -188,7 +188,7 @@ const privacy: LegalDoc = {
             ],
             [
               'Google Gemini',
-              'Reads your photos, receipts and sizes and produces your results, only after you agree. Does not use them to improve its models',
+              'Reads your photos, receipts, sizes, style and prompts and produces your results, only after you agree. Does not use them to improve its models',
               'EU and US',
             ],
             [
@@ -328,7 +328,7 @@ const privacy: LegalDoc = {
             ],
             [
               'Consent',
-              'Google Gemini reading your photos, receipts and sizes; your close-up and the model drawn from it; your location; usage counts; Share my looks with Robes; screen recordings; and the optional emails. You give it in the app and can withdraw it there at any time; deleting your digital twin withdraws your consent to it.',
+              'Google Gemini reading your photos, receipts, sizes, style and prompts; your close-up and the model drawn from it; your location; usage counts; Share my looks with Robes; screen recordings; and the optional emails. You give it in the app and can withdraw it there at any time; deleting your digital twin withdraws your consent to it.',
             ],
             [
               'Legitimate interest',

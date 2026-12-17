@@ -3,6 +3,7 @@ import { ApiError } from '@robes/api';
 import { type PlanTripInput, type StartJobOutput, Trip, type TripList } from '@robes/contracts';
 import type { TripLookToPin, UserId } from '@robes/db';
 import { z } from 'zod';
+import { requireLookConsent } from './consents';
 import { repos } from './db';
 import { startJob } from './jobs';
 import { toPieces } from './wardrobe';
@@ -78,6 +79,7 @@ export async function planTrip(
   for (const id of new Set(input.anchorPieceIds)) {
     if (!(await repos.wardrobe.get(userId, id))) throw new ApiError('not_found');
   }
+  await requireLookConsent(repos, userId, req);
   return startJob(userId, req, { kind: 'travel', input, quota: TRAVEL_QUOTA });
 }
 

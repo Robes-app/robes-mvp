@@ -1,6 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { Today } from '@robes/contracts';
 import {
+  agreeToAi,
+  answerAiAsk,
   answerUsageAsk,
   declineConsent,
   explainError,
@@ -275,6 +277,7 @@ test('the diary: the strip selects a day, the slot adds and changes its look, Cr
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   const api = page.request;
   for (const name of ['Office', 'Dinner']) {
@@ -410,6 +413,12 @@ test('Create: her words become the day’s one draft, which dresses in the slot'
   await page.getByTestId('disc-create').click();
   await page.getByTestId('draft-prompt').fill('Something easy for the gallery');
   await page.getByTestId('prompt-send').click();
+  // She skipped onboarding without the tick: her first look asks for her yes to Google Gemini, and
+  // nothing is sent before it (App Store 5.1.2(i); Annie, 16 Dec 2026).
+  await expect(page.getByRole('heading', { name: 'Before your first look.' })).toBeVisible();
+  const { tray } = await (await page.request.get('/api/v1/today')).json();
+  expect(tray).toEqual([]);
+  await answerAiAsk(page);
   await expect(page).toHaveURL(/\/looks\/draft\/[0-9a-f-]{36}\?day=/, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Keep for later' }).click();

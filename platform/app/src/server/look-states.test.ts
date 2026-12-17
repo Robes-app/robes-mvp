@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 const repos = {
+  consents: { current: vi.fn(async () => ({ ai_processing: true })) },
   looks: {
     get: vi.fn(),
     save: vi.fn(),

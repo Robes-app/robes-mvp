@@ -5,7 +5,7 @@ import { IdeaScreen, JobIdeaScreen } from '../src/features/looks/IdeaScreens';
 import { LookScreen } from '../src/features/looks/LookScreen';
 import { StylePiece } from '../src/features/looks/StylePiece';
 import { localDate } from '../src/features/looks/saved-looks';
-import { mockFetch, renderWithApi } from './support/api';
+import { mockAgreed as mockFetch, renderWithApi } from './support/api';
 import {
   IDEA_ID,
   idea,

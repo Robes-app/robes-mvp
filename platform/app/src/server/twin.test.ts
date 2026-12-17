@@ -9,6 +9,7 @@ vi.mock('./observations-flag', () => ({
   },
 }));
 const repos = {
+  consents: { current: vi.fn(async () => ({ ai_processing: true })), record: vi.fn() },
   styleDna: {
     get: vi.fn(),
     updateTaste: vi.fn(async () => {}),

@@ -33,6 +33,7 @@ import {
 import type { CreateJobInput, UserId } from '@robes/db';
 import { z } from 'zod';
 import { signedRenditions } from './asset-urls';
+import { requireLookConsent } from './consents';
 import { repos } from './db';
 import { isFlagEnabled } from './flags';
 import { createAndEnqueueJob, startJob } from './jobs';
@@ -380,6 +381,9 @@ export async function renderOnModel(
 ): Promise<StartJobOutput> {
   const state = await repos.looks.renderState(userId, lookId);
   if (!state) throw new ApiError('not_found');
+  // The picture is Google Gemini's, from her pieces, their photographs and her note (Annie, 17 Dec
+  // 2026: a look built by hand was drawn unasked).
+  await requireLookConsent(repos, userId, req);
   // A saved look renders on her model, and so does a draft while she builds it (the composer
   // dresses the model as pieces land, legacy 2026-09-03). A look Robes framed — a suggestion, saved
   // or not, or a draft Robes made — renders on her too when she asks (Dress your model, Annie
