@@ -15,9 +15,11 @@ import { errors, lookbook, ui } from '@robes/copy';
 import {
   applyAsk,
   changedKeys,
+  fileOnto,
   filesOnly,
   type RackRow,
   type RackState,
+  refiles,
   withoutTrace,
 } from '@robes/core/looks';
 import { useToast } from '@robes/ui-native';
@@ -64,6 +66,11 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     setSeen(look.updatedAt);
     setRack(rackFromLook(look));
   }
+  // The look as last saved, for a filing written on a saved look while her own changes wait:
+  // the newest of the server's copy and the last write's answer, so filings made one after
+  // another each build on the last.
+  const latest = useRef(look);
+  if (look.updatedAt > latest.current.updatedAt) latest.current = look;
   const write = useApiMutation('looks.update', {
     onSuccess: (updated) => refresh(updated),
     onError: (err, args) => {
@@ -228,7 +235,32 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     setRows: (rows: RackRow[]) => {
       const keys = new Set(rows.map((r) => r.key));
       const edits = Object.fromEntries(Object.entries(rack.edits).filter(([k]) => keys.has(k)));
-      change({ ...rack, rows, edits }, filesOnly(current.current.rows, rows));
+      const before = current.current.rows;
+      const next = { ...rack, rows, edits };
+      if (!live && refiles(before, rows)) {
+        // A found piece filed on a saved look, or the filing undone, is written at once and keeps
+        // the picture current: it never waits for Update look (Liberty, 17 Dec). Changes of hers
+        // that wait still wait; only the filing is written, onto the rack as saved.
+        setRack(next);
+        inFlight.current = Promise.resolve(inFlight.current)
+          .then(async () => {
+            const kept = rackFromLook(latest.current);
+            const updated = await write.mutateAsync({
+              params: { id: look.id },
+              input: {
+                ...rackUpdate(
+                  { ...kept, rows: fileOnto(kept.rows, before, rows) },
+                  { keepEdits: false },
+                ),
+                ...(look.status === 'suggested' ? { keepSuggested: true } : {}),
+              },
+            });
+            if (updated.updatedAt > latest.current.updatedAt) latest.current = updated;
+          })
+          .catch(() => undefined);
+        return;
+      }
+      change(next, filesOnly(before, rows));
     },
     // The pieces Find the pieces read from her photograph (D1, Annie 26 Nov): they join the rack
     // and are written at once, on a saved look too, so her model can be drawn wearing them. A
