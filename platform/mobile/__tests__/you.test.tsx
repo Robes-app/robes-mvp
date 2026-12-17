@@ -1,5 +1,6 @@
 import { consent, twin, ui, you } from '@robes/copy';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import * as WebBrowser from 'expo-web-browser';
 import { Linking } from 'react-native';
 import { DeleteAccount } from '../src/features/you/DeleteAccount';
 import { Notifications } from '../src/features/you/Notifications';
@@ -82,9 +83,11 @@ test('Settings (Felix SettingsView): Tabs over one drill card each; Account keep
   for (const label of [you.legal.privacyNotice, you.legal.terms]) {
     expect(screen.getByRole('link', { name: label })).toBeTruthy();
   }
-  const help = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-  await fireEvent.press(screen.getByRole('link', { name: `${you.rows.help} · ${you.helpEmail}` }));
-  expect(help).toHaveBeenCalledWith(`mailto:${you.helpEmail}`);
+  // Help opens the support page's in-app layout in an in-app browser, not a new email.
+  await fireEvent.press(screen.getByRole('link', { name: you.rows.help }));
+  expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
+    'https://www.byrobes.com/support?from=app',
+  );
   // Each row is Felix's 48pt drill row on one card.
   const rows = screen.getByTestId('account-rows');
   expect(rows.props.className).toContain('rounded-soft');

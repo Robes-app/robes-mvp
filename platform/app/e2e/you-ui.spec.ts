@@ -68,7 +68,7 @@ test('Settings (Felix SettingsView): the subview header, Tabs, one drill card ea
     [/^Privacy and data/, '/you/privacy'],
     [/^Privacy notice/, '/legal/privacy'],
     [/^Terms/, '/legal/terms'],
-    [/^Help/, 'mailto:hello@byrobes.com'],
+    [/^Help/, 'https://www.byrobes.com/support'],
   ] as const) {
     await expect(account.getByRole('link', { name })).toHaveAttribute('href', href);
   }

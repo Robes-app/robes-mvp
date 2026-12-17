@@ -590,6 +590,9 @@ export const you = {
   // The header row's title on the root (legacy settings.html): the avatar's door reads Settings.
   settings: 'Settings',
   helpEmail: 'hello@byrobes.com',
+  // Settings › Account › Help opens the support page on www (videos, questions, then email).
+  // The app adds ?from=app for its in-app layout (www public/support.html, 17 Dec 2026).
+  helpUrl: 'https://www.byrobes.com/support',
   // Settings' rows (Felix SettingsView, PR 8): one drill card per tab. Account keeps every row it
   // had (Annie, 7 Nov); the pages behind them keep their routes.
   rows: {
