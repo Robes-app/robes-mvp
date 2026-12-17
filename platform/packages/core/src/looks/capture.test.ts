@@ -11,10 +11,12 @@ import {
   dressingLine,
   type FoundPiece,
   filedCount,
+  fileOnto,
   fileRow,
   filesOnly,
   foundKeys,
   isCaptureRow,
+  refiles,
   removeRow,
   restoreRows,
   suggestedIds,
@@ -106,6 +108,41 @@ describe('the rack', () => {
     expect(filesOnly(rows, rows)).toBe(false);
     expect(filesOnly(next, removeRow(next, [], bottom.key).rows)).toBe(false);
     expect(filesOnly(next, [hers('y'), bottom, shoes])).toBe(false);
+  });
+
+  // Liberty, 17 Dec: on a saved look a filing, or its Undo, is written at once.
+  it('a filing and its Undo refile; anything else does not', () => {
+    const next = fileRow(rows, top.key, hers());
+    expect(refiles(rows, next)).toBe(true);
+    expect(refiles(next, rows)).toBe(true);
+    expect(refiles(rows, rows)).toBe(false);
+    expect(refiles(rows, removeRow(rows, [], top.key).rows)).toBe(false);
+    // Her piece swapped for another, or a found row for another found row: not a filing.
+    expect(refiles(next, [hers('y'), bottom, shoes])).toBe(false);
+    expect(refiles(rows, [{ ...bottom, key: 'other' }, bottom, shoes])).toBe(false);
+    // Read back from the server, in its own order and without `filedFrom`: its Undo still refiles.
+    const { filedFrom: _from, ...readBack } = next[0] as RackRow;
+    expect(refiles([bottom, shoes, readBack], rows)).toBe(true);
+    // A found row put back while another of her pieces is swapped is not.
+    expect(refiles([readBack, hers('z')], [top, hers('y')])).toBe(false);
+  });
+
+  it('carries filings onto the saved rack, and nothing else she changed', () => {
+    const next = fileRow(rows, top.key, hers());
+    // On her phone shoes are off the look, waiting for Update look; saved, they are still on.
+    const waiting = next.filter((r) => r.key !== shoes.key);
+    const before = rows.filter((r) => r.key !== shoes.key);
+    const written = fileOnto(rows, before, waiting);
+    expect(written.map((r) => r.key).sort()).toEqual([HERS, bottom.key, shoes.key].sort());
+    expect(written.find((r) => r.key === HERS)?.filedFrom).toBe(top.key);
+    // The Undo puts the found row back in the filed row's place.
+    const { filedFrom: _from, ...readBack } = next[0] as RackRow;
+    const saved = [bottom, shoes, readBack];
+    expect(
+      fileOnto(saved, saved, rows)
+        .map((r) => r.key)
+        .sort(),
+    ).toEqual(rows.map((r) => r.key).sort());
   });
 
   it('a filed row already on the rack is not filed from anything', () => {
@@ -251,6 +288,16 @@ describe('capturePill', () => {
   it('offers Update model only once the picture is behind', () => {
     expect(capturePill({ ...base, drawn: true })).toBeNull();
     expect(capturePill({ ...base, drawn: true, stale: true })).toBe('update');
+  });
+  // Liberty, 17 Dec: the onboarding's saved looks had no Dress your model.
+  it('a saved look asks to dress her model until it is drawn, never Update model', () => {
+    const saved = { ...base, saved: true };
+    expect(capturePill(saved)).toBe('dress');
+    expect(capturePill({ ...saved, rows: 0 })).toBeNull();
+    expect(capturePill({ ...saved, drawing: true })).toBeNull();
+    expect(capturePill({ ...saved, drawn: true, stale: true })).toBeNull();
+    // A change of hers waits: Update look at the foot draws, so the pill gives way.
+    expect(capturePill({ ...saved, waiting: true })).toBeNull();
   });
 });
 

@@ -2,10 +2,13 @@
 // useDressOnOpen, web and native): a look with no picture of her model yet, or one whose picture
 // stands on a model her looks no longer stand on (her twin created, redrawn or deleted, another
 // Robes model chosen). A picture she hid stays hidden (a fresh one would show again, D19), one
-// already drawing is waited for, and Robes' frame never gives way to her model.
+// already drawing is waited for, and Robes' frame never gives way to her model. A look from her
+// photograph is first drawn only when she taps Dress your model (Liberty, 17 Dec: a saved one was
+// drawn on open behind her photo, and the pill went with it).
 export interface DressableLook {
   status: string;
   frame: boolean;
+  source?: string;
   pieces: readonly unknown[];
   model: unknown | null;
   onModel?: 'pending' | 'ready' | 'failed' | null | undefined;
@@ -16,7 +19,7 @@ export interface DressableLook {
 export function dressOnOpen(look: DressableLook): boolean {
   if (look.status !== 'saved' || look.frame || look.pieces.length === 0) return false;
   if (look.onModel === 'pending') return false;
-  if (look.model === null) return true;
+  if (look.model === null) return look.source !== 'capture';
   return look.modelStale && !look.robesHidden;
 }
 

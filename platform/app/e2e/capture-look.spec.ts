@@ -169,6 +169,60 @@ test('the rack: find the pieces, match in one tap, add one, remove one, save wit
   expect((await (await page.request.get('/api/v1/wishlist/items')).json()).items).toHaveLength(0);
 });
 
+// Liberty, 17 Dec: a look saved straight from her photos (onboarding's Saved looks) had no Dress
+// your model, and filing its found pieces raised Update look, which redrew it behind her photo.
+test('a saved look from her photo: filing raises no Update look, Dress your model draws her once', async ({
+  page,
+}) => {
+  await signIn(page);
+  const api = page.request;
+  await agreeToAi(api);
+  const { readFileSync } = await import('node:fs');
+  const photo = readFileSync(PHOTO_PATH);
+  const upload = await api.post('/api/v1/uploads', {
+    data: { kind: 'look_photo', contentType: 'image/jpeg', bytes: photo.length },
+  });
+  const { assetId, upload: put } = await upload.json();
+  expect((await fetch(put.url, { method: 'PUT', headers: put.headers, body: photo })).ok).toBe(
+    true,
+  );
+  expect((await api.post(`/api/v1/uploads/${assetId}/complete`)).ok()).toBe(true);
+  // As the onboarding saves it: one look per photo, saved at once.
+  const created = await api.post('/api/v1/looks', {
+    data: { status: 'saved', pieces: [], photoAssetId: assetId },
+  });
+  expect(created.status()).toBe(201);
+  const look = await created.json();
+  expect(look).toMatchObject({ status: 'saved', source: 'capture', record: 'photo' });
+
+  await page.goto(`/look/${look.id}`);
+  const rack = page.getByTestId('capture-rack');
+  const draws = drawsOf(page);
+  await rack.getByRole('button', { name: 'Find the pieces' }).click();
+  // On a saved look the found pieces join its own rack.
+  const tee = page.getByRole('button', { name: 'Cream long-sleeve t-shirt: add or swap' });
+  await expect(tee).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('model-pill-dress')).toBeVisible();
+
+  // Add to wardrobe files it at once: written to the look, and Schedule look stays.
+  await tee.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add to wardrobe' }).click();
+  await expect(page.getByText('Added to your wardrobe').first()).toBeVisible();
+  await expect
+    .poll(async () => (await (await api.get(`/api/v1/looks/${look.id}`)).json()).pieces.length)
+    .toBe(1);
+  await expect(page.getByTestId('schedule-look')).toBeVisible();
+  await expect(page.getByTestId('update-look')).toHaveCount(0);
+  expect(draws.length).toBe(0);
+
+  // Dress your model draws her once, and her model becomes the look's record.
+  await page.getByTestId('model-pill-dress').click();
+  await expect.poll(() => draws.length).toBe(1);
+  await expect
+    .poll(async () => (await (await api.get(`/api/v1/looks/${look.id}`)).json()).record)
+    .toBe('model');
+});
+
 test('a draft from a photograph she never touched closes without a question and keeps her photo', async ({
   page,
 }) => {

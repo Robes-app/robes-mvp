@@ -141,6 +141,45 @@ export function filesOnly(before: readonly RackRow[], after: readonly RackRow[])
   return filed;
 }
 
+// The rows `after` takes off `before` and the rows it puts on, matched by key: a row whose key
+// stays and that stays found (or stays filed) is the same row, whatever else it carries.
+function exchanged(before: readonly RackRow[], after: readonly RackRow[]) {
+  const same = (rows: readonly RackRow[]) =>
+    new Map(rows.map((r) => [r.key, isCaptureRow(r)] as const));
+  const was = same(before);
+  const now = same(after);
+  return {
+    off: before.filter((r) => now.get(r.key) !== isCaptureRow(r)),
+    on: after.filter((r) => was.get(r.key) !== isCaptureRow(r)),
+  };
+}
+
+// True when `after` only files found rows (as `fileRow` does) or puts filed rows back as the
+// found rows they were (the filing's Undo): on a saved look that is written at once and never
+// waits for Update look (Liberty, 17 Dec: filing her found pieces raised it). Matched by key, not
+// place: a rack read back from the server comes in its own order, without `filedFrom`.
+export function refiles(before: readonly RackRow[], after: readonly RackRow[]): boolean {
+  if (before.length !== after.length) return false;
+  const { off, on } = exchanged(before, after);
+  if (off.length === 0 || off.length !== on.length) return false;
+  const found = (rows: readonly RackRow[]) => rows.filter(isCaptureRow).length;
+  // Every row taken off is a found row filed, or a filed row put back as found.
+  return found(off) + found(on) === off.length;
+}
+
+// The filings (or their Undos) between `before` and `after` carried onto `base`, the rack as
+// saved, so a saved look's other waiting changes are not written with them.
+export function fileOnto(
+  base: readonly RackRow[],
+  before: readonly RackRow[],
+  after: readonly RackRow[],
+): RackRow[] {
+  const { off, on } = exchanged(before, after);
+  const gone = new Set(off.map((r) => r.key));
+  const kept = base.filter((r) => !gone.has(r.key));
+  return [...kept, ...on];
+}
+
 export const filedCount = (rows: readonly RackRow[]): number =>
   rows.filter((r) => r.pieceId !== null).length;
 
@@ -233,11 +272,13 @@ export function captureImage<I extends CropImage>(
     : null;
 }
 
-// The pill on a photo draft's image (Edit look redesign, 1 Dec): her model is drawn only when she
-// asks. Dress your model once pieces are found and before the first picture; Update model once a
-// piece is removed, swapped or added after it (filing a found piece keeps the picture current, so
-// it raises nothing); nothing while a picture is being drawn. A hand-built draft dresses as she
-// builds it and a saved look carries Update look at its foot, so neither has a pill.
+// The pill on a look from her photograph (Edit look redesign, 1 Dec): her model is drawn only
+// when she asks. Dress your model once pieces are found and before the first picture; on a draft,
+// Update model once a piece is removed, swapped or added after it (filing a found piece keeps the
+// picture current, so it raises nothing); nothing while a picture is being drawn. A saved one (the
+// onboarding's saved looks, Liberty 17 Dec) carries Dress your model too, until her model is drawn:
+// its later changes wait for Update look at its foot, and while one waits the pill gives way to it.
+// A hand-built draft dresses as she builds it, so it has no pill.
 export type CapturePill = 'dress' | 'update' | null;
 
 export function capturePill(s: {
@@ -246,8 +287,12 @@ export function capturePill(s: {
   drawn: boolean;
   drawing: boolean;
   stale: boolean;
+  // A saved look, and whether a change of hers waits for its Update look.
+  saved?: boolean;
+  waiting?: boolean;
 }): CapturePill {
   if (s.rows === 0 || s.drawing) return null;
+  if (s.saved) return s.drawn || s.waiting ? null : 'dress';
   if (!s.drawn) return 'dress';
   return s.stale ? 'update' : null;
 }
