@@ -65,7 +65,7 @@
     if (video.getAttribute('src') !== v.file) { video.src = v.file; }
     resetCopy();
     if (opts.address !== false && window.history && history.replaceState) {
-      history.replaceState(null, '', '/support/videos/' + v.slug + location.search);
+      try { history.replaceState(null, '', '/support/videos/' + v.slug + location.search); } catch (e) {}
     }
     if (opts.play) {
       var p = video.play(); if (p && p.catch) p.catch(function () {});
