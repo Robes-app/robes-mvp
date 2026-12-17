@@ -1,10 +1,11 @@
-import { AiError, type AiProvider } from '@robes/ai';
+import { AiError, type AiProvider, type InlineImage } from '@robes/ai';
 import {
   buildCellPrompt,
   buildTwinPrompt,
   CELL_FEATURE,
   TWIN_FEATURE,
 } from '@robes/ai/prompts/avatar';
+import * as twinCheck from '@robes/ai/prompts/twin-check';
 import {
   CATALOG_KEY,
   isTwinCurrent,
@@ -54,10 +55,51 @@ export const AvatarTwinInput = z.object({
 });
 type Early = NonNullable<z.infer<typeof AvatarTwinInput>['early']>;
 
+// A twin dressed in more than the base layer is drawn again once, then never kept (twin-check v1).
+const TWIN_DRAWS = 2;
+
 const FORMAT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' } as const;
 
 // One reference portrait per catalog cell, generated once for everyone (legacy avatar_cell).
 export function createAvatarCellHandler(deps: AvatarCellDeps): JobHandler {
+  // Whether a drawn twin wears more than the base layer. A check that cannot answer keeps the
+  // twin: the draw it looked at is the same as before the check existed.
+  async function dressed(ctx: Parameters<JobHandler['run']>[0], image: InlineImage) {
+    try {
+      const { data, usage } = await deps.ai.generateJson({
+        feature: twinCheck.FEATURE,
+        capability: 'vision.analyse',
+        system: twinCheck.SYSTEM,
+        user: twinCheck.USER,
+        images: [image],
+        schema: twinCheck.Output,
+        maxOutputTokens: 64,
+        temperature: 0,
+        signal: ctx.signal,
+      });
+      await deps.ledger.record({
+        ...usage,
+        jobId: ctx.jobId,
+        userId: ctx.userId,
+        feature: twinCheck.FEATURE,
+        status: 'ok',
+      });
+      return !data.base_layer_only;
+    } catch (err) {
+      if (ctx.signal.aborted || (err instanceof AiError && err.code === 'cancelled')) throw err;
+      if (err instanceof AiError && err.usage) {
+        await deps.ledger.record({
+          ...err.usage,
+          jobId: ctx.jobId,
+          userId: ctx.userId,
+          feature: twinCheck.FEATURE,
+          status: err.code === 'timeout' ? 'timeout' : 'error',
+        });
+      }
+      return false;
+    }
+  }
+
   // Her twin (legacy 2026-10-20): her close-up as IMAGE 1 for the face, her line in words.
   async function drawTwin(ctx: Parameters<JobHandler['run']>[0], wanted: string, early?: Early) {
     const twin = deps.twin;
@@ -96,24 +138,30 @@ export function createAvatarCellHandler(deps: AvatarCellDeps): JobHandler {
       throw new JobError('asset_missing');
     }
     try {
-      const { image, usage } = await deps.ai.generateImage({
-        feature: TWIN_FEATURE,
-        capability: 'image.hero',
-        prompt: buildTwinPrompt(twinSpec(inputs, face !== null)),
-        ...(face ? { references: [{ mimeType: 'image/jpeg' as const, data: face }] } : {}),
-        aspectRatio: '4:5',
-        // Her face is a small region of a full-length frame and every render copies from it:
-        // the twin is drawn at 2K (legacy twinGenerate), everything else stays 1K.
-        imageSize: '2K',
-        signal: ctx.signal,
-      });
-      await deps.ledger.record({
-        ...usage,
-        jobId: ctx.jobId,
-        userId: ctx.userId,
-        feature: TWIN_FEATURE,
-        status: 'ok',
-      });
+      let image: InlineImage | undefined;
+      for (let draw = 1; !image; draw++) {
+        const drawn = await deps.ai.generateImage({
+          feature: TWIN_FEATURE,
+          capability: 'image.hero',
+          prompt: buildTwinPrompt(twinSpec(inputs, face !== null)),
+          ...(face ? { references: [{ mimeType: 'image/jpeg' as const, data: face }] } : {}),
+          aspectRatio: '4:5',
+          // Her face is a small region of a full-length frame and every render copies from it:
+          // the twin is drawn at 2K (legacy twinGenerate), everything else stays 1K.
+          imageSize: '2K',
+          signal: ctx.signal,
+        });
+        await deps.ledger.record({
+          ...drawn.usage,
+          jobId: ctx.jobId,
+          userId: ctx.userId,
+          feature: TWIN_FEATURE,
+          status: 'ok',
+        });
+        // Dressed in her photo's clothes, it is drawn again; dressed twice, her model stands.
+        if (!(await dressed(ctx, drawn.image))) image = drawn.image;
+        else if (draw >= TWIN_DRAWS) throw new JobError('twin_dressed');
+      }
       // Kept only once her colour read has taken the photo as hers and nothing else has changed:
       // no face, a failed read or a newer change throws this draw away.
       if (early) {
@@ -157,8 +205,9 @@ export function createAvatarCellHandler(deps: AvatarCellDeps): JobHandler {
   }
 
   return {
-    // An early twin also waits for her photo's render and her colour read.
-    budgetMs: 180_000,
+    // An early twin also waits for her photo's render and her colour read, and a dressed twin is
+    // drawn twice: the runtime's whole budget.
+    budgetMs: 280_000,
     async run(ctx) {
       const asTwin = AvatarTwinInput.safeParse(ctx.input);
       if (asTwin.success) return drawTwin(ctx, asTwin.data.twinKey, asTwin.data.early);

@@ -114,10 +114,18 @@ function twinSetup(
     reads?: ('reading' | 'read' | 'refused')[];
     // Generous, so a busy machine never times a wait out; short only where a wait must run out.
     readMs?: number;
+    // The twin check's verdict on each draw in turn (base layer only), the last one repeating.
+    verdicts?: boolean[];
   } = {},
 ) {
-  const ai = createFakeProvider();
+  const verdicts = [...(early.verdicts ?? [true])];
+  const ai = createFakeProvider({
+    'avatar.twin.check': () => ({
+      base_layer_only: (verdicts.length > 1 ? verdicts.shift() : verdicts[0]) ?? true,
+    }),
+  });
   const generateImage = vi.spyOn(ai, 'generateImage');
+  const generateJson = vi.spyOn(ai, 'generateJson');
   const rows = [...(early.rows ?? [])];
   const reads = [...(early.reads ?? [])];
   const model = {
@@ -165,7 +173,7 @@ function twinSetup(
       writeStage: vi.fn(async () => {}),
       isCancelled: async () => false,
     });
-  return { run, generateImage, model, storage, styling };
+  return { run, generateImage, generateJson, model, storage, styling };
 }
 
 describe('avatar_cell · her twin', () => {
@@ -185,6 +193,50 @@ describe('avatar_cell · her twin', () => {
     // Asked for by the app, the draw already stood her on it (drawTwin).
     expect(model.standOnTwin).not.toHaveBeenCalled();
     expect(styling.discardGenerated).not.toHaveBeenCalled();
+  });
+
+  // Annie, 17 Dec 2026: twins came back in the cardigan, tee and necklace of her close-up.
+  it('looks at each twin once drawn and keeps one in the base layer alone', async () => {
+    const key = await twinKey(twinInputsOf(her));
+    const { run, generateImage, generateJson, model } = twinSetup();
+    await expect(run(key)).resolves.toEqual({ status: 'succeeded' });
+    expect(generateImage).toHaveBeenCalledTimes(1);
+    const check = generateJson.mock.calls[0]?.[0];
+    expect(check?.feature).toBe('avatar.twin.check');
+    expect(check?.images).toHaveLength(1);
+    expect(model.setTwin).toHaveBeenCalledWith(USER, key, TWIN_ASSET);
+  });
+
+  it('draws a dressed twin again, and keeps the second when it is in the base layer', async () => {
+    const key = await twinKey(twinInputsOf(her));
+    const { run, generateImage, generateJson, model } = twinSetup(her, new Uint8Array([1]), {
+      verdicts: [false, true],
+    });
+    await expect(run(key)).resolves.toEqual({ status: 'succeeded' });
+    expect(generateImage).toHaveBeenCalledTimes(2);
+    expect(generateJson).toHaveBeenCalledTimes(2);
+    expect(model.setTwin).toHaveBeenCalledTimes(1);
+  });
+
+  it('never keeps a twin dressed twice: her model stands and the draw is failed', async () => {
+    const key = await twinKey(twinInputsOf(her));
+    const { run, generateImage, model, storage } = twinSetup(her, new Uint8Array([1]), {
+      verdicts: [false],
+    });
+    await expect(run(key)).rejects.toEqual(new JobError('twin_dressed'));
+    expect(generateImage).toHaveBeenCalledTimes(2);
+    expect(storage.putObject).not.toHaveBeenCalled();
+    expect(model.setTwin).not.toHaveBeenCalled();
+    expect(model.failTwin).toHaveBeenCalledWith(USER, key);
+  });
+
+  it('keeps the twin when the check cannot answer', async () => {
+    const key = await twinKey(twinInputsOf(her));
+    const { run, generateImage, generateJson, model } = twinSetup();
+    generateJson.mockRejectedValue(new AiError('provider'));
+    await expect(run(key)).resolves.toEqual({ status: 'succeeded' });
+    expect(generateImage).toHaveBeenCalledTimes(1);
+    expect(model.setTwin).toHaveBeenCalledWith(USER, key, TWIN_ASSET);
   });
 
   it('discards a twin that lands after she deleted hers (or asked for another)', async () => {

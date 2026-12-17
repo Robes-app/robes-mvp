@@ -12,6 +12,7 @@
     "./prompts/receipt-read": "./src/prompts/receipt-read/v2.ts",
     "./prompts/receipt-photo": "./src/prompts/receipt-photo/v3.ts",
     "./prompts/avatar": "./src/prompts/avatar/v21.ts",
+    "./prompts/twin-check": "./src/prompts/twin-check/v1.ts",
     "./prompts/style-brief": "./src/prompts/style-brief/v2.ts",
     "./prompts/wardrobe-pieces": "./src/prompts/wardrobe-pieces/v7.ts",
     "./prompts/wardrobe-detail": "./src/prompts/wardrobe-detail/v3.ts",

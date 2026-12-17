@@ -13,6 +13,7 @@ import * as styleAnalyse from '@robes/ai/prompts/style-analyse';
 import * as styleBrief from '@robes/ai/prompts/style-brief';
 import * as stylePiece from '@robes/ai/prompts/style-piece';
 import * as travel from '@robes/ai/prompts/travel';
+import * as twinCheck from '@robes/ai/prompts/twin-check';
 import * as wardrobeAnalyse from '@robes/ai/prompts/wardrobe-analyse';
 import * as wardrobeDetail from '@robes/ai/prompts/wardrobe-detail';
 import * as wardrobePieces from '@robes/ai/prompts/wardrobe-pieces';
@@ -57,6 +58,7 @@ const FAKE_FIXTURES: Record<string, FakeFixture> = {
       one: req.system.includes('ONE WAY ONLY'),
     }),
   [lookAsk.FEATURE]: (req) => lookAsk.fakeOutput(req.system, req.user),
+  [twinCheck.FEATURE]: () => twinCheck.fakeOutput(),
 };
 
 export function createJobAi(opts: {
