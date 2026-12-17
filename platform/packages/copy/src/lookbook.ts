@@ -58,13 +58,6 @@ export const lookbook = {
     body: 'A selfie, a screenshot or your pieces',
   },
   noMatch: 'No looks match',
-  // A seeded drop's header over Suggested while its looks wait (plan "Seeded Christmas looks"),
-  // keyed by the drop's id in app/src/server/seeds.
-  seedDrops: {
-    'xmas-2026': { title: 'Christmas private trial', line: 'Ten looks for the party season.' },
-  } as Record<string, { title: string; line: string } | undefined>,
-  // The header's second, quieter sentence under every drop's line.
-  seedKeep: 'Keep what feels like you.',
   suggestedEmpty: {
     title: 'You’ve no suggested looks.',
     action: 'Go to Saved',

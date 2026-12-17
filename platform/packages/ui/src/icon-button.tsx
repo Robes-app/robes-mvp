@@ -8,9 +8,12 @@ export interface IconButtonProps
   // The accessible name; an icon alone never names a control.
   label: string;
   outlined?: boolean;
-  // The labelled round control beside a tab's switcher (the + on every tab root): a 44pt white
-  // circle on the fine rule-mid edge with an 18pt ink glyph (the native twin: ui-native IconButton).
+  // The labelled round control beside a picker's switcher: a 44pt white circle on the fine
+  // rule-mid edge with an 18pt ink glyph (the native twin: ui-native IconButton).
   framed?: boolean;
+  // The + on a tab root (Wardrobe, Lookbook, Diary; Annie, 16 Dec 2026: testers missed the white
+  // one): a 44pt ink disc with an 18pt cream glyph. The native twin: ui-native IconButton.
+  filled?: boolean;
 }
 
 export function IconButton({
@@ -18,6 +21,7 @@ export function IconButton({
   label,
   outlined = false,
   framed = false,
+  filled = false,
   type = 'button',
   className,
   ...rest
@@ -29,14 +33,18 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        'inline-flex size-11 shrink-0 items-center justify-center rounded-pill text-ink-muted hover:text-ink disabled:text-ink-faint',
+        'inline-flex size-11 shrink-0 items-center justify-center rounded-pill',
+        // The ink disc's colours stand alone: two text colours on one element are a coin toss.
+        filled
+          ? 'bg-ink text-bg shadow-disc hover:opacity-88'
+          : 'text-ink-muted hover:text-ink disabled:text-ink-faint',
         outlined && 'border border-border-control',
         framed && 'border border-rule-mid bg-surface-raised text-ink',
         focusRing,
         className,
       )}
     >
-      <Icon name={icon} size={framed ? 18 : 20} />
+      <Icon name={icon} size={framed || filled ? 18 : 20} />
     </button>
   );
 }

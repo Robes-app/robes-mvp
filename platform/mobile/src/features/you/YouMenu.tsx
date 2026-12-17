@@ -22,6 +22,7 @@ import { Unrecorded } from '@/components/Unrecorded';
 import { LEGAL_URLS } from '@/lib/config';
 import { useSignOut } from '@/lib/use-sign-out';
 import { useBriefRead } from './dna';
+import { HomeSheet, type HomeSheetKind, homeValues } from './HomeSheets';
 import { ObservationThumbs } from './ObservationThumbs';
 
 type Tab = 'style' | 'account';
@@ -95,6 +96,8 @@ function Account() {
   const waiting = unseenCount(useNotifications().data);
   const name = [me?.firstName, me?.lastName].filter(Boolean).join(' ');
   const external = <Icon name="external" size={14} color={faint} />;
+  const [sheet, setSheet] = useState<HomeSheetKind | null>(null);
+  const home = homeValues(me);
   return (
     <View className="gap-6">
       <DrillList testID="account-rows">
@@ -103,6 +106,17 @@ function Account() {
           label={you.rows.details}
           {...(me ? { value: name || twin.dnaPage.notYet, muted: !name } : {})}
           onPress={() => router.push('/you/account')}
+        />
+        {/* Her country and default location open drawers. Web twin: you/account-tab.tsx. */}
+        <DrillRow
+          label={you.account.country}
+          {...(home.country ? { value: home.country, muted: !me?.country } : {})}
+          onPress={() => setSheet('country')}
+        />
+        <DrillRow
+          label={you.account.homeCity}
+          {...(home.location ? { value: home.location, muted: !me?.homeCity } : {})}
+          onPress={() => setSheet('location')}
         />
         {/* Her email never shows in a screen recording. Web twin: you/account-tab.tsx. */}
         <Unrecorded>
@@ -138,6 +152,7 @@ function Account() {
       <Button variant="outline" className="w-full" onPress={() => void signOut()}>
         {you.signOut}
       </Button>
+      {me ? <HomeSheet me={me} kind={sheet} onClose={() => setSheet(null)} /> : null}
     </View>
   );
 }

@@ -18,6 +18,7 @@ import { Providers } from './support/providers';
 
 let mockSession: { data: unknown; isPending: boolean } = { data: null, isPending: false };
 jest.mock('expo-image-picker', () => ({
+  getCameraPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
   requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true })),
   launchCameraAsync: jest.fn(async () => ({ canceled: true, assets: [] })),
   requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true })),

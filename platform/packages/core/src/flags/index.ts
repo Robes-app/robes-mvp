@@ -61,8 +61,15 @@ export const ADDED_FEATURE_FLAGS = {
     description: 'Email: a saved look waiting for her model',
   },
   'notify.model_nudge': { enabled: false, description: 'Push: day 2, file a model' },
-  'notify.five': { enabled: false, description: 'Email: five pieces in, style a look' },
-  'notify.batch_nudge': { enabled: false, description: 'Push: day 4, add pieces up to five' },
+  // Retired by 20261215100000_box_notify_flags: the wardrobe box's stage pushes replace both.
+  'notify.five': {
+    enabled: false,
+    description: 'Retired: five pieces in is now the box_look push',
+  },
+  'notify.batch_nudge': {
+    enabled: false,
+    description: 'Retired: the wardrobe box stage pushes replace it',
+  },
   'notify.week_one': { enabled: false, description: 'Email: day 6, her first week on paper' },
   'notify.week_empty': { enabled: false, description: 'Email: nothing planned this week' },
   'notify.morning': {
@@ -73,6 +80,15 @@ export const ADDED_FEATURE_FLAGS = {
   'notify.receipt': {
     enabled: false,
     description: 'Email: Robes read (or could not read) a receipt she forwarded',
+  },
+  // 20261215100000_box_notify_flags: the wardrobe box's moments (Annie, 15 Dec 2026), seeded off.
+  'notify.box_look': { enabled: false, description: 'Push: a day after her 5th piece' },
+  'notify.box_capsule': { enabled: false, description: 'Push: a day after her 15th piece' },
+  'notify.box_occasions': { enabled: false, description: 'Push: a day after her 30th piece' },
+  'notify.box_liberty': { enabled: false, description: 'Push: a day after her 50th piece' },
+  'notify.liberty_ready': {
+    enabled: false,
+    description: "Email and push: Liberty's three looks are in Suggested",
   },
 } as const;
 

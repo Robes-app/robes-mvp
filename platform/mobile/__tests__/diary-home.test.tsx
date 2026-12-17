@@ -212,10 +212,14 @@ test('a day with two looks shows the OOTD, then the second look, each with Swap 
   if (!stack) throw new Error('no image stack');
   await fireEvent.press(stack);
   expect(mockRouter.push).toHaveBeenCalledWith(`/looks/draft/${LOOK_ID}?day=${TWO}&images=add`);
-  // Each look carries Swap and Edit; its name stands under the discs.
+  // Each look carries Swap and Edit; its time of day stands under the discs, not its name.
   expect(screen.getByRole('button', { name: diary.discs.swapLabel('Weekend navy') })).toBeTruthy();
   expect(screen.getAllByRole('button', { name: /^Swap / })).toHaveLength(2);
-  expect(screen.getAllByText('Weekend navy').length).toBeGreaterThan(0);
+  expect(screen.getByTestId(`time-${SECOND_ID}`).props.accessibilityLabel).toBe(
+    diary.time.change(diary.time.day, 'Weekend navy'),
+  );
+  expect(screen.getAllByText(diary.time.day)).toHaveLength(2);
+  expect(screen.queryByText('Gallery night')).toBeNull();
   await fireEvent.press(screen.getByTestId('ootd-edit'));
   // Edit opens the draft sheet over the day (D14).
   expect(mockRouter.push).toHaveBeenCalledWith(`/looks/draft/${LOOK_ID}?day=${TWO}`);
@@ -368,6 +372,35 @@ test('a day gone by: the worn look is the card, no prompt box; × takes the wear
       true,
     ),
   );
+});
+
+test('the time under a look opens When?; a pick saves it and the look moves to its time', async () => {
+  let moved = false;
+  const evening = (e: PlanEntry): PlanEntry => (e.id === SECOND_ID ? { ...e, slot: 'evening' } : e);
+  const calls = mockFetch({
+    ...ROUTES,
+    'GET /today': () =>
+      todayWith(moved ? { ...ENTRIES, [TWO]: (ENTRIES[TWO] ?? []).map(evening) } : ENTRIES),
+    [`PATCH /plan/entries/${SECOND_ID}`]: () => {
+      moved = true;
+      return evening(ENTRIES[TWO]?.[0] as PlanEntry);
+    },
+  });
+  await renderWithApi(<DiaryHome />);
+  await fireEvent.press(await screen.findByTestId(`diary-day-${TWO}`));
+  await fireEvent.press(screen.getByTestId(`time-${SECOND_ID}`));
+  expect(await screen.findByTestId('when-sheet')).toBeTruthy();
+  expect(screen.getByText(diary.time.ahead)).toBeTruthy();
+  // Her current time is the selected pill; a tap on it changes nothing.
+  expect(screen.getByTestId('when-day').props.accessibilityState).toMatchObject({ selected: true });
+  await fireEvent.press(screen.getByTestId('when-evening'));
+  await waitFor(() =>
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ slot: 'evening' }),
+  );
+  // Sorted Morning → Day → Evening: the look set to Evening now stands second.
+  await waitFor(() => expect(screen.getByText(diary.time.evening)).toBeTruthy());
+  const captions = screen.getAllByTestId(/^time-/).map((c) => c.props.testID);
+  expect(captions).toEqual(['time-ffffffff-ffff-4fff-8fff-ffffffffffff', `time-${SECOND_ID}`]);
 });
 
 test('× on today’s planned look unpins it, with Undo', async () => {

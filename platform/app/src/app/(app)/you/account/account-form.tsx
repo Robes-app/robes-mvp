@@ -3,8 +3,7 @@
 import { UNRECORDED } from '@robes/analytics';
 import { queryKeys, useApi, useApiMutation } from '@robes/api-client/react';
 import { errors, you } from '@robes/copy';
-import { COUNTRIES, type Country } from '@robes/core/country';
-import { Button, ErrorText, Field, Pill, Skeleton, Text } from '@robes/ui';
+import { Button, ErrorText, Field, Skeleton, Text } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -15,14 +14,10 @@ export function AccountForm() {
   const me = useApi('me.get');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [homeCity, setHomeCity] = useState('');
-  const [country, setCountry] = useState<Country | null>(null);
   const [saved, setSaved] = useState(false);
   const update = useApiMutation('me.update', {
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.call('me.get'), data);
-      // Her facts open in her country's units.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.call('me.dna.get') });
       setSaved(true);
       // The avatar and greeting are server-rendered from the profile.
       router.refresh();
@@ -33,8 +28,6 @@ export function AccountForm() {
     if (!me.data) return;
     setFirstName(me.data.firstName ?? '');
     setLastName(me.data.lastName ?? '');
-    setHomeCity(me.data.homeCity ?? '');
-    setCountry(me.data.country);
   }, [me.data]);
 
   if (!me.data) {
@@ -54,9 +47,6 @@ export function AccountForm() {
       input: {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        homeCity: homeCity.trim(),
-        // Sent only once she picks one, so a country read from her timezone stays a guess.
-        ...(country && country !== me.data?.country ? { country } : {}),
       },
     });
   }
@@ -80,33 +70,6 @@ export function AccountForm() {
         value={lastName}
         onChange={(e) => setLastName(e.target.value)}
       />
-      <Field
-        label={you.account.homeCity}
-        name="homeCity"
-        autoComplete="address-level2"
-        maxLength={120}
-        value={homeCity}
-        onChange={(e) => setHomeCity(e.target.value)}
-        hint={you.account.homeCityHint}
-      />
-      {/* Her home country. Native twin: features/you/Account.tsx. */}
-      <fieldset className="flex flex-col gap-2" aria-describedby="country-hint">
-        <legend className="mb-2 font-medium font-sans text-ink-muted text-xs uppercase tracking-[0.18em]">
-          {you.account.country}
-        </legend>
-        <ul className="flex flex-wrap gap-2">
-          {COUNTRIES.map((c) => (
-            <li key={c}>
-              <Pill selected={country === c} onClick={() => setCountry(c)}>
-                {you.account.countries[c] ?? c}
-              </Pill>
-            </li>
-          ))}
-        </ul>
-        <p id="country-hint" className="font-sans text-ink-muted text-sm">
-          {you.account.countryHint}
-        </p>
-      </fieldset>
       <Field
         label={you.account.email}
         name="email"

@@ -18,7 +18,6 @@ import {
   useWardrobeFilters,
   type WardrobeFilters,
 } from '@/components/filters/use-wardrobe-filters';
-import { WardrobeProgress } from '@/components/home/wardrobe-box';
 import { errorCopy } from '@/lib/error-copy';
 import { useReread } from '@/lib/reread';
 import { anyReading, pieceDetail } from '@/lib/wardrobe';
@@ -36,6 +35,7 @@ import { PieceImage } from './piece-image';
 import { useWardrobeLayout } from './use-layout';
 import { useRemovePiece } from './use-remove-piece';
 import { useStarPiece } from './use-star-piece';
+import { WardrobeBox } from './wardrobe-box';
 import { AddCircle, CountRow, WardrobeHeader } from './wardrobe-header';
 
 const PAGE_SIZE = 30;
@@ -215,11 +215,15 @@ export function PieceGrid() {
     <WardrobeHeader
       current="/wardrobe"
       add={
-        <AddCircle
-          onClick={() => setAdding(true)}
-          expanded={adding}
-          label={wardrobe.header.addPiece}
-        />
+        // The empty state's own button adds at none (Annie, 16 Dec).
+        owned === 0 ? undefined : (
+          <AddCircle
+            filled
+            onClick={() => setAdding(true)}
+            expanded={adding}
+            label={wardrobe.header.addPiece}
+          />
+        )
       }
     >
       {owned === 0 ? null : (
@@ -252,6 +256,8 @@ export function PieceGrid() {
     return (
       <div className="flex flex-col gap-5">
         {header}
+        {/* The box leads even at none, above the empty state (Annie, 16 Dec). */}
+        <WardrobeBox pieces={0} />
         <EmptyState
           icon={
             <span className="flex size-16 items-center justify-center rounded-pill bg-surface-raised text-ink">
@@ -275,8 +281,8 @@ export function PieceGrid() {
   return (
     <div className="flex flex-col gap-5">
       {header}
-      {/* Under the filters while she has fewer than fifty pieces (wardrobe box PRD). */}
-      {owned === null ? null : <WardrobeProgress pieces={owned} />}
+      {/* Under the filters on her whole wardrobe; a filter puts it away (Annie, 16 Dec: variant B). */}
+      {owned === null || filters.active ? null : <WardrobeBox pieces={owned} />}
       <CountRow
         count={total === null ? null : wardrobe.header.count(total)}
         layout={layout}

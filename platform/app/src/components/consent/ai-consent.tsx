@@ -5,7 +5,7 @@ import { consent as copy, ui } from '@robes/copy';
 import { Button, Drawer, ErrorText } from '@robes/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useAnalytics } from '@/components/analytics-provider';
 import { AgreeBox } from './agree-box';
 
@@ -15,13 +15,14 @@ import { AgreeBox } from './agree-box';
 // Native twin: mobile/src/features/consent/AiConsent.tsx.
 export function useAiConsent(): {
   known: boolean;
+  settled: boolean;
   agreed: boolean;
   agree: () => Promise<boolean>;
   answer: (yes: boolean) => Promise<boolean>;
 } {
   const queryClient = useQueryClient();
   const { updateConsents } = useAnalytics();
-  const { data } = useApi('me.consents.get');
+  const { data, isError } = useApi('me.consents.get');
   async function answer(yes: boolean) {
     const ok = await updateConsents({ ai_processing: yes });
     if (ok) await queryClient.invalidateQueries({ queryKey: queryKeys.call('me.consents.get') });
@@ -29,6 +30,8 @@ export function useAiConsent(): {
   }
   return {
     known: data !== undefined,
+    // Her answer is known, or reading it failed (then the ask is shown, the safe default).
+    settled: data !== undefined || isError,
     agreed: data?.ai_processing === true,
     agree: () => answer(true),
     answer,
@@ -63,10 +66,13 @@ export function AiConsentBox({
 
 // A photo door outside onboarding: `gate(open)` opens the door at once once her yes is on her
 // account; before it, the one Agree step comes first (the box, then Agree), and the door opens
-// once the yes is saved. Render `ask` beside the door.
+// once the yes is saved. A tap before her answer has loaded waits for it, so a yes already on her
+// account never shows the ask (e2e, 16 Dec 2026: a tap right after a reload asked again). Render
+// `ask` beside the door.
 export function useAiConsentGate(): { gate: (open: () => void) => void; ask: ReactNode } {
-  const { agreed, agree } = useAiConsent();
+  const { settled, agreed, agree } = useAiConsent();
   const [asking, setAsking] = useState(false);
+  const [waiting, setWaiting] = useState<(() => void) | null>(null);
   const [ticked, setTicked] = useState(false);
   const [status, setStatus] = useState<'idle' | 'saving' | 'failed'>('idle');
   const pending = useRef<(() => void) | null>(null);
@@ -86,9 +92,18 @@ export function useAiConsentGate(): { gate: (open: () => void) => void; ask: Rea
     open?.();
   }
 
+  useEffect(() => {
+    if (!waiting || !settled) return;
+    setWaiting(null);
+    if (agreed) return waiting();
+    pending.current = waiting;
+    setAsking(true);
+  }, [waiting, settled, agreed]);
+
   return {
     gate(open) {
       if (agreed) return open();
+      if (!settled) return setWaiting(() => open);
       pending.current = open;
       setAsking(true);
     },

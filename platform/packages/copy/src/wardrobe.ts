@@ -5,7 +5,8 @@ import { countWord } from './words';
 const ONE_PIECE_HINT = 'One piece per photo · Lay it flat or hang it up';
 
 export const wardrobe = {
-  title: 'Your wardrobe',
+  // The tab's name, as the other tabs' headers (Annie, 16 Dec: "Your wardrobe" twice with the box).
+  title: 'Wardrobe',
   newPiece: 'New piece',
   reading: 'Robes is reading this piece…',
   noPieceFound: 'Robes couldn’t see a piece in this photo.',
@@ -429,19 +430,25 @@ export const wardrobe = {
       placeholder: 'https://',
       paste: 'Paste',
       clear: 'Clear the link',
-      // Where the piece goes, chosen on the Add pieces sheet; Change toggles it in place.
+      // Where the piece goes, chosen on the Add pieces sheet; the link beside it files it to the
+      // other place instead, in place (Annie, 16 Dec 2026).
       filingTo: {
         wardrobe: 'Filing to your wardrobe',
         wishlist: 'Filing to your wishlist',
       },
-      change: 'Change',
+      switchTo: {
+        wardrobe: 'Add to wishlist instead',
+        wishlist: 'Add to wardrobe instead',
+      },
       read: 'Read the page',
       reading: 'Reading the page…',
       failed: 'Robes couldn’t read that page.',
       fixIt: 'Fix it',
-      // The shop refused us (a 403): the link is fine, so offer the other ways in.
-      blocked: 'This shop doesn’t let Robes read its pages.',
-      fromPhoto: 'Add it from a photo',
+      // The shop refused us (a 403): the link is fine, so the card offers a screenshot instead
+      // (link import handoff, 16 Dec 2026, board A). The shop is named by its web address.
+      blocked: (address: string) => `${address} keeps its pages private.`,
+      blockedLine: 'Screenshot the product page and we’ll fill in the piece’s details.',
+      addScreenshot: 'Add a screenshot',
     },
     manual: {
       eyebrow: 'Without a photo',
@@ -538,6 +545,9 @@ export const wardrobe = {
     // The viewfinder before the camera answers, and the door when she refused it.
     waiting: 'The camera is opening.',
     allow: 'Allow the camera',
+    // The alert where a refused camera was asked for from a button.
+    settings: 'Open Settings',
+    notNow: 'Not now',
     useDevice: 'Use the phone’s camera',
     leave: (n: number): string => (n === 1 ? 'Leave this photo?' : `Leave these ${n} photos?`),
     leaveBody: 'Nothing is filed until you review them.',

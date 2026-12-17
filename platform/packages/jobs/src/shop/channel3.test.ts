@@ -46,6 +46,7 @@ describe('toItem', () => {
       price: 180,
       currency: 'EUR',
       retailer: 'ssense.com',
+      domain: 'ssense.com',
       url: 'https://buy.trychannel3.com/a',
       image: 'https://cdn.trychannel3.com/main',
     });

@@ -105,3 +105,66 @@ describe('overnight morning cue', () => {
     expect(email.text).toContain('Robes dressed you for today.');
   });
 });
+
+describe('the wardrobe box and Liberty (Annie, 15 Dec 2026)', () => {
+  it('opens the Lookbook composer from every stage push, in the words she approved', () => {
+    const stage = (s: 'look' | 'capsule' | 'occasions' | 'liberty') =>
+      composePush({ kind: `box_${s}`, ref: s, pref: 'nudges', channel: 'push', stage: s });
+    expect(stage('look')).toEqual({
+      title: 'Build your looks',
+      body: 'Five pieces in. Build a look from your wardrobe.',
+      data: { url: 'robes://looks/new' },
+    });
+    expect(stage('capsule').title).toBe('Your capsule wardrobe');
+    expect(stage('occasions').body).toBe(
+      'Thirty pieces in. Style a look for any occasion from your wardrobe.',
+    );
+    expect(stage('liberty').title).toBe('Liberty is styling for you');
+    for (const s of ['look', 'capsule', 'occasions', 'liberty'] as const) {
+      const { title, body } = stage(s);
+      // Never a fraction and never "unlock" outside the box itself.
+      expect(`${title} ${body}`).not.toMatch(/\d+\s*\/\s*\d+|\bof\s+\d+|unlock/i);
+    }
+  });
+
+  const liberty = {
+    kind: 'liberty_ready' as const,
+    ref: '33333333-3333-4333-8333-333333333333',
+    pref: 'looksReady' as const,
+    firstName: 'Chloe',
+  };
+
+  it('opens Suggested from Liberty’s push', () => {
+    expect(composePush(liberty)).toEqual({
+      title: 'Your three looks are ready',
+      body: 'Styled by Liberty, from your wardrobe. Keep the ones you’d wear.',
+      data: { url: 'robes://looks?tab=suggested' },
+    });
+  });
+
+  it('sends Liberty’s note from her, signed, landing on Suggested', () => {
+    const deps = { appUrl: 'https://app.test', unsubSecret: 'x'.repeat(40), replyTo: 'r@test.dev' };
+    const to = { id: '22222222-2222-4222-8222-222222222222', email: 'niall@test.dev' };
+    const email = composeEmail(deps, to, liberty);
+    expect(email).toMatchObject({
+      subject: 'Your three looks are ready',
+      fromName: 'Liberty at Robes',
+      replyTo: 'r@test.dev',
+    });
+    expect(email.text).toContain('Chloe,');
+    expect(email.text).toContain(
+      'I’ve browsed your style preferences, and the 50 pieces in your wardrobe, and styled three looks for you.',
+    );
+    // One query: the tab survives the email marker (it once read "suggested?from=email").
+    expect(email.text).toContain(
+      'See your three looks: https://app.test/looks?tab=suggested&from=email',
+    );
+    expect(email.html).toContain('From your stylist');
+    expect(email.html).toContain('Your stylist at Robes');
+    expect(email.headers?.['List-Unsubscribe']).toContain('/api/v1/public/unsub/');
+    // No first name on file: no greeting line.
+    const plain = composeEmail(deps, to, { ...liberty, firstName: null });
+    expect(plain.text).not.toMatch(/^,/m);
+    expect(plain.text.split('\n')[2]).toMatch(/^I’ve browsed/);
+  });
+});

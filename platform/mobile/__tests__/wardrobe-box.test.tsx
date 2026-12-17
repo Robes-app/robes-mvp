@@ -1,9 +1,10 @@
 import { wardrobeBox as copy } from '@robes/copy';
 import { wardrobeBox } from '@robes/core/wardrobe-box';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { BoxCard, WardrobeBox, WardrobeProgress } from '../src/features/home/WardrobeBox';
+import { BoxCard, WardrobeBox } from '../src/features/wardrobe/WardrobeBox';
 import { nativeAnalytics } from '../src/lib/analytics';
 import { mockFetch, renderWithApi } from './support/api';
+import { Providers } from './support/providers';
 import { mockRouter } from './support/router';
 
 jest.mock('expo-router', () => jest.requireActual('./support/router').mockRouterModule);
@@ -14,12 +15,13 @@ beforeEach(() => jest.clearAllMocks());
 
 const routes = (pieces: number, liberty = 'styling') => ({
   'GET /wardrobe/box': { pieces, liberty },
-  'GET /inbox': { count: 0, pieces: [] },
 });
 
+// On the Wardrobe since 16 Dec 2026: her count is the screen's own, and the box has no +.
+// Web twin: app/src/components/wardrobe/wardrobe-box.test.tsx.
 test('the box counts towards the next stage and counts down', async () => {
-  mockFetch(routes(2));
-  await renderWithApi(<WardrobeBox />);
+  const calls = mockFetch(routes(2));
+  await renderWithApi(<WardrobeBox pieces={2} />);
   expect(await screen.findByTestId('wardrobe-box')).toBeTruthy();
   expect(screen.getByText(copy.eyebrow)).toBeTruthy();
   expect(screen.getByTestId('wardrobe-box-counter').props.accessibilityLabel).toBe(
@@ -34,19 +36,25 @@ test('the box counts towards the next stage and counts down', async () => {
     piece_count: 2,
     next_unlock: 'look',
   });
+  expect(screen.queryByTestId('wardrobe-box-add')).toBeNull();
+  // Liberty's looks are asked for only at fifty.
+  expect(calls.some((c) => c.path.endsWith('/wardrobe/box'))).toBe(false);
 });
 
-test('+ opens the Add pieces sheet over Home', async () => {
-  mockFetch(routes(6));
-  await renderWithApi(<WardrobeBox />);
-  await fireEvent.press(await screen.findByTestId('wardrobe-box-add'));
-  expect(track).toHaveBeenCalledWith('wardrobe_box_add_tapped', { piece_count: 6 });
-  expect(track).toHaveBeenCalledWith('add_pieces_drawer_opened', { source: 'home_box' });
+test('a stage crossed while she is on the Wardrobe is counted once', async () => {
+  mockFetch(routes(4));
+  const view = await renderWithApi(<WardrobeBox pieces={4} />);
+  await view.rerender(
+    <Providers queryClient={view.queryClient}>
+      <WardrobeBox pieces={5} />
+    </Providers>,
+  );
+  expect(track).toHaveBeenCalledWith('unlock_reached', { stage: 'look' });
 });
 
 test('Stylist previews the reward; × or a second tap goes back', async () => {
   mockFetch(routes(6));
-  await renderWithApi(<WardrobeBox />);
+  await renderWithApi(<WardrobeBox pieces={6} />);
   const stylist = await screen.findByTestId('wardrobe-box-stylist');
   await fireEvent.press(stylist);
   expect(screen.getByText(copy.preview)).toBeTruthy();
@@ -64,7 +72,7 @@ test('Stylist previews the reward; × or a second tap goes back', async () => {
 
 test('at fifty: Liberty is styling, nothing to tap', async () => {
   mockFetch(routes(52));
-  await renderWithApi(<WardrobeBox />);
+  await renderWithApi(<WardrobeBox pieces={52} />);
   expect(await screen.findByText(copy.styling)).toBeTruthy();
   expect(screen.getByTestId('wardrobe-box-counter').props.accessibilityLabel).toBe(
     copy.counterSpoken(50, 50),
@@ -75,7 +83,7 @@ test('at fifty: Liberty is styling, nothing to tap', async () => {
 
 test('looks ready: the arrow opens Suggested', async () => {
   mockFetch(routes(50, 'ready'));
-  await renderWithApi(<WardrobeBox />);
+  await renderWithApi(<WardrobeBox pieces={50} />);
   expect(await screen.findByText(copy.ready)).toBeTruthy();
   await fireEvent.press(screen.getByTestId('wardrobe-box-looks'));
   expect(mockRouter.push).toHaveBeenCalledWith('/looks?tab=suggested');
@@ -84,7 +92,7 @@ test('looks ready: the arrow opens Suggested', async () => {
 
 test('retired once every look Liberty sent is saved or deleted', async () => {
   const calls = mockFetch(routes(60, 'done'));
-  await renderWithApi(<WardrobeBox />);
+  await renderWithApi(<WardrobeBox pieces={60} />);
   await act(async () => {
     await new Promise((r) => setTimeout(r, 0));
   });
@@ -92,30 +100,12 @@ test('retired once every look Liberty sent is saved or deleted', async () => {
   expect(screen.queryByTestId('wardrobe-box')).toBeNull();
 });
 
-test('the Wardrobe card: the line and counter under fifty, nothing at fifty', async () => {
-  const first = await renderWithApi(<WardrobeProgress pieces={13} />);
-  expect(screen.getByTestId('wardrobe-progress')).toBeTruthy();
-  expect(screen.getByText(/Two more pieces\./)).toBeTruthy();
-  expect(screen.queryByText('Capsule')).toBeNull();
-  await first.unmount();
-  await renderWithApi(<WardrobeProgress pieces={50} />);
-  expect(screen.queryByTestId('wardrobe-progress')).toBeNull();
-});
-
 // Tester, 15 Dec 2026: "Create a capsule war…" was cut off on the Wardrobe. The line wraps instead.
-test('the line is never cut off, on the box or the Wardrobe card', async () => {
+test('the line is never cut off', async () => {
   const view = wardrobeBox(10, 'styling', 0);
   if (!view) throw new Error('no box');
   const noop = () => {};
-  const box = await renderWithApi(
-    <BoxCard view={view} preview={false} onAdd={noop} onPreview={noop} onOpenLooks={noop} />,
-  );
+  await renderWithApi(<BoxCard view={view} preview={false} onPreview={noop} onOpenLooks={noop} />);
   expect(screen.getByTestId('wardrobe-box-line').props.numberOfLines).toBeUndefined();
   expect(screen.getByText('Create a capsule wardrobe.')).toBeTruthy();
-  await box.unmount();
-  await renderWithApi(<WardrobeProgress pieces={10} />);
-  expect(screen.getByText('Create a capsule wardrobe.')).toBeTruthy();
-  for (const text of screen.getAllByText(/Add your staples\./)) {
-    expect(text.props.numberOfLines).toBeUndefined();
-  }
 });

@@ -90,11 +90,15 @@ export function Wishlist() {
       <WardrobeHeader
         current="/wardrobe/wishlist"
         add={
-          <AddCircle
-            onClick={() => setAdding(true)}
-            expanded={adding}
-            label={wardrobe.header.savePiece}
-          />
+          // The empty state's own button adds while the wishlist is empty (Annie, 16 Dec).
+          list.data && items.length === 0 ? undefined : (
+            <AddCircle
+              filled
+              onClick={() => setAdding(true)}
+              expanded={adding}
+              label={wardrobe.header.savePiece}
+            />
+          )
         }
       >
         {items.length > 0 ? (

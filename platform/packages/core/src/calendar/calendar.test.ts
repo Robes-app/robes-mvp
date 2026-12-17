@@ -3,7 +3,7 @@ import {
   addDays,
   DIARY_PAGE,
   DIARY_WEEKS,
-  dayOotd,
+  dayLooks,
   daysBetween,
   diaryDays,
   diaryMarks,
@@ -15,6 +15,7 @@ import {
   monthGrid,
   monthLabel,
   monthLong,
+  nextDaySlot,
   shiftMonth,
   WEEKDAYS_SHORT,
   weekdayDay,
@@ -227,12 +228,25 @@ describe('the diary window', () => {
     expect(weekdayDay('2026-11-03')).toBe('Tue 3');
   });
 
-  it('leads a day with what she wore, else the first in order', () => {
-    const a = { worn: false, position: 0 };
-    const b = { worn: true, position: 1 };
-    expect(dayOotd([a, b])).toBe(b);
-    expect(dayOotd([a, { worn: false, position: 1 }])).toBe(a);
-    expect(dayOotd([])).toBeNull();
+  it('orders a day by time, keeping her order within a time', () => {
+    const e = (slot: string, position: number) => ({ slot, position });
+    const day = [e('evening', 0), e('day', 1), e('morning', 2), e('day', 3)];
+    expect(dayLooks(day).map((x) => `${x.slot}${x.position}`)).toEqual([
+      'morning2',
+      'day1',
+      'day3',
+      'evening0',
+    ]);
+    expect(dayLooks([])).toEqual([]);
+  });
+
+  it('gives a new look Day, then Evening, never Morning', () => {
+    expect(nextDaySlot([])).toBe('day');
+    expect(nextDaySlot(['day'])).toBe('evening');
+    expect(nextDaySlot(['morning'])).toBe('evening');
+    expect(nextDaySlot(['evening'])).toBe('day');
+    expect(nextDaySlot(['day', 'evening'])).toBe('day');
+    expect(nextDaySlot(['morning', 'day', 'evening'])).toBe('day');
   });
 });
 

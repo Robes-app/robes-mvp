@@ -1,5 +1,6 @@
 import { ui } from '@robes/copy';
 import { Icon, type IconName } from '@robes/icons/native';
+import { shadowNative } from '@robes/tokens';
 import * as Haptics from 'expo-haptics';
 import { createContext, type ReactNode, useContext, useEffect, useRef } from 'react';
 import { ActivityIndicator, type GestureResponderEvent, Pressable, Text } from 'react-native';
@@ -160,9 +161,12 @@ export interface IconButtonProps {
   onPress: (event: GestureResponderEvent) => void;
   disabled?: boolean;
   tone?: 'ink' | 'ink-muted';
-  // The labelled round control beside a tab's switcher (the + on every tab root): a 44pt white
-  // circle on the fine rule-mid edge with an 18pt glyph, rather than a bare glyph.
+  // The labelled round control beside a picker's switcher: a 44pt white circle on the fine
+  // rule-mid edge with an 18pt glyph, rather than a bare glyph.
   framed?: boolean;
+  // The + on a tab root (Wardrobe, Lookbook, Diary; Annie, 16 Dec 2026: testers missed the white
+  // one): a 44pt ink disc with an 18pt cream glyph. Twin of web ui IconButton `filled`.
+  filled?: boolean;
   className?: string;
   testID?: string;
 }
@@ -174,10 +178,12 @@ export function IconButton({
   disabled = false,
   tone = 'ink',
   framed = false,
+  filled = false,
   className,
   testID,
 }: IconButtonProps) {
   const color = useColor(tone);
+  const cream = useColor('bg');
   return (
     <Pressable
       accessibilityRole="button"
@@ -186,15 +192,16 @@ export function IconButton({
       disabled={disabled}
       onPress={onPress}
       testID={testID}
-      style={{ minWidth: MIN_TOUCH, minHeight: MIN_TOUCH }}
+      style={[{ minWidth: MIN_TOUCH, minHeight: MIN_TOUCH }, filled ? shadowNative.disc : null]}
       className={cx(
         'items-center justify-center rounded-pill',
         framed && 'border border-rule-mid bg-surface-raised',
+        filled && 'bg-ink',
         disabled && 'opacity-50',
         className,
       )}
     >
-      <Icon name={icon} size={framed ? 18 : 24} color={color} />
+      <Icon name={icon} size={framed || filled ? 18 : 24} color={filled ? cream : color} />
     </Pressable>
   );
 }

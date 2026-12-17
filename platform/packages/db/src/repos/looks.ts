@@ -7,6 +7,7 @@ import type { Db } from '../client';
 import type { DB } from '../database.types';
 import type { UserId } from '../ids';
 import { afterCursor, createdMs, toPage } from './paging';
+import { slotOnDay } from './plan';
 import { mintTags } from './tags';
 import { PIECE_COLUMNS } from './wardrobe';
 import { insertWish } from './wishlist';
@@ -309,6 +310,8 @@ export async function fileWear(
       .where('userId', '=', userId)
       .where('dayDate', '=', sql<Date>`${wornOn}::date`)
       .executeTakeFirst();
+    // It joins the day at the time Robes gives a new look there (nextDaySlot).
+    const picked = await slotOnDay(trx, userId, lookId, wornOn);
     await trx
       .insertInto('plannedDays')
       .values({
@@ -316,7 +319,7 @@ export async function fileWear(
         dayDate: wornOn,
         sourceKind: 'look',
         lookId,
-        slot: 'day',
+        slot: 'existing' in picked ? 'day' : picked.slot,
         pinned: true,
         status: 'worn',
         activity: named?.name ?? null,

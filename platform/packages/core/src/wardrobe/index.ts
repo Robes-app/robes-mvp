@@ -223,5 +223,25 @@ export function shopName(url: string | null | undefined): string | null {
     return null;
   }
 }
+// The shop's main web address, as a blocked link's card names it (link import handoff, 16 Dec
+// 2026: "www.dior.com keeps its pages private."): its host with "www." in front when the host is
+// the bare domain. A host that is already a subdomain ("www2.hm.com", "uk.zara.com") is kept.
+const TWO_PART_SUFFIXES = new Set(['co.uk', 'com.au', 'co.nz', 'co.jp', 'com.br', 'co.za']);
+export function shopAddress(url: string | null | undefined): string | null {
+  const host = shopName(url)?.toLowerCase();
+  if (!host) return null;
+  const parts = host.split('.');
+  const bare = TWO_PART_SUFFIXES.has(parts.slice(-2).join('.')) ? 3 : 2;
+  return parts.length === bare ? `www.${host}` : host;
+}
+// The shop a pasted link is on, as she pasted it ("dior.com/…" counts as https, as link import
+// reads it): its host for analytics ("dior.com") and its web address for the blocked card.
+export function pastedShop(text: string): { domain: string; address: string } | null {
+  const t = text.trim();
+  const url = /^https?:\/\//i.test(t) ? t : `https://${t}`;
+  const domain = shopName(url);
+  const address = shopAddress(url);
+  return domain && address ? { domain, address } : null;
+}
 export * from './length';
 export * from './turn';

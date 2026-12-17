@@ -1,5 +1,5 @@
-// ADR-022 / ios-release.md §2: production's workers deploy by themselves only when `cdk diff
-// 'Production/Workers'` shows nothing but the functions' code. Anything else (IAM, queues,
+// ADR-022 / ios-release.md §2: production's workers (and Media's RenditionFn) deploy by themselves
+// only when `cdk diff` of their stack shows nothing but the functions' code. Anything else (IAM, queues,
 // alarms, environment, a replacement) waits for a person. Returns the lines that are not code.
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
 // Sections that only ever print when something other than a resource's properties changes.

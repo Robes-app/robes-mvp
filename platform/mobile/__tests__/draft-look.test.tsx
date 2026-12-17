@@ -1,6 +1,7 @@
 import { consent, diary, lookbook, ui, wardrobe } from '@robes/copy';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { Linking } from 'react-native';
 import { DraftLook } from '../src/features/looks/DraftLook';
 import { handPieceStart } from '../src/lib/piece-start';
 import { errorReply, mockFetch, renderWithApi } from './support/api';
@@ -11,6 +12,7 @@ import { mockNavigation, mockRouter } from './support/router';
 jest.mock('expo-router', () => jest.requireActual('./support/router').mockRouterModule);
 jest.mock('../src/lib/auth-client', () => ({ authClient: { getCookie: () => null } }));
 jest.mock('expo-image-picker', () => ({
+  getCameraPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
   requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true })),
   launchCameraAsync: jest.fn(async () => ({ canceled: true, assets: [] })),
   launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: [] })),
@@ -175,6 +177,25 @@ test('a new look is a draft from the pieces she picks, then it carries on in the
     { timeout: 3000 },
   );
   expect(onClose).not.toHaveBeenCalled();
+});
+
+// The launch review, 16 Dec: with the camera refused in Settings, Photograph one did nothing.
+test('Photograph one says the camera is off and opens Settings', async () => {
+  const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+  jest.mocked(ImagePicker.getCameraPermissionsAsync).mockResolvedValueOnce({
+    granted: false,
+    canAskAgain: false,
+  } as ImagePicker.CameraPermissionResponse);
+  mockFetch({ ...BASE, 'GET /me/consents': AGREED });
+  await renderWithApi(<DraftLook id="new" presentation="sheet" onClose={() => undefined} />);
+  await fireEvent.press(await screen.findByRole('button', { name: copy.rackCard.pick }));
+  await fireEvent.press(await screen.findByRole('button', { name: diary.flyout.photograph }));
+  expect(await screen.findByText(wardrobe.camera.unreachable)).toBeTruthy();
+  expect(ImagePicker.launchCameraAsync).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: wardrobe.camera.settings }));
+  expect(open).toHaveBeenCalled();
+  await waitFor(() => expect(screen.queryByText(wardrobe.camera.unreachable)).toBeNull());
+  open.mockRestore();
 });
 
 // Annie and Felix, 12 Nov: the draft sheet's prompt box sat under the foot and would not scroll.

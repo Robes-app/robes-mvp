@@ -60,6 +60,28 @@ test('the sparkle presents iOS’s sheet at the bar, its field the real one', as
   );
 });
 
+// iOS 26 cuts a sheet of about 80 to 100pt short, and the field alone measures 94: its lower half
+// and its send were dead (16 Dec 2026). The bar asks for more than that; a taller bar for its own.
+test('the bar holding the field alone is asked for above the height iOS cuts short', async () => {
+  mockFetch(routes());
+  await renderWithApi(<LookScreen id={LOOK_ID} />);
+  await fireEvent.press(await screen.findByTestId('prompt-spark'));
+  const content = (await screen.findByTestId('prompt-dock')).children[0] as never;
+  const asked = () => {
+    const modifiers = screen.getByTestId('sheet-presentation').props.modifiers as {
+      $type: string;
+      detents?: { height?: number }[];
+    }[];
+    return modifiers.find((m) => m.$type === 'presentationDetents')?.detents?.[0]?.height;
+  };
+  const measure = (height: number) =>
+    fireEvent(content, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height } } });
+  await measure(94);
+  expect(asked()).toBe(108);
+  await measure(146);
+  expect(asked()).toBe(146);
+});
+
 // iOS presents nothing over a sheet still on screen (Annie, 18 Nov: ✕ did nothing with the bar
 // up): the sheet steps aside for what the screen presents, and comes back as she left it.
 test('the sheet steps aside for Tags and comes back at the bar once it closes', async () => {

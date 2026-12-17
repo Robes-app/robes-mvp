@@ -97,6 +97,8 @@ test('notification toggles save at once and persist', async ({ page }) => {
   const nudges = page.getByRole('switch', { name: 'Gentle nudges to add pieces' });
   await expect(nudges).not.toBeChecked();
   await expect(page.getByRole('switch', { name: 'When your looks are ready' })).toBeChecked();
+  // The morning cue is not built yet, so it is not offered (Annie, 16 Dec).
+  await expect(page.getByRole('switch')).toHaveCount(3);
   await nudges.click();
   await expect(nudges).toBeChecked();
   await expect(page.getByRole('status')).toHaveText('Saved.');

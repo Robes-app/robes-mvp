@@ -92,9 +92,10 @@ function readShape(item: InboxItem): PieceFill {
 // Everything a line's photo read found, for a piece already filed from it.
 function landed(item: InboxItem): PieceFill {
   const shade = item.colourShade ?? shadeByName(item.color)?.id ?? null;
-  const color = lineFields(item).color;
+  const { color, categoryL2, categoryL3 } = lineFields(item);
   return {
     ...readShape(item),
+    category: categoryL2 ? { categoryL2, categoryL3 } : null,
     colour:
       shade && color
         ? {

@@ -33,9 +33,9 @@ test('paste a link from Add pieces, review it, and it files to the wishlist', as
   expect(await seriousViolations(page)).toEqual([]);
 
   // Where it goes was chosen on the Add pieces sheet; the link screen says so (redline 04), and
-  // Change toggles it in place, as on the iPhone.
+  // its link switches it in place, as on the iPhone.
   await expect(page.getByText(/Filing to your wardrobe/)).toBeVisible();
-  await page.getByRole('link', { name: 'Change' }).click();
+  await page.getByRole('link', { name: 'Add to wishlist instead' }).click();
   await expect(page.getByText(/Filing to your wishlist/)).toBeVisible();
   await page.getByLabel('Link to the piece').fill(shopUrl);
   await page.getByRole('button', { name: 'Read the page' }).click();

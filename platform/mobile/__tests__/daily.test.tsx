@@ -110,19 +110,6 @@ test('naming it saves a Look and opens it', async () => {
   expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'Studio to dinner' });
 });
 
-test('home city saves with the account', async () => {
-  const calls = mockFetch({
-    'GET /me': { ...ME, firstName: 'Niall' },
-    'PATCH /me': { ...ME, firstName: 'Niall', homeCity: 'Dublin' },
-  });
-  await renderWithApi(<Account />);
-  await fireEvent.changeText(await screen.findByLabelText(you.account.homeCity), 'Dublin');
-  await fireEvent.press(screen.getByRole('button', { name: you.account.save }));
-  await waitFor(() =>
-    expect(calls.find((c) => c.method === 'PATCH')?.body).toMatchObject({ homeCity: 'Dublin' }),
-  );
-});
-
 test('a suggested item is pictured when she asks, and the look refreshes while it renders', async () => {
   let rendered = false;
   const calls = mockFetch({

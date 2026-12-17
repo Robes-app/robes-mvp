@@ -1,6 +1,6 @@
 import { SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { describe, expect, it, vi } from 'vitest';
-import { createMemoryMailer, createSesMailer } from './index';
+import { createMemoryMailer, createSesMailer, senderAs } from './index';
 
 describe('mailer', () => {
   it('records mail in memory', async () => {
@@ -50,6 +50,22 @@ describe('mailer', () => {
     await mailer.send({ to: 'a@b.co', subject: 's', text: 't', replyTo: 'annie@byrobes.com' });
     const command = (send.mock.calls[0] as unknown[] | undefined)?.[0] as SendEmailCommand;
     expect(command.input.ReplyToAddresses).toEqual(['annie@byrobes.com']);
+  });
+
+  it('signs one email with another name from the same address', async () => {
+    const send = vi.fn(async () => ({}));
+    const mailer = createSesMailer(
+      { region: 'eu-west-1', from: 'Robes <hello@mail.byrobes.com>' },
+      { send } as never,
+    );
+    await mailer.send({ to: 'a@b.co', subject: 's', text: 't', fromName: 'Liberty at Robes' });
+    const command = (send.mock.calls[0] as unknown[] | undefined)?.[0] as SendEmailCommand;
+    expect(command.input.FromEmailAddress).toBe('"Liberty at Robes" <hello@mail.byrobes.com>');
+    expect(senderAs('hello@x.co', 'Liberty')).toBe('"Liberty" <hello@x.co>');
+    expect(senderAs('hello@x.co', undefined)).toBe('hello@x.co');
+    expect(senderAs('hello@x.co', '  ')).toBe('hello@x.co');
+    // Nothing in a name can break out of the header.
+    expect(senderAs('hello@x.co', 'A"\\\r\nBcc: z@z.z')).toBe('"ABcc: z@z.z" <hello@x.co>');
   });
 
   it('never leaks the provider message', async () => {

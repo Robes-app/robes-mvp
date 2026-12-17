@@ -95,7 +95,7 @@ describe('saving an unnamed look', () => {
       name: undefined,
       datedName: undefined,
     });
-    expect(repos.plan.pin).toHaveBeenCalledWith(USER, 'l1', ['2026-11-04'], { slot: 'day' });
+    expect(repos.plan.pin).toHaveBeenCalledWith(USER, 'l1', ['2026-11-04'], {});
   });
 });
 

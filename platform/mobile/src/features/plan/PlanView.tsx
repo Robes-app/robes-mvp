@@ -89,7 +89,7 @@ function MonthStep({
 const TABS = [copy.view.list, copy.view.month] as const;
 
 // The Diary tab (design "Diary & Day", 14 Nov; web twin plan-view.tsx): List · Month as the
-// underline Tabs the Lookbook and the Wardrobe carry, the framed + at the rail's end, pinned
+// underline Tabs the Lookbook and the Wardrobe carry, the ink + at the rail's end (Annie, 16 Dec), pinned
 // under the header; the eyebrow names the window, or the month with its ‹ › on Month.
 export function PlanView() {
   const [stored, setView] = usePlanView();
@@ -110,7 +110,7 @@ export function PlanView() {
           trailing={
             // The trip is hidden, so the + adds a look straight away (legacy 2eacfb4).
             <IconButton
-              framed
+              filled
               icon="plus"
               label={copy.header.add}
               onPress={() => setPicking(true)}
