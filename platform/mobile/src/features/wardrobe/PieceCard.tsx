@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { SwipeRow } from '@/components/SwipeRow';
 import { cutoutUri, renditionUri } from '@/lib/images';
+import { localPreview } from '@/lib/local-previews';
 import { useStarPiece } from './pieces';
 
 export interface CardPiece {
@@ -100,7 +101,8 @@ export function Photo({
       />
     );
   }
-  const uri = renditionUri(piece.image, width);
+  // The photo she just picked stands in until its renditions land.
+  const uri = renditionUri(piece.image, width) ?? localPreview(piece.image?.assetId);
   // No picture at all is the hanger; a picture still being made is the skeleton.
   if (!uri && !piece.image) return <NoPhoto aspect={aspect} size={width < 80 ? 18 : 28} />;
   if (!uri) return <Skeleton width="100%" aspectRatio={aspect === '3:4' ? 3 / 4 : 4 / 5} />;
