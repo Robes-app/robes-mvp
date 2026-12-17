@@ -1,0 +1,50 @@
+[
+  {
+    "slug": "choose-who-robes-styles",
+    "title": "Choose who Robes styles",
+    "description": "Pick a Robes model, or make one that looks like you.",
+    "topic": "Getting started",
+    "file": "/videos/trial/try-1.mp4",
+    "poster": "/videos/trial/try-1.jpg"
+  },
+  {
+    "slug": "add-your-favourite-pieces",
+    "title": "Add your favourite pieces",
+    "description": "Add a few pieces you love, so Robes can create looks with what you already own.",
+    "topic": "Getting started",
+    "file": "/videos/trial/try-2.mp4",
+    "poster": "/videos/trial/try-2.jpg"
+  },
+  {
+    "slug": "tell-robes-your-style",
+    "title": "Tell Robes your style",
+    "description": "What you love, what works for you, and what you’d never wear.",
+    "topic": "Getting started",
+    "file": "/videos/trial/try-3.mp4",
+    "poster": "/videos/trial/try-3.jpg"
+  },
+  {
+    "slug": "recreate-a-look",
+    "title": "Recreate a look you love",
+    "description": "Saved a look on Instagram or Pinterest, or spotted one in a magazine? Capture it, and Robes recreates it with your own clothes.",
+    "topic": "Getting started",
+    "file": "/videos/trial/try-4.mp4",
+    "poster": "/videos/trial/try-4.jpg"
+  },
+  {
+    "slug": "dress-for-an-occasion",
+    "title": "Dress for an occasion",
+    "description": "Tell Robes about the night and see what it pulls together from your wardrobe.",
+    "topic": "Getting started",
+    "file": "/videos/trial/try-5.mp4",
+    "poster": "/videos/trial/try-5.jpg"
+  },
+  {
+    "slug": "plan-the-weeks-ahead",
+    "title": "Plan the weeks ahead",
+    "description": "Map out what you’ll wear to the next few things in your diary.",
+    "topic": "Getting started",
+    "file": "/videos/trial/try-6.mp4",
+    "poster": "/videos/trial/try-6.jpg"
+  }
+]
