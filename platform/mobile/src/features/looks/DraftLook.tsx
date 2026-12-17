@@ -963,6 +963,10 @@ function NewDraft({
   };
   // A photo waits for her yes to Google Gemini (the Agree sheet, presented as the dock steps aside).
   const consent = useAiConsentGate();
+  // So do the words she asks with.
+  const sendWords = () => {
+    if (prompt.trim().length >= 2 && !busy) consent.gate(() => void generate(), 'look');
+  };
   // iOS's own sheet steps aside for what this screen presents (useDockYield).
   const dockYield = useDockYield(
     // Picks waiting, or the draft being made from them: the dock stays away until it opens.
@@ -1024,7 +1028,7 @@ function NewDraft({
                 {...(sent === null ? context : { inline: true })}
                 {...box}
                 onOpen={() => setTyping(true)}
-                onSend={() => (prompt.trim() ? void generate() : setFolded(true))}
+                onSend={() => (prompt.trim() ? sendWords() : setFolded(true))}
                 emptySend="send"
               />
             }
@@ -1035,7 +1039,7 @@ function NewDraft({
               {...(sent === null ? { ...context, card: true } : { inline: true, boxed: true })}
               {...box}
               autoFocus
-              onSend={() => void generate()}
+              onSend={sendWords}
               emptySend="minimise"
               onEmpty={() => {
                 setTyping(false);
@@ -1201,7 +1205,12 @@ function DraftBody({
   // belong to the day, never to the look.
   const askContext = useAskContext(mode === 'edit' ? null : forDay, weatherOff);
   const adjustRef = useRef<Adjust | null>(null);
-  const editor = useLookEditor(look, { onChange: () => adjustRef.current?.changed() });
+  // A photo, her words and a picture of her pieces wait for her yes to Google Gemini.
+  const consent = useAiConsentGate();
+  const editor = useLookEditor(look, {
+    onChange: () => adjustRef.current?.changed(),
+    mayDraw: consent.mayDraw,
+  });
   const adjust = useAdjust(
     look,
     editor,
@@ -1223,7 +1232,8 @@ function DraftBody({
     look.model === null &&
     (look.onModel ?? null) === null &&
     look.pieces.length + look.proposals.length > 0;
-  const dressing = look.framePending || look.onModel === 'pending' || robesUndressed;
+  const dressing =
+    look.framePending || look.onModel === 'pending' || (robesUndressed && !consent.refused);
   const toAsk = useRef<{ occasion?: string } | null>(null);
   useEffect(() => {
     if (toAsk.current && !dressing) {
@@ -1337,7 +1347,7 @@ function DraftBody({
       action: { label: ui.undo, onPress: capture.undo },
     });
   };
-  useDressOnOpen(look);
+  useDressOnOpen(look, consent.agreed);
   const leaveSheetFor = useLeaveSheetFor();
   const save = useSaveLook(
     (saved) => {
@@ -1620,10 +1630,21 @@ function DraftBody({
   // model, in the pieces it chose: it shows that one picture, never a second (Annie, 2 Dec).
   const robesShot =
     !captureDraft && look.status !== 'draft' && look.frame && !look.shot && rows.length > 0;
+  // Her pieces are on the look and it is not drawn, because she has not said yes to Google Gemini:
+  // the pill stands so the picture is one tap and her yes away (Annie, 17 Dec 2026).
+  const unasked =
+    consent.refused &&
+    !captureDraft &&
+    !look.frame &&
+    rows.length > 0 &&
+    !(mode === 'edit' && editor.dirty) &&
+    !adjust.busy &&
+    look.onModel !== 'pending' &&
+    (undressed || adjust.stale);
   // A look from her photograph, a draft or saved (the onboarding's saved looks, Liberty 17 Dec),
   // carries Dress your model until her model is drawn; only a draft carries Update model.
   const photoLook = capture.on && !robesShot;
-  const pill = photoLook
+  const asked = photoLook
     ? capturePill({
         rows: rows.length,
         drawn: !undressed,
@@ -1635,15 +1656,44 @@ function DraftBody({
     : robesShot && !adjust.busy && look.onModel !== 'pending' && !look.framePending
       ? ('dress' as const)
       : null;
+  const pill = asked ?? (unasked ? (undressed ? ('dress' as const) : ('update' as const)) : null);
   const toDress =
     handBuilt && !adjust.busy && look.onModel !== 'pending' && (adjust.stale || undressed);
+  // Not styled right draws the picture again, so it waits for her yes too.
+  const feedback = {
+    ...adjust,
+    redrawPicture: () => consent.gate(adjust.redrawPicture, 'look'),
+  };
+  const askedToDraw = useRef(false);
+  // Another sheet is up: the ask for her yes waits until it has gone.
+  const covered =
+    emptyWardrobe ||
+    picker !== null ||
+    newPiece !== null ||
+    adding ||
+    subview !== null ||
+    diary ||
+    managing ||
+    confirm !== null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: another pick restarts the wait
   useEffect(() => {
-    if (!toDress) return;
+    if (!toDress || (consent.refused && (askedToDraw.current || covered))) return;
     // A draft Robes made is dressed at once: nothing she picks is settling.
-    const t = setTimeout(() => adjustRef.current?.dress(), robesUndressed ? 0 : DRESS_SETTLE_MS);
+    const t = setTimeout(
+      () => {
+        if (consent.mayDraw()) {
+          adjustRef.current?.dress();
+          return;
+        }
+        // Asked once while the look is open; her yes brings this effect back to dress it. Closed,
+        // the look stands undrawn and the pill asks.
+        askedToDraw.current = true;
+        consent.gate(() => undefined, 'look');
+      },
+      robesUndressed ? 0 : DRESS_SETTLE_MS,
+    );
     return () => clearTimeout(t);
-  }, [toDress, adjust.badge]);
+  }, [toDress, adjust.badge, consent.refused, covered]);
   const dialog: { title: string; message: string; actions: AlertDialogAction[] } | null =
     confirm === 'delete'
       ? {
@@ -1745,8 +1795,6 @@ function DraftBody({
     brief !== undefined || (handBuilt && look.setId === null) ? 'spark' : dockStart(dockContext),
   );
   const move = (m: DockMove) => setDockState((from) => dockNext(from, m));
-  // A photo waits for her yes to Google Gemini (the Agree sheet, presented as the dock steps aside).
-  const consent = useAiConsentGate();
   const dockYield = useDockYield(
     emptyWardrobe ||
       picker !== null ||
@@ -1859,7 +1907,10 @@ function DraftBody({
     onChange: setPrompt,
     busy,
   };
-  const send = mode === 'edit' ? ask : generate;
+  // Her words wait for her yes to Google Gemini, as a photo does.
+  const send = () => {
+    if (!busy && (words || picked)) consent.gate(mode === 'edit' ? ask : generate, 'look');
+  };
   // On the saved look's page the resting sparkle stands beside its one button (design 2c), while
   // that button stands (not while a prompt change is being kept).
   const besideButton = presentation === 'saved' && dockState === 'spark' && applying === null;
@@ -1888,7 +1939,7 @@ function DraftBody({
       answers={
         verdict !== 'down' ? null : (
           <Answers
-            adjust={adjust}
+            adjust={feedback}
             weather={askContext !== undefined}
             canRestyle={mode === 'draft' && adjust.canRedress}
             pieces={whichPieces}
@@ -1908,7 +1959,7 @@ function DraftBody({
               {...(dayContext && !weatherOff ? { meta: <DayMeta date={dayContext} /> } : {})}
             />
             <Feedback
-              adjust={adjust}
+              adjust={feedback}
               weather={askContext !== undefined}
               canRestyle={mode === 'draft' && adjust.canRedress}
               pieces={whichPieces}
@@ -2006,7 +2057,9 @@ function DraftBody({
           modelPending={model.isPending}
           stale={adjust.stale}
           // Under the veil from the moment a draft Robes made opens, before its draw is asked for.
-          redressing={(adjust.busy && !adjust.state.asking) || (toDress && robesUndressed)}
+          redressing={
+            (adjust.busy && !adjust.state.asking) || (toDress && robesUndressed && !consent.refused)
+          }
           {...(capture.on || look.frame || (look.status === 'draft' && look.setId !== null)
             ? { dressingTitle: d.dressingModel, dressingLine: dressingLine(rows) }
             : {})}
@@ -2015,22 +2068,23 @@ function DraftBody({
             ? {
                 pill: {
                   kind: pill,
-                  onPress: () => {
-                    if (!photoLook) {
-                      // Robes' shot: drawn on her; her model leads once it lands (Q16).
-                      void editor
-                        .dressOnHer()
-                        .catch((err) => toast.show({ message: errorMessage(err) }));
-                      return;
-                    }
-                    // Her model goes into the frame as it lands (Annie, 1 Dec): it becomes the
-                    // record, and her photo stays a card in the stack. Until it lands the server
-                    // shows her photo.
-                    if (look.record === 'photo') {
-                      update.mutate({ params: { id: look.id }, input: { record: 'model' } });
-                    }
-                    adjustRef.current?.dress();
-                  },
+                  onPress: () =>
+                    consent.gate(() => {
+                      if (robesShot) {
+                        // Robes' shot: drawn on her; her model leads once it lands (Q16).
+                        void editor
+                          .dressOnHer()
+                          .catch((err) => toast.show({ message: errorMessage(err) }));
+                        return;
+                      }
+                      // Her model goes into the frame as it lands (Annie, 1 Dec): it becomes the
+                      // record, and her photo stays a card in the stack. Until it lands the server
+                      // shows her photo.
+                      if (photoLook && look.record === 'photo') {
+                        update.mutate({ params: { id: look.id }, input: { record: 'model' } });
+                      }
+                      adjustRef.current?.dress();
+                    }, 'look'),
                   // Above "Suggested by Robes" on a suggestion's photograph.
                   raised: !!suggested,
                 },
@@ -2043,7 +2097,7 @@ function DraftBody({
           // front and Robes' shot beside it (Annie, 2 Dec).
           {...(suggested ? { signed: lookbook.suggestedTile.by } : {})}
           {...(!suggested || look.shot ? { onImages: () => setManaging(true) } : {})}
-          onRetry={adjust.updateModel}
+          onRetry={() => consent.gate(adjust.updateModel, 'look')}
           stage={stack.stage}
           {...(presentation === 'saved' ? { onBack: close } : {})}
         />

@@ -316,6 +316,12 @@ export async function drawLook(actor: AdminActor, lookId: string): Promise<Styli
   if (!claimed) throw new ApiError('not_found');
   if (!claimed.claimed) return { status: claimed.status };
   try {
+    // Her pieces go to Google Gemini to be drawn: only on her yes, as everything of hers is.
+    if ((await repos.consents.current(verifiedUserId(claimed.userId))).ai_processing !== true) {
+      throw new ApiError('forbidden', {
+        details: { reason: 'consent_required', consent: 'ai_processing' },
+      });
+    }
     if (await repos.capacity.isExhausted(['gemini-image', 'gemini-image-lite'])) {
       throw new ApiError('capacity');
     }

@@ -14,6 +14,7 @@ import {
 } from '@robes/ui-native';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
+import { useAiConsentGate } from '@/features/consent/AiConsent';
 import { errorMessage } from '@/lib/errors';
 import { pieceSource, renditionUri } from '@/lib/images';
 import { useTemperatureUnit } from '@/lib/temperature';
@@ -115,6 +116,7 @@ export function DailyLookView({ id }: { id: string }) {
   const unit = useTemperatureUnit();
   const save = useSaveDaily();
   const frames = useRenderDailyItem(id);
+  const consent = useAiConsentGate();
   const [name, setName] = useState<string | null>(null);
   if (query.isError) {
     return (
@@ -159,7 +161,7 @@ export function DailyLookView({ id }: { id: string }) {
               key={item.imageIndex}
               item={item}
               isAnchor={item.imageIndex === anchor?.imageIndex}
-              onShow={() => frames.start(item.imageIndex)}
+              onShow={() => consent.gate(() => frames.start(item.imageIndex), 'look')}
               showing={frames.renderingIdx === item.imageIndex}
             />
           ))}
@@ -183,6 +185,7 @@ export function DailyLookView({ id }: { id: string }) {
           {copy.save}
         </Button>
       </PrimaryScope>
+      {consent.ask}
     </ScrollView>
   );
 }

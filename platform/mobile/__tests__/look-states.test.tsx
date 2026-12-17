@@ -6,7 +6,7 @@ import { LookScreen } from '../src/features/looks/LookScreen';
 import { LooksView } from '../src/features/looks/LooksView';
 import { localDate } from '../src/features/looks/saved-looks';
 import { nativeAnalytics } from '../src/lib/analytics';
-import { ME, mockFetch, renderWithApi } from './support/api';
+import { ME, mockAgreed as mockFetch, renderWithApi } from './support/api';
 import { drawnOnAsk } from './support/drawn';
 import { JOB_ID, LOOK_ID, look, PIECE_ID, piece } from './support/fixtures';
 import { openPrompt } from './support/prompt';

@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { isolateClientIp, signIn } from './helpers';
+import { agreeToAi, isolateClientIp, signIn } from './helpers';
 
 // Style it for today, on the local stack with the offline AI fake (no weather: no home city).
 test.beforeEach(async ({ context }) => isolateClientIp(context));
 
 test('today is styled from her pieces, and naming it saves a Look', async ({ page }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   const api = page.request;
   const coat = await (
     await api.post('/api/v1/wardrobe/items', { data: { label: 'Camel coat' } })
@@ -76,6 +77,7 @@ test('today is styled from her pieces, and naming it saves a Look', async ({ pag
 
 test('daily looks and locked pieces stay private', async ({ page, browser }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   const piece = await (
     await page.request.post('/api/v1/wardrobe/items', { data: { label: 'Mine' } })
   ).json();

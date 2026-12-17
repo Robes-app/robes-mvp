@@ -5,6 +5,7 @@ import { today } from '@robes/copy';
 import { Button, ErrorText, TextArea } from '@robes/ui';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
+import { useAiConsentGate } from '@/components/consent/ai-consent';
 import { errorCopy } from '@/lib/error-copy';
 
 const copy = today.daily;
@@ -13,13 +14,15 @@ const copy = today.daily;
 export function DailyForm() {
   const router = useRouter();
   const [prompt, setPrompt] = useState('');
+  const consent = useAiConsentGate();
   const start = useApiMutation('today.generate', {
     onSuccess: ({ jobId }) => router.push(`/today/style/${jobId}`),
   });
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    start.mutate({ input: prompt.trim() ? { prompt: prompt.trim() } : {} });
+    const input = prompt.trim() ? { prompt: prompt.trim() } : {};
+    consent.gate(() => start.mutate({ input }), 'look');
   }
 
   return (
@@ -43,6 +46,7 @@ export function DailyForm() {
       >
         {copy.start}
       </Button>
+      {consent.ask}
     </form>
   );
 }

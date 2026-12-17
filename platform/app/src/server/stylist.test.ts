@@ -30,7 +30,7 @@ const repos = {
     link: vi.fn(),
   },
   capacity: { isExhausted: vi.fn() },
-  consents: { current: vi.fn() },
+  consents: { current: vi.fn(async () => ({ ai_processing: true })) },
   assets: { createPending: vi.fn(), getManyForUser: vi.fn() },
   inbox: { getHeld: vi.fn() },
 };

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { declineConsent, isolateClientIp, signIn } from './helpers';
+import { agreeToAi, declineConsent, isolateClientIp, signIn } from './helpers';
 
 test.beforeEach(async ({ context }) => isolateClientIp(context));
 
@@ -7,6 +7,7 @@ test('she builds her model, Today stops asking, and a look is rendered on her', 
   page,
 }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   const api = page.request;
   const coat = await (
     await api.post('/api/v1/wardrobe/items', { data: { label: 'Camel coat' } })
@@ -87,6 +88,7 @@ test('she builds her model, Today stops asking, and a look is rendered on her', 
 
 test('a model and its renders are hers alone', async ({ page, browser }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   const look = await (
     await page.request.post('/api/v1/looks', { data: { name: 'Mine', pieces: [] } })
   ).json();
@@ -109,6 +111,7 @@ test('You › Your digital twin: on a Robes model the doors are closed; her fact
   page,
 }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   await declineConsent(page);
   await page.goto('/you');
   await page.getByRole('link', { name: 'Your digital twin' }).click();

@@ -17,11 +17,15 @@ async function person(opts: {
   sessionDaysAgo?: number;
   jobDaysAgo?: number;
   onboarded?: boolean;
+  ai?: boolean[];
 }): Promise<UserId> {
   const id = await createTestUser(db, 'Niall Maher');
   users.push(id);
   await db.updateTable('profiles').set({ timezone: opts.timezone }).where('id', '=', id).execute();
   if (opts.onboarded !== false) await repos.profiles.completeOnboarding(id);
+  for (const yes of opts.ai ?? [true]) {
+    await repos.consents.record(id, { ai_processing: yes }, 'ios');
+  }
   if (opts.sessionDaysAgo !== undefined) {
     await db
       .insertInto('sessions')
@@ -50,6 +54,8 @@ let stale: UserId;
 let jobOnly: UserId;
 let notOnboarded: UserId;
 let badZone: UserId;
+let neverAsked: UserId;
+let tookBack: UserId;
 
 beforeAll(async () => {
   dublin = await person({ timezone: 'Europe/Dublin', sessionDaysAgo: 3 });
@@ -58,6 +64,8 @@ beforeAll(async () => {
   jobOnly = await person({ timezone: 'Europe/London', jobDaysAgo: 2 });
   notOnboarded = await person({ timezone: 'Europe/Dublin', sessionDaysAgo: 1, onboarded: false });
   badZone = await person({ timezone: 'Not/AZone', sessionDaysAgo: 1 });
+  neverAsked = await person({ timezone: 'Europe/Dublin', sessionDaysAgo: 1, ai: [] });
+  tookBack = await person({ timezone: 'Europe/Dublin', sessionDaysAgo: 1, ai: [true, false] });
 });
 afterAll(async () => {
   await db.deleteFrom('batchSubmissions').where(sql<boolean>`true`).execute();
@@ -72,8 +80,9 @@ describe('overnight selection (M5 task 3)', () => {
     const rows = await candidates();
     expect(rows.map((r) => r.userId).sort()).toEqual([dublin, jobOnly].sort());
     expect(rows.find((r) => r.userId === dublin)?.localDate).toBe('2026-09-24');
-    // Not picked: Tokyo is at 12:30, a 10-day-old session, not onboarded, an unknown zone.
-    for (const id of [tokyo, stale, notOnboarded, badZone]) {
+    // Not picked: Tokyo is at 12:30, a 10-day-old session, not onboarded, an unknown zone,
+    // no yes to Google Gemini, or one taken back.
+    for (const id of [tokyo, stale, notOnboarded, badZone, neverAsked, tookBack]) {
       expect(rows.map((r) => r.userId)).not.toContain(id);
     }
   });

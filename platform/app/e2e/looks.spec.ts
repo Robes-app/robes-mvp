@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { isolateClientIp, signIn } from './helpers';
+import { agreeToAi, isolateClientIp, signIn } from './helpers';
 
 // Style a piece / dress a day → key_piece job → three SUGGESTED looks (look states), on the local
 // stack with the offline AI fake when GEMINI_API_KEY is unset.
@@ -28,6 +28,7 @@ test('styling a piece mints three suggestions; one is saved as is, one edited in
   page,
 }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   const api = page.request;
   const piece = await (
     await api.post('/api/v1/wardrobe/items', { data: { label: 'Navy blazer' } })
@@ -153,8 +154,27 @@ test('styling a piece mints three suggestions; one is saved as is, one edited in
   expect((await api.post(`/api/v1/looks/${third.id}/restore`)).ok()).toBe(true);
 });
 
+test('nothing she asks for is styled before her yes to Google Gemini', async ({ page }) => {
+  await signIn(page);
+  const api = page.request;
+  const asks = [
+    ['/api/v1/looks/prompt', { prompt: 'Dinner with friends', draft: true }],
+    ['/api/v1/looks/generate', { anchor: { type: 'text', text: 'a navy blazer' } }],
+    ['/api/v1/today/generate', {}],
+  ] as const;
+  for (const [path, data] of asks) {
+    const res = await api.post(path, { data });
+    expect(res.status(), path).toBe(403);
+    expect((await res.json()).error.details, path).toEqual({
+      reason: 'consent_required',
+      consent: 'ai_processing',
+    });
+  }
+});
+
 test('a prompted ask makes a dated set; others can see none of it', async ({ page, browser }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   const api = page.request;
   const date = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
   const started = await api.post('/api/v1/looks/prompt', {
@@ -210,6 +230,7 @@ test('the look prompt returns an edit; a rule waits as a noticed line; five draf
   page,
 }) => {
   await signIn(page);
+  await agreeToAi(page.request);
   const api = page.request;
   const trouser = await (
     await api.post('/api/v1/wardrobe/items', { data: { label: 'White wide-leg trouser' } })

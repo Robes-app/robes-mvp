@@ -5,6 +5,7 @@ vi.mock('server-only', () => ({}));
 const repos = {
   looks: { get: vi.fn() },
   capacity: { isExhausted: vi.fn() },
+  consents: { current: vi.fn(), record: vi.fn() },
 };
 const startJob = vi.fn();
 vi.mock('./db', () => ({ repos }));
@@ -23,6 +24,7 @@ const look = (source: string) => ({ id, status: 'suggested', setId: id, source }
 beforeEach(() => {
   vi.clearAllMocks();
   repos.capacity.isExhausted.mockResolvedValue(false);
+  repos.consents.current.mockResolvedValue({ ai_processing: true });
   startJob.mockResolvedValue({ jobId: id, status: 'queued' });
 });
 
@@ -31,6 +33,13 @@ describe('restyling a suggestion', () => {
   it('restyles one Robes generated', async () => {
     repos.looks.get.mockResolvedValue(look('generated'));
     await expect(restyleLook(her, req, id)).resolves.toMatchObject({ jobId: id });
+  });
+
+  it('starts nothing before her yes to Google Gemini', async () => {
+    repos.looks.get.mockResolvedValue(look('generated'));
+    repos.consents.current.mockResolvedValue({});
+    await expect(restyleLook(her, req, id)).rejects.toMatchObject({ code: 'forbidden' });
+    expect(startJob).not.toHaveBeenCalled();
   });
 
   it('refuses a stylist’s look: there is no brief to style it again from', async () => {

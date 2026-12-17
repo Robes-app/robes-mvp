@@ -43,13 +43,20 @@ export const onRackIds = (rows: readonly RackRow[]): string[] =>
 // What a swap puts in a row's place: one of her pieces, or a wish as a piece to find.
 export type SwapIn = { piece: Piece } | { wish: Wish };
 
-export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) {
+// `mayDraw`: whether her yes to Google Gemini allows a picture (App Store 5.1.2(i)); without it a
+// change is kept and nothing is drawn.
+export function useLookEditor(
+  look: Look,
+  opts: { onChange?: () => void; mayDraw?: () => boolean } = {},
+) {
   const api = useApiClient();
   const queryClient = useQueryClient();
   const toast = useToast();
   const refresh = useInvalidateLooks();
   const onChange = useRef(opts.onChange);
   onChange.current = opts.onChange;
+  const mayDraw = useRef(opts.mayDraw);
+  mayDraw.current = opts.mayDraw;
   const live = look.status === 'draft';
   const [editing, setEditing] = useState(live);
   const [rack, setRack] = useState<RackState>(() => rackFromLook(look));
@@ -172,6 +179,7 @@ export function useLookEditor(look: Look, opts: { onChange?: () => void } = {}) 
     // `fresh`: drawn again even if the picture already wears this rack (Not styled right).
     redraw: async (note?: string, opts: { fresh?: boolean } = {}): Promise<boolean> => {
       await inFlight.current;
+      if (mayDraw.current?.() === false) return false;
       const input = {
         ...(note === undefined ? {} : { note }),
         ...(opts.fresh ? { fresh: true } : {}),

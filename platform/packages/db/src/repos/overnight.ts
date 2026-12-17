@@ -12,7 +12,7 @@ export const overnightKey = (date: string): string => `overnight:${date}`;
 export function overnightRepo(db: Db) {
   return {
     // Onboarded people whose local time is 04:xx at `now`, active in the last 7 days (a session
-    // refreshed or a job started), without an overnight look for their local date yet.
+    // refreshed or a job started), who said yes to Google Gemini, without an overnight look for their local date yet.
     async candidates(opts: { now: Date; limit: number; userIds?: readonly string[] | undefined }) {
       const now = sql<Date>`${opts.now.toISOString()}::timestamptz`;
       // CASE guards evaluation order: an unknown zone yields null instead of an error.
@@ -26,6 +26,11 @@ export function overnightRepo(db: Db) {
           sql<string>`(${local})::date::text`.as('localDate'),
         ])
         .where('p.onboardedAt', 'is not', null)
+        // Her style goes to Google Gemini with it, so only on her latest yes (App Store 5.1.2(i)).
+        .where(
+          sql<boolean>`coalesce((select c.granted from app.consents c where c.user_id = p.id
+            and c.kind = 'ai_processing' order by c.created_at desc limit 1), false)`,
+        )
         .where(sql<boolean>`extract(hour from ${local}) = ${OVERNIGHT_LOCAL_HOUR}`)
         .where((eb) =>
           eb.or([

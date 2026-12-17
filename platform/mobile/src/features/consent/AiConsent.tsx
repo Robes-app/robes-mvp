@@ -28,11 +28,19 @@ export function useAiConsent(): {
 }
 
 // The box with its line, ending on Privacy.
-export function AiConsentBox({ ticked, onToggle }: { ticked: boolean; onToggle: () => void }) {
+export function AiConsentBox({
+  ticked,
+  onToggle,
+  label = copy.aiAgree,
+}: {
+  ticked: boolean;
+  onToggle: () => void;
+  label?: string;
+}) {
   return (
     <AgreeBox
       agreed={ticked}
-      label={copy.aiAgree}
+      label={label}
       onToggle={onToggle}
       onPrivacy={() => void WebBrowser.openBrowserAsync(LEGAL_URLS.privacy)}
     />
@@ -114,15 +122,26 @@ export function AiConsentInline({ children }: { children: ReactNode }) {
 // its own up (the look's dock, useDockYield) counts `asking` among what it wants to present and
 // renders `askWhen(dockYield.gate)`, so the Agree sheet waits until its own sheet has gone. A tap
 // before her answer has loaded waits for it, so a yes already on her account never shows the ask.
+// `look` is a look she asks Robes for, whose words and style go to Google Gemini as a photo does
+// (Annie, 16 Dec 2026: onboarding skipped without the tick, then a look asked for unasked).
+export type AiDoor = 'photo' | 'look';
 export function useAiConsentGate(): {
-  gate: (open: () => void) => void;
+  gate: (open: () => void, door?: AiDoor) => void;
   ask: ReactNode;
   agreed: boolean;
+  // Her answer has loaded and it is not a yes: nothing of hers is drawn unasked.
+  refused: boolean;
+  // The same, read at the moment of asking (a yes just given counts before the next render).
+  mayDraw: () => boolean;
   asking: boolean;
   askWhen: (clear: (asking: boolean) => boolean) => ReactNode;
 } {
   const { settled, agreed, agree } = useAiConsent();
+  const refused = settled && !agreed;
+  const no = useRef(refused);
+  no.current = refused;
   const [asking, setAsking] = useState(false);
+  const [door, setDoor] = useState<AiDoor>('photo');
   const [ticked, setTicked] = useState(false);
   const [status, setStatus] = useState<'idle' | 'saving' | 'failed'>('idle');
   const [waiting, setWaiting] = useState<(() => void) | null>(null);
@@ -147,6 +166,7 @@ export function useAiConsentGate(): {
   async function confirm() {
     setStatus('saving');
     if (!(await agree())) return setStatus('failed');
+    no.current = false;
     go.current = true;
     close();
   }
@@ -161,12 +181,16 @@ export function useAiConsentGate(): {
         go.current = false;
         next?.();
       }}
-      title={copy.aiAskTitle}
+      title={door === 'look' ? copy.aiAskLookTitle : copy.aiAskTitle}
       closeButton
       testID="ai-consent"
     >
       <View className="gap-4 pb-2">
-        <AiConsentBox ticked={ticked} onToggle={() => setTicked((t) => !t)} />
+        <AiConsentBox
+          ticked={ticked}
+          onToggle={() => setTicked((t) => !t)}
+          {...(door === 'look' ? { label: copy.aiAgreeLook } : {})}
+        />
         {status === 'failed' ? <ErrorText>{copy.failed}</ErrorText> : null}
         <Button
           variant="primary"
@@ -182,8 +206,9 @@ export function useAiConsentGate(): {
   );
 
   return {
-    gate(open) {
+    gate(open, at = 'photo') {
       if (agreed) return open();
+      setDoor(at);
       if (!settled) return setWaiting(() => open);
       pending.current = open;
       go.current = false;
@@ -191,6 +216,8 @@ export function useAiConsentGate(): {
     },
     ask: sheet(asking),
     agreed,
+    refused,
+    mayDraw: () => !no.current,
     asking,
     askWhen: (clear) => sheet(clear(asking)),
   };

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { declineConsent, isolateClientIp, seriousViolations, signIn } from './helpers';
+import { agreeToAi, declineConsent, isolateClientIp, seriousViolations, signIn } from './helpers';
 
 test.beforeEach(({ context }) => isolateClientIp(context));
 
@@ -14,6 +14,7 @@ async function noticeByPrompt(page: Page, text: string): Promise<void> {
       data: { status: 'draft', pieces: [{ pieceId: trouser.id }] },
     })
   ).json();
+  await agreeToAi(api);
   const res = await api.post(`/api/v1/looks/${look.id}/ask`, {
     data: {
       surface: 'draft',

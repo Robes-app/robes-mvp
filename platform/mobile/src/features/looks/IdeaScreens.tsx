@@ -5,6 +5,7 @@ import { EmptyState, Progress, Skeleton, useToast } from '@robes/ui-native';
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
+import { useAiConsentGate } from '@/features/consent/AiConsent';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { askForPushOnce } from '@/lib/push';
@@ -34,23 +35,27 @@ function WithActions({ idea, progress }: { idea: Idea; progress?: React.ReactNod
     router.push(`/look/${lookId}`);
   });
   const frames = useRenderIdeaFrame(idea.id);
+  const consent = useAiConsentGate();
   const remove = useRemoveIdea(() => {
     toast.show({ message: copy.result.removed });
     router.back();
   });
   return (
-    <IdeaView
-      idea={idea}
-      progress={progress}
-      onSave={() => save.mutate({ params: { id: idea.id } })}
-      saving={save.isPending}
-      onRemove={() => remove.mutate({ params: { id: idea.id } })}
-      removing={remove.isPending}
-      onSaveWay={(wayIdx) => saveWay.mutate({ params: { id: idea.id }, input: { wayIdx } })}
-      savingWay={saveWay.isPending ? (saveWay.variables?.input.wayIdx ?? null) : null}
-      onShowFrame={frames.start}
-      showingFrame={frames.renderingIdx}
-    />
+    <>
+      <IdeaView
+        idea={idea}
+        progress={progress}
+        onSave={() => save.mutate({ params: { id: idea.id } })}
+        saving={save.isPending}
+        onRemove={() => remove.mutate({ params: { id: idea.id } })}
+        removing={remove.isPending}
+        onSaveWay={(wayIdx) => saveWay.mutate({ params: { id: idea.id }, input: { wayIdx } })}
+        savingWay={saveWay.isPending ? (saveWay.variables?.input.wayIdx ?? null) : null}
+        onShowFrame={(idx) => consent.gate(() => frames.start(idx), 'look')}
+        showingFrame={frames.renderingIdx}
+      />
+      {consent.ask}
+    </>
   );
 }
 
