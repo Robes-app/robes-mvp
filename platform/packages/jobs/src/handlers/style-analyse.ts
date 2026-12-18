@@ -54,9 +54,18 @@ export function createStyleAnalyseHandler(deps: StyleAnalyseDeps): JobHandler {
 
       const colour = kind === 'colour';
       const feature = colour ? COLOUR_FEATURE : SILHOUETTE_FEATURE;
-      const record = (usage: Usage, status: 'ok' | 'error' | 'timeout') =>
-        deps.ledger.record({ ...usage, jobId: ctx.jobId, userId: ctx.userId, feature, status });
+      // What the read was asked is kept with the call, as a render's is (SEC-82).
+      const record = (usage: Usage, status: 'ok' | 'error' | 'timeout', prompt: string) =>
+        deps.ledger.record({
+          ...usage,
+          jobId: ctx.jobId,
+          userId: ctx.userId,
+          feature,
+          status,
+          prompt,
+        });
       const read = async <T>(schema: z.ZodType<T>, system: string): Promise<T> => {
+        const prompt = `${system}\n\n${USER}`;
         try {
           // A once-per-user judgement call: worth the reasoning model (legacy led with Pro).
           const result = await deps.ai.generateJson({
@@ -74,11 +83,13 @@ export function createStyleAnalyseHandler(deps: StyleAnalyseDeps): JobHandler {
             deliberate: true,
             signal: ctx.signal,
           });
-          await record(result.usage, 'ok');
+          await record(result.usage, 'ok', prompt);
           return result.data;
         } catch (err) {
           if (err instanceof AiError) {
-            if (err.usage) await record(err.usage, err.code === 'timeout' ? 'timeout' : 'error');
+            if (err.usage) {
+              await record(err.usage, err.code === 'timeout' ? 'timeout' : 'error', prompt);
+            }
             if (err.code === 'cancelled') throw err;
             throw new JobError(`ai_${err.code}`);
           }
