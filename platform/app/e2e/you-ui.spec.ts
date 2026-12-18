@@ -95,15 +95,16 @@ test('notification toggles save at once and persist', async ({ page }) => {
   await declineConsent(page);
   await page.goto('/you/notifications');
   const nudges = page.getByRole('switch', { name: 'Gentle nudges to add pieces' });
-  await expect(nudges).not.toBeChecked();
+  // Every switch starts on (Annie, 17 Dec 2026).
+  await expect(nudges).toBeChecked();
   await expect(page.getByRole('switch', { name: 'When your looks are ready' })).toBeChecked();
   // The morning cue is not built yet, so it is not offered (Annie, 16 Dec).
   await expect(page.getByRole('switch')).toHaveCount(3);
   await nudges.click();
-  await expect(nudges).toBeChecked();
+  await expect(nudges).not.toBeChecked();
   await expect(page.getByRole('status')).toHaveText('Saved.');
   await page.reload();
-  await expect(page.getByRole('switch', { name: 'Gentle nudges to add pieces' })).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Gentle nudges to add pieces' })).not.toBeChecked();
 });
 
 test('account name edits show across the shell', async ({ page }) => {

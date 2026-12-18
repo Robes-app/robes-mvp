@@ -13,13 +13,13 @@ test('notification prefs default, merge and persist', async ({ page }) => {
   expect((await (await api.get('/api/v1/me')).json()).notifications).toEqual({
     looksReady: true,
     morningCue: false,
-    nudges: false,
+    nudges: true,
     receipts: true,
   });
   const updated = await (
-    await api.patch('/api/v1/me', { data: { notifications: { nudges: true } } })
+    await api.patch('/api/v1/me', { data: { notifications: { nudges: false } } })
   ).json();
-  expect(updated.notifications).toMatchObject({ nudges: true, looksReady: true });
+  expect(updated.notifications).toMatchObject({ nudges: false, looksReady: true });
   const bad = await api.patch('/api/v1/me', { data: { notifications: { marketing: true } } });
   expect(bad.status()).toBe(400);
 });

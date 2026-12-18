@@ -46,8 +46,8 @@ export const NOTIFY_KINDS: readonly NotifyKind[] = [...SEQUENCE_KINDS, 'morning'
 
 type EmailKind = Exclude<Planned, { channel: 'push' }>;
 
-// Nudges are off by default, so only a stored false says she turned them off (the switch in You ›
-// Notifications, or Stop these emails).
+// Only a stored false says she turned the nudges off (the switch in You › Notifications, or Stop
+// these emails); a missing key reads as the default.
 export const stoppedNudges = (stored: unknown): boolean =>
   typeof stored === 'object' &&
   stored !== null &&
