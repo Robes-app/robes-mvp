@@ -144,11 +144,12 @@ function twinSetup(
     createGeneratedAsset: vi.fn(async () => TWIN_ASSET),
     discardGenerated: vi.fn(async () => {}),
   };
+  const ledger = { record: vi.fn(async (_call: { status: string; prompt?: string }) => {}) };
   const handler = createAvatarCellHandler({
     ai,
     storage: { putObject: vi.fn(async () => {}) },
     cells: { get: vi.fn(), ready: vi.fn(), fail: vi.fn() },
-    ledger: { record: vi.fn(async () => {}) },
+    ledger,
     twin: {
       storage,
       model: model as never,
@@ -165,7 +166,7 @@ function twinSetup(
       writeStage: vi.fn(async () => {}),
       isCancelled: async () => false,
     });
-  return { run, generateImage, model, storage, styling };
+  return { run, generateImage, model, storage, styling, ledger };
 }
 
 describe('avatar_cell · her twin', () => {
@@ -213,6 +214,75 @@ describe('avatar_cell · her twin', () => {
     await expect(failing.run(key)).rejects.toBeInstanceOf(JobError);
     expect(failing.model.failTwin).toHaveBeenCalledWith(USER, key);
     await expect(twinSetup().run('not-a-key')).rejects.toEqual(new JobError('invalid_input'));
+  });
+
+  it('keeps the prompt it drew with on the call', async () => {
+    const key = await twinKey(twinInputsOf(her));
+    const { run, generateImage, ledger } = twinSetup();
+    await run(key);
+    expect(ledger.record.mock.calls[0]?.[0]).toMatchObject({
+      feature: 'avatar.twin',
+      status: 'ok',
+      prompt: generateImage.mock.calls[0]?.[0].prompt,
+    });
+  });
+
+  // Annie, 17–18 Dec: at bust −1 every twin was drawn dressed or refused.
+  const smaller: typeof her = { ...her, avatarPrefs: { adj: { ...NO_ADJ, bust: -1 } } } as never;
+  const usage = {
+    model: 'm',
+    family: 'f',
+    tokensIn: 1,
+    tokensOut: 0,
+    images: 0,
+    latencyMs: 1,
+    costMicros: 0,
+    refusal: 'IMAGE_OTHER',
+  };
+
+  it('asks for a smaller bust as the shape of her upper body, never her bust', async () => {
+    const key = await twinKey(twinInputsOf(smaller));
+    const { run, generateImage } = twinSetup(smaller);
+    await run(key);
+    const prompt = generateImage.mock.calls[0]?.[0].prompt ?? '';
+    expect(prompt).toContain('a slight, narrow upper body');
+    expect(prompt).not.toContain('bust');
+  });
+
+  it('asks once more with nothing said of her bust when Gemini refuses, keeping both prompts', async () => {
+    const big: typeof her = { ...her, avatarPrefs: { adj: { ...NO_ADJ, bust: 2 } } } as never;
+    const key = await twinKey(twinInputsOf(big));
+    const { run, generateImage, model, ledger } = twinSetup(big);
+    generateImage.mockRejectedValueOnce(new AiError('blocked', usage as never));
+    await expect(run(key)).resolves.toEqual({ status: 'succeeded' });
+    expect(generateImage).toHaveBeenCalledTimes(2);
+    const [first, second] = generateImage.mock.calls.map((c) => c[0].prompt);
+    expect(first).toContain('a very full bust');
+    expect(second).not.toContain('bust');
+    expect(ledger.record.mock.calls.map((c) => [c[0].status, c[0].prompt])).toEqual([
+      ['error', first],
+      ['ok', second],
+    ]);
+    expect(model.setTwin).toHaveBeenCalledWith(USER, key, TWIN_ASSET);
+  });
+
+  it('fails as before when the plain ask is refused too, or there were no bust words to drop', async () => {
+    const big: typeof her = { ...her, avatarPrefs: { adj: { ...NO_ADJ, bust: 2 } } } as never;
+    const twice = twinSetup(big);
+    twice.generateImage.mockRejectedValue(new AiError('blocked', usage as never));
+    await expect(twice.run(await twinKey(twinInputsOf(big)))).rejects.toEqual(
+      new JobError('ai_blocked'),
+    );
+    expect(twice.generateImage).toHaveBeenCalledTimes(2);
+    const unsaid: typeof her = { ...her, bustBand: null, bustCup: null } as never;
+    const plain = twinSetup(unsaid);
+    plain.generateImage.mockRejectedValue(new AiError('blocked', usage as never));
+    await expect(plain.run(await twinKey(twinInputsOf(unsaid)))).rejects.toEqual(
+      new JobError('ai_blocked'),
+    );
+    expect(plain.generateImage).toHaveBeenCalledTimes(1);
+    expect(plain.generateImage.mock.calls[0]?.[0].prompt).not.toContain('bust');
+    expect(plain.model.failTwin).toHaveBeenCalled();
   });
 
   // Started with her colour read (10 Nov 2026): the new close-up isn't on her profile yet.

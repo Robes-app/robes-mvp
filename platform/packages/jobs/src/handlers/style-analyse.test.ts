@@ -78,7 +78,9 @@ describe('stylenotes_analyse handler', () => {
         dna: expect.objectContaining({ archetype_name: 'Soft Autumn' }),
       }),
     );
-    expect(ledger.record).toHaveBeenCalledWith(expect.objectContaining({ status: 'ok' }));
+    expect(ledger.record).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'ok', prompt: expect.stringContaining('colour analyst') }),
+    );
     expect(writeStage).toHaveBeenCalledWith('text', {
       styleKind: 'colour',
       archetype: 'Soft Autumn',

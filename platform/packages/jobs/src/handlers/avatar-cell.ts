@@ -2,6 +2,7 @@ import { AiError, type AiProvider } from '@robes/ai';
 import {
   buildCellPrompt,
   buildTwinPrompt,
+  buildTwinPromptPlain,
   CELL_FEATURE,
   TWIN_FEATURE,
 } from '@robes/ai/prompts/avatar';
@@ -95,11 +96,14 @@ export function createAvatarCellHandler(deps: AvatarCellDeps): JobHandler {
       await twin.model.failTwin(ctx.userId, wanted);
       throw new JobError('asset_missing');
     }
-    try {
-      const { image, usage } = await deps.ai.generateImage({
+    const spec = twinSpec(inputs, face !== null);
+    // What the picture was asked for is kept with the call, as a render's is (SEC-82).
+    let prompt = buildTwinPrompt(spec);
+    const draw = (p: string) =>
+      deps.ai.generateImage({
         feature: TWIN_FEATURE,
         capability: 'image.hero',
-        prompt: buildTwinPrompt(twinSpec(inputs, face !== null)),
+        prompt: p,
         ...(face ? { references: [{ mimeType: 'image/jpeg' as const, data: face }] } : {}),
         aspectRatio: '4:5',
         // Her face is a small region of a full-length frame and every render copies from it:
@@ -107,12 +111,36 @@ export function createAvatarCellHandler(deps: AvatarCellDeps): JobHandler {
         imageSize: '2K',
         signal: ctx.signal,
       });
+    try {
+      let drawn: Awaited<ReturnType<typeof draw>>;
+      try {
+        drawn = await draw(prompt);
+      } catch (err) {
+        // Refused (Annie, 18 Dec: her bust slider's words): asked once more with nothing said of
+        // her bust, so she gets her twin rather than an error. Anything else fails as before.
+        const plain = buildTwinPromptPlain(spec);
+        if (!(err instanceof AiError && err.code === 'blocked') || plain === prompt) throw err;
+        if (err.usage) {
+          await deps.ledger.record({
+            ...err.usage,
+            jobId: ctx.jobId,
+            userId: ctx.userId,
+            feature: TWIN_FEATURE,
+            status: 'error',
+            prompt,
+          });
+        }
+        prompt = plain;
+        drawn = await draw(prompt);
+      }
+      const { image, usage } = drawn;
       await deps.ledger.record({
         ...usage,
         jobId: ctx.jobId,
         userId: ctx.userId,
         feature: TWIN_FEATURE,
         status: 'ok',
+        prompt,
       });
       // Kept only once her colour read has taken the photo as hers and nothing else has changed:
       // no face, a failed read or a newer change throws this draw away.
@@ -147,6 +175,7 @@ export function createAvatarCellHandler(deps: AvatarCellDeps): JobHandler {
           userId: ctx.userId,
           feature: TWIN_FEATURE,
           status: err.code === 'timeout' ? 'timeout' : 'error',
+          prompt,
         });
       }
       await twin.model.failTwin(ctx.userId, wanted);
@@ -187,6 +216,7 @@ export function createAvatarCellHandler(deps: AvatarCellDeps): JobHandler {
           userId: ctx.userId,
           feature: CELL_FEATURE,
           status: 'ok',
+          prompt,
         });
         const key = mediaKeys.avatarCell(cellKey, FORMAT[image.mimeType]);
         await deps.storage.putObject(key, image.data, {
@@ -205,6 +235,7 @@ export function createAvatarCellHandler(deps: AvatarCellDeps): JobHandler {
             userId: ctx.userId,
             feature: CELL_FEATURE,
             status: err.code === 'timeout' ? 'timeout' : 'error',
+            prompt,
           });
         }
         await deps.cells.fail(cellKey);
