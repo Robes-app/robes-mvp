@@ -299,7 +299,7 @@ export function OnboardingForm({
             })}
             {/* Skip saves none (v2): what she hearted here is let go. */}
             <QuietLink
-              label={copy.skip}
+              label={copy.styles.skip}
               onClick={() => {
                 setStyles([]);
                 answered('styles', 'skipped');

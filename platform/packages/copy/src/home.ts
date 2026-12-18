@@ -155,6 +155,7 @@ export const firstRun = {
     title: 'Which styles',
     titleEm: 'feel like you?',
     love: (style: string): string => `Love ${style}`,
+    skip: 'None, just yet',
     // Her eight's cap (style archetypes v2): how many she holds, never as a fraction.
     pick: (n: number): string => `Pick your top 3 · ${n === 0 ? 'none chosen yet' : `${n} chosen`}`,
     // Each of her styles' line under its name (Liberty, 3 Dec).
@@ -175,8 +176,8 @@ export const firstRun = {
     titleEm: 'love or avoid.',
     control: (family: string): string => `${family}: love, no view or avoid`,
   },
-  // The eight-step flow's capture steps (onboarding PRD and design, 17 Nov), each skippable.
-  skip: 'Skip',
+  // The eight-step flow's capture steps (onboarding PRD and design, 17 Nov), each skippable: each
+  // step's skip names where it can be done later (Annie, 18 Dec).
   addMore: 'Add more',
   removePhoto: 'Remove this photo',
   // The camera's pill while her photos are still on their way (Save N waits on the last of them).
@@ -191,6 +192,7 @@ export const firstRun = {
     titleEm: 'on your phone?',
     sub: 'The mirror selfie you loved, or the screenshots you keep going back to.',
     choose: 'Choose saved looks',
+    skip: 'Add to Lookbook, later',
     hint: 'From your photos, or the mirror · Head to toe',
     next: 'Add more, or review when you’re done',
     ready: (n: number): string =>
@@ -206,6 +208,7 @@ export const firstRun = {
     titleEm: 'you love most.',
     examples: ['Jacket', 'Knit', 'Jeans', 'Dress', 'Boots', 'Bag'],
     add: 'Add favourite pieces',
+    skip: 'Add to Wardrobe, later',
     hint: 'One piece per photo · Lay it flat, hang it up, or find it saved in your phone',
     next: 'Next piece, or review when you’re done',
     ready: (n: number): string =>
@@ -222,6 +225,7 @@ export const firstRun = {
     title: 'Capture what you’re',
     titleEm: 'wearing now.',
     capture: 'Capture today’s outfit',
+    skip: 'Capture later',
     today: (date: string): string => `Today · ${date}`,
   },
 } as const;

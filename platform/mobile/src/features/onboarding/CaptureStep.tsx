@@ -202,7 +202,7 @@ export function CaptureStep({
           >
             {mode === 'looks' ? copy.looks.choose : copy.pieces.add}
           </Button>
-          <QuietLink label={copy.skip} onPress={onSkip} testID="onboarding-skip" />
+          <QuietLink label={c.skip} onPress={onSkip} testID="onboarding-skip" />
         </>
       }
     >

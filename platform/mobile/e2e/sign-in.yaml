@@ -45,17 +45,17 @@ appId: host.exp.Exponent
 - tapOn: 'Continue'
 - assertVisible: 'Any favourite brands?'
 - tapOn: 'Continue'
-# The capture steps (onboarding PRD, 17 Nov), each skippable; the last one's Skip lands on Home.
+# The capture steps (onboarding PRD, 17 Nov), each skippable; Capture later lands on Home.
 - extendedWaitUntil:
     visible: 'Saved looks on your phone?'
     timeout: 15000
-- tapOn: 'Skip'
+- tapOn: 'Add to Lookbook, later'
 - assertVisible: 'The pieces you love most.'
-- tapOn: 'Skip'
+- tapOn: 'Add to Wardrobe, later'
 - extendedWaitUntil:
     visible: 'Capture what you’re wearing now.'
     timeout: 15000
-- tapOn: 'Skip'
+- tapOn: 'Capture later'
 # Usage counts, recordings and Share my looks are asked once, on arrival, and the question sits over Home until answered.
 - extendedWaitUntil:
     visible: 'Share how you use Robes\?'
