@@ -52,10 +52,10 @@ export const lookbook = {
   removed: 'Removed',
   passed: 'Passed',
   swapFailed: 'Robes couldn’t swap that look — please try again in a moment.',
-  // Front Door PRD rev 3 §5.4.
+  // Front Door PRD rev 3 §5.4; the line names New look's three ways in (Annie, 18 Dec 2026).
   savedEmpty: {
     title: 'No saved looks yet',
-    body: 'A selfie, a screenshot or your pieces',
+    body: 'Describe it, capture a selfie or screenshot, or start from your pieces',
   },
   noMatch: 'No looks match',
   suggestedEmpty: {

@@ -7,6 +7,7 @@ import { Button, CardSkeleton, EmptyState, PrimaryScope, Text } from '@robes/ui-
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { PieceExamples } from '@/components/FirstRunArt';
 import { TabScreen, TabSticky, useTabScroll, useTabTop } from '@/components/TabScreen';
 import { BrandSelect } from '@/features/filters/BrandSelect';
 import { FilterRow } from '@/features/filters/FilterRow';
@@ -209,8 +210,9 @@ function Pieces({ onAdd, onEmpty }: { onAdd: () => void; onEmpty: (empty: boolea
         <View className="gap-8 px-5 pt-3" style={{ marginTop: top }}>
           {/* The box leads even at none, above the empty state (Annie, 16 Dec). */}
           {owned === 0 ? <WardrobeBox pieces={0} /> : null}
+          {/* The onboarding's pieces (Annie, 18 Dec 2026). Web twin: piece-grid.tsx. */}
           <EmptyState
-            icon="wardrobe"
+            art={<PieceExamples width={234} />}
             title={copy.empty.title}
             body={copy.empty.body}
             action={{ label: `+ ${copy.empty.action}`, variant: 'primary', onPress: addPieces }}

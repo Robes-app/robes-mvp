@@ -207,7 +207,9 @@ test('a photo can go to the wishlist instead', async ({ page }) => {
   await expect(wishes.getByText('Black leggings')).toBeVisible();
   // Nothing reached the wardrobe.
   await page.goto('/wardrobe');
-  await expect(page.getByRole('heading', { name: 'Your wardrobe is empty' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Start with the basics', exact: true }),
+  ).toBeVisible();
 });
 
 // A lift as an iPhone sends it (cutout brief, 21 Nov): a PNG the shape of the photo, red the

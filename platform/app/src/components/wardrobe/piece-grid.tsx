@@ -5,7 +5,6 @@ import type { Piece } from '@robes/contracts';
 import { filters as filterCopy, wardrobe } from '@robes/copy';
 import { SEASON_OPTIONS, type SeasonOption } from '@robes/core/filters';
 import { rankCategories, type WardrobeLayout } from '@robes/core/wardrobe';
-import { Icon } from '@robes/icons/web';
 import { Button, CardSkeleton, EmptyState, ErrorText, Text } from '@robes/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -18,6 +17,7 @@ import {
   useWardrobeFilters,
   type WardrobeFilters,
 } from '@/components/filters/use-wardrobe-filters';
+import { PieceExamples } from '@/components/first-run/first-run-art';
 import { errorCopy } from '@/lib/error-copy';
 import { useReread } from '@/lib/reread';
 import { anyReading, pieceDetail } from '@/lib/wardrobe';
@@ -258,12 +258,9 @@ export function PieceGrid() {
         {header}
         {/* The box leads even at none, above the empty state (Annie, 16 Dec). */}
         <WardrobeBox pieces={0} />
+        {/* The onboarding's pieces (Annie, 18 Dec 2026). Native twin: WardrobeView.tsx. */}
         <EmptyState
-          icon={
-            <span className="flex size-16 items-center justify-center rounded-pill bg-surface-raised text-ink">
-              <Icon name="wardrobe" size={22} />
-            </span>
-          }
+          art={<PieceExamples className="w-[234px]" />}
           title={wardrobe.empty.title}
           body={wardrobe.empty.body}
           action={
