@@ -37,7 +37,7 @@ export interface LegalDoc {
   contactNote?: string;
 }
 
-const updated = '17 December 2026';
+const updated = '18 December 2026';
 
 const terms: LegalDoc = {
   metaTitle: 'Robes · Terms of use',
