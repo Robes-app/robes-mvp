@@ -444,9 +444,9 @@ export const wardrobeBox = {
     capsule: 'Create a capsule wardrobe.',
     occasions: 'Style looks for every occasion.',
   },
-  // The roman part: the start, the countdown, or the stage's own words.
+  // The roman part: the countdown, or the stage's own words. The start has none: the empty
+  // wardrobe's heading says "Start with the basics" (Annie, 18 Dec 2026).
   lead: {
-    start: 'Start with the basics.',
     more,
     capsule: 'Add your staples.',
     occasions: 'At thirty pieces.',
@@ -492,13 +492,13 @@ export function wardrobeBoxLine(line: BoxLineShape): { roman: string | null; ita
       return { roman, italic };
     }
     case 'stage': {
-      const roman = line.start
-        ? wardrobeBox.lead.start
-        : line.remaining !== null
-          ? more(line.remaining)
-          : line.stage === 'look'
-            ? wardrobeBox.lead.start
-            : wardrobeBox.lead[line.stage];
+      const { stage, remaining, start } = line;
+      const roman =
+        remaining !== null && !start
+          ? more(remaining)
+          : start || stage === 'look'
+            ? null
+            : wardrobeBox.lead[stage];
       return { roman, italic: wardrobeBox.goal[line.stage] };
     }
   }
