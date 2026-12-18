@@ -3,6 +3,7 @@ import {
   adjFor,
   bustCmOf,
   chosenTones,
+  cupStop,
   effectiveStops,
   hasTwinInputs,
   isTwinCurrent,
@@ -68,6 +69,17 @@ describe('the twin', () => {
     expect(effectiveStops(facts, NO_ADJ)).toMatchObject({ bust: 2, shoulders: 0, waistDiff: 26 });
     expect(effectiveStops({ ...facts, bustCm: 75 }, NO_ADJ).bust).toBe(-1);
     expect(effectiveStops(facts, { ...NO_ADJ, bust: -2 }).bust).toBe(-2);
+  });
+
+  it('seeds the bust from her cup when she gives one, never from her waist', () => {
+    // Rachel, 18 Dec: 34A, waist 71 cm (a 19 cm difference) was "a full bust".
+    const rachel = { ...none, bustBand: 34, bustCup: 'A', waistCm: 71 };
+    expect(effectiveStops(rachel, NO_ADJ)).toMatchObject({ bust: -1, seedBust: -1, waistDiff: 19 });
+    expect(
+      ['AA', 'A', 'B', 'C', 'D', 'DD', 'E', 'F', 'G+', 'Z'].map((cup) => cupStop(cup)),
+    ).toEqual([-2, -1, 0, 0, 1, 1, 2, 2, 2, null]);
+    expect(effectiveStops({ ...rachel, bustCup: 'DD', waistCm: 90 }, NO_ADJ).bust).toBe(1);
+    expect(effectiveStops(rachel, { ...NO_ADJ, bust: 1 }).bust).toBe(1);
   });
 
   it('seeds the sliders once from a legacy line read, then keeps hers', () => {
