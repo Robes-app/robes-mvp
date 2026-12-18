@@ -110,7 +110,6 @@ export function RackRowCard({
             <NoPhoto className="aspect-[4/5]" size={18} />
           )
         }
-        {...(row.role ? { role: copy.rack.roles[row.role] } : {})}
         maker={shopMaker(row, brand)}
         dashed={!!proposal && !proposal.wishlisted}
         owned={!!row.pieceId}
