@@ -107,13 +107,25 @@ export function bustCmOf(f: Pick<TwinFacts, 'bustBand' | 'bustCup' | 'bustCm'>):
   return null;
 }
 
-// The sliders as they stand: hers where set, else seeded from the facts (bust from the bust−waist
-// difference, the design's rule; the rest at "as she is").
+// Her bust as her cup says it, the cup being measured against her band already: AA very small,
+// A small, B–C nothing said, D–DD full, E and up very full. Null without a cup.
+export function cupStop(cup: string | null): Stop | null {
+  const c = cupOf(cup);
+  if (!c) return null;
+  const i = BUST_CUPS.indexOf(c);
+  return i === 0 ? -2 : i === 1 ? -1 : i <= 3 ? 0 : i <= 5 ? 1 : 2;
+}
+
+// The sliders as they stand: hers where set, else seeded from the facts; the rest at "as she is".
+// The bust seeds from her cup (Rachel, 18 Dec: a 34A at UK 8 was drawn with "a full bust", because
+// the seed was the bust−waist difference, which says how defined her waist is, and the waist line
+// already says that). Only a tape with no cup still seeds from the difference, the design's rule.
 export function effectiveStops(facts: TwinFacts, adj: TwinAdj) {
   const b = bustCmOf(facts);
   const waistDiff = b && facts.waistCm ? b - facts.waistCm : null;
   const seed: Stop =
-    waistDiff === null ? 0 : waistDiff < 10 ? -1 : waistDiff < 18 ? 0 : waistDiff < 26 ? 1 : 2;
+    cupStop(facts.bustCup) ??
+    (waistDiff === null ? 0 : waistDiff < 10 ? -1 : waistDiff < 18 ? 0 : waistDiff < 26 ? 1 : 2);
   return {
     shoulders: adj.shoulders ?? 0,
     bust: adj.bust ?? seed,
