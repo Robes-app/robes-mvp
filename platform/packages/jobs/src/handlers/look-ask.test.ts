@@ -2,7 +2,7 @@ import { AiError, type AiErrorCode, createFakeProvider } from '@robes/ai';
 import { FEATURE, fakeOutput } from '@robes/ai/prompts/look-ask';
 import { verifiedUserId } from '@robes/db';
 import { describe, expect, it, vi } from 'vitest';
-import { createLookAskHandler } from './look-ask';
+import { createLookAskHandler, noteWithoutLength } from './look-ask';
 
 const USER = verifiedUserId('11111111-1111-4111-8111-111111111111');
 const LOOK = '77777777-7777-4777-8777-777777777777';
@@ -162,6 +162,37 @@ describe('look_ask: a length she gives her own piece is kept on it (look-ask v8)
     expect((worn.answer() as { styled: { note: string }[] }).styled).toEqual([
       { key: TROUSER, note: 'untucked, cropped' },
     ]);
+  });
+
+  // Annie, 18 Dec 2026: "the jumper is shorter and a darker green", twice. The length was kept on
+  // the jumper, the answer carried nothing for it, and the app said it couldn't make the change.
+  it('tells the client the lengths it kept, and keeps what else the note said', async () => {
+    const { run, answer } = setup(null, [], undefined, (fake) => ({
+      ...fake,
+      intent: 'styled',
+      styled: [{ i: 0, note: 'shorter, darker green' }],
+      lengths: [
+        { i: 0, length: 'cropped' },
+        { i: 2, length: 'ankle' },
+      ],
+    }));
+    await run('they are shorter and a darker green');
+    expect(answer()).toMatchObject({
+      styled: [{ key: TROUSER, note: 'darker green' }],
+      lengths: [{ key: TROUSER, length: 'cropped' }],
+    });
+  });
+
+  it('reports no length it could not keep', async () => {
+    const { run, answer, pieces } = setup(null, [], undefined, (fake) => ({
+      ...fake,
+      intent: 'styled',
+      styled: [],
+      lengths: [{ i: 0, length: 'cropped' }],
+    }));
+    pieces.setLength.mockResolvedValueOnce(false);
+    await run('they are cropped');
+    expect((answer() as { lengths: unknown[] }).lengths).toEqual([]);
   });
 
   it('renames her piece only when its name says another length', async () => {
@@ -670,5 +701,17 @@ describe('look_ask handler (the look prompt)', () => {
       expect(s.generateJson).toHaveBeenCalledTimes(1);
       expect(s.ledger.record).toHaveBeenCalledTimes(1);
     }
+  });
+});
+
+describe('noteWithoutLength', () => {
+  it('keeps what a note says beyond the length', () => {
+    expect(noteWithoutLength('shorter, darker green')).toBe('darker green');
+    expect(noteWithoutLength('a bit shorter and darker')).toBe('darker');
+    expect(noteWithoutLength('darker green, cropped')).toBe('darker green');
+  });
+  it('is empty for a note that was only the length', () => {
+    expect(noteWithoutLength('cropped')).toBe('');
+    expect(noteWithoutLength('shorter, cropped length')).toBe('');
   });
 });

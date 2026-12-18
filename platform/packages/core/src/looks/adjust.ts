@@ -279,6 +279,27 @@ export function dockDot(state: DockState, adjust: Pick<AdjustState, 'verdict'>):
   return state === 'spark' && adjust.verdict === 'ask';
 }
 
+// An answer whose only change is a length kept on her piece (Annie, 18 Dec 2026: "the jumper is
+// shorter" twice, each time saved on the jumper, each time "I couldn't make that change" and the
+// old picture). The rack stays as it is, so the client draws the picture again for the new hem.
+export function keepsOnlyLength(result: {
+  swaps: readonly unknown[];
+  adds?: readonly unknown[];
+  back: readonly unknown[];
+  backAll: boolean;
+  styled: readonly unknown[];
+  lengths?: readonly unknown[];
+}): boolean {
+  return (
+    (result.lengths?.length ?? 0) > 0 &&
+    result.swaps.length === 0 &&
+    (result.adds?.length ?? 0) === 0 &&
+    result.back.length === 0 &&
+    !result.backAll &&
+    result.styled.length === 0
+  );
+}
+
 // An answer that only says again how pieces are already worn (Liberty, 9 Dec 2026: "button the
 // coat" asked three times over a coat noted "buttoned up"): nothing on the look changes, so the
 // picture is what she is saying is wrong. The client draws it again rather than claim a change.
