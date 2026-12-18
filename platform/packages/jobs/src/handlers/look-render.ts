@@ -3,6 +3,7 @@ import {
   anchoredRender,
   buildFrameRenderPrompt,
   buildRenderPrompt,
+  canAnchor,
   changesSince,
   FRAME_FEATURE,
   MAX_ANCHORED_CHANGES,
@@ -490,6 +491,8 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
     }
     // What the picture was asked for is kept with the call, as a text call's is (SEC-82).
     let prompt = buildRenderPrompt(gender, pieces, twinLine, found.look.pictureNote);
+    // Nowhere in this prompt to say what changed (one piece on her base layer): drawn fresh.
+    if (plan.kind === 'anchored' && !canAnchor(prompt)) plan = { kind: 'fresh' };
     if (plan.kind === 'anchored' && anchorImage) {
       // The picture rides last, after the model and every piece's photograph.
       prompt = anchoredRender(prompt, references.length + 1, plan.changes);
@@ -823,7 +826,14 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
       const input = parsed.data;
       if (input.target === 'look') {
         await ctx.writeStage('text', { lookId: input.lookId });
-        return renderLook(ctx, input.lookId, input.renderKey, input.fresh === true);
+        try {
+          return await renderLook(ctx, input.lookId, input.renderKey, input.fresh === true);
+        } catch (err) {
+          // Whatever stopped it, the look never waits on a render that is not coming: failed, it
+          // offers her a redraw (a newer ask is untouched: failRender matches this key, pending).
+          await deps.model?.failRender(ctx.userId, input.lookId, input.renderKey);
+          throw err;
+        }
       }
       if (input.target === 'stylist') {
         return renderStylist(ctx, input.stylistLookId, input.frameKey);
