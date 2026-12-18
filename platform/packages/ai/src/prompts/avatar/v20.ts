@@ -140,6 +140,12 @@ export function anchorLine(n: number, changes: readonly string[]): string {
 
 // The render prompt with the anchor line before NOTHING UNLISTED. The picture rides as IMAGE n,
 // after every other reference.
+// A prompt for one piece on her base layer has no NOTHING UNLISTED line (v11), so nowhere to anchor:
+// such a redraw is drawn fresh (Rachel, 18 Dec: a look cut down to its dress failed outright).
+export function canAnchor(prompt: string): boolean {
+  return prompt.includes('NOTHING UNLISTED:');
+}
+
 export function anchoredRender(prompt: string, n: number, changes: readonly string[]): string {
   const at = prompt.indexOf('NOTHING UNLISTED:');
   if (at < 0) throw new Error('the prompt has no "NOTHING UNLISTED:" to anchor before');
