@@ -6,7 +6,7 @@ import { matchesSearch, rankCategories } from '@robes/core/wardrobe';
 import { Button, CardSkeleton, EmptyState, PrimaryScope, Text } from '@robes/ui-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { PieceExamples } from '@/components/FirstRunArt';
 import { TabScreen, TabSticky, useTabScroll, useTabTop } from '@/components/TabScreen';
 import { BrandSelect } from '@/features/filters/BrandSelect';
@@ -207,7 +207,13 @@ function Pieces({ onAdd, onEmpty }: { onAdd: () => void; onEmpty: (empty: boolea
   if (empty) {
     return (
       <PrimaryScope>
-        <View className="gap-8 px-5 pt-3" style={{ marginTop: top }}>
+        {/* Scrolls: the pieces push its button below the fold on a smaller phone (Annie, 18 Dec). */}
+        <ScrollView
+          {...tabScroll}
+          testID="wardrobe-empty-scroll"
+          contentContainerStyle={{ paddingTop: top }}
+          contentContainerClassName="gap-8 px-5 pt-3 pb-6"
+        >
           {/* The box leads even at none, above the empty state (Annie, 16 Dec). */}
           {owned === 0 ? <WardrobeBox pieces={0} /> : null}
           {/* The onboarding's pieces (Annie, 18 Dec 2026). Web twin: piece-grid.tsx. */}
@@ -218,7 +224,7 @@ function Pieces({ onAdd, onEmpty }: { onAdd: () => void; onEmpty: (empty: boolea
             action={{ label: `+ ${copy.empty.action}`, variant: 'primary', onPress: addPieces }}
             testID="wardrobe-empty"
           />
-        </View>
+        </ScrollView>
       </PrimaryScope>
     );
   }

@@ -21,6 +21,8 @@ const PIECE_PHOTOS = [
   require('../../assets/onboarding/piece-bag.jpg'),
 ] as const;
 
+const PIECE_GAP = 10;
+
 // Onboarding's fan, and the smaller one an empty state's card holds.
 const FAN_SIZES = {
   step: { height: 220, width: 140, photo: 187, offset: 100 },
@@ -71,14 +73,17 @@ export function LookFan({ size = 'step' }: { size?: keyof typeof FAN_SIZES }) {
 // onboarding step; an empty state's card gives it a width.
 export function PieceExamples({ width }: { width?: number }) {
   const rose = useColor('accent-warm');
+  // Three across in a given width, its two 10pt gaps taken out first: 31% of a narrow grid plus the
+  // gaps overflowed and wrapped two across (Annie, 18 Dec).
+  const cell = width ? (width - 2 * PIECE_GAP) / 3 : '31%';
   return (
     <View
       accessible={false}
-      className="flex-row flex-wrap gap-x-2.5 gap-y-3.5"
-      style={width ? { width } : undefined}
+      className="flex-row flex-wrap gap-y-3.5"
+      style={{ columnGap: PIECE_GAP, ...(width ? { width } : null) }}
     >
       {firstRun.pieces.examples.map((label, i) => (
-        <View key={label} className="gap-1.5" style={{ width: '31%' }}>
+        <View key={label} className="gap-1.5" style={{ width: cell }}>
           <View
             className="overflow-hidden rounded-thumb bg-surface-raised"
             style={{ aspectRatio: 4 / 5 }}
