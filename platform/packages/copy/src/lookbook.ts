@@ -4,7 +4,6 @@
 const pieces = (n: number): string => (n === 1 ? '1 piece' : `${n} pieces`);
 const TO_FIND_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'] as const;
 const KEPT_WORDS = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
-const ROLE = { canvas: 'Canvas', anchor: 'Anchor', texture: 'Texture', exclamation: 'Exclamation' };
 const line = (parts: (string | null)[]): string => parts.filter(Boolean).join(' · ');
 
 // What a saved look says about itself: its rack, its wears, when it was last worn
@@ -597,7 +596,6 @@ export const lookbook = {
     wishlist: 'Wishlist',
     // A Shop piece's row, in every context (W6).
     shop: (brand: string): string => `${brand} · Shop`,
-    roles: ROLE,
     open: (name: string): string => `Open ${name}`,
     swap: (name: string): string => `Swap ${name}`,
     save: (name: string): string => `Save ${name} to your wishlist`,

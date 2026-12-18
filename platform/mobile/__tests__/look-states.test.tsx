@@ -299,6 +299,8 @@ test('a swap on a suggestion waits for Save look, which keeps it suggested until
   expect(
     await screen.findByRole('button', { name: lookbook.rack.save('Black pointed mules') }),
   ).toBeTruthy();
+  // A row's small caps name its category alone, never the look's role (Annie, 27 Nov).
+  expect(screen.queryByText(/exclamation/i)).toBeNull();
   // A tap on a piece Robes picked opens it as a piece to find.
   await fireEvent.press(
     screen.getByRole('button', { name: lookbook.rack.open('Black pointed mules') }),

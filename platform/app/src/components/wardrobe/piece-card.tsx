@@ -212,14 +212,13 @@ export interface RowMeta {
 
 // ONE piece row for every list of pieces (Front Door canvas 3b, PRD §6.1/§7.2): the Wardrobe's
 // Owned and Wishlist, a look's Rack, the Shop to come. Its own lifted white card (`shadow-row`),
-// the photo flush left at 52 wide, the category (and a look's role) in small caps, the serif name
+// the photo flush left at 52 wide, the category in small caps, the serif name
 // on one line and the brand under it, then the meta, any action and ›. The whole card opens the
 // piece through a stretched link; the actions sit above it. `lines` carries a row's quiet extras.
 // The native twin is CardRow in mobile/src/features/wardrobe/PieceCard.tsx.
 export function CardRow({
   piece,
   thumb,
-  role,
   maker,
   dashed = false,
   meta,
@@ -234,8 +233,6 @@ export function CardRow({
 }: {
   piece: Omit<CardPiece, 'id'>;
   thumb: ReactNode;
-  // A look's role for the piece, after the category in the small caps.
-  role?: string;
   // The line under the name; the brand unless the row says otherwise (a find's retailer).
   maker?: string;
   dashed?: boolean;
@@ -258,7 +255,6 @@ export function CardRow({
 }) {
   const name = nameWithoutBrand(piece.label, piece.brand);
   const eye = pieceEyebrow({ ...piece, brand: null });
-  const eyebrow = [eye.category, role ?? ''].filter(Boolean).join(' · ');
   const under = maker ?? piece.brand?.trim() ?? '';
   const face = (
     <div
@@ -280,7 +276,7 @@ export function CardRow({
       </div>
       <div className="flex min-w-0 flex-1 flex-col py-2.5">
         <span className="truncate font-medium font-sans text-[9px] text-ink-faint uppercase tracking-[0.18em]">
-          {eyebrow}
+          {eye.category}
         </span>
         <h3 className="mt-0.5 truncate font-display font-normal text-[16px] text-ink leading-[1.25]">
           {href ? (

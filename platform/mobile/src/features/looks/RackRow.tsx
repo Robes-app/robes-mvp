@@ -126,7 +126,6 @@ export function RackRowCard({
         brand: brand || null,
         image: image ?? null,
       }}
-      {...(row.role ? { role: copy.rack.roles[row.role] } : {})}
       maker={shopMaker(row, brand)}
       dashed={!!proposal && !proposal.wishlisted}
       owned={!!row.pieceId}
