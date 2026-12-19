@@ -210,6 +210,22 @@ export const RENDER_TRIALS: readonly RenderTrial[] = [
     figure: 'an average frame, a clearly defined waist.',
   },
   {
+    id: 'camisole-showing-under-shirt',
+    why: 'Annie, 19 Dec: the same camisole hidden on one look is worn to show on another, as her note on that look says. The camisole under the open shirt, its neckline showing; the shirt over it.',
+    gender: 'woman',
+    pieces: [
+      piece('White poplin button-up shirt', 'Tops', { styled: 'worn open, over the camisole' }),
+      piece('Pink ribbed knit camisole', 'Tops', {
+        shape: ['Fitted', 'Sleeveless'],
+        detail: 'Square neckline with wide straps',
+        styled: 'under the shirt, showing at the neckline',
+      }),
+      piece('Black tailored trousers', 'Bottoms'),
+      piece('Black knee-high leather boots', 'Shoes'),
+    ],
+    figure: 'an average frame, a clearly defined waist.',
+  },
+  {
     id: 'coat-over-jumper-side-zip',
     why: 'Annie, 19 Dec: the coat came out with short sleeves so the jumper’s contrast cuffs could show, and the trousers’ side zip was drawn centre front. The coat’s sleeves full length; the zip at the side seam.',
     gender: 'woman',
