@@ -66,7 +66,15 @@ describe('avatar v22 — isHidden', () => {
   });
 
   it('is false for a piece under another that still shows, or no note', () => {
-    for (const note of ['under the jumper', 'tucked in', 'worn open', null, undefined, ''])
+    for (const note of [
+      'under the jumper',
+      'under the shirt, showing at the neckline',
+      'tucked in',
+      'worn open',
+      null,
+      undefined,
+      '',
+    ])
       expect(isHidden(note)).toBe(false);
   });
 });

@@ -39,4 +39,10 @@ describe('look-ask v12 — a piece worn but not seen (Annie, 19 Dec 2026)', () =
     expect(WORN_HIDDEN).toContain('"hidden under the jumper"');
     expect(WORN_HIDDEN).toContain('is not hidden');
   });
+
+  it('un-hides a piece she asks to see, and keeps each note to its own look', () => {
+    expect(WORN_HIDDEN).toContain('"show the camisole"');
+    expect(WORN_HIDDEN).toContain('without "hidden"');
+    expect(WORN_HIDDEN).toContain('A note is for this look only');
+  });
 });
