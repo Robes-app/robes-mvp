@@ -18,6 +18,20 @@ describe('EmptyState', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 
+  it('draws its art in place of the icon, on the warm card', () => {
+    render(
+      <EmptyState
+        title="Start with the basics"
+        icon={<span data-testid="icon" />}
+        art={<span data-testid="art" />}
+        action={<Button>Add pieces</Button>}
+      />,
+    );
+    expect(screen.getByTestId('art')).toBeInTheDocument();
+    expect(screen.queryByTestId('icon')).toBeNull();
+    expect(screen.getByRole('heading').closest('section')).toHaveClass('bg-selected');
+  });
+
   it('has no serious accessibility violations', async () => {
     render(
       <main>

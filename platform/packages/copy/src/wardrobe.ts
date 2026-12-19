@@ -13,9 +13,10 @@ export const wardrobe = {
   // Audit F3: read the photo again (naming it by hand is the Name row).
   readAgain: 'Try again',
   readAgainLabel: (name: string): string => `Read ${name} again`,
-  // The empty wardrobe (Front Door PRD rev 3 §7.2): a hanger on a white disc, one line, one door.
+  // The empty wardrobe (Front Door PRD rev 3 §7.2): the onboarding's pieces, one line, one door
+  // (Annie, 18 Dec 2026).
   empty: {
-    title: 'Your wardrobe is empty',
+    title: 'Start with the basics',
     body: 'Add a photo, a link or a receipt',
     action: 'Add pieces',
   },

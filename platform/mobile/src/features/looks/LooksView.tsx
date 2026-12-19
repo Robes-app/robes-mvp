@@ -14,6 +14,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, Text, View } from 'react-native';
+import { LookFan } from '@/components/FirstRunArt';
 import { TabScreen, TabSticky } from '@/components/TabScreen';
 import { FilterRow } from '@/features/filters/FilterRow';
 import { FilterSheet } from '@/features/filters/FilterSheet';
@@ -216,8 +217,9 @@ export function LooksView() {
                   </Text>
                 ) : tab === 'saved' ? (
                   draftItems.length ? undefined : (
+                    // The onboarding's saved looks, fanned (Annie, 18 Dec 2026). Web twin: lookbook.tsx.
                     <EmptyState
-                      icon="bookmark"
+                      art={<LookFan size="card" />}
                       title={copy.savedEmpty.title}
                       body={copy.savedEmpty.body}
                       action={{

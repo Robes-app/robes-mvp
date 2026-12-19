@@ -16,7 +16,7 @@ import {
 import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Linking, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { unseenCount, useNotifications } from '@/components/Bell';
 import { Unrecorded } from '@/components/Unrecorded';
 import { LEGAL_URLS } from '@/lib/config';
@@ -141,11 +141,12 @@ function Account() {
           trailing={external}
           onPress={() => void WebBrowser.openBrowserAsync(LEGAL_URLS.terms)}
         />
+        {/* The support page in an in-app browser (SFSafariViewController); Done comes back here. */}
         <DrillRow
           label={you.rows.help}
-          value={you.helpEmail}
           accessibilityRole="link"
-          onPress={() => void Linking.openURL(`mailto:${you.helpEmail}`)}
+          trailing={external}
+          onPress={() => void WebBrowser.openBrowserAsync(`${you.helpUrl}?from=app`)}
         />
         <DrillRow label={you.deletion.title} onPress={() => router.push('/you/delete')} />
       </DrillList>

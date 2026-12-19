@@ -53,13 +53,13 @@ export async function completeOnboarding(
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
     await page.getByRole('button', { name: 'Continue' }).click();
   }
-  for (const title of [
-    'Saved looks on your phone?',
-    'The pieces you love most.',
-    'Capture what you’re wearing now.',
-  ]) {
+  for (const [title, skip] of [
+    ['Saved looks on your phone?', 'Add to Lookbook, later'],
+    ['The pieces you love most.', 'Add to Wardrobe, later'],
+    ['Capture what you’re wearing now.', 'Capture later'],
+  ] as const) {
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
-    await page.getByRole('button', { name: 'Skip' }).click();
+    await page.getByRole('button', { name: skip }).click();
   }
   if (usage === 'leave') return;
   await answerUsageAsk(page, usage);

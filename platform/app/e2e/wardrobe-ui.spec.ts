@@ -28,7 +28,9 @@ test('photos become pieces she can edit, remove and undo', async ({ page }) => {
   await signIn(page);
   await declineConsent(page);
   await page.goto('/wardrobe');
-  await expect(page.getByRole('heading', { name: 'Your wardrobe is empty' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Start with the basics', exact: true }),
+  ).toBeVisible();
 
   await filePhoto(page.request);
   await page.reload();

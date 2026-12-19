@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, Animated, Text } from 'react-native';
+import { AccessibilityInfo, Animated, Text, View } from 'react-native';
 import { Avatar, initials } from './Avatar';
 import { Card, CardSkeleton } from './Card';
 import { EmptyState } from './EmptyState';
@@ -138,6 +138,19 @@ describe('EmptyState', () => {
     expect(button.props.className ?? '').not.toContain('bg-ink');
     await fireEvent.press(button);
     expect(onPress).toHaveBeenCalled();
+  });
+
+  test('draws its art in place of the icon, on the warm card', async () => {
+    await render(
+      <EmptyState
+        title="Start with the basics"
+        icon="wardrobe"
+        art={<View testID="art" />}
+        testID="empty"
+      />,
+    );
+    expect(screen.getByTestId('art')).toBeTruthy();
+    expect(screen.getByTestId('empty').props.className).toContain('bg-selected');
   });
 });
 

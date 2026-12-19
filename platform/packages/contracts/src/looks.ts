@@ -575,6 +575,13 @@ export const LookAskResult = z.object({
   back: z.array(RackKey),
   backAll: z.boolean(),
   styled: z.array(z.object({ key: RackKey, note: z.string() })),
+  // Lengths she gave her own pieces ("the jumper is cropped"), already kept on each piece (look-ask
+  // v8). Nothing on the rack changes for them, but the picture must be drawn again. Absent from an
+  // older worker's answer.
+  lengths: z
+    .array(z.object({ key: RackKey, length: z.string() }))
+    .max(10)
+    .default([]),
   // Robes' wording of a vague ask, written into her field for her to send or edit.
   draft: z.string(),
   // A rule in her voice; it waits under Robes noticed (`noticed` true when it was added).

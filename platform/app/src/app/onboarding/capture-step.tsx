@@ -8,6 +8,7 @@ import { useRef, useState } from 'react';
 import { useAnalytics } from '@/components/analytics-provider';
 import { type CameraShot, ShotCamera, type ShotCameraCopy } from '@/components/capture/shot-camera';
 import { useAiConsentStep } from '@/components/consent/ai-consent';
+import { LookFan, PieceExamples } from '@/components/first-run/first-run-art';
 import { REVIEW_MAX } from '@/lib/add-flow';
 import { uploadState, useUploadSitting } from '@/lib/use-upload-sitting';
 import { Frame, QuietLink } from './frame';
@@ -35,23 +36,6 @@ const cameraCopy = (mode: CaptureMode): ShotCameraCopy => {
     already: copy.already,
   };
 };
-
-// The design's photographs (canvas "Robes onboarding — prototype", Q3 and Q4), in public/onboarding.
-const LOOK_PHOTOS = ['look-1', 'look-2', 'look-3'] as const;
-// In the order of copy.pieces.examples: Jacket, Knit, Jeans, Dress, Boots, Bag.
-const PIECE_PHOTOS = [
-  'piece-jacket',
-  'piece-knit',
-  'piece-jeans',
-  'piece-dress',
-  'piece-boots',
-  'piece-bag',
-] as const;
-const FAN = [
-  'translate(calc(-50% - 100px), calc(-50% + 16px)) rotate(-6deg)',
-  'translate(calc(-50% + 100px), calc(-50% + 16px)) rotate(6deg)',
-  'translate(-50%, -50%)',
-] as const;
 
 // 05 Saved looks and 06 Pieces you love (onboarding PRD R-5, R-6; design Q3, Q4): the intro, then
 // the shared ShotCamera — each photograph uploading as she takes it, a click on its thumbnail
@@ -194,7 +178,7 @@ export function CaptureStep({
           >
             {mode === 'looks' ? copy.looks.choose : copy.pieces.add}
           </Button>
-          <QuietLink label={copy.skip} onClick={onSkip} />
+          <QuietLink label={c.skip} onClick={onSkip} />
         </>
       }
     >
@@ -203,35 +187,10 @@ export function CaptureStep({
           <p className="-mt-3.5 font-display text-[19px] text-ink-muted italic leading-[1.35]">
             {copy.looks.sub}
           </p>
-          <div aria-hidden className="relative h-[220px]">
-            {LOOK_PHOTOS.map((name, i) => (
-              // biome-ignore lint/performance/noImgElement: a fixed design photograph
-              <img
-                key={name}
-                src={`/onboarding/${name}.jpg`}
-                alt=""
-                style={{ transform: FAN[i] }}
-                className={`absolute top-1/2 left-1/2 h-[187px] w-[140px] rounded-thumb border-4 border-surface-raised bg-surface-sunk object-cover shadow-[0_10px_24px_-10px_rgb(32_32_33/0.4)] ${i === 2 ? 'z-2' : 'z-1'}`}
-              />
-            ))}
-          </div>
+          <LookFan />
         </div>
       ) : (
-        <ul aria-hidden className="grid grid-cols-3 gap-x-2.5 gap-y-3.5">
-          {copy.pieces.examples.map((label, i) => (
-            <li key={label} className="flex flex-col gap-1.5">
-              {/* biome-ignore lint/performance/noImgElement: a fixed design photograph */}
-              <img
-                src={`/onboarding/${PIECE_PHOTOS[i]}.jpg`}
-                alt=""
-                className="aspect-[4/5] w-full rounded-thumb bg-surface-raised object-cover"
-              />
-              <span className="font-medium font-sans text-[9px] text-accent-warm uppercase tracking-[0.18em]">
-                {label}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <PieceExamples />
       )}
     </Frame>
   );

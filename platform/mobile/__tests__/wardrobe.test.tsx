@@ -111,6 +111,26 @@ test('at none the box leads the empty state, whose button is the only add', asyn
   await waitFor(() => expect(screen.queryByTestId('wardrobe-add')).toBeNull());
 });
 
+// Tested in Expo Go (Annie, 18 Dec 2026): the pieces wrapped two across, and the button sat below the
+// fold of a page that wouldn't scroll.
+test('the empty wardrobe scrolls to its button, its pieces three across', async () => {
+  mockFetch({
+    'GET /me': ME,
+    'GET /wardrobe/items': { items: [], nextCursor: null },
+    'GET /wardrobe/summary': { total: 0, categories: [] },
+  });
+  await renderWithApi(<WardrobeView />);
+  const button = await screen.findByRole('button', { name: `+ ${wardrobe.empty.action}` });
+  const scroll = screen.getByTestId('wardrobe-empty-scroll');
+  expect(within(scroll).getByRole('button', { name: `+ ${wardrobe.empty.action}` })).toBe(button);
+  const jacket = screen.getByText('Jacket').parent;
+  const grid = jacket?.parent;
+  if (!jacket || !grid) throw new Error('the pieces grid is missing');
+  const cell = jacket.props.style.width as number;
+  const { width, columnGap } = grid.props.style as { width: number; columnGap: number };
+  expect(3 * cell + 2 * columnGap).toBeLessThanOrEqual(width);
+});
+
 // The canvas's piece page (3b): the bar names it ("New piece" while Robes reads), ‹ at the left, the
 // Hero Rack star at the right; no styling buttons above the tabs (Annie, 9 Nov).
 test('a reading piece says so in its bar, under ‹ and beside the star', async () => {

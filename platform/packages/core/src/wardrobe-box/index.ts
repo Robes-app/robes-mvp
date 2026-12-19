@@ -104,7 +104,7 @@ function lineFor(n: number, current: WardrobeStage, left: number, visit: number)
   // Below PROMPTS_FROM she is always short of Occasions, never of Liberty.
   const stage = current === 'liberty' ? 'occasions' : current;
   const countdown = left <= COUNTDOWN_FROM ? left : null;
-  // 0–1 piece is the start: "Start with the basics."
+  // 0–1 piece is the start: "Build your first look." alone.
   return { kind: 'stage', stage, remaining: countdown, start: n <= 1 };
 }
 

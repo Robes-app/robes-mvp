@@ -3,6 +3,7 @@ import {
   anchoredRender,
   buildFrameRenderPrompt,
   buildRenderPrompt,
+  canAnchor,
   changesSince,
   IS_A_DRESS,
   namedTopFiledDress,
@@ -96,6 +97,11 @@ describe('avatar v20 — the anchored redraw', () => {
     expect(p).toContain('only this has changed: the A is added. the B is taken off.');
     expect(p).toContain('come from IMAGE 1 alone');
     expect(p.replace(/IMAGE 6 is the picture[\s\S]*?stays done up\)\. /, '')).toBe(base);
+  });
+
+  it('cannot anchor a one-piece prompt, which has no NOTHING UNLISTED line', () => {
+    expect(canAnchor(buildRenderPrompt('woman', [top, trousers, sandals], twin))).toBe(true);
+    expect(canAnchor(buildRenderPrompt('woman', [top], twin))).toBe(false);
   });
 
   it('throws when there is nowhere to anchor', () => {

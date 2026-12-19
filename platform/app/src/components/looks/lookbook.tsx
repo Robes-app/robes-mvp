@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FilterRow } from '@/components/filters/filter-row';
 import { FilterSheet } from '@/components/filters/filter-sheet';
 import { useLookFilters } from '@/components/filters/use-look-filters';
+import { LookFan } from '@/components/first-run/first-run-art';
 import { errorCopy } from '@/lib/error-copy';
 import { useLetGo, useLooksByStatus, useSaveLook } from '@/lib/look-states';
 import { DeleteSuggestion } from './delete-suggestion';
@@ -154,12 +155,9 @@ export function Lookbook({ tab }: { tab: LookbookTab }) {
           </p>
         ) : tab === 'saved' ? (
           draftItems.length ? null : (
+            // The onboarding's saved looks, fanned (Annie, 18 Dec 2026). Native twin: LooksView.tsx.
             <EmptyState
-              icon={
-                <span className="flex size-16 items-center justify-center rounded-pill bg-surface-raised text-ink">
-                  <Icon name="bookmark" size={22} />
-                </span>
-              }
+              art={<LookFan size="card" />}
               title={copy.savedEmpty.title}
               body={copy.savedEmpty.body}
               action={
