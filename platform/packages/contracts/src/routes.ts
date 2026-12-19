@@ -21,7 +21,9 @@ import {
   ListAdminFeedbackInput,
   ListAdminUsersInput,
   ListAuditInput,
+  SendTestPushInput,
   SetAdminFlagInput,
+  TestPushSent,
 } from './admin';
 import { AppVersions, AuthProviders, EmptyInput, HealthOutput } from './common';
 import { Consents, DeleteTwinInput, UpdateConsentsInput } from './consents';
@@ -1273,6 +1275,14 @@ export const routes = {
     params: AdminUserParams,
     input: EmptyInput,
     output: AdminUserRecords,
+  },
+  'admin.users.testPush': {
+    method: 'POST',
+    path: '/admin/users/:id/test-push',
+    auth: 'admin',
+    params: AdminUserParams,
+    input: SendTestPushInput,
+    output: TestPushSent,
   },
   // The styling workbench (plan 2026-12-10-stylist-first-looks §6): admins and stylists.
   'stylist.members': {

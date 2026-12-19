@@ -340,8 +340,33 @@ export const AdminUserRecords = z.object({
       createdAt: at,
     }),
   ),
+  // Her phones that can take a push, and the test pushes sent to them (Admin › a member).
+  phones: count,
+  pushTests: z.array(
+    z.object({
+      id,
+      kind: z.string(),
+      createdAt: at,
+      sentAt: at.nullable(),
+      devices: count.nullable(),
+    }),
+  ),
 });
 export type AdminUserRecords = z.infer<typeof AdminUserRecords>;
+
+// The pushes Admin can send a member's phones as a test (Annie, 19 Dec 2026). The notify tick sends
+// them within 10 minutes; a test never stops or counts as the real one.
+export const TEST_PUSH_KINDS = [
+  'box_look',
+  'box_capsule',
+  'box_occasions',
+  'box_liberty',
+  'liberty_ready',
+] as const;
+export type TestPushKind = (typeof TEST_PUSH_KINDS)[number];
+export const SendTestPushInput = z.object({ kind: z.enum(TEST_PUSH_KINDS) });
+export const TestPushSent = z.object({ id, phones: count });
+export type TestPushSent = z.infer<typeof TestPushSent>;
 
 // One model call, read on purpose: its prompt and response (null once cleared at 30 days).
 export const AdminCallParams = z.object({ id });

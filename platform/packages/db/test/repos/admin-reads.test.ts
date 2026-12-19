@@ -540,4 +540,40 @@ describe('admin reads (SEC-11)', () => {
       await deleteTestUsers(db, newbie);
     }
   });
+
+  describe('test pushes (Annie, 19 Dec 2026)', () => {
+    it('records a test for her phones, audits it, and lists it on her records', async () => {
+      await repos.pushTokens.register(target, {
+        expoToken: `ExponentPushToken[${crypto.randomUUID()}]`,
+        platform: 'ios',
+      });
+      const sent = await adminReads.requestTestPush(as(admin), target, 'box_look');
+      expect(sent).toEqual({ id: expect.any(String), phones: 1 });
+      const audit = (await auditsBy(admin)).find((a) => a.action === 'admin.push.test');
+      expect(audit).toMatchObject({ subjectUserId: target, subjectId: sent?.id });
+      const records = await adminReads.userRecords(as(admin), target);
+      expect(records?.phones).toBe(1);
+      expect(records?.pushTests).toEqual([
+        expect.objectContaining({ id: sent?.id, kind: 'box_look', sentAt: null, devices: null }),
+      ]);
+      // Another member's records never show her tests.
+      expect((await adminReads.userRecords(as(admin), other))?.pushTests).toEqual([]);
+    });
+
+    it('refuses non-admins and answers nothing for an unknown member', async () => {
+      await expect(adminReads.requestTestPush(as(support), target, 'box_look')).rejects.toThrow(
+        NotAdmin,
+      );
+      await expect(adminReads.requestTestPush(as(plain), target, 'box_look')).rejects.toThrow(
+        NotAdmin,
+      );
+      expect(
+        await adminReads.requestTestPush(as(admin), crypto.randomUUID(), 'box_look'),
+      ).toBeUndefined();
+    });
+
+    it('takes only the five notify pushes', async () => {
+      await expect(adminReads.requestTestPush(as(admin), target, 'welcome')).rejects.toThrow();
+    });
+  });
 });

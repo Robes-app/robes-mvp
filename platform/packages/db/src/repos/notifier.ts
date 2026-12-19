@@ -255,6 +255,38 @@ export function notifierRepo(db: Db) {
       return row !== undefined;
     },
 
+    // Test pushes Admin asked for in the last hour and not yet sent (`push_tests`); an older one has
+    // missed its moment and is left unsent.
+    pendingTestPushes(now: Date) {
+      return db
+        .selectFrom('pushTests')
+        .select(['id', 'userId', 'kind'])
+        .where('sentAt', 'is', null)
+        .where('createdAt', '>', new Date(now.getTime() - 60 * 60 * 1000))
+        .orderBy('createdAt')
+        .limit(50)
+        .execute();
+    },
+
+    // Written before sending, as the ledger is, so two ticks never send one test twice.
+    async claimTestPush(id: string, devices: number): Promise<boolean> {
+      const res = await db
+        .updateTable('pushTests')
+        .set({ sentAt: sql`now()`, devices })
+        .where('id', '=', id)
+        .where('sentAt', 'is', null)
+        .executeTakeFirst();
+      return res.numUpdatedRows > 0n;
+    },
+
+    async releaseTestPush(id: string): Promise<void> {
+      await db
+        .updateTable('pushTests')
+        .set({ sentAt: null, devices: null })
+        .where('id', '=', id)
+        .execute();
+    },
+
     // The transport failed: give the claim back so the next tick retries.
     async release(
       userId: string,

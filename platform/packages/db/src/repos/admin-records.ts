@@ -16,6 +16,7 @@ const LIMITS = {
   inbox: 20,
   calls: 60,
   events: 100,
+  pushTests: 10,
 } as const;
 
 // Her photo for a row, as { id, status, renditions } (the app signs it).
@@ -44,6 +45,8 @@ export async function collectRecords(db: Db, userId: string) {
     inbox,
     calls,
     events,
+    phones,
+    pushTests,
   ] = await Promise.all([
     db
       .selectFrom('wardrobeItems')
@@ -236,6 +239,19 @@ export async function collectRecords(db: Db, userId: string) {
       .orderBy('createdAt', 'desc')
       .limit(LIMITS.events)
       .execute(),
+    db
+      .selectFrom('pushTokens')
+      .select((eb) => eb.fn.countAll<string>().as('n'))
+      .where('userId', '=', userId)
+      .where('revokedAt', 'is', null)
+      .executeTakeFirstOrThrow(),
+    db
+      .selectFrom('pushTests')
+      .select(['id', 'kind', 'createdAt', 'sentAt', 'devices'])
+      .where('userId', '=', userId)
+      .orderBy('createdAt', 'desc')
+      .limit(LIMITS.pushTests)
+      .execute(),
   ]);
   return {
     pieceCount: Number(pieceCount.n),
@@ -250,5 +266,7 @@ export async function collectRecords(db: Db, userId: string) {
     inbox,
     calls,
     events,
+    phones: Number(phones.n),
+    pushTests,
   };
 }

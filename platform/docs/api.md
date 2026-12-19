@@ -175,7 +175,7 @@ Legacy route → new endpoint. "Job" = returns 202 + job.
 ### Admin (`auth: 'admin'`, every call writes `audit_log`)
 | New | Legacy |
 |---|---|
-| `GET /admin/users` · `GET /admin/users/:id` · `GET /admin/users/:id/records` · `GET /admin/generations/:id` (one call, prompt included) · `GET /admin/feedback` · `GET /admin/artifacts/:id` · `GET /admin/costs` · `GET /admin/metrics` (new: aggregates only) · `PATCH /admin/flags/:key` · `POST /admin/users/:id/entitlements` | `admin.html` direct REST under `is_admin()` policies, `admin_user_overview` RPC |
+| `GET /admin/users` · `GET /admin/users/:id` · `GET /admin/users/:id/records` · `POST /admin/users/:id/test-push` (a notify push to her phones, sent by the notify tick) · `GET /admin/generations/:id` (one call, prompt included) · `GET /admin/feedback` · `GET /admin/artifacts/:id` · `GET /admin/costs` · `GET /admin/metrics` (new: aggregates only) · `PATCH /admin/flags/:key` · `POST /admin/users/:id/entitlements` | `admin.html` direct REST under `is_admin()` policies, `admin_user_overview` RPC |
 
 ### Styling workbench (`auth: 'stylist'`: admins and stylists; every call writes `audit_log`)
 Plan 2026-12-10-stylist-first-looks §6. A stylist reaches these and no other admin route; the repository (`repos.stylist`) re-checks the role on every call. A member's id in a path names whose account is read, and the set or look row names it everywhere else.

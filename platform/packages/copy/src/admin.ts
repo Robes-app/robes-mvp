@@ -107,6 +107,29 @@ export const admin = {
       noJob: 'Outside a job',
       genColumns: { when: 'When', job: 'Job', calls: 'Calls', cost: 'Cost' },
     },
+    // Admin › a member: send one of the notify pushes to her phones as a test (Annie, 19 Dec 2026).
+    testPush: {
+      title: 'Test push',
+      phones: (n: number): string =>
+        n === 0 ? 'no phone registered' : n === 1 ? '1 phone' : `${n} phones`,
+      when: {
+        box_look: 'At 5 pieces',
+        box_capsule: 'At 15 pieces',
+        box_occasions: 'At 30 pieces',
+        box_liberty: 'At 50 pieces',
+        liberty_ready: 'Liberty’s looks sent',
+      },
+      send: 'Send',
+      sendLabel: (title: string): string => `Send test push: ${title}`,
+      queued: 'Sending within 10 minutes.',
+      noPhone: 'No phone is registered on this account, so nothing will arrive.',
+      failed: 'That test wasn’t recorded. Try again.',
+      waiting: 'Waiting',
+      sent: (n: number): string =>
+        n === 0 ? 'No phone' : n === 1 ? 'Sent to 1 phone' : `Sent to ${n} phones`,
+      expired: 'Not sent',
+      empty: 'No tests sent yet.',
+    },
   },
   costs: {
     title: 'Costs, last 30 days.',

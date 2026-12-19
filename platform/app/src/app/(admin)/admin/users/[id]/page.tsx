@@ -19,6 +19,7 @@ import {
 } from '@/components/admin/user-parts';
 import { userDetail, userRecords } from '@/server/admin';
 import { requireAdmin } from '@/server/session';
+import { TestPush } from './test-push';
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -179,6 +180,7 @@ export default async function AdminUser({ params }: Props) {
               }))}
             />
           </Section>
+          <TestPush userId={u.id} phones={r.phones} initial={r.pushTests} />
           <Section title={p.receipts} count={r.inbox.length}>
             <Timeline
               empty={p.empty.receipts}

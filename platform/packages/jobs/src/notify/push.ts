@@ -1,3 +1,4 @@
+import type { TestPushKind } from '@robes/contracts';
 import { notify as copy } from '@robes/copy';
 import type { Planned } from './rules';
 
@@ -73,6 +74,22 @@ export function composePush(mail: Planned): Omit<PushMessage, 'to'> {
     default:
       return { title: '', body: '', data: { url: 'robes://' } };
   }
+}
+
+// A test from Admin is the real push, word for word and link for link (Annie, 19 Dec 2026).
+export function composeTestPush(kind: TestPushKind): Omit<PushMessage, 'to'> {
+  if (kind === 'liberty_ready') {
+    return composePush({ kind, ref: 'test', pref: 'looksReady', firstName: null });
+  }
+  const stage = (
+    {
+      box_look: 'look',
+      box_capsule: 'capsule',
+      box_occasions: 'occasions',
+      box_liberty: 'liberty',
+    } as const
+  )[kind];
+  return composePush({ kind, ref: 'test', pref: 'nudges', channel: 'push', stage });
 }
 
 export const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';

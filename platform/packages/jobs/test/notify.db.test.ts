@@ -460,5 +460,83 @@ describe('notify tick (legacy notify.js sequence)', () => {
       expect(again.memory.sent.filter((m) => m.to === token)).toEqual([]);
       await deleteTestUsers(db, joy);
     });
+
+    describe('test pushes from Admin (Annie, 19 Dec 2026)', () => {
+      const request = (userId: string, kind: string, createdAt?: Date) =>
+        db
+          .insertInto('pushTests')
+          .values({ userId, kind, ...(createdAt ? { createdAt } : {}) })
+          .returning('id')
+          .executeTakeFirstOrThrow()
+          .then((r) => r.id);
+      const row = (id: string) =>
+        db
+          .selectFrom('pushTests')
+          .select(['sentAt', 'devices'])
+          .where('id', '=', id)
+          .executeTakeFirstOrThrow();
+
+      it('sends the real words to her phones once, whatever the flags, and leaves the real push due', async () => {
+        const kit = await createTestUser(db, 'Kit Notify');
+        const token = await onPush(kit);
+        const id = await request(kit, 'box_capsule');
+        const first = await notifyTick(
+          {
+            notifier: system.notifier,
+            mailer: createMemoryMailer(),
+            appUrl: 'https://app.test',
+            unsubSecret: SECRET,
+            logger,
+            push: { sender: createMemoryPushSender(), tokens: system.pushDelivery },
+            kindsOn: async () => new Set<string>(),
+          },
+          NOW,
+        );
+        expect(first.tested).toBe(1);
+        expect(await row(id)).toMatchObject({ sentAt: expect.any(Date), devices: 1 });
+        const again = await run();
+        expect(again.memory.sent.filter((m) => m.to === token)).toEqual([]);
+        expect(
+          await db.selectFrom('notifications').select('id').where('userId', '=', kit).execute(),
+        ).toEqual([]);
+        await deleteTestUsers(db, kit);
+      });
+
+      it('delivers the push as composed for the real one', async () => {
+        const lou = await createTestUser(db, 'Lou Notify');
+        const token = await onPush(lou);
+        await request(lou, 'liberty_ready');
+        const { memory } = await run();
+        expect(memory.sent.filter((m) => m.to === token)).toEqual([
+          {
+            to: token,
+            title: 'Your three looks are ready',
+            body: 'Styled by Liberty, from your wardrobe. Keep the ones you’d wear.',
+            data: { url: 'robes://looks?tab=suggested' },
+          },
+        ]);
+        await deleteTestUsers(db, lou);
+      });
+
+      it('marks a test with no phone as sent to none, and leaves an hour-old one unsent', async () => {
+        const max = await createTestUser(db, 'Max Notify');
+        const none = await request(max, 'box_look');
+        const old = await request(max, 'box_look', new Date(NOW.getTime() - 2 * 60 * 60 * 1000));
+        await run();
+        expect(await row(none)).toMatchObject({ sentAt: expect.any(Date), devices: 0 });
+        expect(await row(old)).toEqual({ sentAt: null, devices: null });
+        await deleteTestUsers(db, max);
+      });
+
+      it('gives a failed send back for the next tick', async () => {
+        const ned = await createTestUser(db, 'Ned Notify');
+        await onPush(ned);
+        const id = await request(ned, 'box_look');
+        const failing: PushSender = { send: () => Promise.reject(new Error('expo down')) };
+        await run(createMemoryMailer(), failing as ReturnType<typeof createMemoryPushSender>);
+        expect(await row(id)).toEqual({ sentAt: null, devices: null });
+        await deleteTestUsers(db, ned);
+      });
+    });
   });
 });

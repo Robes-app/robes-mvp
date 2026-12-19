@@ -467,6 +467,17 @@ export interface Profiles {
   wardrobeDescription: string | null;
 }
 
+export interface PushTests {
+  createdAt: Generated<Timestamp>;
+  devices: number | null;
+  id: Generated<string>;
+  kind: string;
+  requestedBy: string | null;
+  sentAt: Timestamp | null;
+  updatedAt: Generated<Timestamp>;
+  userId: string;
+}
+
 export interface PushTokens {
   appVersion: string | null;
   createdAt: Generated<Timestamp>;
@@ -866,6 +877,7 @@ export interface DB {
   plans: Plans;
   platformBudget: PlatformBudget;
   profiles: Profiles;
+  pushTests: PushTests;
   pushTokens: PushTokens;
   rateLimitCounters: RateLimitCounters;
   rateLimits: RateLimits;
