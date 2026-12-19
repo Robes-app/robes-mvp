@@ -95,6 +95,8 @@ export interface RackEntry {
   category?: string | null;
   // How it is worn, as the look's styling notes it.
   styled?: string | null;
+  // Where its hem falls, in the drawing's words, when she set it or its name says it.
+  length?: string | null;
 }
 
 const MAX_CHANGES = 8;
@@ -128,6 +130,17 @@ export function changesSince(before: readonly RackEntry[], now: readonly RackEnt
     if (a !== b) out.push(b ? `${the(e)} is now worn ${b}.` : `${the(e)} is worn as it is made.`);
   }
   return out.slice(0, MAX_CHANGES);
+}
+
+// A change an edit of the picture cannot carry, so the redraw is drawn fresh (Annie, 19 Dec 2026):
+// a piece whose length changed. The anchor line keeps every other piece "the same length, hem" as
+// the picture draws it, so her jumper set to cropped stayed long.
+export function needsFresh(before: readonly RackEntry[], now: readonly RackEntry[]): boolean {
+  const was = new Map(before.map((e) => [e.key, e]));
+  return now.some((e) => {
+    const w = was.get(e.key);
+    return w !== undefined && (w.length ?? null) !== (e.length ?? null);
+  });
 }
 
 // A redraw is anchored only while the picture still holds most of the look: past this many

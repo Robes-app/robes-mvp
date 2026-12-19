@@ -7,6 +7,7 @@ import {
   changesSince,
   IS_A_DRESS,
   namedTopFiledDress,
+  needsFresh,
   pairLine,
   VERSION,
 } from './v20';
@@ -106,5 +107,23 @@ describe('avatar v20 — the anchored redraw', () => {
 
   it('throws when there is nowhere to anchor', () => {
     expect(() => anchoredRender('no list here', 2, ['x'])).toThrow();
+  });
+});
+
+// Annie, 19 Dec 2026: her jumper, set to cropped, stayed long on a redraw.
+describe('avatar v20 — a length changed since the picture draws fresh', () => {
+  const skirt = { key: 'skirt', name: 'Green patent leather mini skirt', category: 'Bottoms' };
+  const jumper = { key: 'jumper', name: 'Green ribbed crew neck jumper', category: 'Tops' };
+  const coat = { key: 'coat', name: 'Camel wool coat', category: 'Outerwear' };
+
+  it('draws fresh when a piece’s length changed since the picture', () => {
+    expect(needsFresh([jumper, skirt], [{ ...jumper, length: 'cropped' }, skirt])).toBe(true);
+    expect(needsFresh([{ ...jumper, length: 'cropped' }], [jumper])).toBe(true);
+  });
+
+  it('edits the picture when no length changed', () => {
+    const cropped = { ...jumper, length: 'cropped' };
+    expect(needsFresh([cropped, skirt], [cropped, skirt])).toBe(false);
+    expect(needsFresh([jumper, skirt], [jumper, skirt, coat])).toBe(false);
   });
 });

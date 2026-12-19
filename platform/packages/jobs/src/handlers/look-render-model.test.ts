@@ -26,6 +26,7 @@ function setup(
     anchor?: object | null;
     anchorAssetId?: string | null;
     fresh?: boolean;
+    styling?: Record<string, string>;
   } = {},
 ) {
   const model = {
@@ -35,7 +36,7 @@ function setup(
         name: 'Office',
         renderKey: opts.renderKey ?? KEY,
         renderStatus: 'pending',
-        styling: { 'piece-coat': 'worn open' },
+        styling: opts.styling ?? { 'piece-coat': 'worn open' },
         pictureNote: opts.pictureNote ?? null,
         proposals: opts.proposals ?? [],
         renderAnchor: opts.anchor ?? null,
@@ -571,6 +572,79 @@ describe('look_render on her model: a redraw keeps the picture she has', () => {
     });
     await expect(run()).rejects.toThrow();
     expect(model.failRender).toHaveBeenCalledWith(USER, LOOK, KEY);
+  });
+
+  // Annie, 19 Dec 2026: her jumper set to cropped after its picture was drawn; the redraw that
+  // added a camisole kept it long.
+  it('draws fresh when a length changed since the picture, and records the length', async () => {
+    const jumperRow = {
+      id: 'piece-jumper',
+      label: 'Green ribbed crew neck jumper',
+      category: 'Tops',
+      categoryL2: 'Jumpers & sweaters',
+      categoryL3: 'Crew neck jumper',
+      color: 'Forest',
+      brand: null,
+      imageAssetId: null,
+      assetStatus: null,
+      length: 'cropped',
+      createdAt: new Date('2026-12-10T00:00:00Z'),
+    };
+    const was = {
+      key: 'piece-jumper',
+      name: 'Green ribbed crew neck jumper',
+      category: 'Tops',
+      styled: null,
+    };
+    const { run, model, generateImage } = setup({
+      anchor: { on, note: null, rack: [was, loafers] },
+      anchorAssetId: ANCHOR,
+      pieces: [
+        jumperRow,
+        {
+          label: 'Loafers',
+          category: 'Shoes',
+          color: null,
+          brand: null,
+          imageAssetId: null,
+          assetStatus: null,
+        },
+      ],
+    });
+    await run();
+    expect(generateImage.mock.calls[0]?.[0].prompt).not.toContain('is the picture of this look');
+    expect(model.setRender).toHaveBeenCalledWith(
+      USER,
+      LOOK,
+      KEY,
+      NEW_ASSET,
+      expect.objectContaining({
+        rack: [
+          expect.objectContaining({
+            key: 'piece-jumper',
+            length: expect.stringContaining('cropped'),
+          }),
+          loafers,
+        ],
+      }),
+    );
+  });
+
+  // Annie, 19 Dec 2026: her camisole is on the look so she knows to wear it, never to be seen.
+  it('leaves a piece she wears hidden out of the drawing, its photo and the rack it records', async () => {
+    const { run, model, generateImage } = setup({
+      styling: { 'piece-coat': 'hidden under the jacket' },
+    });
+    await run();
+    const req = generateImage.mock.calls[0]?.[0];
+    expect(req?.prompt).not.toContain('Camel coat');
+    expect(req?.prompt).toContain('Loafers');
+    expect(req?.references?.length).toBe(1);
+    expect(model.setRender).toHaveBeenCalledWith(USER, LOOK, KEY, NEW_ASSET, {
+      on,
+      note: null,
+      rack: [loafers],
+    });
   });
 
   it('draws fresh when the anchor picture cannot be read', async () => {

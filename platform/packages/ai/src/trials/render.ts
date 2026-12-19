@@ -1,4 +1,4 @@
-import { buildRenderPrompt, type RenderPiece } from '@robes/ai/prompts/avatar';
+import { buildRenderPrompt, isHidden, type RenderPiece } from '@robes/ai/prompts/avatar';
 
 // The render trial set (Annie, 9 Dec 2026): looks a drawing of her model has failed on or nearly
 // failed on, drawn against Gemini before a new avatar prompt version ships (`pnpm --filter
@@ -192,9 +192,46 @@ export const RENDER_TRIALS: readonly RenderTrial[] = [
     ],
     figure: 'an average frame, a small bust.',
   },
+  {
+    id: 'camisole-hidden-cropped-jumper',
+    why: 'Annie, 19 Dec: her camisole is on the look to remind her to wear it, never to show; drawn, it went over the jumper or through a hole cut in it. Hidden, it is not drawn: the cropped jumper, hem above the waist, over the skirt.',
+    gender: 'woman',
+    pieces: [
+      piece('Green patent leather mini skirt', 'Bottoms', {
+        shape: ['Mini skirt', 'A-line', 'High-waisted'],
+      }),
+      piece('Black knee-high leather boots', 'Shoes'),
+      piece('Pink ribbed knit camisole', 'Tops', { styled: 'hidden under the jumper' }),
+      piece('Green ribbed crew neck jumper', 'Tops', {
+        shape: ['Relaxed', 'Boxy', 'Ribbed knit'],
+        length: 'cropped, the hem above the natural waist',
+      }),
+    ],
+    figure: 'an average frame, a clearly defined waist.',
+  },
+  {
+    id: 'coat-over-jumper-side-zip',
+    why: 'Annie, 19 Dec: the coat came out with short sleeves so the jumper’s contrast cuffs could show, and the trousers’ side zip was drawn centre front. The coat’s sleeves full length; the zip at the side seam.',
+    gender: 'woman',
+    pieces: [
+      piece('Beige marl chunky knit jumper with contrast cuffs', 'Tops', {
+        shape: ['Relaxed', 'Chunky knit', 'Dropped shoulders'],
+        detail: 'Mismatched contrast ribbed cuffs',
+      }),
+      piece('Black leather flared trousers', 'Bottoms', {
+        shape: ['Flared leg', 'Fitted thigh', 'High-rise'],
+        detail: 'Side exposed silver zip closure',
+      }),
+      piece('Tan suede shearling mules', 'Shoes'),
+      piece('Camel wool-blend longline coat', 'Outerwear', { brand: 'Max Mara' }),
+    ],
+    figure: 'an average frame, a clearly defined waist.',
+  },
 ];
 
 // The prompt each trial sends, built by the avatar version `@robes/ai/prompts/avatar` serves now.
 export function trialPrompt(t: RenderTrial): string {
-  return buildRenderPrompt(t.gender, t.pieces, { face: false, figure: t.figure });
+  // A piece worn hidden is left out, as the render handler leaves it out (avatar v22).
+  const drawn = t.pieces.filter((p) => !isHidden(p.styled));
+  return buildRenderPrompt(t.gender, drawn, { face: false, figure: t.figure });
 }
