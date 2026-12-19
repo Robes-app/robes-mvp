@@ -42,6 +42,35 @@ const UNDER = new Set(['Tops', 'Dresses']);
 // jeans all "Other", so no layers were named and her legs were called bare). Its name decides.
 const unsorted = (p: Pick<Garment, 'category'>) => !p.category || p.category === 'Other';
 
+// How close to the skin a top or dress sits among the others, by the garment its name ends on
+// ("turtleneck top" is a top, "polo sweatshirt" a sweatshirt, "knit camisole" a camisole). The
+// rack's order said nothing of it (Liberty, 18 Dec 2026: her navy sweatshirt came first on the
+// rack, so the striped shirt worn under it was drawn open over it).
+const WEIGHT_NOUN =
+  /\b(camis(?:oles?)?|tanks?|bodysuits?|bralettes?|tees?|t-shirts?|turtlenecks?|roll[- ]necks?|polo[- ]necks?|vests?|tops?|shirts?|blouses?|dress(?:es)?|jumpers?|sweaters?|sweatshirts?|hoodies?|pullovers?|knits?)\b/gi;
+const KNIT = /\b(knit\w*|wool|cashmere|merino|ribbed|cable|jumper|sweater)\b/i;
+
+function weight(name: string): number {
+  const noun = [...name.matchAll(WEIGHT_NOUN)].at(-1)?.[1]?.toLowerCase() ?? '';
+  if (/^(jumper|sweater|sweatshirt|hoodie|pullover|knit)/.test(noun)) return 3;
+  if (/^dress/.test(noun)) return 2;
+  if (/^(shirt|blouse)/.test(noun)) return 1;
+  // A knit top or a knit vest (a sweater vest) sits over a shirt; a plain one under it. A camisole
+  // stays next to the skin, knit or not.
+  if (/^(top|vest)/.test(noun)) return KNIT.test(name) ? 3 : 0;
+  if (noun) return 0;
+  return 1;
+}
+
+// The tops and dresses from the skin out: fine layers, then shirts, then dresses, then knits.
+// Pieces of the same weight keep the rack's order.
+function byWeight<P extends Pick<Garment, 'name'>>(pieces: readonly P[]): P[] {
+  return pieces
+    .map((p, i) => ({ p, i, w: weight(p.name) }))
+    .sort((a, b) => a.w - b.w || a.i - b.i)
+    .map((x) => x.p);
+}
+
 // The layers from the skin out, named in order, whenever a look has more than one: the model
 // otherwise layers them as it likes and reshapes a garment to make them fit (21 Nov: a grey crew
 // jumper drawn as a V-neck over a polo neck). '' for a look of one layer.
@@ -54,7 +83,7 @@ export function layersLine(pieces: readonly Garment[]): string {
     (p) =>
       p.category === 'Outerwear' || (unsorted(p) && OUTER_NAME.test(p.name) && !isTopLayer(p.name)),
   );
-  const order = [...under, ...mid, ...outer];
+  const order = [...byWeight(under), ...mid, ...outer];
   if (order.length < 2) return '';
   const the = (p: Garment) => `the ${p.name.slice(0, 120)}`;
   const [first, ...rest] = order;
