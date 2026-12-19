@@ -13,6 +13,7 @@ const ADMIN_API: [string, string][] = [
   ['GET', '/api/v1/admin/users'],
   ['GET', '/api/v1/admin/users/00000000-0000-4000-8000-000000000000'],
   ['GET', '/api/v1/admin/users/00000000-0000-4000-8000-000000000000/records'],
+  ['POST', '/api/v1/admin/users/00000000-0000-4000-8000-000000000000/test-push'],
   ['GET', '/api/v1/admin/generations/00000000-0000-4000-8000-000000000000'],
   ['GET', '/api/v1/admin/artifacts/00000000-0000-4000-8000-000000000000'],
   ['GET', '/api/v1/admin/feedback'],
@@ -37,6 +38,7 @@ async function call(page: Page, method: string, url: string): Promise<number> {
   const res = await page.request.fetch(url, {
     method,
     ...(method === 'PATCH' ? { data: { enabled: true } } : {}),
+    ...(method === 'POST' ? { data: { kind: 'box_look' } } : {}),
   });
   return res.status();
 }
@@ -74,13 +76,31 @@ test('an admin reads users, and every read is audited', async ({ page, browser }
     await expect(page.getByRole('region', { name: section })).toBeVisible();
   }
 
+  // A test push (Annie, 19 Dec 2026): recorded for the notify tick, which sends it; she has no phone.
+  const tests = page.getByRole('region', { name: 'Test push' });
+  await tests.getByRole('button', { name: 'Send test push: Build your looks' }).click();
+  await expect(
+    page.getByText('No phone is registered on this account, so nothing will arrive.'),
+  ).toBeVisible();
+  await expect(tests.getByText('Waiting')).toBeVisible();
+
   const userId = page.url().split('/').at(-1) ?? '';
+  expect(
+    (
+      await page.request.post(`/api/v1/admin/users/${NO_USER}/test-push`, {
+        data: { kind: 'box_look' },
+      })
+    ).status(),
+  ).toBe(404);
   const audit = await (await page.request.get(`/api/v1/admin/audit?userId=${userId}`)).json();
   expect(audit.items).toContainEqual(
     expect.objectContaining({ action: 'admin.user.read', actorEmail: email }),
   );
   expect(audit.items).toContainEqual(
     expect.objectContaining({ action: 'admin.user.records', actorEmail: email }),
+  );
+  expect(audit.items).toContainEqual(
+    expect.objectContaining({ action: 'admin.push.test', actorEmail: email }),
   );
   expect((await page.request.get(`/api/v1/admin/users/${NO_USER}/records`)).status()).toBe(404);
   const feedback = await page.request.get('/api/v1/admin/feedback');

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { composePush, createExpoPushSender, EXPO_PUSH_URL } from './push';
+import { composePush, composeTestPush, createExpoPushSender, EXPO_PUSH_URL } from './push';
 import { composeEmail } from './tick';
 
 const msg = (to: string) => ({ to, title: 't', body: 'b', data: { url: 'robes://plan' } });
@@ -166,5 +166,18 @@ describe('the wardrobe box and Liberty (Annie, 15 Dec 2026)', () => {
     const plain = composeEmail(deps, to, { ...liberty, firstName: null });
     expect(plain.text).not.toMatch(/^,/m);
     expect(plain.text.split('\n')[2]).toMatch(/^I’ve browsed/);
+  });
+});
+
+describe('composeTestPush (Admin › a member, 19 Dec 2026)', () => {
+  it('is the real push, word for word and link for link', () => {
+    for (const stage of ['look', 'capsule', 'occasions', 'liberty'] as const) {
+      expect(composeTestPush(`box_${stage}`)).toEqual(
+        composePush({ kind: `box_${stage}`, ref: stage, pref: 'nudges', channel: 'push', stage }),
+      );
+    }
+    expect(composeTestPush('liberty_ready')).toEqual(
+      composePush({ kind: 'liberty_ready', ref: 'set', pref: 'looksReady', firstName: 'Ivy' }),
+    );
   });
 });

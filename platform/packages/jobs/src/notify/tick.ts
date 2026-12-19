@@ -1,4 +1,4 @@
-import { NotificationPrefs } from '@robes/contracts';
+import { NotificationPrefs, TEST_PUSH_KINDS, type TestPushKind } from '@robes/contracts';
 import { notify as copy } from '@robes/copy';
 import type { SystemRepositories } from '@robes/db';
 import {
@@ -11,7 +11,7 @@ import {
 } from '@robes/emails';
 import type { Email, Mailer } from '@robes/mailer';
 import type { JobLogger } from '../logger';
-import { BOTH_KINDS, composePush, PUSH_KINDS, type PushSender } from './push';
+import { BOTH_KINDS, composePush, composeTestPush, PUSH_KINDS, type PushSender } from './push';
 import {
   addDays,
   type NotifyKind,
@@ -289,9 +289,45 @@ async function sendPush(
   }
 }
 
+const isTestKind = (kind: string): kind is TestPushKind =>
+  (TEST_PUSH_KINDS as readonly string[]).includes(kind);
+
+// Test pushes Admin asked for (`push_tests`): sent to her phones whatever the flags say, and never
+// written to the ledger, so the real push still goes when its moment comes. No phone: marked sent
+// to none. A failed send is given back for the next tick.
+async function sendTestPushes(deps: NotifyDeps, now: Date): Promise<number> {
+  const push = deps.push;
+  if (!push) return 0;
+  const tests = await deps.notifier.pendingTestPushes(now);
+  if (tests.length === 0) return 0;
+  const devices = groupBy(await push.tokens.activeFor([...new Set(tests.map((t) => t.userId))]));
+  let sent = 0;
+  for (const t of tests) {
+    const to = devices.get(t.userId) ?? [];
+    if (!isTestKind(t.kind) || !(await deps.notifier.claimTestPush(t.id, to.length))) continue;
+    if (to.length === 0) continue;
+    const content = composeTestPush(t.kind);
+    try {
+      const { deadTokens } = await push.sender.send(
+        to.map((d) => ({ ...content, to: d.expoToken })),
+      );
+      await push.tokens.revokeTokens(deadTokens);
+      sent++;
+    } catch (err) {
+      await deps.notifier.releaseTestPush(t.id);
+      deps.logger.warn(
+        { kind: t.kind, reason: err instanceof Error ? err.message : 'unknown' },
+        'notify_test_push_failed',
+      );
+    }
+  }
+  return sent;
+}
+
 // One pass over everyone (notify-tick, every 10 minutes). Never throws for one person's mail.
 export async function notifyTick(deps: NotifyDeps, now = new Date()) {
-  const out = { considered: 0, sent: 0, failed: 0, pushed: 0 };
+  const out = { considered: 0, sent: 0, failed: 0, pushed: 0, tested: 0 };
+  out.tested = await sendTestPushes(deps, now);
   const pageSize = deps.pageSize ?? 500;
   // Wide enough for every timezone's "today" plus the week ahead.
   const utcToday = now.toISOString().slice(0, 10);

@@ -72,6 +72,8 @@ const noRows = {
   inbox: [],
   calls: [],
   events: [],
+  phones: 0,
+  pushTests: [],
 };
 
 describe('admin user records', () => {

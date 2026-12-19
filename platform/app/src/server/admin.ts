@@ -12,6 +12,8 @@ import {
   AdminUserPage,
   AdminUserRecords,
   AuditPage,
+  type TestPushKind,
+  TestPushSent,
 } from '@robes/contracts';
 import { JOB_KINDS } from '@robes/core/jobs';
 import { type AdminActor, NotAdmin } from '@robes/db';
@@ -284,7 +286,26 @@ export async function userRecords(actor: AdminActor, userId: string): Promise<Ad
       meta: eventMeta(e.metadata),
       createdAt: iso(e.createdAt),
     })),
+    phones: r.phones,
+    pushTests: r.pushTests.map((t) => ({
+      id: t.id,
+      kind: t.kind,
+      createdAt: iso(t.createdAt),
+      sentAt: iso(t.sentAt),
+      devices: t.devices,
+    })),
   });
+}
+
+// Recorded only: the notify tick holds the push key and sends it within 10 minutes.
+export async function sendTestPush(
+  actor: AdminActor,
+  userId: string,
+  kind: TestPushKind,
+): Promise<TestPushSent> {
+  const row = await guarded(() => repos.adminReads.requestTestPush(actor, userId, kind));
+  if (!row) throw new ApiError('not_found');
+  return TestPushSent.parse(row);
 }
 
 export async function generationCall(actor: AdminActor, id: string): Promise<AdminCall> {

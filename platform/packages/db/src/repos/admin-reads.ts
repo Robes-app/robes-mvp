@@ -229,6 +229,36 @@ export function adminReadsRepo(db: Db) {
       return records;
     },
 
+    // A test push to her phones (Admin › a member): recorded here, sent by the notify tick, which
+    // alone holds the push key. Undefined for no user; `phones` is how many can take it now.
+    async requestTestPush(actor: AdminActor, userId: string, kind: string) {
+      await authorise(actor);
+      const exists = await db
+        .selectFrom('users')
+        .select('id')
+        .where('id', '=', userId)
+        .executeTakeFirst();
+      if (!exists) return undefined;
+      const row = await db
+        .insertInto('pushTests')
+        .values({ userId, kind, requestedBy: actor.admin })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      const phones = await db
+        .selectFrom('pushTokens')
+        .select((eb) => eb.fn.countAll<string>().as('n'))
+        .where('userId', '=', userId)
+        .where('revokedAt', 'is', null)
+        .executeTakeFirstOrThrow();
+      await audit(actor, 'admin.push.test', {
+        userId,
+        table: 'push_tests',
+        id: row.id,
+        detail: { kind },
+      });
+      return { id: row.id, phones: Number(phones.n) };
+    },
+
     // One model call with its prompt and response (cleared after 30 days), read deliberately.
     async generationCall(actor: AdminActor, id: string) {
       await authorise(actor);
