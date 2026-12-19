@@ -1,4 +1,5 @@
 import { Icon, type IconName } from '@robes/icons/native';
+import type { ReactNode } from 'react';
 import type { GestureResponderEvent } from 'react-native';
 import { View } from 'react-native';
 import { Button, type ButtonVariant } from './Button';
@@ -18,6 +19,9 @@ export interface EmptyStateProps {
   };
   // A glyph over the title on a 64pt white disc (the Front Door's empty Lookbook and wardrobe).
   icon?: IconName;
+  // A picture in place of the icon, on the warm selected card: the empty Lookbook and Wardrobe
+  // draw the onboarding's photographs (Annie, 18 Dec 2026). Web twin: @robes/ui EmptyState's art.
+  art?: ReactNode;
   className?: string;
   testID?: string;
 }
@@ -29,6 +33,7 @@ export function EmptyState({
   body,
   action,
   icon,
+  art,
   className,
   testID,
 }: EmptyStateProps) {
@@ -37,11 +42,13 @@ export function EmptyState({
     <View
       testID={testID}
       className={cx(
-        'items-center gap-3 rounded-soft border border-border-control border-dashed px-6 py-10',
+        'items-center gap-3 rounded-soft border border-dashed px-6',
+        art ? 'border-selected-line bg-selected pt-7 pb-8' : 'border-border-control py-10',
         className,
       )}
     >
-      {icon ? (
+      {art ? <View className="mb-2 self-stretch items-center">{art}</View> : null}
+      {!art && icon ? (
         <View className="mb-1 size-16 items-center justify-center rounded-pill bg-surface-raised">
           <Icon name={icon} size={22} color={ink} />
         </View>

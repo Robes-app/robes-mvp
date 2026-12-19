@@ -9,7 +9,7 @@ describe('wardrobeBoxLine', () => {
       start = false,
     ) => wardrobeBoxLine({ kind: 'stage', stage, remaining, start });
     expect(stage('look', null, true)).toEqual({
-      roman: 'Start with the basics.',
+      roman: null,
       italic: 'Build your first look.',
     });
     expect(stage('look', 3).roman).toBe('Three more pieces.');

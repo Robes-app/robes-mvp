@@ -532,6 +532,47 @@ describe('look_render on her model: a redraw keeps the picture she has', () => {
     }
   });
 
+  it('draws fresh when the look is cut down to one piece (no NOTHING UNLISTED to anchor before)', async () => {
+    // Rachel, 18 Dec: dress, coat, tights and pumps cut to the dress; the redraw failed outright.
+    const { run, model, generateImage } = setup({
+      anchor: { on, note: null, rack: [coat, loafers] },
+      anchorAssetId: ANCHOR,
+      pieces: [
+        {
+          id: 'piece-coat',
+          label: 'Camel coat',
+          category: 'Outerwear',
+          color: 'Camel',
+          brand: null,
+          imageAssetId: ASSET,
+          assetStatus: 'ready',
+        },
+      ],
+    });
+    await run();
+    const req = generateImage.mock.calls[0]?.[0];
+    expect(req?.prompt).not.toContain('is the picture of this look');
+    expect(req?.references?.length).toBe(2);
+    expect(model.setRender).toHaveBeenCalledWith(USER, LOOK, KEY, NEW_ASSET, {
+      on,
+      note: null,
+      rack: [coat],
+    });
+    expect(model.failRender).not.toHaveBeenCalled();
+  });
+
+  it('fails the render, never leaving it pending, when something breaks before the draw', async () => {
+    const { run, model, storage } = setup();
+    storage.getObject.mockImplementation(async () => {
+      throw new Error('storage down');
+    });
+    model.cell.mockImplementation(async () => {
+      throw new Error('db down');
+    });
+    await expect(run()).rejects.toThrow();
+    expect(model.failRender).toHaveBeenCalledWith(USER, LOOK, KEY);
+  });
+
   it('draws fresh when the anchor picture cannot be read', async () => {
     const { run, storage, generateImage } = setup({
       anchor: { on, note: null, rack: [coat, boots] },

@@ -136,12 +136,11 @@ const TICK = 16;
 
 // ONE piece row for every list of pieces (Front Door canvas 3b, PRD §6.1/§7.2): the Wardrobe's
 // Owned and Wishlist, a look's Rack, the Shop to come. Its own lifted white card (`shadow-row`),
-// the photo flush left, the category (and a look's role) in small caps, the serif name on one line
+// the photo flush left, the category in small caps, the serif name on one line
 // and the brand under it, then the meta, any action and ›. `lines` carries a row's quiet extras (a
 // read in progress, a swap's mark). Web twin: CardRow in app/src/components/wardrobe/piece-card.tsx.
 export function CardRow({
   piece,
-  role,
   maker,
   dashed = false,
   meta,
@@ -156,8 +155,6 @@ export function CardRow({
   testID,
 }: {
   piece: CardPiece;
-  // A look's role for the piece, after the category in the small caps.
-  role?: string;
   // The line under the name; the brand unless the row says otherwise (a find's retailer).
   maker?: string;
   dashed?: boolean;
@@ -181,7 +178,6 @@ export function CardRow({
   const onSage = useColor('surface-raised');
   const name = nameWithoutBrand(piece.label, piece.brand);
   const eye = pieceEyebrow({ ...piece, brand: null });
-  const eyebrow = [eye.category, role ?? ''].filter(Boolean).join(' · ');
   const under = maker ?? piece.brand?.trim() ?? '';
   const face = (
     <View className={highlight ? 'bg-selected' : 'bg-surface-raised'}>
@@ -227,7 +223,7 @@ export function CardRow({
             className="text-ink-faint uppercase"
             style={{ fontFamily: fonts.sansMedium, fontSize: 9, letterSpacing: 1.6 }}
           >
-            {eyebrow}
+            {eye.category}
           </Text>
           <Text
             numberOfLines={1}

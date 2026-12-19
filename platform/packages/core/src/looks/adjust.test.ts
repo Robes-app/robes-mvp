@@ -9,6 +9,7 @@ import {
   feedbackBubble,
   followUp,
   isWorking,
+  keepsOnlyLength,
   openReasons,
   restatesStyling,
   threadHistory,
@@ -302,5 +303,23 @@ describe('restatesStyling', () => {
       ),
     ).toBe(false);
     expect(restatesStyling({ ...none, styled: [] }, styling)).toBe(false);
+  });
+});
+
+describe('keepsOnlyLength', () => {
+  const none = { swaps: [], adds: [], back: [], backAll: false, styled: [] };
+  it('is true when a kept length is the only change', () => {
+    expect(keepsOnlyLength({ ...none, lengths: [{ key: 'k', length: 'cropped' }] })).toBe(true);
+  });
+  it('is false with no length, or with a change on the rack too', () => {
+    expect(keepsOnlyLength(none)).toBe(false);
+    expect(keepsOnlyLength({ ...none, lengths: undefined })).toBe(false);
+    expect(
+      keepsOnlyLength({
+        ...none,
+        styled: [{ key: 'k', note: 'darker green' }],
+        lengths: [{ key: 'k', length: 'cropped' }],
+      }),
+    ).toBe(false);
   });
 });

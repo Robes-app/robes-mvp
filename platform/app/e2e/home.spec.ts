@@ -187,10 +187,13 @@ test('onboarding: four answers saved on Brands, a saved look, the rest skipped, 
   await expect(title('Saved to your Lookbook. One new look.')).toBeVisible();
   await next.click();
 
-  for (const step of ['The pieces you love most.', 'Capture what you’re wearing now.']) {
+  for (const [step, skip] of [
+    ['The pieces you love most.', 'Add to Wardrobe, later'],
+    ['Capture what you’re wearing now.', 'Capture later'],
+  ] as const) {
     await expect(title(step)).toBeVisible();
     expect(await seriousViolations(page), `onboarding, ${step}`).toEqual([]);
-    await page.getByRole('button', { name: 'Skip' }).click();
+    await page.getByRole('button', { name: skip }).click();
   }
 
   await expect(page).toHaveURL(/\/$/);

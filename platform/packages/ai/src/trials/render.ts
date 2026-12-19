@@ -169,6 +169,29 @@ export const RENDER_TRIALS: readonly RenderTrial[] = [
     ],
     figure: FULL,
   },
+  {
+    id: 'shirt-under-sweatshirt',
+    why: 'Liberty, 18 Dec: the sweatshirt came first on the rack, so the shirt under it was drawn open over it. The shirt collar shows at the neck, the sweatshirt on top.',
+    gender: 'woman',
+    pieces: [
+      piece('Navy collared sweatshirt', 'Tops'),
+      piece('Blue wide-leg jeans', 'Bottoms'),
+      piece('Striped button-down shirt', 'Tops'),
+      piece('Brown suede moccasins', 'Shoes'),
+    ],
+    figure: 'an average frame, a small bust.',
+  },
+  {
+    id: 'shirt-under-knit-vest',
+    why: 'Liberty, 18 Dec: the same order put a shirt over a knit vest. The shirt under, its collar and sleeves out of the vest.',
+    gender: 'woman',
+    pieces: [
+      piece('Red knit vest', 'Tops'),
+      piece('Light blue button-up shirt', 'Tops'),
+      piece('Black tailored trousers', 'Bottoms'),
+    ],
+    figure: 'an average frame, a small bust.',
+  },
 ];
 
 // The prompt each trial sends, built by the avatar version `@robes/ai/prompts/avatar` serves now.

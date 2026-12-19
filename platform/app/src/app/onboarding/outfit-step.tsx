@@ -93,7 +93,7 @@ export function OutfitStep({
           >
             {copy.outfit.capture}
           </Button>
-          <QuietLink label={copy.skip} onClick={onSkip} />
+          <QuietLink label={copy.outfit.skip} onClick={onSkip} />
         </>
       }
     >

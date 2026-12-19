@@ -53,7 +53,7 @@ export function AccountTab({ name, email }: { name: string; email: string }) {
         <DrillLink href="/you/privacy" label={you.rows.privacy} />
         <DrillLink href="/legal/privacy" external label={you.legal.privacyNotice} />
         <DrillLink href="/legal/terms" external label={you.legal.terms} />
-        <DrillLink href={`mailto:${you.helpEmail}`} label={you.rows.help} value={you.helpEmail} />
+        <DrillLink href={you.helpUrl} external label={you.rows.help} />
         <DeleteAccount />
       </DrillList>
       <SignOutButton />

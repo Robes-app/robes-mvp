@@ -4,7 +4,6 @@
 const pieces = (n: number): string => (n === 1 ? '1 piece' : `${n} pieces`);
 const TO_FIND_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'] as const;
 const KEPT_WORDS = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
-const ROLE = { canvas: 'Canvas', anchor: 'Anchor', texture: 'Texture', exclamation: 'Exclamation' };
 const line = (parts: (string | null)[]): string => parts.filter(Boolean).join(' · ');
 
 // What a saved look says about itself: its rack, its wears, when it was last worn
@@ -52,10 +51,10 @@ export const lookbook = {
   removed: 'Removed',
   passed: 'Passed',
   swapFailed: 'Robes couldn’t swap that look — please try again in a moment.',
-  // Front Door PRD rev 3 §5.4.
+  // Front Door PRD rev 3 §5.4; the line names New look's three ways in (Annie, 18 Dec 2026).
   savedEmpty: {
     title: 'No saved looks yet',
-    body: 'A selfie, a screenshot or your pieces',
+    body: 'Describe it, capture a selfie or screenshot, or start from your pieces',
   },
   noMatch: 'No looks match',
   suggestedEmpty: {
@@ -597,7 +596,6 @@ export const lookbook = {
     wishlist: 'Wishlist',
     // A Shop piece's row, in every context (W6).
     shop: (brand: string): string => `${brand} · Shop`,
-    roles: ROLE,
     open: (name: string): string => `Open ${name}`,
     swap: (name: string): string => `Swap ${name}`,
     save: (name: string): string => `Save ${name} to your wishlist`,

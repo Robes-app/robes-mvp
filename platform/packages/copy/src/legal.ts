@@ -37,7 +37,7 @@ export interface LegalDoc {
   contactNote?: string;
 }
 
-const updated = '17 December 2026';
+const updated = '18 December 2026';
 
 const terms: LegalDoc = {
   metaTitle: 'Robes · Terms of use',
@@ -265,7 +265,7 @@ const privacy: LegalDoc = {
       nav: 'Emails from Robes',
       heading: 'Emails from Robes',
       body: [
-        'Robes can email you: when the looks you asked for are ready, the odd note when your wardrobe is ready for more, when a receipt you forwarded has become pieces, and, if you switch it on, a morning cue with the day’s look. The looks-ready note, the receipt note and the morning cue are on until you turn them off; the nudges stay off until you turn them on. You change any of them under You › Notifications, and every email carries a one-click link to stop it. We send them through Amazon SES. There are no tracking pixels: we record that an email was sent, and nothing about whether you opened it.',
+        'Robes can email you: when the looks you asked for are ready, the odd note when your wardrobe is ready for more, when a receipt you forwarded has become pieces, and, if you switch it on, a morning cue with the day’s look. The looks-ready note, the nudges and the receipt note are on until you turn them off; the morning cue stays off until you turn it on. You change any of them under You › Notifications, and every email carries a one-click link to stop it. We send them through Amazon SES. There are no tracking pixels: we record that an email was sent, and nothing about whether you opened it.',
       ],
     },
     {

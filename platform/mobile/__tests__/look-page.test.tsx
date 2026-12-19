@@ -695,6 +695,58 @@ test('a saved look: when nothing new is drawn, Robes asks straight away', async 
   expect(await screen.findByText('Does the coat feel warm enough?')).toBeTruthy();
 }, 20_000);
 
+// Annie, 18 Dec 2026: "the jumper is shorter", twice. Robes kept the length on her jumper each
+// time, but nothing on the rack changed, so the app said it couldn't make the change and drew
+// nothing. A length kept on her piece draws the picture again, fresh, for the new hem.
+test('a length kept on her piece draws the picture again, never "couldn’t make that change"', async () => {
+  const kept = {
+    intent: 'styled',
+    reply: 'Done.',
+    swaps: [],
+    back: [],
+    backAll: false,
+    styled: [],
+    lengths: [{ key: PIECE_ID, length: 'cropped' }],
+    draft: '',
+    rule: '',
+    noticed: false,
+    followUp: 'Does the length look right now?',
+  };
+  const calls = mockFetch({
+    ...editRoutes(twoPieces()),
+    [`POST /looks/${LOOK_ID}/render`]: { jobId: ASK_JOB, status: 'queued' },
+    [`POST /looks/${LOOK_ID}/ask`]: { jobId: ASK_JOB, status: 'queued' },
+    [`GET /jobs/${ASK_JOB}`]: {
+      id: ASK_JOB,
+      kind: 'look_ask',
+      status: 'succeeded',
+      stage: 'done',
+      output: { ask: kept },
+      error: null,
+      cancelRequested: false,
+      createdAt: '2026-10-15T10:00:00.000Z',
+      updatedAt: '2026-10-15T10:00:00.000Z',
+      finishedAt: '2026-10-15T10:00:01.000Z',
+    },
+  });
+  await renderWithApi(<LookScreen id={LOOK_ID} />);
+  await fireEvent.press(await screen.findByTestId('prompt-spark'));
+  await fireEvent.changeText(await openPrompt(), 'the coat is cropped');
+  await fireEvent.press(screen.getByTestId('prompt-send'));
+  await waitFor(() =>
+    expect(
+      calls.some(
+        (c) =>
+          c.method === 'POST' &&
+          c.path.endsWith('/render') &&
+          (c.body as { fresh?: boolean } | undefined)?.fresh === true,
+      ),
+    ).toBe(true),
+  );
+  expect(screen.queryByText(lookbook.prompt.didNotLand)).toBeNull();
+  expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+}, 20_000);
+
 // An answer that names a change none of which landed says so plainly (testing, 18 Nov: "Done. The
 // scarf is on the look now." stood over a look with no scarf); no question follows, since nothing
 // changed.
