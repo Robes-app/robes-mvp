@@ -6,8 +6,10 @@ import {
   canAnchor,
   changesSince,
   FRAME_FEATURE,
+  isHidden,
   MAX_ANCHORED_CHANGES,
   MAX_PIECE_REFERENCES,
+  needsFresh,
   type RackEntry,
   RENDER_FEATURE,
   twinFigureLine,
@@ -136,6 +138,9 @@ const StoredAnchor = z
           name: z.string().max(200),
           category: z.string().max(40).nullable().default(null),
           styled: z.string().max(400).nullable().default(null),
+          // Absent from an anchor recorded before 19 Dec 2026: a piece with a length then draws
+          // fresh once.
+          length: z.string().max(200).nullable().default(null),
         }),
       )
       .max(30),
@@ -157,6 +162,7 @@ export function redrawPlan(
     return { kind: 'fresh' };
   }
   const changes = changesSince(was.rack, now.rack);
+  if (needsFresh(was.rack, now.rack)) return { kind: 'fresh' };
   if (changes.length === 0) return { kind: 'same' };
   if (changes.length > MAX_ANCHORED_CHANGES) return { kind: 'fresh' };
   return { kind: 'anchored', changes };
@@ -201,6 +207,7 @@ export function frameRack(
   styling: Readonly<Record<string, string>>,
   photos: ReadonlyMap<string, Reference>,
 ): (FrameRackPiece & { styled: string | null })[] {
+  // A piece she wears unseen is never drawn (avatar v22).
   return [
     ...pieces.map((p) => ({
       name: p.label,
@@ -225,7 +232,7 @@ export function frameRack(
       photo: photos.get(p.key) ?? null,
       styled: styling[p.key] ?? null,
     })),
-  ];
+  ].filter((p) => !isHidden(p.styled));
 }
 
 // Each proposal's picture, read once its asset is known to be a ready one of hers (a found crop,
@@ -408,16 +415,23 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
     // Every piece on the look is drawn, filed or not (D1, Annie 26 Nov): her pieces, then the
     // proposals — found in her photograph (its crop as the photo), or added by the prompt (a
     // wish, a new piece to shop: drawn from its name, as the frame draws them).
-    const proposals = renderProposals(found.look.proposals);
+    // A piece she wears unseen ("hidden under the jumper", avatar v22) stays on her look and is
+    // never drawn: not in the prompt, its photographs or the rack the picture records.
+    const shown = (key: string) => !isHidden(lookStyling[key]);
+    const proposals = renderProposals(found.look.proposals).filter((p) => shown(p.key));
     const pieces = [];
     // The rack as the drawing reads it, for the anchored redraw (avatar v20).
     const rack: RackEntry[] = [];
-    for (const p of found.pieces) {
+    for (const p of found.pieces.filter((x) => shown(x.id))) {
+      // Where its hem falls, hers or as its name says, in the drawing’s words (avatar v17).
+      const length = drawnLength(p, pieceLength(p, p.length)) ?? null;
       rack.push({
         key: p.id || `name:${p.label}`,
         name: p.label,
         category: p.category,
         styled: lookStyling[p.id] ?? null,
+        // Kept with the picture: a length changed since it draws fresh (needsFresh).
+        ...(length ? { length } : {}),
       });
       const imageAssetId = p.assetStatus === 'ready' ? p.imageAssetId : null;
       // A piece saved from the Shop is drawn from the catalogue's picture of it (Annie, 3 Dec).
@@ -438,8 +452,7 @@ export function createLookRenderHandler(deps: LookRenderDeps): JobHandler {
         styled: lookStyling[p.id] ?? null,
         shape: shapeOf(p.shape),
         detail: detailOf(p.detail),
-        // Where its hem falls, hers or as its name says, in the drawing’s words (avatar v17).
-        length: drawnLength(p, pieceLength(p, p.length)),
+        length,
       });
     }
     const photos = await proposalPhotos(

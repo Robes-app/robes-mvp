@@ -248,7 +248,7 @@ describe('look_render: Robes’ frame of a look', () => {
     expect(req?.prompt).toContain('- IMAGE 2: the Silk shirt (ivory Tops)');
     // How it is worn ends its line and overrides its photograph (avatar v10, 25 Nov).
     expect(req?.prompt).toContain(
-      'Oversized mother-of-pearl buttons. That is the point of this piece: draw it unmistakably, never softened into a plain version.' +
+      'Oversized mother-of-pearl buttons. That is the point of this piece: draw it unmistakably, never softened into a plain version, and exactly where it sits on the garment: a detail at the side or back stays at the side or back, however little of it shows from the front, and is never moved to be seen.' +
         wornLine('tucked at the front'),
     );
     // Its shape as her photo read it, and only that garment taken from her photograph, which
