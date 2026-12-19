@@ -10,6 +10,7 @@ import {
   feedbackBubble,
   followUp,
   isWorking,
+  keepsOnlyLength,
   nameNoBrand,
   noteShort,
   pictureLanding,
@@ -117,12 +118,23 @@ export function useAdjust(look: Look, editor: Editor, surface: AdjustSurface) {
         drawFresh(result.followUp || lastAsk.current.question);
         return;
       }
+      // A length she gave one of her pieces is kept on the piece, not on the rack (look-ask v8):
+      // the picture is drawn again for the new hem. It used to read as a change that never
+      // landed, "I couldn't make that change", over the old picture (Annie, 18 Dec 2026).
+      if (shown && look.model && keepsOnlyLength(result)) {
+        drawAfter.current = false;
+        drawFresh(result.followUp || lastAsk.current.question);
+        return;
+      }
       const changed = askChanges(result);
       // Robes' words stand when nothing changed (it asks back, or says why not). A change is seen
       // on the rack and the model, and Robes only asks its question.
       // An answer that names a change none of which landed says so plainly: its own "Done. The
       // scarf is on the look now." stood over a look with no scarf (testing, 18 Nov).
-      const claimed = !changed && ['swap', 'back', 'styled'].includes(result.intent);
+      const claimed =
+        !changed &&
+        result.lengths.length === 0 &&
+        ['swap', 'back', 'styled'].includes(result.intent);
       if (!changed || !shown)
         dispatch({
           type: 'robes',

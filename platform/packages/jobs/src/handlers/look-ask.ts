@@ -87,6 +87,23 @@ export function oneOfEachAnswer(
 const HOW_WORN =
   /\b(tuck\w*|untuck\w*|sock\w*|roll\w*|sleeves?|cuff\w*|under|over|open|belt\w*|knot\w*|button\w*|zip\w*|half|layer\w*)\b/i;
 
+// Words that only say how long a piece is: once its length is kept on the piece, a note keeps
+// whatever else it said (Annie, 18 Dec 2026: "shorter, darker green" lost "darker green" with the
+// length).
+const LENGTH_WORDS =
+  /\b(much |a bit |slightly |a little )?(shorter|longer|short|long|cropped|crop|length|hem|mini|midi|maxi|ankle[- ]length|knee[- ]length|full[- ]length|floor[- ]length)\b/gi;
+
+// What a styled note still says once the length is taken out of it; '' when it said only that.
+export function noteWithoutLength(note: string): string {
+  const rest = note
+    .replace(LENGTH_WORDS, ' ')
+    .replace(/\s*(,|;|\band\b)\s*(?=(,|;|\band\b|$))/gi, ' ')
+    .replace(/^\s*(,|;|\band\b)\s*/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return /[a-z]/i.test(rest) ? rest : '';
+}
+
 export interface LookAskDeps {
   ai: AiProvider;
   styling: Pick<SystemRepositories['styling'], 'context'>;
@@ -380,9 +397,17 @@ export function createLookAskHandler(deps: LookAskDeps): JobHandler {
         backAll: answer.intent === 'back' && answer.back.length === 0,
         styled: answer.styled.flatMap((s) => {
           const key = keyAt(s.i);
-          // A length kept on her piece needs no note; a note on how it is worn still stands.
-          if (lengthKept.has(s.i) && !HOW_WORN.test(s.note)) return [];
-          return key ? [{ key, note: s.note }] : [];
+          if (!key) return [];
+          // A length kept on her piece needs no note; a note on how it is worn still stands, and
+          // so does anything else it says ("darker green").
+          if (!lengthKept.has(s.i) || HOW_WORN.test(s.note)) return [{ key, note: s.note }];
+          const rest = noteWithoutLength(s.note);
+          return rest ? [{ key, note: rest }] : [];
+        }),
+        // Kept on her pieces above: the client draws the picture again for them.
+        lengths: lengthsOf(out, askCtx).flatMap(({ i, length }) => {
+          const key = keyAt(i);
+          return key && lengthKept.has(i) ? [{ key, length }] : [];
         }),
         draft: answer.draft,
         rule: answer.rule,
